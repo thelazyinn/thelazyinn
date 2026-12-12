@@ -1,0 +1,28 @@
+{
+  "name": "@thelazyinn/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Core local-first roleplay engine, Declarative Prompt Engine, and pi-agent-core host for THE LAZY INN",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@thelazyinn/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/presets', { recursive: true }); fs.copyFileSync('src/presets/hearthside-default.json', 'dist/presets/hearthside-default.json'); })\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "^1.9.1",
+    "@earendil-works/pi-ai": "^1.9.1",
+    "@thelazyinn/platform": "workspace:*",
+    "@thelazyinn/sdk": "workspace:*",
+    "zod": "^4.0.0"
+  }
+}

@@ -1,0 +1,197 @@
+import type {
+  PresetCondition,
+  PresetControl,
+  PresetControlValue,
+  PresetSection,
+} from "@thelazyinn/sdk";
+
+export type VisibilityNodeId = `section:${string}` | `control:${string}`;
+
+/** Collect every control ID referenced inside a showWhen condition tree. */
+export function collectConditionControlRefs(
+  condition: PresetCondition,
+  out: string[] = [],
+): readonly string[] {
+  if ("all" in condition) {
+    for (const child of condition.all) {
+      collectConditionControlRefs(child, out);
+    }
+    return out;
+  }
+  if ("any" in condition) {
+    for (const child of condition.any) {
+      collectConditionControlRefs(child, out);
+    }
+    return out;
+  }
+  if ("not" in condition) {
+    return collectConditionControlRefs(condition.not, out);
+  }
+  if ("control" in condition) {
+    out.push(condition.control);
+    return out;
+  }
+  if ("varNonEmpty" in condition && condition.varNonEmpty.startsWith("control.")) {
+    out.push(condition.varNonEmpty.slice("control.".length));
+  }
+  return out;
+}
+
+export interface VisibilityGraph {
+  readonly nodes: readonly VisibilityNodeId[];
+  /** Maps each node to the dependency nodes that must be evaluated before it. */
+  readonly dependencies: ReadonlyMap<VisibilityNodeId, readonly VisibilityNodeId[]>;
+}
+
+/** Build the dependency DAG across section and control showWhen relationships. */
+export function buildVisibilityGraph(sections: readonly PresetSection[]): VisibilityGraph {
+  const nodes: VisibilityNodeId[] = [];
+  const dependencies = new Map<VisibilityNodeId, VisibilityNodeId[]>();
+
+  for (const section of sections) {
+    const sectionNode: VisibilityNodeId = `section:${section.id}`;
+    nodes.push(sectionNode);
+    const sectionDeps: VisibilityNodeId[] = section.showWhen
+      ? collectConditionControlRefs(section.showWhen).map(
+          (controlId): VisibilityNodeId => `control:${controlId}`,
+        )
+      : [];
+    dependencies.set(sectionNode, sectionDeps);
+
+    for (const control of section.controls) {
+      const controlNode: VisibilityNodeId = `control:${control.id}`;
+      nodes.push(controlNode);
+      const controlDeps: VisibilityNodeId[] = [sectionNode];
+      if (control.showWhen) {
+        for (const controlId of collectConditionControlRefs(control.showWhen)) {
+          controlDeps.push(`control:${controlId}`);
+        }
+      }
+      dependencies.set(controlNode, controlDeps);
+    }
+  }
+
+  return { nodes, dependencies };
+}
+
+/**
+ * Topologically sorts visibility nodes so dependencies appear before dependents.
+ * Returns `{ ok: false, cycleNode }` if a circular dependency exists.
+ */
+export function sortVisibilityGraph(graph: VisibilityGraph):
+  | { readonly ok: true; readonly order: readonly VisibilityNodeId[] }
+  | {
+      readonly ok: false;
+      readonly cycleNode: VisibilityNodeId;
+    } {
+  const state = new Map<VisibilityNodeId, 0 | 1 | 2>();
+  const order: VisibilityNodeId[] = [];
+
+  function visit(node: VisibilityNodeId): VisibilityNodeId | null {
+    const current = state.get(node) ?? 0;
+    if (current === 2) return null;
+    if (current === 1) return node;
+
+    state.set(node, 1);
+    for (const dep of graph.dependencies.get(node) ?? []) {
+      if (!graph.dependencies.has(dep)) continue;
+      const cycle = visit(dep);
+      if (cycle) return cycle;
+    }
+    state.set(node, 2);
+    order.push(node);
+    return null;
+  }
+
+  for (const node of graph.nodes) {
+    const cycleNode = visit(node);
+    if (cycleNode) {
+      return { ok: false, cycleNode };
+    }
+  }
+
+  return { ok: true, order };
+}
+
+export interface ConditionEvalContext {
+  readonly controlById: ReadonlyMap<string, PresetControl>;
+  readonly resolvedValues: ReadonlyMap<string, PresetControlValue>;
+  readonly hiddenControlIds: ReadonlySet<string>;
+  readonly rawNonEmptyBuiltins: ReadonlyMap<string, boolean>;
+  readonly flags: {
+    readonly isGroupChat: boolean;
+    readonly hasTools: boolean;
+  };
+}
+
+function evalRangeCondition(
+  value: PresetControlValue | undefined,
+  cond: {
+    readonly gt?: number;
+    readonly gte?: number;
+    readonly lt?: number;
+    readonly lte?: number;
+  },
+): boolean {
+  if (typeof value !== "number" || !Number.isFinite(value)) return false;
+  if (cond.gt !== undefined && !(value > cond.gt)) return false;
+  if (cond.gte !== undefined && !(value >= cond.gte)) return false;
+  if (cond.lt !== undefined && !(value < cond.lt)) return false;
+  if (cond.lte !== undefined && !(value <= cond.lte)) return false;
+  return true;
+}
+
+function evalVarNonEmpty(target: string, ctx: ConditionEvalContext): boolean {
+  if (!target.startsWith("control.")) {
+    return ctx.rawNonEmptyBuiltins.get(target) ?? false;
+  }
+  const controlId = target.slice("control.".length);
+  if (ctx.hiddenControlIds.has(controlId)) return false;
+  const val = ctx.resolvedValues.get(controlId);
+  if (typeof val === "string") return val.trim().length > 0;
+  if (Array.isArray(val)) return val.some((item) => item.trim().length > 0);
+  return false;
+}
+
+/** Deterministically evaluates a showWhen condition against resolved controls and turn state. */
+export function evaluateCondition(condition: PresetCondition, ctx: ConditionEvalContext): boolean {
+  if ("all" in condition) {
+    return condition.all.every((child) => evaluateCondition(child, ctx));
+  }
+  if ("any" in condition) {
+    return condition.any.some((child) => evaluateCondition(child, ctx));
+  }
+  if ("not" in condition) {
+    return !evaluateCondition(condition.not, ctx);
+  }
+  if ("flag" in condition) {
+    return condition.flag === "isGroupChat" ? ctx.flags.isGroupChat : ctx.flags.hasTools;
+  }
+  if ("varNonEmpty" in condition) {
+    return evalVarNonEmpty(condition.varNonEmpty, ctx);
+  }
+
+  if (ctx.hiddenControlIds.has(condition.control)) {
+    return false;
+  }
+
+  const val = ctx.resolvedValues.get(condition.control);
+  if ("eq" in condition) {
+    return val === condition.eq;
+  }
+  if ("neq" in condition) {
+    return val !== condition.neq;
+  }
+  if ("in" in condition) {
+    return (
+      (typeof val === "boolean" || typeof val === "string" || typeof val === "number") &&
+      condition.in.includes(val)
+    );
+  }
+  if ("contains" in condition) {
+    if (typeof val === "string") return val.includes(condition.contains);
+    if (Array.isArray(val)) return val.includes(condition.contains);
+    return false;
+  }
+  return evalRangeCondition(val, condition);
+}

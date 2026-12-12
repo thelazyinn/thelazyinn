@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "customConditions": ["@thelazyinn/source"]
+  },
+  "include": [
+    "packages/*/src",
+    "packages/*/tests",
+    "packages/addons/*/src",
+    "packages/addons/*/tests",
+    "apps/inn/src",
+    "apps/inn/vite.config.ts"
+  ]
+}

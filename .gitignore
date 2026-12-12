@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Native build artifacts
+apps/inn/src-tauri/target/
+apps/inn/src-tauri/gen/
+apps/inn/ios/App/Pods/
+apps/inn/ios/DerivedData/
+apps/inn/android/.gradle/
+apps/inn/android/app/build/
+apps/inn/android/build/
+
+# Test & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Local environment & OS files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Persistent local AI session memory & build logs (never commit)
+.lazyinn-dev/

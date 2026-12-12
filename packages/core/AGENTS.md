@@ -1,0 +1,11 @@
+# AGENTS.md — `@thelazyinn/core`
+
+Package-specific rules for `packages/core`.
+
+## Hard Rules
+- **Browser/WebView purity:** NEVER import `node:*` built-ins (`node:fs`, `node:crypto`, `node:zlib`, etc.). Use Web standard APIs (`crypto.getRandomValues`, WebCrypto, `fflate`) or delegate native operations to `@thelazyinn/platform`.
+- **SQLite tree is source of truth:** Never let `pi-agent-core`'s ephemeral linear `messages[]` array own persistence. Project the active branch per turn and commit outputs + `node_state` patches atomically.
+- **Tool calls only:** Never parse XML/pseudo-tags out of assistant prose to mutate world state.
+- **Multi-participant always:** Never assume a single `characterId` per chat or only `"user" | "assistant"` senders.
+- **No legacy SillyTavern preset parser here:** Core only parses and validates `lazyinn-preset/v1`.
+- **Addon fault isolation:** A throwing addon hook, tool, or renderer must be caught and surfaced cleanly without crashing core chat turns.

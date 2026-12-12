@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.lazyinn-dev/logs/
+apps/inn/src-tauri/target/
+apps/inn/src-tauri/gen/
