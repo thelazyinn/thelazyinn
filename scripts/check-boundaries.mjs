@@ -1,7 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import ts from "typescript";
 
 const ROOT = process.cwd();
+const ADDON_IMPORTS = new Set(["@thelazyinn/sdk", "react", "react/jsx-runtime", "react-dom"]);
+const ADDON_PEERS = new Set(["@thelazyinn/sdk", "react", "react-dom"]);
 const errors = [];
 
 function walkSourceFiles(dir, out = []) {
@@ -38,19 +41,37 @@ function listWorkspacePackageDirs() {
   return dirs;
 }
 
-function extractImportSpecifiers(source) {
-  const specifiers = [];
-  const patterns = [
-    /(?:import|export)\s+(?:type\s+)?[\s\S]*?\s+from\s+["']([^"']+)["']/g,
-    /import\s+["']([^"']+)["']/g,
-    /import\(\s*["']([^"']+)["']\s*\)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      if (match[1]) specifiers.push(match[1]);
+function extractImports(file) {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+  const imports = [];
+  const add = (node, typeOnly) => {
+    if (node && ts.isStringLiteralLike(node)) imports.push({ specifier: node.text, typeOnly });
+  };
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node)) {
+      add(node.moduleSpecifier, node.importClause?.isTypeOnly ?? false);
+    } else if (ts.isExportDeclaration(node)) {
+      add(node.moduleSpecifier, node.isTypeOnly);
+    } else if (ts.isExternalModuleReference(node)) {
+      add(node.expression, false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      add(node.argument.literal, true);
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
+    ) {
+      add(node.arguments[0], false);
     }
-  }
-  return specifiers;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return imports;
+}
+
+function escapesPackage(file, specifier, pkgDir) {
+  const resolved = resolve(dirname(file), specifier);
+  return resolved !== pkgDir && !resolved.startsWith(`${pkgDir}/`);
 }
 
 // 1. Every workspace package must maintain README.md and AGENTS.md
@@ -80,36 +101,31 @@ if (existsSync(sdkPkgPath)) {
   if (sdkPkg.license !== "MIT") {
     errors.push(`packages/sdk/package.json license must be "MIT", got "${sdkPkg.license}".`);
   }
-  const allDeps = {
-    ...sdkPkg.dependencies,
-    ...sdkPkg.peerDependencies,
-    ...sdkPkg.optionalDependencies,
-  };
-  for (const dep of Object.keys(allDeps)) {
-    if (
-      dep === "@thelazyinn/core" ||
-      dep === "@thelazyinn/platform" ||
-      dep.startsWith("@tauri-apps/") ||
-      dep.startsWith("@capacitor/")
-    ) {
-      errors.push(`packages/sdk must not depend on "${dep}".`);
+  for (const field of ["dependencies", "optionalDependencies"]) {
+    for (const dep of Object.keys(sdkPkg[field] ?? {})) {
+      errors.push(`packages/sdk: forbidden "${dep}" in ${field} (the SDK has no runtime deps).`);
+    }
+  }
+  for (const dep of Object.keys(sdkPkg.peerDependencies ?? {})) {
+    if (dep !== "react") {
+      errors.push(`packages/sdk: forbidden peer dependency "${dep}" (only react is allowed).`);
+    } else if (!sdkPkg.peerDependenciesMeta?.react?.optional) {
+      errors.push("packages/sdk: the react peer dependency must be marked optional.");
     }
   }
 }
 
 for (const file of walkSourceFiles(join(sdkDir, "src"))) {
   const rel = relative(ROOT, file);
-  for (const spec of extractImportSpecifiers(readFileSync(file, "utf8"))) {
-    if (
-      spec.startsWith("node:") ||
-      spec === "@thelazyinn/core" ||
-      spec.startsWith("@thelazyinn/core/") ||
-      spec === "@thelazyinn/platform" ||
-      spec.startsWith("@thelazyinn/platform/") ||
-      spec.startsWith("@tauri-apps/") ||
-      spec.startsWith("@capacitor/")
-    ) {
-      errors.push(`${rel}: forbidden import "${spec}" in @thelazyinn/sdk.`);
+  for (const { specifier, typeOnly } of extractImports(file)) {
+    if (specifier.startsWith(".")) {
+      if (escapesPackage(file, specifier, sdkDir)) {
+        errors.push(`${rel}: relative import "${specifier}" escapes packages/sdk.`);
+      }
+    } else if (specifier !== "react") {
+      errors.push(`${rel}: forbidden import "${specifier}" in @thelazyinn/sdk.`);
+    } else if (!typeOnly) {
+      errors.push(`${rel}: "react" may only be imported with "import type" in @thelazyinn/sdk.`);
     }
   }
 }
@@ -118,15 +134,17 @@ for (const file of walkSourceFiles(join(sdkDir, "src"))) {
 for (const dir of ["packages/core/src", "apps/inn/src"]) {
   for (const file of walkSourceFiles(join(ROOT, dir))) {
     const rel = relative(ROOT, file);
-    for (const spec of extractImportSpecifiers(readFileSync(file, "utf8"))) {
-      if (spec.startsWith("node:")) {
-        errors.push(`${rel}: forbidden Node built-in import "${spec}" in browser/WebView code.`);
+    for (const { specifier } of extractImports(file)) {
+      if (specifier.startsWith("node:")) {
+        errors.push(
+          `${rel}: forbidden Node built-in import "${specifier}" in browser/WebView code.`,
+        );
       }
     }
   }
 }
 
-// 4. Verify packages/addons/* ONLY depend on / import @thelazyinn/sdk, no node:*, no relative escapes
+// 4. Verify packages/addons/* ONLY use @thelazyinn/sdk and host-provided React, no relative escapes
 const addonsRoot = join(ROOT, "packages/addons");
 if (existsSync(addonsRoot)) {
   for (const addonName of readdirSync(addonsRoot)) {
@@ -136,39 +154,32 @@ if (existsSync(addonsRoot)) {
     const pkgPath = join(addonDir, "package.json");
     if (existsSync(pkgPath)) {
       const pkg = readJson(pkgPath);
-      const allDeps = {
-        ...pkg.dependencies,
-        ...pkg.peerDependencies,
-        ...pkg.optionalDependencies,
-      };
-      for (const dep of Object.keys(allDeps)) {
-        if (dep === "@thelazyinn/core" || dep === "@thelazyinn/platform") {
-          errors.push(
-            `packages/addons/${addonName}: forbidden dependency "${dep}" (addons may only depend on @thelazyinn/sdk).`,
-          );
+      for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+        for (const dep of Object.keys(pkg[field] ?? {})) {
+          const allowed =
+            field === "peerDependencies" ? ADDON_PEERS.has(dep) : dep === "@thelazyinn/sdk";
+          if (!allowed) {
+            errors.push(
+              `packages/addons/${addonName}: forbidden "${dep}" in ${field} (addons may only depend on @thelazyinn/sdk, with react and react-dom as peers).`,
+            );
+          }
         }
       }
     }
 
     for (const file of walkSourceFiles(join(addonDir, "src"))) {
       const rel = relative(ROOT, file);
-      for (const spec of extractImportSpecifiers(readFileSync(file, "utf8"))) {
-        if (
-          spec === "@thelazyinn/core" ||
-          spec.startsWith("@thelazyinn/core/") ||
-          spec === "@thelazyinn/platform" ||
-          spec.startsWith("@thelazyinn/platform/")
-        ) {
-          errors.push(
-            `${rel}: addons must only import from @thelazyinn/sdk (forbidden "${spec}").`,
-          );
-        } else if (spec.startsWith("node:")) {
-          errors.push(`${rel}: addons must be browser/WebView pure (forbidden "${spec}").`);
-        } else if (spec.startsWith(".")) {
-          const resolved = resolve(dirname(file), spec);
-          if (!resolved.startsWith(`${addonDir}/`) && resolved !== addonDir) {
-            errors.push(`${rel}: relative import "${spec}" escapes packages/addons/${addonName}.`);
+      for (const { specifier } of extractImports(file)) {
+        if (specifier.startsWith(".")) {
+          if (escapesPackage(file, specifier, addonDir)) {
+            errors.push(
+              `${rel}: relative import "${specifier}" escapes packages/addons/${addonName}.`,
+            );
           }
+        } else if (!ADDON_IMPORTS.has(specifier)) {
+          errors.push(
+            `${rel}: forbidden import "${specifier}" (addons may only import @thelazyinn/sdk and host-provided react).`,
+          );
         }
       }
     }

@@ -10,7 +10,11 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/**/tests/**/*.test.ts", "apps/**/tests/**/*.test.{ts,tsx}"],
+    include: [
+      "packages/**/tests/**/*.test.ts",
+      "apps/**/tests/**/*.test.{ts,tsx}",
+      "scripts/tests/**/*.test.ts",
+    ],
     exclude: ["**/node_modules/**", "**/dist/**"],
     environment: "node",
   },

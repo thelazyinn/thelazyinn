@@ -11,6 +11,7 @@
     "packages/addons/*/src",
     "packages/addons/*/tests",
     "apps/inn/src",
-    "apps/inn/vite.config.ts"
+    "apps/inn/vite.config.ts",
+    "scripts/tests"
   ]
 }

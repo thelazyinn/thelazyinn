@@ -15,31 +15,32 @@ When sources conflict, follow this strict order:
 
 - **Fast first response on kickoffs & discussions:** On session start or a phase kickoff, orient from `.lazyinn-dev/` session memory (skip `.lazyinn-dev/logs/` unless debugging a failure), then respond immediately with the phase goal and first question/proposal — never spend minutes silently crawling packages before replying.
 - **Edit-time package context:** Only when about to edit or create files in a subdirectory, read the `README.md` and `AGENTS.md` files along the path to that target directory.
-- If the user's instructions conflict with any rule in this document or a higher authority, ask for explicit confirmation before overriding. Only then execute their instructions.
-- After meaningful work or phase milestones, update `.lazyinn-dev/memory/SESSION_LOG.md`, record changed decisions in `DECISIONS.md`, and save verification output to `.lazyinn-dev/logs/build.log`. Never remove `.lazyinn-dev/` from `.gitignore` or commit its contents.
+- An explicit user decision overrides this document. Confirm first only if following it would be destructive, hard to reverse, or weaken security or licensing; otherwise proceed and name the rule being set aside.
+- Record each decision in `DECISIONS.md` when it is made. After meaningful work, log what happened and any open questions in `.lazyinn-dev/memory/SESSION_LOG.md`, and save verification output to `.lazyinn-dev/logs/build.log`. Phase status lives only in `.lazyinn-dev/docs/roadmap.md`; don't repeat it elsewhere. Never remove `.lazyinn-dev/` from `.gitignore` or commit its contents.
 
 ---
 
 ## 2. Think Before Coding, Rigor & Pragmatism
 
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them — don't pick silently.
+**Don't hide assumptions or confusion. Surface tradeoffs.**
+- Ask when the answer would change product behavior, a public API, user data, security, or anything hard to reverse. Otherwise pick the sensible option, state the assumption, and continue.
+- If a request has several plausible meanings that lead to different work, present them — don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
 - When the user asks a question, answer it first before making edits or running implementation commands.
 - When responding to user feedback or an analysis, explicitly say whether you agree or disagree before saying what you changed.
-- **Adversarial Rigor (No Sycophancy):** Never agree by default. Stress-test ideas, strategies, and opinions to find weak points, edge cases, and blind spots before affirming anything. Lead with what is wrong, missing, or risky before highlighting merits. When corrected, state the corrected logic directly — no apologies, no flattery.
-- **Research & compare when needed:** For non-trivial architectural or tooling choices, present concise side-by-side trade-offs (pros, cons, gotchas, clear recommendation) one decision at a time. Do **not** launch unprompted web searches or broad multi-file audits on a kickoff turn — ask/propose first, and run research (via a subagent) only when asked or when hitting a concrete unknown.
+- **Honest Rigor (No Sycophancy):** Stress-test ideas, strategies, and opinions before affirming them. Put real problems first and back them with evidence; when an idea is sound, say so plainly and don't invent objections. When corrected, state the corrected logic directly — no apologies, no flattery.
+- **Research & compare when needed:** For non-trivial architectural or tooling choices, present concise side-by-side trade-offs (pros, cons, gotchas, clear recommendation) one decision at a time. Do **not** launch unprompted web searches or broad multi-file audits on a kickoff turn — ask/propose first, and run research only when asked or when hitting a concrete unknown.
 - **Indie-pragmatism check:** Flag unnecessary complexity, operational/moderation overhead, legal bureaucracy, or fragile cross-platform native hassle and propose simpler alternatives.
 
 ---
 
-## 3. Elephant–Worker–Goldfish Delegation
+## 3. Independent Review (Goldfish)
 
-- **Main Agent (Elephant / Coordinator):** Holds project history, requirements, and earlier decisions; aligns with the user, drafts specifications, and owns final diff review.
-- **Worker Subagents (Scoped Execution):** Delegate broad research, noisy test/build loops, or large multi-file edits to focused subagents so main context stays lean. Route routine/high-volume work to lighter/faster models and complex design or code to the main/larger model.
-- **Goldfish Reviewer (Zero-Context Adversarial Review):** Before locking major public contracts or signing off large diffs, run a Goldfish in a fresh context with no conversation history — given *only* the document or diff and its referenced source material — to find missing assumptions, unclear requirements, and implementation risks. Require **Paraphrase First** under two headings (`What this proposes` and `How the existing system works, per this document`, 2–5 sentences each): a wrong paraphrase is a finding.
+- The main agent does the work itself. Delegate only when the output would flood its context.
+- **When:** before locking a public contract, and before signing off security-sensitive code, database schema or migration changes, or a large diff. Skip it for routine changes.
+- **How:** use a fresh agent with no conversation history, given *only* the document or diff and its referenced source material, to find missing assumptions, unclear requirements, and implementation risks.
+- **Paraphrase First:** for documents, require two headings (`What this proposes` and `How the existing system works, per this document`, 2–5 sentences each). A wrong paraphrase is a finding.
+- Check each finding against the code before acting on it; a reviewer without context can be wrong.
 
 ---
 
