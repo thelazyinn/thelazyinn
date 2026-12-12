@@ -2,11 +2,20 @@ import type { LazyInnAPI } from "./api.js";
 
 export const SDK_API_VERSION = "0.1.0" as const;
 
+/**
+ * "chat:read" is required for inn.chats reads, turn hooks, prompt injectors, slot components that
+ * receive a message, and "turn:delta" / "turn:completed" events.
+ *
+ * It is not required for swappable slot providers, which receive chat data through the slot they
+ * declare in capabilities.slots once the user selects them, or for tools and slash commands, which
+ * receive participant details but no stored messages.
+ */
 export type AddonPermission =
   | "ai:utility"
   | "ai:primary"
   | "presets:write"
   | "lorebooks:write"
+  | "chat:read"
   | "chat:write"
   | "secrets:read"
   | "network";

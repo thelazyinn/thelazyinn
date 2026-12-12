@@ -84,29 +84,29 @@ export function sortVisibilityGraph(graph: VisibilityGraph):
       readonly ok: false;
       readonly cycleNode: VisibilityNodeId;
     } {
-  const state = new Map<VisibilityNodeId, 0 | 1 | 2>();
+  const state = new Map<VisibilityNodeId, "visiting" | "done">();
   const order: VisibilityNodeId[] = [];
 
-  function visit(node: VisibilityNodeId): VisibilityNodeId | null {
-    const current = state.get(node) ?? 0;
-    if (current === 2) return null;
-    if (current === 1) return node;
+  for (const root of graph.nodes) {
+    if (state.has(root)) continue;
+    state.set(root, "visiting");
+    const stack = [{ node: root, nextDep: 0 }];
 
-    state.set(node, 1);
-    for (const dep of graph.dependencies.get(node) ?? []) {
+    for (let frame = stack.at(-1); frame; frame = stack.at(-1)) {
+      const dep = graph.dependencies.get(frame.node)?.[frame.nextDep];
+      if (dep === undefined) {
+        state.set(frame.node, "done");
+        order.push(frame.node);
+        stack.pop();
+        continue;
+      }
+      frame.nextDep += 1;
       if (!graph.dependencies.has(dep)) continue;
-      const cycle = visit(dep);
-      if (cycle) return cycle;
-    }
-    state.set(node, 2);
-    order.push(node);
-    return null;
-  }
-
-  for (const node of graph.nodes) {
-    const cycleNode = visit(node);
-    if (cycleNode) {
-      return { ok: false, cycleNode };
+      if (state.get(dep) === "visiting") return { ok: false, cycleNode: dep };
+      if (!state.has(dep)) {
+        state.set(dep, "visiting");
+        stack.push({ node: dep, nextDep: 0 });
+      }
     }
   }
 

@@ -694,4 +694,175 @@ describe("Core Prompt Assembler", () => {
     expect(lastContent.indexOf("TopD5")).toBeLessThan(lastContent.indexOf("CtrlD2"));
     expect(lastContent.indexOf("CtrlD2")).toBeLessThan(lastContent.indexOf("BottomD0"));
   });
+
+  describe("card instructions, macros, and nicknames", () => {
+    const chat = { id: "chat-1", title: "Inn", participants: soloParticipants };
+    const activeUser = { participantId: "p-user", name: "Rowan" };
+
+    it("sends the card's own system prompt and post-history instructions", () => {
+      const result = assemblePrompt({
+        preset: HEARTHSIDE_DEFAULT_PRESET,
+        activeSpeaker: {
+          participantId: "p-lyra",
+          name: "Lyra",
+          systemPrompt: "{{original}}\nNarrate {{char}} as a weary innkeeper.",
+          postHistoryInstructions: "Never reveal {{user}}'s secret. {{ORIGINAL}}",
+        },
+        activeUser,
+        chat,
+        branchMessages: [msg("m1", "user", "Evening.", "p-user")],
+        hasTools: false,
+      });
+
+      const prefix = result.messages
+        .slice(0, result.staticPrefixEndIndex + 1)
+        .map((m) => m.content)
+        .join("\n");
+      expect(prefix).toContain("Narrate Lyra as a weary innkeeper.");
+      expect(result.messages.at(-1)).toMatchObject({
+        role: "system",
+        content: "Never reveal Rowan's secret.",
+        sources: ["preset:cardPostHistory"],
+      });
+    });
+
+    it("adds nothing when the card has no instructions beyond {{original}}", () => {
+      const result = assemblePrompt({
+        preset: HEARTHSIDE_DEFAULT_PRESET,
+        activeSpeaker: {
+          participantId: "p-lyra",
+          name: "Lyra",
+          systemPrompt: "{{original}}",
+          postHistoryInstructions: "",
+        },
+        activeUser,
+        chat,
+        branchMessages: [],
+        hasTools: false,
+      });
+      const sources = result.messages.flatMap((m) => m.sources);
+      expect(sources).not.toContain("preset:cardSystemPrompt");
+      expect(sources).not.toContain("preset:cardPostHistory");
+    });
+
+    it("expands {{char}} and {{user}} in text and tags values without changing the stored value", () => {
+      const result = assemblePrompt({
+        preset: HEARTHSIDE_DEFAULT_PRESET,
+        controlValues: {
+          authorsNote: "{{char}} distrusts {{User}}",
+          styleCues: ["{{char}}-centric"],
+        },
+        activeSpeaker: { participantId: "p-lyra", name: "Lyra" },
+        activeUser,
+        chat,
+        branchMessages: [],
+        hasTools: false,
+      });
+      const all = result.messages.map((m) => m.content).join("\n");
+      expect(all).toContain("[Author's Note: Lyra distrusts Rowan]");
+      expect(all).toContain("Lyra-centric");
+      expect(result.resolvedControlValues.authorsNote).toBe("{{char}} distrusts {{User}}");
+    });
+
+    it("expands macros in {{control.*}} references", () => {
+      const preset: PresetV1 = {
+        schemaVersion: PRESET_SCHEMA_VERSION,
+        id: "test.refs",
+        name: "Refs",
+        sections: [
+          {
+            id: "s",
+            title: "S",
+            controls: [{ id: "goal", type: "text", label: "Goal", defaultValue: "Help {{user}}" }],
+          },
+        ],
+        blocks: [{ id: "b", name: "B", prompt: "Goal: {{control.goal}}" }],
+        order: ["b", "@history"],
+      };
+      const result = assemblePrompt({
+        preset,
+        activeSpeaker: { participantId: "p-lyra", name: "Lyra" },
+        activeUser,
+        chat,
+        branchMessages: [],
+        hasTools: false,
+      });
+      expect(result.messages[0]?.content).toBe("Goal: Help Rowan");
+    });
+
+    it.each([
+      { zone: "staticPrefix" },
+      { zone: "beforeHistory" },
+      { zone: "inHistory", depth: 0 },
+      { zone: "postHistory" },
+    ] as const)("expands macros in addon injections at $zone", (anchor) => {
+      const result = assemblePrompt({
+        preset: HEARTHSIDE_DEFAULT_PRESET,
+        activeSpeaker: { participantId: "p-lyra", name: "Lyra" },
+        activeUser,
+        chat,
+        branchMessages: [],
+        addonInjections: [
+          {
+            addonId: "lore",
+            injection: { id: "e", anchor, content: "{{char}} owes {{user}} a debt." },
+          },
+        ],
+        hasTools: false,
+      });
+      expect(result.messages.map((m) => m.content).join("\n")).toContain("Lyra owes Rowan a debt.");
+    });
+
+    it("accepts injections whose fields are prototype getters", () => {
+      class Injection implements PromptInjection {
+        get id() {
+          return "e";
+        }
+        get anchor() {
+          return { zone: "postHistory" } as const;
+        }
+        get content() {
+          return "{{char}} waits.";
+        }
+      }
+      const result = assemblePrompt({
+        preset: HEARTHSIDE_DEFAULT_PRESET,
+        activeSpeaker: { participantId: "p-lyra", name: "Lyra" },
+        activeUser,
+        chat,
+        branchMessages: [],
+        addonInjections: [{ addonId: "lore", injection: new Injection() }],
+        hasTools: false,
+      });
+      expect(result.messages.at(-1)?.content).toContain("Lyra waits.");
+    });
+
+    it("uses the card nickname for {{char}} and the full name for {{char.name}}", () => {
+      const preset: PresetV1 = {
+        schemaVersion: PRESET_SCHEMA_VERSION,
+        id: "test.nickname",
+        name: "Nickname",
+        sections: [],
+        blocks: [{ id: "b", name: "B", prompt: "{{char}} / {{char.name}} / {{char.description}}" }],
+        order: ["b", "@history"],
+      };
+      const render = (nickname?: string) =>
+        assemblePrompt({
+          preset,
+          activeSpeaker: {
+            participantId: "p-lyra",
+            name: "Lyra Vale (v2)",
+            nickname,
+            description: "{{char}} sings.",
+          },
+          activeUser,
+          chat,
+          branchMessages: [],
+          hasTools: false,
+        }).messages[0]?.content;
+
+      expect(render("Lyra")).toBe("Lyra / Lyra Vale (v2) / Lyra sings.");
+      expect(render("  ")).toBe("Lyra Vale (v2) / Lyra Vale (v2) / Lyra Vale (v2) sings.");
+    });
+  });
 });

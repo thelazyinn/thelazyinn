@@ -55,6 +55,9 @@ Built on `@earendil-works/pi-agent-core` and `@earendil-works/pi-ai`:
 Core owns the static Zod-validated preset schema, auto-generated native UI controls, and prompt assembler (generation samplers live strictly in Model/Connection settings):
 - **Controls & Co-Located Prompts**: `toggle`, `radio`, `select`, `checklist`, `slider`, `text`, `tags` grouped in `sections[]` with `showWhen` conditions, paired with `blocks[]` and an explicit `order[]` (`@history`, `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@anchor:postHistory`).
 - **Named Injection Anchors**: `staticPrefix`, `beforeHistory`, `inHistory@depth`, `postHistory`.
+- **Card Instructions**: A card's `system_prompt` and `post_history_instructions` reach presets as `{{char.systemPrompt}}` and `{{char.postHistoryInstructions}}`. They add to the preset's own prompts, so `{{original}}` is removed.
+- **Macros**: `{{char}}` (card nickname when set, otherwise the name) and `{{user}}` are expanded in card fields, control values, and addon injections. Other template variables work only in preset prompts, and validation rejects unknown ones.
+- **Marker Order**: Markers present in `order[]` must follow `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@history`, `@anchor:postHistory`.
 - **Legacy Preset Conversion**: Handled outside Core via the `preset-smith` skill/agent addon paired with `inn.presets.validate()` (`validate_preset_schema`).
 
 ---
@@ -66,6 +69,7 @@ External addons pair `manifest.json` with a single-file CJS entrypoint (`export 
 - **Swappable Slots** (1 active provider selected by user): `STTProvider`, `TTSProvider`, `ImageProvider`, `MemoryEngine`, `SyncAdapter`, `CatalogSource`.
 - **Additive Hooks**: `registerTool`, `registerPreTurnHook`, `registerPostTurnHook`, `registerPromptInjector`, `registerSlashCommand`, `registerToolRenderer`, `registerSlotComponent` (`chat.overlay`, `chat.background`, `chat.composer.above`, `chat.drawer`, `chat.header.actions`, `chat.message.actions`, `chat.message.footer`, `settings.section`), `events`.
 - **Host Surfaces**: `inn.ai`, `inn.state` (`kv`, `local`, branch `node`), `inn.secrets` (addon-scoped encrypted partition), `inn.net` (CORS-free fetch), `inn.presets`, `inn.lorebooks`, `inn.chats`, `inn.assets`, `inn.ui`, `inn.events`.
+- **Permissions**: Declared in `manifest.capabilities.permissions`, shown at install, and enforced by the Extension Host. `chat:read` covers `inn.chats` reads, turn hooks, prompt injectors, message slot components, and turn text events. Slot providers are covered by their `capabilities.slots` declaration, so the install screen must explain that memory, sync, and TTS providers receive chat data.
 
 ---
 

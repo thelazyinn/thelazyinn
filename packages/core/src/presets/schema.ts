@@ -2,6 +2,7 @@ import {
   BUILTIN_TEMPLATE_VARS,
   PRESET_CONDITION_FLAGS,
   PRESET_SCHEMA_VERSION,
+  PROMPT_ONLY_TEMPLATE_VARS,
   type PresetCondition,
   type PresetControl,
   type PresetOrderMarker,
@@ -16,14 +17,21 @@ const PRESET_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const ITEM_ID_REGEX = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const MAX_SHOW_WHEN_DEPTH = 8;
 
-const ORDER_MARKERS: ReadonlySet<string> = new Set<PresetOrderMarker>([
-  "@history",
+const MAX_INPUT_DEPTH = 64;
+
+const MARKER_SEQUENCE: readonly string[] = [
   "@anchor:staticPrefix",
   "@anchor:beforeHistory",
+  "@history",
   "@anchor:postHistory",
-]);
+] satisfies PresetOrderMarker[];
+const ORDER_MARKERS: ReadonlySet<string> = new Set(MARKER_SEQUENCE);
 
 const BUILTIN_TEMPLATE_VAR_SET: ReadonlySet<string> = new Set(BUILTIN_TEMPLATE_VARS);
+const PROMPT_TEMPLATE_VAR_SET: ReadonlySet<string> = new Set([
+  ...BUILTIN_TEMPLATE_VARS,
+  ...PROMPT_ONLY_TEMPLATE_VARS,
+]);
 
 function isVarNonEmptyTargetSyntax(value: string): value is VarNonEmptyTarget {
   return (
@@ -231,6 +239,49 @@ function literalMatchesControl(
   return false;
 }
 
+function unreachableLiteralReason(
+  literal: boolean | string | number,
+  control: PresetControl,
+): string | undefined {
+  if ("options" in control && !control.options.some((opt) => opt.value === literal)) {
+    return `"${String(literal)}" is not an option of "${control.id}".`;
+  }
+  if (
+    control.type === "slider" &&
+    typeof literal === "number" &&
+    (literal < control.min || literal > control.max)
+  ) {
+    return `${literal} is outside the range [${control.min}, ${control.max}] of "${control.id}".`;
+  }
+  if (
+    control.type === "text" &&
+    control.maxLength !== undefined &&
+    typeof literal === "string" &&
+    literal.length > control.maxLength
+  ) {
+    return `"${literal}" is longer than maxLength (${control.maxLength}) of "${control.id}".`;
+  }
+  return undefined;
+}
+
+function validateTemplate(
+  template: string | undefined,
+  path: readonly (string | number)[],
+  isAllowed: (name: string) => boolean,
+  ctx: z.RefinementCtx,
+): void {
+  if (template === undefined) return;
+  const remainder = template.replace(/\{\{([^{}]*)\}\}/g, (placeholder, name: string) => {
+    if (!isAllowed(name.trim())) {
+      addIssue(ctx, path, `Unknown template variable "${placeholder}".`);
+    }
+    return " ";
+  });
+  if (remainder.includes("{{")) {
+    addIssue(ctx, path, 'Nested or unclosed "{{" placeholder.');
+  }
+}
+
 function validateConditionNode(
   condition: PresetCondition,
   path: readonly (string | number)[],
@@ -295,7 +346,10 @@ function validateConditionNode(
         [...path, field],
         `Operator "${field}" with ${typeof literal} does not match "${target.type}" control "${target.id}".`,
       );
+      return;
     }
+    const reason = unreachableLiteralReason(literal, target);
+    if (reason) addIssue(ctx, [...path, field], reason);
     return;
   }
 
@@ -315,7 +369,10 @@ function validateConditionNode(
           [...path, "in", idx],
           `Value of type ${typeof item} in "in" does not match "${target.type}" control "${target.id}".`,
         );
+        return;
       }
+      const reason = unreachableLiteralReason(item, target);
+      if (reason) addIssue(ctx, [...path, "in", idx], reason);
     });
     return;
   }
@@ -327,7 +384,10 @@ function validateConditionNode(
         [...path, "contains"],
         `Operator "contains" is only valid on text, tags, or checklist controls (got "${target.type}").`,
       );
+      return;
     }
+    const reason = unreachableLiteralReason(condition.contains, target);
+    if (reason) addIssue(ctx, [...path, "contains"], reason);
     return;
   }
 
@@ -337,6 +397,32 @@ function validateConditionNode(
       [...path, "control"],
       `Range operators (gt/gte/lt/lte) are only valid on slider controls (got "${target.type}").`,
     );
+    return;
+  }
+
+  const { min, max } = target;
+  const { gt, gte, lt, lte } = condition;
+  const unreachable = {
+    gt: gt !== undefined && gt >= max,
+    gte: gte !== undefined && gte > max,
+    lt: lt !== undefined && lt <= min,
+    lte: lte !== undefined && lte < min,
+  };
+  for (const [field, isUnreachable] of Object.entries(unreachable)) {
+    if (isUnreachable) {
+      addIssue(
+        ctx,
+        [...path, field],
+        `"${field}" can never match slider "${target.id}" with range [${min}, ${max}].`,
+      );
+    }
+  }
+
+  const contradicts =
+    (gt !== undefined && ((lt !== undefined && gt >= lt) || (lte !== undefined && gt >= lte))) ||
+    (gte !== undefined && ((lt !== undefined && gte >= lt) || (lte !== undefined && gte > lte)));
+  if (contradicts) {
+    addIssue(ctx, path, `Range bounds on slider "${target.id}" contradict each other.`);
   }
 }
 
@@ -496,6 +582,36 @@ export const PresetV1Schema: z.ZodType<PresetV1> = z
       }
     });
 
+    const isBlockVar = (name: string) =>
+      PROMPT_TEMPLATE_VAR_SET.has(name) ||
+      (name.startsWith("control.") && controlMap.has(name.slice("control.".length)));
+    const isControlVar = (name: string) => name === "value" || isBlockVar(name);
+
+    validateTemplate(
+      preset.historyFormatting?.speakerPrefixTemplate,
+      ["historyFormatting", "speakerPrefixTemplate"],
+      (name) => name === "name",
+      ctx,
+    );
+    preset.sections.forEach((section, sIdx) => {
+      section.controls.forEach((control, cIdx) => {
+        const path = ["sections", sIdx, "controls", cIdx];
+        if ("options" in control) {
+          control.options.forEach((opt, oIdx) => {
+            validateTemplate(opt.prompt, [...path, "options", oIdx, "prompt"], isControlVar, ctx);
+          });
+          return;
+        }
+        validateTemplate(control.prompt, [...path, "prompt"], isControlVar, ctx);
+        if (control.type === "toggle") {
+          validateTemplate(control.offPrompt, [...path, "offPrompt"], isControlVar, ctx);
+        }
+      });
+    });
+    preset.blocks.forEach((block, bIdx) => {
+      validateTemplate(block.prompt, ["blocks", bIdx, "prompt"], isBlockVar, ctx);
+    });
+
     const graphSort = sortVisibilityGraph(buildVisibilityGraph(preset.sections));
     if (!graphSort.ok) {
       addIssue(
@@ -507,12 +623,25 @@ export const PresetV1Schema: z.ZodType<PresetV1> = z
 
     const seenOrderItems = new Set<string>();
     let historyCount = 0;
+    let lastMarkerRank = -1;
 
     preset.order.forEach((item, oIdx) => {
       if (seenOrderItems.has(item)) {
         addIssue(ctx, ["order", oIdx], `Duplicate entry "${item}" in order[].`);
       }
       seenOrderItems.add(item);
+
+      const markerRank = MARKER_SEQUENCE.indexOf(item);
+      if (markerRank !== -1) {
+        if (markerRank < lastMarkerRank) {
+          addIssue(
+            ctx,
+            ["order", oIdx],
+            `"${item}" is out of order; markers must follow ${MARKER_SEQUENCE.join(", ")}.`,
+          );
+        }
+        lastMarkerRank = Math.max(lastMarkerRank, markerRank);
+      }
 
       if (item === "@history") {
         historyCount += 1;
@@ -589,8 +718,32 @@ export const PresetV1Schema: z.ZodType<PresetV1> = z
     }
   });
 
+function exceedsInputDepth(raw: unknown): boolean {
+  const stack = [{ value: raw, depth: 0 }];
+  for (let entry = stack.pop(); entry; entry = stack.pop()) {
+    if (typeof entry.value !== "object" || entry.value === null) continue;
+    if (entry.depth >= MAX_INPUT_DEPTH) return true;
+    for (const child of Object.values(entry.value)) {
+      stack.push({ value: child, depth: entry.depth + 1 });
+    }
+  }
+  return false;
+}
+
 /** Validates arbitrary JSON against the canonical lazyinn-preset/v1 Zod schema. */
 export function validatePresetV1(raw: unknown): PresetValidationResult {
+  if (exceedsInputDepth(raw)) {
+    return {
+      ok: false,
+      issues: [
+        {
+          path: [],
+          message: `Preset nesting exceeds ${MAX_INPUT_DEPTH} levels.`,
+          code: "custom",
+        },
+      ],
+    };
+  }
   const result = PresetV1Schema.safeParse(raw);
   if (result.success) {
     return { ok: true, preset: result.data };

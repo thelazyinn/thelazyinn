@@ -28,19 +28,19 @@
               "value": "third",
               "label": "Third Person",
               "description": "Close third-person limited narration.",
-              "prompt": "Write in close third-person limited perspective anchored to {{char.name}}'s perceptions and immediate sensory world."
+              "prompt": "Write in close third-person limited perspective anchored to {{char}}'s perceptions and immediate sensory world."
             },
             {
               "value": "second",
               "label": "Second Person",
               "description": "Direct \"you\" narration alongside the character.",
-              "prompt": "Write in second-person perspective when referring to {{user.name}}, while keeping {{char.name}}'s actions vivid and immediate."
+              "prompt": "Write in second-person perspective when referring to {{user.name}}, while keeping {{char}}'s actions vivid and immediate."
             },
             {
               "value": "first",
               "label": "First Person",
               "description": "Intimate \"I\" narration directly from the character's voice.",
-              "prompt": "Write in first-person perspective (\"I\") directly through {{char.name}}'s voice, perceptions, and internal cadence."
+              "prompt": "Write in first-person perspective (\"I\") directly through {{char}}'s voice, perceptions, and internal cadence."
             }
           ]
         },
@@ -180,7 +180,14 @@
       "id": "corePremise",
       "name": "Core Premise",
       "role": "system",
-      "prompt": "You are collaborating on an immersive, unhurried fictional roleplay. Portray {{char.name}} (and any active scene elements) authentically within the established world — never break character into assistant commentary unless explicitly asked out-of-character."
+      "prompt": "You are collaborating on an immersive, unhurried fictional roleplay. Portray {{char}} (and any active scene elements) authentically within the established world — never break character into assistant commentary unless explicitly asked out-of-character."
+    },
+    {
+      "id": "cardSystemPrompt",
+      "name": "Card System Prompt",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.systemPrompt" },
+      "prompt": "{{char.systemPrompt}}"
     },
     {
       "id": "charDescription",
@@ -232,6 +239,13 @@
       "prompt": "When a scene calls for a dice roll, tracker update, or game action supported by your registered tools, call the tool directly rather than inventing outcomes in prose."
     },
     {
+      "id": "cardPostHistory",
+      "name": "Card Post-History Instructions",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.postHistoryInstructions" },
+      "prompt": "{{char.postHistoryInstructions}}"
+    },
+    {
       "id": "groupSpeakerCue",
       "name": "Group Turn Cue",
       "role": "system",
@@ -246,6 +260,7 @@
     "responseLength",
     "craftRules",
     "styleCues",
+    "cardSystemPrompt",
     "charDescription",
     "charPersonality",
     "charScenario",
@@ -257,6 +272,7 @@
     "@anchor:beforeHistory",
     "@history",
     "@anchor:postHistory",
+    "cardPostHistory",
     "groupSpeakerCue"
   ]
 }

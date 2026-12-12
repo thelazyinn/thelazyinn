@@ -20,6 +20,7 @@ export interface PromptInjection {
   readonly anchor: PromptAnchor;
   /** Defaults to "system". */
   readonly role?: "system" | "user" | "assistant";
+  /** Core expands {{char}} and {{user}}; other template variables are sent as written. */
   readonly content: string;
   /** Higher priority sorts earlier within the same anchor; defaults to 0. */
   readonly priority?: number;

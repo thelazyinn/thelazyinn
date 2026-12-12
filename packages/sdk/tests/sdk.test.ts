@@ -23,7 +23,7 @@ describe("@thelazyinn/sdk contracts", () => {
         sdkVersion: SDK_API_VERSION,
         icon: "lucide:sparkles",
         capabilities: {
-          permissions: ["ai:utility", "network"],
+          permissions: ["ai:utility", "chat:read", "network"],
           slots: ["tts"],
           uiMounts: ["chat.message.actions"],
           providesTools: true,

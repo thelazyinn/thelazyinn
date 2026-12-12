@@ -525,4 +525,212 @@ describe("lazyinn-preset/v1 schema validation", () => {
       expect(validatePresetV1(candidate).ok).toBe(false);
     }
   });
+
+  describe("catches presets that would silently misbehave", () => {
+    const controls: PresetV1["sections"][number]["controls"] = [
+      {
+        id: "pov",
+        type: "radio",
+        label: "POV",
+        defaultValue: "third",
+        options: [
+          { value: "third", label: "Third" },
+          { value: "first", label: "First" },
+        ],
+      },
+      {
+        id: "rules",
+        type: "checklist",
+        label: "Rules",
+        defaultValue: [],
+        options: [{ value: "pace", label: "Pace" }],
+      },
+      { id: "heat", type: "slider", label: "Heat", min: 0, max: 10, step: 1, defaultValue: 5 },
+      { id: "note", type: "text", label: "Note", defaultValue: "" },
+    ];
+    const withBlock = (block: Partial<PresetV1["blocks"][number]>) =>
+      validatePresetV1(
+        makeMinimalPreset({
+          sections: [{ id: "s", title: "S", controls }],
+          blocks: [{ id: "b", name: "B", prompt: "Text", ...block }],
+          order: ["b", "@history"],
+        }),
+      );
+    const messages = (result: ReturnType<typeof validatePresetV1>) =>
+      result.ok ? "" : result.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+
+    it.each(["char.nmae", "control.nope", "value", "random:a,b", "Char.name", ""])(
+      "rejects unknown template variable {{%s}} in a block",
+      (name) => {
+        expect(messages(withBlock({ prompt: `Hi {{ ${name} }}` }))).toContain("blocks.0.prompt: ");
+      },
+    );
+
+    it.each([
+      "char",
+      "user",
+      "char.systemPrompt",
+      "char.postHistoryInstructions",
+      "chat.isGroup",
+      "chat.messageCount",
+      "tools.active",
+      "control.note",
+    ])("accepts known template variable {{%s}}", (name) => {
+      expect(withBlock({ prompt: `Hi {{${name}}}` }).ok).toBe(true);
+    });
+
+    it("checks template variables in control prompts and the speaker prefix", () => {
+      const result = validatePresetV1(
+        makeMinimalPreset({
+          historyFormatting: { speakerPrefixTemplate: "{{speaker}}: " },
+          sections: [
+            {
+              id: "s",
+              title: "S",
+              controls: [
+                {
+                  id: "t",
+                  type: "toggle",
+                  label: "T",
+                  defaultValue: true,
+                  prompt: "{{value}} {{bad1}}",
+                  offPrompt: "{{bad2}}",
+                },
+                {
+                  id: "r",
+                  type: "select",
+                  label: "R",
+                  defaultValue: "a",
+                  options: [{ value: "a", label: "A", prompt: "{{value}} {{bad3}}" }],
+                },
+              ],
+            },
+          ],
+          blocks: [],
+          order: ["t", "r", "@history"],
+        }),
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.issues.map((i) => i.path.join("."))).toEqual([
+        "historyFormatting.speakerPrefixTemplate",
+        "sections.0.controls.0.prompt",
+        "sections.0.controls.0.offPrompt",
+        "sections.0.controls.1.options.0.prompt",
+      ]);
+    });
+
+    it.each([
+      ["eq on a missing option", { control: "pov", eq: "thrid" }, "showWhen.eq"],
+      ["neq on a missing option", { control: "pov", neq: "thrid" }, "showWhen.neq"],
+      ["in with a missing option", { control: "pov", in: ["first", "x"] }, "showWhen.in.1"],
+      ["contains on a missing option", { control: "rules", contains: "x" }, "showWhen.contains"],
+      ["eq outside the slider range", { control: "heat", eq: 11 }, "showWhen.eq"],
+      ["gt at the slider max", { control: "heat", gt: 10 }, "showWhen.gt"],
+      ["gte above the slider max", { control: "heat", gte: 11 }, "showWhen.gte"],
+      ["lt at the slider min", { control: "heat", lt: 0 }, "showWhen.lt"],
+      ["lte below the slider min", { control: "heat", lte: -1 }, "showWhen.lte"],
+    ] as const)("rejects %s", (_label, showWhen, path) => {
+      expect(messages(withBlock({ showWhen }))).toContain(`blocks.0.${path}: `);
+    });
+
+    it.each([
+      { control: "pov", eq: "first" },
+      { control: "rules", contains: "pace" },
+      { control: "note", contains: "anything" },
+      { control: "heat", gte: 10 },
+      { control: "heat", lte: 0 },
+    ] as const)("accepts reachable condition %j", (showWhen) => {
+      expect(withBlock({ showWhen }).ok).toBe(true);
+    });
+
+    it.each([
+      [["@history", "@anchor:staticPrefix"]],
+      [["@history", "@anchor:beforeHistory"]],
+      [["@anchor:postHistory", "@history"]],
+      [["@anchor:beforeHistory", "@anchor:staticPrefix", "@history"]],
+    ])("rejects out-of-order markers %j", (markers) => {
+      const result = validatePresetV1(
+        makeMinimalPreset({ sections: [], blocks: [], order: markers }),
+      );
+      expect(messages(result)).toContain("order.1: ");
+    });
+
+    it.each(["{{random::{{char}}::bob}}", "{{getvar::{x}}}", "{{char.{name}}}", "Hi {{char"])(
+      "rejects nested or unclosed placeholder %s",
+      (prompt) => {
+        expect(messages(withBlock({ prompt }))).toContain("blocks.0.prompt: ");
+      },
+    );
+
+    it.each(['Reply as {"a":{"b":1}}', "{{{char}}}", "{ {{char}} }"])(
+      "accepts ordinary braces in %s",
+      (prompt) => {
+        expect(withBlock({ prompt }).ok).toBe(true);
+      },
+    );
+
+    it("handles a long unclosed placeholder without stalling", { timeout: 2_000 }, () => {
+      expect(withBlock({ prompt: `{{${" ".repeat(3_000)}x` }).ok).toBe(false);
+    });
+
+    it("handles a very long showWhen chain without overflowing the stack", () => {
+      const count = 20_000;
+      const chain = Array.from({ length: count }, (_, i) => ({
+        id: `t${i}`,
+        type: "toggle" as const,
+        label: "T",
+        defaultValue: true,
+        ...(i + 1 < count ? { showWhen: { control: `t${i + 1}`, eq: true } } : {}),
+      }));
+      const result = validatePresetV1(
+        makeMinimalPreset({
+          sections: [{ id: "s", title: "S", controls: chain }],
+          blocks: [],
+          order: ["@history"],
+        }),
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it.each([
+      { control: "heat", gt: 8, lt: 3 },
+      { control: "heat", gt: 5, lt: 5 },
+      { control: "heat", gte: 5, lt: 5 },
+      { control: "short", eq: "long" },
+      { control: "short", contains: "long" },
+    ] as const)("rejects contradictory condition %j", (showWhen) => {
+      const result = validatePresetV1(
+        makeMinimalPreset({
+          sections: [
+            {
+              id: "s",
+              title: "S",
+              controls: [
+                ...controls,
+                { id: "short", type: "text", label: "Short", maxLength: 2, defaultValue: "" },
+              ],
+            },
+          ],
+          blocks: [{ id: "b", name: "B", prompt: "Text", showWhen }],
+          order: ["b", "@history"],
+        }),
+      );
+      expect(messages(result)).toContain("blocks.0.showWhen");
+    });
+
+    it("accepts a range that matches exactly one value", () => {
+      expect(withBlock({ showWhen: { control: "heat", gte: 5, lte: 5 } }).ok).toBe(true);
+    });
+
+    it("returns an issue instead of throwing on extremely nested or circular input", () => {
+      let showWhen: unknown = { flag: "hasTools" };
+      for (let i = 0; i < 20_000; i += 1) showWhen = { not: showWhen };
+      expect(validatePresetV1({ blocks: [{ showWhen }] }).ok).toBe(false);
+
+      const circular: Record<string, unknown> = {};
+      circular.self = circular;
+      expect(validatePresetV1(circular).ok).toBe(false);
+    });
+  });
 });

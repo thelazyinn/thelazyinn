@@ -10,6 +10,8 @@ export const BUILTIN_TEMPLATE_VARS = [
   "char.personality",
   "char.scenario",
   "char.exampleDialogue",
+  "char.systemPrompt",
+  "char.postHistoryInstructions",
   "user.name",
   "user.nickname",
   "user.description",
@@ -18,12 +20,26 @@ export const BUILTIN_TEMPLATE_VARS = [
 ] as const;
 export type BuiltinTemplateVar = (typeof BUILTIN_TEMPLATE_VARS)[number];
 
+/**
+ * Variables usable in prompt text but not in varNonEmpty conditions.
+ * `{{char}}` is the card nickname when set; `{{char.name}}` is always the full name.
+ * `{{user}}` is the persona name; use `{{user.nickname}}` for the nickname.
+ */
+export const PROMPT_ONLY_TEMPLATE_VARS = [
+  "char",
+  "user",
+  "chat.isGroup",
+  "chat.messageCount",
+  "tools.active",
+] as const;
+
 export type VarNonEmptyTarget = BuiltinTemplateVar | `control.${string}`;
 
 export type PresetRole = "system" | "user" | "assistant";
 export type PresetControlValue = boolean | string | number | readonly string[];
 export type PresetControlValues = { readonly [controlId: string]: PresetControlValue };
 
+/** Markers present in order[] must follow: staticPrefix, beforeHistory, @history, postHistory. */
 export type PresetOrderMarker =
   | "@history"
   | "@anchor:staticPrefix"

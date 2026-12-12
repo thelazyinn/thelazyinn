@@ -28,6 +28,8 @@ export interface PromptAssemblerInput {
     readonly personality?: string;
     readonly scenario?: string;
     readonly exampleDialogue?: string;
+    readonly systemPrompt?: string;
+    readonly postHistoryInstructions?: string;
   };
   readonly activeUser?: {
     readonly participantId?: string;
@@ -416,17 +418,23 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     warnings,
   );
 
+  const charNickname = input.activeSpeaker.nickname?.trim() || input.activeSpeaker.name;
   const expandMacros = (text: string | undefined): string => {
     if (!text) return "";
     return text.replace(/\{\{\s*(char|user)\s*\}\}/gi, (_, key: string) =>
-      key.toLowerCase() === "char" ? input.activeSpeaker.name : activeUser.name,
+      key.toLowerCase() === "char" ? charNickname : activeUser.name,
     );
   };
+  // Card instructions are added to the preset's own, so {{original}} has nothing left to insert.
+  const expandCardInstructions = (text: string | undefined): string =>
+    expandMacros(text?.replace(/\{\{\s*original\s*\}\}/gi, "")).trim();
 
   const charDescription = expandMacros(input.activeSpeaker.description);
   const charPersonality = expandMacros(input.activeSpeaker.personality);
   const charScenario = expandMacros(input.activeSpeaker.scenario);
   const charExampleDialogue = expandMacros(input.activeSpeaker.exampleDialogue);
+  const charSystemPrompt = expandCardInstructions(input.activeSpeaker.systemPrompt);
+  const charPostHistory = expandCardInstructions(input.activeSpeaker.postHistoryInstructions);
   const userDescription = expandMacros(activeUser.description);
 
   const activeParticipants = [...input.chat.participants]
@@ -445,6 +453,8 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     ["char.personality", charPersonality.trim().length > 0],
     ["char.scenario", charScenario.trim().length > 0],
     ["char.exampleDialogue", charExampleDialogue.trim().length > 0],
+    ["char.systemPrompt", charSystemPrompt.length > 0],
+    ["char.postHistoryInstructions", charPostHistory.length > 0],
     ["user.name", activeUser.name.trim().length > 0],
     ["user.nickname", (activeUser.nickname?.trim().length ?? 0) > 0],
     ["user.description", userDescription.trim().length > 0],
@@ -494,13 +504,15 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
   }
 
   const templateVars = new Map<string, string>([
-    ["char", input.activeSpeaker.name],
+    ["char", charNickname],
     ["char.name", input.activeSpeaker.name],
-    ["char.nickname", input.activeSpeaker.nickname?.trim() || input.activeSpeaker.name],
+    ["char.nickname", charNickname],
     ["char.description", charDescription],
     ["char.personality", charPersonality],
     ["char.scenario", charScenario],
     ["char.exampleDialogue", charExampleDialogue],
+    ["char.systemPrompt", charSystemPrompt],
+    ["char.postHistoryInstructions", charPostHistory],
     ["user", activeUser.name],
     ["user.name", activeUser.name],
     ["user.nickname", activeUser.nickname?.trim() || activeUser.name],
@@ -514,7 +526,7 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
 
   const interpolate = (template: string, valueOverride?: string): string =>
     template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, key: string) => {
-      if (key === "value" && valueOverride !== undefined) return valueOverride;
+      if (key === "value" && valueOverride !== undefined) return expandMacros(valueOverride);
       const builtin = templateVars.get(key);
       if (builtin !== undefined) return builtin;
       if (key.startsWith("control.")) {
@@ -522,7 +534,7 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
         if (!controlById.has(controlId)) return match;
         if (hiddenControlIds.has(controlId)) return "";
         const val = valueMap.get(controlId);
-        return val !== undefined ? formatControlValue(val) : "";
+        return val !== undefined ? expandMacros(formatControlValue(val)) : "";
       }
       return match;
     });
@@ -580,7 +592,14 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
   const beforeHistoryBucket: TaggedAddonInjection[] = [];
   const postHistoryBucket: TaggedAddonInjection[] = [];
 
-  (input.addonInjections ?? []).forEach(({ addonId, injection }, inputIndex) => {
+  (input.addonInjections ?? []).forEach(({ addonId, injection: rawInjection }, inputIndex) => {
+    const injection: PromptInjection = {
+      id: rawInjection.id,
+      anchor: rawInjection.anchor,
+      role: rawInjection.role,
+      priority: rawInjection.priority,
+      content: expandMacros(rawInjection.content),
+    };
     if (injection.content.trim().length === 0) return;
     const { anchor } = injection;
     if (anchor.zone === "staticPrefix") {
