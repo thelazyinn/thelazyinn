@@ -2,80 +2,220 @@
 
 Canonical architecture reference for `thelazyinn/thelazyinn` (bundle ID `app.thelazyinn`).
 
+**Status:** this is the design for version one. Built so far: the `lazyinn-preset/v1` schema, the prompt assembler, and a first draft of the SDK types. Everything else is planned.
+
 ---
 
-## 1. Runtime & PlatformBridge
+## 1. One App, Engine Inside
 
-One React 19 + Vite + Tailwind v4 SPA (`apps/inn`) runs across all targets behind `@thelazyinn/platform`:
+THE LAZY INN is one complete app. The engine ships inside it, with no server to run, no login, and no network port open.
 
-| Target | Shell | HTTP Streaming (`streamFetch`) | Local DB | Binary Blobs | API Key Vault |
+```text
+┌──────────────────────────────┐
+│ Screens (apps/inn)           │  React 19, Vite, Tailwind v4
+└──────────────┬───────────────┘
+               │  internal contract: requests and live events
+┌──────────────┴───────────────┐      ┌─────────────────────────┐
+│ Engine (@thelazyinn/core)    │◄────►│ Addons                  │
+│ pi-agent-core + pi-ai inside │      │ one sandbox per addon   │
+└──────────────┬───────────────┘      └─────────────────────────┘
+               │  PlatformBridge
+┌──────────────┴───────────────┐
+│ Device layer                 │  database, files, keys, network
+└──────────────────────────────┘
+```
+
+- **Screens** show state and send requests. They never touch the database, build prompts, or call AI providers.
+- **Engine** owns all story logic. It is browser-safe TypeScript with no Node-only imports, so the same code runs on every target.
+- **Internal contract** is private to this repository. It is not a public client SDK. Its messages are plain serializable data, so the engine can move to another process or thread without changing the screens.
+- **The engine runs in the app's page on every target**, because addon sandboxes need a page. If the page goes away, the device layer cancels its requests.
+- **Device layer** is the only part that differs between targets.
+
+`pi-agent-core` runs one AI turn: streaming, tool calls, and abort. `pi-ai` talks to providers. Neither stores chats, shortens long ones, undoes, searches, recovers from a crash, or hosts addons. The engine provides all of that. Pin exact `pi` versions and test each update before taking it.
+
+---
+
+## 2. Targets & PlatformBridge
+
+| Target | Version one | Shell | Streaming HTTP | Database | API key vault |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Desktop** | Tauri v2 (macOS/Win/Linux) | Rust `reqwest` + Tauri `Channel` (zero CORS) | Native SQLite (`tauri-plugin-sql`) | Native app-data dir | AES-256-GCM encrypted file in native app-data (`connectionId`-only fetch) |
-| **Mobile** | Capacitor (iOS/Android) | `capacitor-stream-http` (`URLSession`/`OkHttp`) | Native SQLite (`@capacitor-community/sqlite`) | Native app-data dir | AES-256-GCM encrypted file in native app-data (`connectionId`-only fetch) |
-| **Web** | Static SPA (`thelazyinn.app`) | Browser `fetch` | SQLite WASM on OPFS | OPFS / IndexedDB | WebCrypto non-extractable key + optional passphrase in isolated IndexedDB |
+| **Desktop** | macOS, Windows | Electron | Electron main process | Electron's built-in `node:sqlite`, in a helper process | AES-256-GCM encrypted file, opened only in the main process |
+| **Android** | Yes | Capacitor | App-owned native plugin (`OkHttp`) | Native SQLite (SQLCipher library) through a small class of our own | AES-256-GCM encrypted file, opened only in native code |
+| **Web** | Yes, as an installable PWA | Browser | Browser `fetch` | SQLite WASM on OPFS (`@sqlite.org/sqlite-wasm`, `opfs-sahpool`) | WebCrypto, with an optional passphrase |
+| **iPhone, iPad** | Later | Capacitor | App-owned native plugin (`URLSession`) | As Android | As Android |
+| **Linux** | Later | Electron | As Desktop | As Desktop | As Desktop |
 
-**Secret Isolation Invariant:** Native bridges expose `saveSecret`, `deleteSecret`, and `streamFetch({ connectionId })` — never `getSecret()`. WebView JS and third-party addons cannot read raw API keys.
+Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on the web.
 
----
+**Bridge rules**
 
-## 2. Core Data Model (Sync-Ready & Branch-Anchored)
+- `db` offers `query` for reads and `batch` for writes. Every statement in a batch commits, or none does. There are no open-ended transactions. SQL is sent exactly as written, with values bound.
+- Migrations, backups, and restores work on a second database. It replaces the current one in a single step, only after its links and file have been checked.
+- The vault offers `saveSecret`, `deleteSecret`, and `hasSecret`, never `getSecret()`. Requests name a `connectionId`, and the device layer attaches the key.
+- Each key is bound to the server origin it was saved for and is never sent to another origin. Requests with a key never follow redirects.
+- Plain `http` works only for this device and the home network. The app asks for Android's local network permission before connecting there.
+- A passphrase for the vault is optional on every target and off by default.
+- Android's own cloud backup is turned off, so stories and keys don't leave the device that way.
+- On Desktop and Android, code in the app's page cannot read a stored model key. On the web, the page must handle the key to send it.
 
-All domain tables use **UUIDv7** primary keys, `updatedAt`, and `deletedAt` soft deletes. Media uses content-addressed `sha256` hashes.
+**Desktop rules:** the page runs with context isolation and sandboxing on and Node integration off. It reaches the main process only through the typed bridge, and every browser permission request is refused unless the app itself needs it. Closing the window hides it to the tray. `electron-builder` makes the installers.
 
-- `characters` — CCv2/CCv3 character cards (`cardJson` + denormalized fields + `avatarHash`).
-- `personas` — User RP identities (`name`, `nickname`, `avatarHash`, `description`, `isDefault`).
-- `chats` — Sessions (`currentLeafId`, `activePresetId`, `presetValuesJson`, `modelOverrideJson`, `turnMode`).
-- `chat_participants` — Unified participant roster (`kind: "human" | "ai"`, `personaId?`, `characterId?`, `role: "player" | "npc" | "gm"`, `modelOverrideJson?`, `turnOrder`, `isMuted`).
-- `messages` — Acyclic branching tree (`parentMessageId`, `senderParticipantId`, `role`, `partsJson`, `createdAt`).
-- `node_state` — Per-turn addon state snapshots/patches (`chatId`, `messageId`, `addonId`, `stateJson`) for automatic rollback when swiping (`< 1/3 >`) or switching branches.
-- `presets` — Native `lazyinn-preset/v1` definitions.
-- `lorebooks` & `lorebook_entries` — Standalone World Info books attachable globally, per-chat, or synced from `character_book`.
-- `connections` — Non-secret provider configs (`protocol`, `name`, `baseUrl`, `cachedModelsJson`, `defaultRole`).
-- `addon_state` — Installed addon manifests, enabled flags, active slot selections, and scoped per-addon KV storage.
+**Web limits**
 
----
-
-## 3. `pi-agent-core` 3-Phase Turn Pipeline
-
-Built on `@earendil-works/pi-agent-core` and `@earendil-works/pi-ai`:
-
-1. **Branch Projection**: Walk `chats.currentLeafId` → root to reconstruct the active branch messages and restore each addon's latest `node_state`.
-2. **`preTurn` (Deterministic Prep)**: Run sequential addon hooks (speaker turn picker, `node_state` staging) before `registerPromptInjector` emits blocks into Named Prompt Anchors.
-3. **`mainTurn` (`pi-agent-core` `Agent`)**:
-   - Core Declarative Prompt Engine compiles preset controls + anchors via `transformContext()`, keeping `staticPrefix` frozen at the top for provider KV Prompt Caching.
-   - Active addons register typed JSON-schema tools (`tools: []` fast prose path when none are active). **No XML tag scraping.**
-   - `streamFn` routes through `PlatformBridge.streamFetch({ connectionId })` using `@earendil-works/pi-ai` wire codecs.
-   - Commit resulting prose, tool traces, and `node_state` patches atomically to a new child node in `messages`.
-4. **`postTurn` (Async Non-Blocking)**: Fires after commit for TTS autoplay, animated companion reactions, background Memory compaction (via optional Utility Model `inn.ai.runSideAgent()`), and `SyncAdapter` queue flush.
+- The app asks the browser for persistent storage. It warns people early that clearing site data deletes their stories, and reminds them to back up.
+- Some providers refuse requests from a browser. Testing a connection reports that plainly on the connection page.
+- Only one window can hold the database. An installed app and a browser tab share the same storage, so a second window offers "Use here instead".
 
 ---
 
-## 4. Core Declarative Prompt Engine (`lazyinn-preset/v1`)
+## 3. Data Model (Sync-Ready & Branch-Anchored)
 
-Core owns the static Zod-validated preset schema, auto-generated native UI controls, and prompt assembler (generation samplers live strictly in Model/Connection settings):
-- **Controls & Co-Located Prompts**: `toggle`, `radio`, `select`, `checklist`, `slider`, `text`, `tags` grouped in `sections[]` with `showWhen` conditions, paired with `blocks[]` and an explicit `order[]` (`@history`, `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@anchor:postHistory`).
-- **Named Injection Anchors**: `staticPrefix`, `beforeHistory`, `inHistory@depth`, `postHistory`.
-- **Card Instructions**: A card's `system_prompt` and `post_history_instructions` reach presets as `{{char.systemPrompt}}` and `{{char.postHistoryInstructions}}`. They add to the preset's own prompts, so `{{original}}` is removed.
-- **Macros**: `{{char}}` (card nickname when set, otherwise the name) and `{{user}}` are expanded in card fields, control values, and addon injections. Other template variables work only in preset prompts, and validation rejects unknown ones.
-- **Marker Order**: Markers present in `order[]` must follow `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@history`, `@anchor:postHistory`.
-- **Legacy Preset Conversion**: Handled outside Core via the `preset-smith` skill/agent addon paired with `inn.presets.validate()` (`validate_preset_schema`).
+One SQLite database on the device, used only by the engine. User data has **UUIDv7** ids and an `updatedAt` time, so sync can be added later.
+
+**Stories**
+- `chats` — Title, folder, pin, archive, current position (`currentLeafId`), preset and its control values, model, generation settings, and memory limit.
+- `folders` — Groups of stories. They don't nest.
+- `chat_participants` — One roster for people and characters, with a saved name and picture, turn order, mute, and an optional model. Switching persona adds a participant, so old messages keep their speaker.
+- `messages` — The branching tree (`parentMessageId`). Swipes and edited resends are siblings. `status` is `streaming`, `complete`, `stopped`, or `failed`. `partsJson` holds text, pictures, thinking, and tool calls. Each message remembers the child last open under it (`lastChildId`) and where the AI starts reading (`contextStartId`).
+- `message_files`, `message_search` — Pictures used by messages, and the full-text search index.
+- `node_state` — Addon state per message, so undo, swipes, and branches roll it back.
+- `chat_notes`, `drafts`, `sent_prompts` — Pinned notes, unsent text, and the exact prompt of each story's latest reply.
+
+**Library**
+- `characters` — CCv2/CCv3 cards. A card's built-in lorebook becomes a linked lorebook on import and returns to the card on export.
+- `personas`, `presets`, `themes`, `saved_texts`.
+- `lorebooks`, `lorebook_entries`, `lorebook_links` — Global, or linked to stories and characters.
+- `files` — Pictures and addon packages, stored outside the database by `sha256` hash.
+
+**App**
+- `connections`, `model_catalog`, `model_settings` — Providers without secrets, their models, and the user's corrections and limits.
+- `settings`, `device_settings`, `prompt_overrides` — Choices that can sync, choices that stay on the device, and edited built-in prompts.
+- `addons`, `addon_storage` — Installed addons, approved permissions, and their data.
+- `usage_log` — One row per AI request with its cost. It survives deleting a story.
+
+**Rules**
+- **Deleting is permanent.** The app asks first. Stories can be archived instead. Deleting a folder asks whether to delete its stories or keep them. A deleted message is emptied, but its row stays so later messages remain linked.
+- Stories stay readable after a character, persona, preset, or connection they use is deleted.
+- Links are enforced by the database and never cascade.
+- The app saves a safety copy before each migration and restore, and goes back to it if the step fails. Safety copies are removed after 7 days.
+- **A full backup** is one `.lazyinn.zip` file, which also moves stories between devices. It never contains API keys. Restoring replaces everything on the device, and addons that don't come with the app stay off until the user approves them again.
 
 ---
 
-## 5. Extension System (`@thelazyinn/sdk`, MIT, Zero Runtime Dependencies)
+## 4. The Turn
 
-External addons pair `manifest.json` with a single-file CJS entrypoint (`export default function register(inn: LazyInnAPI)` with `react` / `react/jsx-runtime` / `react-dom` / `@thelazyinn/sdk` externalized); bundled addons use `defineAddon({ manifest, register })`:
+1. **Load the branch.** Walk from `chats.currentLeafId` to the root, and restore each addon's latest `node_state`.
+2. **`preTurn`.** Run addon hooks in order: choose the speaker, stage state, or cancel the turn.
+3. **Build the prompt.** Combine the preset, the cards of everyone present in a fixed order, lorebooks, pinned notes, addon injections, and story messages (sections 5 and 6).
+4. **`mainTurn`.** Run the `pi-agent-core` `Agent`. Addon tools are typed with JSON schema; with none active, the turn is plain prose. **Nothing is ever scraped from tags in the prose.**
+5. **Commit.** Save the finished reply, tool results, and `node_state` changes together.
+6. **`postTurn`.** Run follow-up work on the saved reply. The next message waits for it, and the user can skip it.
 
-- **Swappable Slots** (1 active provider selected by user): `STTProvider`, `TTSProvider`, `ImageProvider`, `MemoryEngine`, `SyncAdapter`, `CatalogSource`.
-- **Additive Hooks**: `registerTool`, `registerPreTurnHook`, `registerPostTurnHook`, `registerPromptInjector`, `registerSlashCommand`, `registerToolRenderer`, `registerSlotComponent` (`chat.overlay`, `chat.background`, `chat.composer.above`, `chat.drawer`, `chat.header.actions`, `chat.message.actions`, `chat.message.footer`, `settings.section`), `events`.
-- **Host Surfaces**: `inn.ai`, `inn.state` (`kv`, `local`, branch `node`), `inn.secrets` (addon-scoped encrypted partition), `inn.net` (CORS-free fetch), `inn.presets`, `inn.lorebooks`, `inn.chats`, `inn.assets`, `inn.ui`, `inn.events`.
-- **Permissions**: Declared in `manifest.capabilities.permissions`, shown at install, and enforced by the Extension Host. `chat:read` covers `inn.chats` reads, turn hooks, prompt injectors, message slot components, and turn text events. Slot providers are covered by their `capabilities.slots` declaration, so the install screen must explain that memory, sync, and TTS providers receive chat data.
+**Interrupted replies.** The reply row is created when streaming starts and updated at short intervals. On the next start, any row still marked `streaming` becomes `stopped` and is shown with **Continue** and **Try again**. `node_state` staged by an unfinished turn is discarded. The engine never restarts a reply by itself, because that would spend the user's credit.
+
+| Event | Desktop | Android | Web |
+| :--- | :--- | :--- | :--- |
+| App in the background | Continues | Continues under a foreground service with a notification, where the system allows it | May be paused by the browser |
+| Window closed or app swiped away | Continues in the tray | Request cancelled, saved part kept | Stopped, saved part kept |
+| Quit, crash, or power loss | Saved part restored | Saved part restored | Saved part restored |
+
+Background replies on phones are a bonus. Nothing may depend on them.
+
+**Undo** moves the chat back to before the user's last message and returns that text to the message box. Addon state rolls back with it.
 
 ---
 
-## 6. Ecosystem Repositories (`github.com/thelazyinn`)
+## 5. Long Stories
 
-- `thelazyinn/thelazyinn` — Main monorepo (Core, MIT `@thelazyinn/sdk` published to npm, bundled essential addons, app).
-- `thelazyinn/tavern-registry` — Zero-server PR-approved Official Addon Store & Featured Picks (deploys static JSON to `thelazyinn.app`).
-- `thelazyinn/addon-template` — Starter template repo for community addon authors.
-- Separate repositories later for optional, standalone, and future Pro/Craft addons.
+Version one sends the story word for word and never summarizes it. The engine, not an addon, decides what happens when a story outgrows the limit.
+
+1. **The user sets a memory limit** per model, up to the model's full context window. A story can have its own. It starts at 200,000 tokens, or the model's full size if that is smaller.
+2. **Before each turn, the engine estimates the size of every prompt part** and keeps room for the reply. It corrects its estimates with the token counts providers report. The memory gauge shows the same numbers and what a reply could cost.
+3. **Near the limit, the app warns the user.** They can raise the limit, pick a model with more memory, or leave out the oldest messages.
+4. **Messages are never left out silently.** A line in the story shows where the AI starts reading. It belongs to its branch. The user can let it move forward automatically for a story, in steps rather than on every turn, so providers can keep reusing their cached copy.
+5. **Pinned notes are always sent.** Original messages are never changed or deleted.
+6. If the parts that must always be sent are too big by themselves, the app lists the largest and the turn does not start.
+
+**Automatic memory comes later**, and its design is open. Its place in the prompt is the `beforeHistory` anchor, between the characters and the messages. Until then, an addon can fill that place through the `MemoryEngine` slot.
+
+---
+
+## 6. Prompt Engine (`lazyinn-preset/v1`)
+
+Core owns the Zod-validated preset schema, the controls generated from it, and the prompt assembler. Samplers live in model, connection, and chat settings, never in presets.
+
+- **Controls:** `toggle`, `radio`, `select`, `checklist`, `slider`, `text`, and `tags`, grouped in `sections[]` with `showWhen` conditions. They pair with `blocks[]` and an explicit `order[]` (`@history`, `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@anchor:postHistory`).
+- **Injection anchors:** `staticPrefix`, `beforeHistory`, `inHistory@depth`, `postHistory`. The static prefix stays first and unchanged so providers can cache it.
+- **Card instructions:** a card's `system_prompt` and `post_history_instructions` reach presets as `{{char.systemPrompt}}` and `{{char.postHistoryInstructions}}`. They add to the preset's own prompts, so `{{original}}` is removed.
+- **Macros:** `{{char}}` (the card's nickname when set, otherwise its name) and `{{user}}` expand in card fields, control values, and addon injections. Other variables work only in preset prompts, and validation rejects unknown ones.
+- **Marker order:** markers in `order[]` must follow `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@history`, `@anchor:postHistory`.
+- **Prompt Inspector:** shows exactly what was sent, by source.
+- **Other preset formats:** converted outside Core by the `preset-smith` addon, checked with `inn.presets.validate()`.
+
+---
+
+## 7. Addons (`@thelazyinn/sdk`, MIT, Zero Runtime Dependencies)
+
+Addons are the only public way to extend the app. Each one runs in its own sandbox, and bundled addons follow the same rules as everyone else's.
+
+**The sandbox**
+
+- An addon's logic runs in a Web Worker inside a hidden `<iframe sandbox="allow-scripts">`, one per addon, with a policy that blocks network access. It cannot reach the app's page, the database, model keys, or other addons.
+- It talks to the engine only through one private message port. The engine checks every request against the approved permissions.
+- Network requests go through the device layer, limited to hosts the addon declares. Addon secrets are tied to one host and can't be read back.
+- The app never loads an internet address supplied by an addon, a card, or the AI, because an address can carry story text out.
+- A crashed or stuck addon is stopped and reported. It never takes the chat down.
+- No addon can start programs or background services on the user's computer.
+- Addons are turned on for a browser engine only after the sandbox attack tests pass on it.
+
+**Permissions**
+
+- Users approve one plain-language list at install: permissions, hosts, tools the AI can call, slots, and whether the addon draws its own panel. An update that asks for more stays off until they approve it.
+- `chat:read` covers the open story. `prompt` covers changing what the AI is told, who speaks, and whether a reply runs. Tools can receive parts of the story from the AI, so they are listed too.
+- An addon that can read the story or library and can also reach the internet gets a clear extra warning.
+- A package with the same id from a different source is a new addon and gets none of the old one's data or approval.
+- AI calls by addons are limited and logged. Addons can't start replies by themselves.
+- Files from the official registry are verified by SHA-256. Anything else shows a clear warning.
+
+**What addons can add**
+
+- **Hooks:** tools, `preTurn`, `postTurn`, prompt injectors, slash commands, and events. Each has a time limit. A failed hook doesn't stop the reply, and the story says so.
+- **Interface:** buttons, cards, panels, settings, and tool results are described as data and drawn by the app, so they match the theme and work on phones. Each one shows the addon's name.
+- **Self-drawn panels** run in a visible sandboxed frame. Browsers can't stop a page from looking up site names, so the install screen says that such a panel could contact other sites.
+- **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one. `STTProvider`, `TTSProvider`, `ImageProvider`, and `SyncAdapter` follow with their features.
+
+**SDK status:** the current SDK types predate this design. They pass React components into the app's page and load `main.js` there. They are replaced in Phases 1.4 and 1.6.
+
+---
+
+## 8. Themes & Sharing
+
+- A theme is one file of data: colors, fonts, corners, and an optional background picture. It contains no CSS or code, so an app update is less likely to break it.
+- Presets, characters, and lorebooks are also shared as single files. Imports are validated before anything is saved.
+- The Discover page (Tavern Hub) lists approved addons and hand-picked characters from a static JSON registry. Users can install anything else from a file or link.
+
+---
+
+## 9. Safety Rules
+
+- No port is open by default, on any target.
+- AI replies, cards, presets, themes, and addon text are untrusted. They are sanitized before display, and the app's content security policy blocks injected scripts.
+- Failures are shown, never hidden. A failed load must not look like an empty list.
+- Importing or opening a file never runs code from it. Addons run only after the user approves them.
+
+---
+
+## 10. After Version One
+
+- **Sync** arrives as a `SyncAdapter` addon. It may use the user's own cloud storage, a hosted service, or both. Version one only keeps its data ready for it.
+- Devices share data through sync. There is no device pairing or remote control.
+- **Story memory** condenses or recalls older scenes automatically. It works from the stored messages, so it can be added to existing stories.
+- Voice, scene images, long-term character memory, and multiplayer rooms build on the slots and participant model above.
+
+---
+
+## 11. Repositories (`github.com/thelazyinn`)
+
+- `thelazyinn/thelazyinn` — Main monorepo: Core, the app, bundled addons, and `@thelazyinn/sdk` (published to npm).
+- `thelazyinn/tavern-registry` — Approved addons and featured characters, published as static JSON to `thelazyinn.app`.
+- `thelazyinn/addon-template` — Starter template for addon authors.
