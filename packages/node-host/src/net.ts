@@ -5,6 +5,7 @@ import type { LookupFunction } from "node:net";
 import {
   ADDON_RESPONSE_LIMIT,
   type AddonFetchRequest,
+  addonHeaders,
   applySavedKey,
   checkAddonResolvedAddress,
   checkAddonUrl,
@@ -62,6 +63,8 @@ function requestOnce(
     body?: string | Uint8Array;
     signal?: AbortSignal;
     check: Checker;
+    /** Never shares a connection with other requests. */
+    isAlone?: boolean;
   },
 ): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
@@ -75,6 +78,7 @@ function requestOnce(
       headers: init.headers,
       lookup: checkedLookup(init.check),
       signal: init.signal,
+      ...(init.isAlone && { agent: false }),
     });
     const literal = url.hostname.replace(/^\[|\]$/g, "");
     if (classifyIp(literal)) {
@@ -182,11 +186,8 @@ export async function nodeAddonFetch(
     for (let hop = 0; hop < 6; hop += 1) {
       const { isUserServer } = checkAddonUrl(url.href, request.allowed);
       if (isUserServer) checkPlainHttp(url.href);
-      const headers: Record<string, string> = {};
-      for (const [k, v] of Object.entries(request.headers ?? {})) {
-        if (k.toLowerCase() !== "cookie") headers[k] = v;
-      }
-      for (const [header, name] of Object.entries(request.secretHeaders ?? {})) {
+      const headers = addonHeaders(request.headers);
+      for (const [header, name] of Object.entries(addonHeaders(request.secretHeaders))) {
         const secret = await vault.readAddonSecret(request.addonId, name);
         if (
           secret.host.toLowerCase() !== url.host.toLowerCase() &&
@@ -204,6 +205,7 @@ export async function nodeAddonFetch(
         headers,
         body,
         signal: request.signal,
+        isAlone: true,
         check: (address) => {
           checkAddonResolvedAddress(address, isUserServer);
           if (isUserServer) checkPlainHttp(url.href, address);

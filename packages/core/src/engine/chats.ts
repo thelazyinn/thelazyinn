@@ -356,6 +356,7 @@ export class Chats {
 
   /** Changes the words and keeps the message's pictures and everything else. */
   async editMessage(input: { chatId: string; messageId: string; text: string }): Promise<void> {
+    this.idle(input.chatId);
     const row = await this.store.one<{ partsJson: string }>(
       "SELECT partsJson FROM messages WHERE id = ? AND chatId = ?",
       [input.messageId, input.chatId],

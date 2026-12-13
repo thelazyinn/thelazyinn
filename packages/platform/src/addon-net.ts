@@ -47,6 +47,33 @@ export function checkAddonResolvedAddress(address: string, isUserServer: boolean
   }
 }
 
+/**
+ * Headers the connection itself depends on. An addon that could set them might end its request
+ * early and hide a second one behind it, or reach another site on the same server.
+ */
+const CONNECTION_HEADERS = new Set([
+  "connection",
+  "content-length",
+  "cookie",
+  "expect",
+  "host",
+  "keep-alive",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+/** The headers an addon may really send. */
+export function addonHeaders(headers: Record<string, string> = {}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => {
+      const lower = name.trim().toLowerCase();
+      return !CONNECTION_HEADERS.has(lower) && !lower.startsWith("proxy-");
+    }),
+  );
+}
+
 /** Limits a response body to `limit` bytes, failing the stream past it. */
 export function limitBody(
   body: ReadableStream<Uint8Array> | null,

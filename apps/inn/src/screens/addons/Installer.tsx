@@ -100,10 +100,10 @@ function InstallScreen({
           {isOther && old && (
             <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <p>
-                You already have an addon with this name, version {old.version}, from{" "}
-                {originText(old.origin)}. This one comes from {originText(pending.origin)}, so it is
-                treated as a new addon. It needs your approval, and it doesn't get the old one's
-                data or keys.
+                {old.isRemoved ? "You kept the data of" : "You already have"} an addon with this
+                name, version {old.version}, from {originText(old.origin)}. This one comes from{" "}
+                {originText(pending.origin)}, so it is treated as a new addon. It needs your
+                approval, and it doesn't get the old one's data or keys.
               </p>
               <Toggle
                 label="This is the same addon. Keep its data and keys."
@@ -126,6 +126,7 @@ export function useInstaller(): {
     bytes: Uint8Array<ArrayBuffer>,
     origin: AddonOrigin,
     sha256?: string,
+    listed?: { id: string; version: string },
   ) => Promise<boolean>;
   dialogs: ReactNode;
 } {
@@ -135,12 +136,18 @@ export function useInstaller(): {
   const [isBusy, setIsBusy] = useState(false);
 
   const fromBytes = useCallback(
-    (bytes: Uint8Array<ArrayBuffer>, origin: AddonOrigin, sha256?: string) =>
+    (
+      bytes: Uint8Array<ArrayBuffer>,
+      origin: AddonOrigin,
+      sha256?: string,
+      listed?: { id: string; version: string },
+    ) =>
       attempt(async () => {
         const info = await ask("addons.inspect", {
           file: new Blob([bytes]),
           origin,
           ...(sha256 && { sha256 }),
+          ...(listed && { listed: { id: listed.id, version: listed.version } }),
         });
         setPending({ info, origin });
       }),

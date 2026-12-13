@@ -1,4 +1,10 @@
-import { ADDON_RESPONSE_LIMIT, checkAddonUrl, limitBody, ParallelLimit } from "./addon-net.js";
+import {
+  ADDON_RESPONSE_LIMIT,
+  addonHeaders,
+  checkAddonUrl,
+  limitBody,
+  ParallelLimit,
+} from "./addon-net.js";
 import { PlatformError } from "./errors.js";
 import { applySavedKey, checkPlainHttp } from "./net.js";
 import type { PlatformBridge } from "./types.js";
@@ -52,11 +58,8 @@ export function createPageBridge(
         const { isUserServer } = checkAddonUrl(request.url, request.allowed);
         if (isUserServer) checkPlainHttp(request.url);
         const { host, hostname } = new URL(request.url);
-        const headers: Record<string, string> = {};
-        for (const [k, v] of Object.entries(request.headers ?? {})) {
-          if (k.toLowerCase() !== "cookie") headers[k] = v;
-        }
-        for (const [header, name] of Object.entries(request.secretHeaders ?? {})) {
+        const headers = addonHeaders(request.headers);
+        for (const [header, name] of Object.entries(addonHeaders(request.secretHeaders))) {
           const secret = await vault.readAddonSecret(request.addonId, name);
           const allowedHost = secret.host.toLowerCase();
           if (allowedHost !== host.toLowerCase() && allowedHost !== hostname.toLowerCase()) {

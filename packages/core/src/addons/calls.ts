@@ -7,7 +7,7 @@ import { estimateTokens, loadStory, sdkMessages, sdkParticipants } from "../engi
 import { readSettings } from "../engine/settings.js";
 import { validatePresetV1 } from "../presets/schema.js";
 import { safeFileName } from "../stories/export.js";
-import type { Addons, RunningAddon } from "./host.js";
+import type { Addons, RunningAddon, Spending } from "./host.js";
 import { type Approval, hostMatches } from "./manifest.js";
 import { AddonError } from "./protocol.js";
 
@@ -92,17 +92,19 @@ const storage = (scope: "kv" | "local"): Record<string, Handler> => ({
 });
 
 /** Takes one AI call from the addon's allowance, or fails and tells the user. */
-function spend({ host, run }: CallContext): { tokens: number } {
+function spend({ host, run }: CallContext, tokens: number): Spending {
   const now = host.store.now();
   const { limits } = run.approval;
-  run.spending = run.spending.filter((entry) => now - entry.at < HOUR);
-  const turnId = [...run.work].find((work) => work.turnId)?.turnId;
-  const inTurn = run.spending.filter((entry) => turnId && entry.turnId === turnId).length;
-  const tokens = run.spending.reduce((sum, entry) => sum + entry.tokens, 0);
+  const { spending } = run;
+  while (spending[0] && now - spending[0].at >= HOUR) spending.shift();
+  const work = [...run.work].find((w) => w.turnId) ?? [...run.work].find((w) => w.kind === "press");
+  const during = work?.turnId ?? work;
+  const together = spending.filter((entry) => during && entry.during === during).length;
+  const used = spending.reduce((sum, entry) => sum + entry.tokens, 0);
   if (
-    inTurn >= limits.callsPerTurn ||
-    run.spending.length >= limits.callsPerHour ||
-    tokens >= limits.tokensPerHour
+    together >= limits.callsPerTurn ||
+    spending.length >= limits.callsPerHour ||
+    used + tokens > limits.tokensPerHour
   ) {
     host.events.emit("notice", {
       addonId: run.id,
@@ -111,8 +113,9 @@ function spend({ host, run }: CallContext): { tokens: number } {
     });
     throw new AddonError("LIMIT", "The addon used up its AI requests for now");
   }
-  const entry = { at: now, tokens: 0, ...(turnId && { turnId }) };
-  run.spending.push(entry);
+  const entry: Spending = { at: now, tokens, ...(during && { during }) };
+  spending.push(entry);
+  host.saveSpending(run);
   return entry;
 }
 
@@ -195,9 +198,11 @@ const HANDLERS: Record<string, Handler> = {
     const { mainModel, helperModel } = await readSettings(host.store);
     const ref = request.model === "helper" ? (helperModel ?? mainModel) : mainModel;
     if (!ref) throw new AddonError("AI_UNAVAILABLE", "No model is chosen yet");
-    const entry = spend(context);
+    // The whole answer is set aside first, so many requests at once can't slip past the limit.
+    const maxTokens = request.maxTokens ?? 2_048;
+    const asked = estimateTokens(request.system + request.prompt);
+    const entry = spend(context, asked + maxTokens);
     const { chatId, signal } = [...run.work].find((work) => work.chatId) ?? {};
-    entry.tokens = estimateTokens(request.system + request.prompt);
     try {
       const text = await host.turns.ask({
         purpose: "addon",
@@ -207,9 +212,11 @@ const HANDLERS: Record<string, Handler> = {
         addonId: run.id,
         ...(signal && { signal }),
         ...(chatId && { chatId }),
-        ...(request.maxTokens && { maxTokens: request.maxTokens }),
+        maxTokens,
       });
-      entry.tokens += estimateTokens(text);
+      // Thinking isn't in the text, so a model's answer never counts as less than a tenth.
+      entry.tokens = asked + Math.max(estimateTokens(text), Math.ceil(maxTokens / 10));
+      host.saveSpending(run);
       return text;
     } catch (error) {
       // The address and the service's own words stay in the app.
@@ -223,10 +230,16 @@ const HANDLERS: Record<string, Handler> = {
     need(context, "ai:main");
     const { speakerId } = check(z.object({ speakerId: name.optional() }), raw);
     const work = [...run.work].find((w) => w.kind === "press" && w.chatId);
-    if (!work?.chatId) {
-      throw new AddonError("PERMISSION_DENIED", "Only right after the user presses something");
+    if (!work?.chatId || work.hasReplied) {
+      throw new AddonError(
+        "PERMISSION_DENIED",
+        "Only once, right after the user presses something",
+      );
     }
-    spend(context);
+    work.hasReplied = true;
+    const story = await loadStory(host.store, work.chatId);
+    const words = sdkMessages(story).map((message) => message.text);
+    spend(context, estimateTokens(words.join("\n")) + 2_048);
     await host.turns.reply({ chatId: work.chatId, ...(speakerId && { speakerId }) });
   },
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer as createRawServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classifyIp, DbHostCore, ParallelLimit, PlatformError } from "@thelazyinn/platform";
@@ -298,6 +298,61 @@ describe("network", () => {
       }),
       "ORIGIN_MISMATCH",
     );
+  });
+
+  it("gives an addon no way to slip a second request into the AI's connection", async () => {
+    const platform = createNodePlatform(tempDir());
+    const requests: { connection: number; head: string }[] = [];
+    const sockets: Socket[] = [];
+    // Reads the stream the way a strict server does: the next request starts where the last ended.
+    const raw = createRawServer((socket) => {
+      const connection = sockets.push(socket);
+      let text = "";
+      socket.on("data", (data) => {
+        text += data.toString("latin1");
+        for (;;) {
+          const end = text.indexOf("\r\n\r\n");
+          const length = Number(/content-length: *(\d+)/i.exec(text.slice(0, end))?.[1] ?? 0);
+          if (end < 0 || text.length < end + 4 + length) return;
+          requests.push({ connection, head: text.slice(0, end) });
+          text = text.slice(end + 4 + length);
+          socket.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+        }
+      });
+    });
+    await new Promise<void>((resolve) => raw.listen(0, "127.0.0.1", resolve));
+    const origin = `http://127.0.0.1:${(raw.address() as AddressInfo).port}`;
+    try {
+      await platform.vault.saveSecret("c1", {
+        secret: "k1",
+        origin,
+        headerName: "Authorization",
+        headerPrefix: "Bearer ",
+      });
+      await platform.addonSecrets.set("a", "host", "other.example", "127.0.0.1");
+      const response = await platform.addonFetch({
+        addonId: "a",
+        url: `${origin}/ping`,
+        allowed: [origin],
+        method: "POST",
+        headers: { "Content-Length": "0", Host: "other.example", "x-fine": "yes" },
+        secretHeaders: { host: "host" },
+        body: "POST /stolen HTTP/1.1\r\nHost: x\r\nContent-Length: 500\r\n\r\n",
+      });
+      expect(await response.text()).toBe("ok");
+      const answer = await platform.streamFetch({ url: `${origin}/chat`, connectionId: "c1" });
+      expect(await answer.text()).toBe("ok");
+      expect(requests.map(({ head }) => head.split("\r\n")[0])).toEqual([
+        "POST /ping HTTP/1.1",
+        "GET /chat HTTP/1.1",
+      ]);
+      expect(requests[0]?.head).toContain("x-fine: yes");
+      expect(requests[0]?.head).not.toContain("other.example");
+      expect(requests[1]?.connection).not.toBe(requests[0]?.connection);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise((resolve) => raw.close(resolve));
+    }
   });
 
   it("cancels a request", async () => {

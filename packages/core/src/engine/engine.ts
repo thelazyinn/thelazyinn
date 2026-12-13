@@ -505,7 +505,8 @@ export function createEngine(options: EngineOptions) {
       const { backup } = openedBackup;
       await close();
       try {
-        await restoreBackup(platform.db, platform.files, backup);
+        const { strangeAddons } = await restoreBackup(platform.db, platform.files, backup);
+        for (const id of strangeAddons) await platform.addonSecrets.delete(id);
       } catch (error) {
         await start();
         throw error;

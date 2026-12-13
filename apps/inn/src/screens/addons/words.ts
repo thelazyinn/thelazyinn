@@ -41,6 +41,7 @@ export const LEAK_WARNING = "This addon can send your story or library to other 
 export function originText(origin: AddonOrigin | null | undefined): string {
   if (!origin || origin.kind === "file") return "a file";
   if (origin.kind === "registry") return "the registry";
+  if (origin.kind === "backup") return "a restored backup";
   return origin.address ?? "a link";
 }
 

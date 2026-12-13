@@ -62,7 +62,9 @@ type Active = {
   stage: TurnStage;
   stop: AbortController;
   skipAddons: AbortController;
+  /** Settles when everything the turn does has ended. */
   done: Promise<void>;
+  finish: () => void;
   messageId?: string;
 };
 
@@ -111,13 +113,17 @@ export class Turns {
       }
       await current.done;
     }
+    let finish = () => {};
     const turn: Active = {
       chatId,
       turnId: this.store.id(),
       stage: "preparing",
       stop: new AbortController(),
       skipAddons: new AbortController(),
-      done: Promise.resolve(),
+      done: new Promise((resolve) => {
+        finish = resolve;
+      }),
+      finish: () => finish(),
     };
     this.active.set(chatId, turn);
     if (this.active.size === 1) {
@@ -136,8 +142,16 @@ export class Turns {
     }
   }
 
+  /** The turn is over, and nothing it started is still going. */
+  private abandon(turn: Active): void {
+    this.leave(turn);
+    turn.finish();
+  }
+
   private start(turn: Active, work: () => Promise<void>): { turnId: string } {
-    turn.done = work().finally(() => this.leave(turn));
+    void work()
+      .catch((error) => console.error("A reply ended in an unexpected way", error))
+      .finally(() => this.abandon(turn));
     return { turnId: turn.turnId };
   }
 
@@ -203,13 +217,13 @@ export class Turns {
         ? await addVersion(this.store, input.replaces, chatId, message, { extra })
         : await addMessage(this.store, chatId, message, { extra });
     } catch (error) {
-      this.leave(turn);
+      this.abandon(turn);
       throw toEngineError(error);
     }
     this.events.changed("messages", chatId);
     this.events.changed("chats", chatId);
     if (input.noReply) {
-      this.leave(turn);
+      this.abandon(turn);
       return { turnId: turn.turnId, messageId };
     }
     const { turnId } = this.start(turn, () =>
@@ -263,11 +277,11 @@ export class Turns {
         [messageId, chatId],
       )
       .catch((error) => {
-        this.leave(turn);
+        this.abandon(turn);
         throw toEngineError(error);
       });
     if (row?.role !== "assistant") {
-      this.leave(turn);
+      this.abandon(turn);
       throw new EngineError("NOT_FOUND", "That reply doesn't exist");
     }
     return this.start(turn, () => work(turn, row.participantId));

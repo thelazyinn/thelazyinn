@@ -123,23 +123,30 @@ export const InjectionsSchema: z.ZodType<PromptInjection[]> = z
   )
   .max(500);
 
-/** Patterns could freeze the app, because it checks tool arguments in its own page. */
-const hasPattern = (value: unknown): boolean =>
+/** Patterns and references could freeze the app, which checks tool arguments in its own page. */
+const SLOW = new Set([
+  "pattern",
+  "patternProperties",
+  "$ref",
+  "$dynamicRef",
+  "$recursiveRef",
+  "$defs",
+  "definitions",
+]);
+const isSlow = (value: unknown): boolean =>
   typeof value === "object" &&
   value !== null &&
-  Object.entries(value).some(
-    ([key, inner]) => key === "pattern" || key === "patternProperties" || hasPattern(inner),
-  );
+  Object.entries(value).some(([key, inner]) => SLOW.has(key) || isSlow(inner));
 const parameters = shallow(
   z
     .looseObject({ type: z.literal("object"), properties: z.record(z.string(), z.unknown()) })
     .refine((schema) => JSON.stringify(schema).length < 50_000, "the parameters are too large")
-    .refine((schema) => !hasPatternKeyword(schema), "`pattern` isn't allowed"),
+    .refine((schema) => !hasSlowKeyword(schema), "`pattern` and `$ref` aren't allowed"),
 );
-function hasPatternKeyword(schema: { properties: Record<string, unknown> }): boolean {
+function hasSlowKeyword(schema: { properties: Record<string, unknown> }): boolean {
   const { properties, ...rest } = schema;
   // A parameter may itself be called "pattern".
-  return hasPattern(rest) || Object.values(properties).some(hasPattern);
+  return isSlow(rest) || Object.values(properties).some(isSlow);
 }
 
 const base = { name: text(60).regex(/^[A-Za-z][\w-]*$/), label, help: text(500).optional() };
@@ -164,7 +171,10 @@ const icon = z
   .optional()
   .catch(undefined);
 export const RegisteredSchema = z.object({
-  tools: z.array(z.object({ name: id, parameters, hasCheck: z.boolean() })).max(40),
+  tools: z
+    .array(z.object({ name: id, parameters, hasCheck: z.boolean() }))
+    .max(40)
+    .refine((tools) => new Set(tools.map((tool) => tool.name)).size === tools.length, "twice"),
   commands: z
     .array(
       z.object({

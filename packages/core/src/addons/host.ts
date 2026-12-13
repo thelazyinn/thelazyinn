@@ -51,7 +51,11 @@ import {
 } from "./protocol.js";
 
 export type BundledAddon = { manifest: unknown; main: string };
-export type AddonOrigin = { kind: "file" | "link" | "registry"; address?: string };
+export type AddonOrigin = {
+  /** `backup`: it came with a restored backup, so nobody here knows where it was from. */
+  kind: "file" | "link" | "registry" | "backup";
+  address?: string;
+};
 
 const LIMIT = {
   start: 10_000,
@@ -63,6 +67,13 @@ const LIMIT = {
   press: 120_000,
   catalog: 30_000,
 };
+/** Kept for the app itself. Addons can't use keys that start with `$`. */
+const FROM = "$from";
+const SPENT = "$spent";
+const isSameSource = (old: AddonOrigin | null, now: AddonOrigin): boolean =>
+  (now.kind === "link" || now.kind === "registry") &&
+  old?.kind === now.kind &&
+  old.address === now.address;
 const ALL_PROMPT_TOKENS = 8_000;
 const MAX_STATE = 256 * 1024;
 const FAILURES = { count: 3, within: 10 * 60_000 };
@@ -87,6 +98,15 @@ export type Work = {
   chatId: string | null;
   turnId?: string;
   signal?: AbortSignal;
+  /** One press may ask for one reply. */
+  hasReplied?: boolean;
+};
+
+export type Spending = {
+  at: number;
+  tokens: number;
+  /** The turn or button press it belongs to. */
+  during?: string | Work;
 };
 
 export class RunningAddon {
@@ -95,7 +115,6 @@ export class RunningAddon {
   /** Work in progress. Story work goes one at a time; drawing may run beside it. */
   readonly work = new Set<Work>();
   queue: Promise<unknown> = Promise.resolve();
-  spending: { at: number; tokens: number; turnId?: string }[] = [];
   starting: Promise<void> | undefined;
 
   constructor(
@@ -103,13 +122,18 @@ export class RunningAddon {
     readonly manifest: Manifest,
     readonly approval: Approval,
     readonly pkg: AddonPackage,
+    /** AI requests of the last hour. Kept when the addon or the app restarts. */
+    readonly spending: Spending[],
   ) {}
 }
 
 const nameOfTool = (addonId: string, tool: string, isTaken: (name: string) => boolean): string => {
   if (!isTaken(tool)) return tool;
   const short = addonId.replace(/[^a-z0-9]+/g, "_").slice(-15);
-  return `${short}_${tool}`.slice(0, 64);
+  const longer = `${short}_${tool}`.slice(0, 60);
+  let name = longer;
+  for (let n = 2; isTaken(name); n += 1) name = `${longer}_${n}`;
+  return name;
 };
 
 /** Installs addons, runs each in its own sandbox, and lets them take part in stories. */
@@ -117,7 +141,13 @@ export class Addons implements AddonPort {
   private readonly running = new Map<string, RunningAddon>();
   private readonly failures = new Map<string, number[]>();
   private readonly waitingInstalls = new Map<string, { bytes: Uint8Array; pkg: AddonPackage }>();
-  private readonly questions = new Map<string, (yes: boolean) => void>();
+  private readonly questions = new Map<
+    string,
+    { run: RunningAddon; answer: (yes: boolean) => void }
+  >();
+  private readonly spent = new Map<string, Spending[]>();
+  /** Goes up whenever an addon is shut, so a start that was under way notices. */
+  private readonly shuts = new Map<string, number>();
   private openChatId: string | null = null;
 
   constructor(
@@ -164,7 +194,7 @@ export class Addons implements AddonPort {
   async startAll(): Promise<void> {
     if (!this.sandbox) return;
     const rows = await this.rows("isEnabled = 1");
-    await Promise.all(rows.map((row) => this.ready(row).catch(() => undefined)));
+    await Promise.all(rows.map((row) => this.ready(row.id).catch(() => undefined)));
     this.events.changed("addons");
   }
 
@@ -239,7 +269,13 @@ export class Addons implements AddonPort {
   }
 
   /** Reads an addon package and says what it would be allowed to do. Nothing is installed yet. */
-  async inspect(input: { file: Blob; origin?: AddonOrigin; sha256?: string }) {
+  async inspect(input: {
+    file: Blob;
+    origin?: AddonOrigin;
+    sha256?: string;
+    /** What a registry listed. The file has to be that addon and no other. */
+    listed?: { id: string; version: string };
+  }) {
     const bytes = new Uint8Array(await input.file.arrayBuffer());
     const hash = await sha256Hex(bytes);
     if (input.sha256 && hash !== input.sha256.toLowerCase()) {
@@ -247,13 +283,12 @@ export class Addons implements AddonPort {
     }
     const pkg = readPackage(bytes);
     const { manifest } = pkg;
-    const old = (await this.store.all<Row>("SELECT * FROM addons WHERE id = ?", [manifest.id]))[0];
+    const { listed } = input;
+    if (listed && (listed.id !== manifest.id || listed.version !== manifest.version)) {
+      throw new EngineError("INVALID_FILE", "The download isn't the addon that was listed");
+    }
+    const old = await this.previous(manifest.id);
     const origin = input.origin ?? { kind: "file" as const };
-    const isSameSource =
-      old?.originJson != null &&
-      origin.kind !== "file" &&
-      JSON.stringify(JSON.parse(old.originJson)) === JSON.stringify(origin);
-    const approval = old && this.approvalOf(old);
     const id = this.store.id();
     // One at a time: choosing another file forgets the first.
     this.waitingInstalls.clear();
@@ -266,9 +301,11 @@ export class Addons implements AddonPort {
       installed: old
         ? {
             version: old.version,
-            origin: old.originJson ? (JSON.parse(old.originJson) as AddonOrigin) : null,
-            isSameSource,
-            asksForMore: !isCovered(manifest, approval),
+            origin: old.origin,
+            isSameSource: isSameSource(old.origin, origin),
+            /** It was removed, and only its data is still here. */
+            isRemoved: old.isRemoved,
+            asksForMore: !isCovered(manifest, old.approval),
           }
         : null,
     };
@@ -284,12 +321,13 @@ export class Addons implements AddonPort {
     const { bytes, pkg } = waiting;
     const { manifest } = pkg;
     const { store } = this;
-    const old = (await store.all<Row>("SELECT * FROM addons WHERE id = ?", [manifest.id]))[0];
+    const old = await this.previous(manifest.id);
+    const origin = input.origin ?? { kind: "file" as const };
     this.shut(manifest.id);
-    if (old && !input.keepData) {
+    if (!input.keepData) {
       await this.platform.addonSecrets.delete(manifest.id);
       await store.batch(this.dataStatements(manifest.id), { erase: true });
-    } else if (old) {
+    } else {
       for (const secret of await this.platform.addonSecrets.list(manifest.id)) {
         if (!manifest.hosts.includes(secret.host)) {
           await this.platform.addonSecrets.delete(manifest.id, secret.name);
@@ -316,17 +354,26 @@ export class Addons implements AddonPort {
           manifest.name,
           manifest.version,
           JSON.stringify(manifest),
-          JSON.stringify(approvalFor(manifest, old && this.approvalOf(old)?.limits)),
+          JSON.stringify(
+            approvalFor(
+              manifest,
+              old && isSameSource(old.origin, origin) ? old.approval?.limits : undefined,
+            ),
+          ),
           hash,
-          JSON.stringify(input.origin ?? { kind: "file" }),
+          JSON.stringify(origin),
           now,
           now,
         ],
       },
+      {
+        sql: "DELETE FROM addon_storage WHERE addonId = ? AND key = ?",
+        params: [manifest.id, FROM],
+      },
     ]);
     this.waitingInstalls.delete(input.id);
     this.failures.delete(manifest.id);
-    await this.ready(await this.row(manifest.id)).catch(() => undefined);
+    await this.ready(manifest.id).catch(() => undefined);
     this.events.changed("addons", manifest.id);
   }
 
@@ -344,7 +391,7 @@ export class Addons implements AddonPort {
   }
 
   async setEnabled(input: { id: string; isEnabled: boolean }): Promise<void> {
-    const row = await this.row(input.id);
+    await this.row(input.id);
     await this.store.batch([
       {
         sql: "UPDATE addons SET isEnabled = ?, lastErrorJson = CASE WHEN ? THEN NULL ELSE lastErrorJson END, updatedAt = ? WHERE id = ?",
@@ -354,7 +401,7 @@ export class Addons implements AddonPort {
     this.shut(input.id);
     this.failures.delete(input.id);
     if (input.isEnabled && this.sandbox) {
-      await this.ready({ ...row, isEnabled: 1 }).catch(() => undefined);
+      await this.ready(input.id).catch(() => undefined);
     }
     this.events.changed("addons", input.id);
   }
@@ -375,6 +422,29 @@ export class Addons implements AddonPort {
     this.events.changed("addons", input.id);
   }
 
+  /** The addon with this id that is installed, or whose data was kept when it was removed. */
+  private async previous(id: string) {
+    const row = (await this.store.all<Row>("SELECT * FROM addons WHERE id = ?", [id]))[0];
+    if (row) {
+      return {
+        version: row.version,
+        origin: row.originJson ? (JSON.parse(row.originJson) as AddonOrigin) : null,
+        approval: this.approvalOf(row),
+        isRemoved: false,
+      };
+    }
+    const kept = await this.store.one<{ valueJson: string }>(
+      "SELECT valueJson FROM addon_storage WHERE addonId = ? AND scope = 'kv' AND key = ?",
+      [id, FROM],
+    );
+    if (!kept) return undefined;
+    const { version, origin } = JSON.parse(kept.valueJson) as {
+      version: string;
+      origin: AddonOrigin | null;
+    };
+    return { version, origin, approval: undefined, isRemoved: true };
+  }
+
   private dataStatements(id: string): SqlStatement[] {
     return [
       { sql: "DELETE FROM addon_storage WHERE addonId = ?", params: [id] },
@@ -391,7 +461,23 @@ export class Addons implements AddonPort {
     await this.store.batch(
       [
         { sql: "DELETE FROM addons WHERE id = ?", params: [input.id] },
-        ...(input.keepData ? [] : this.dataStatements(input.id)),
+        ...(input.keepData
+          ? [
+              {
+                sql: `INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES (?, 'kv', ?, ?, ?)
+                      ON CONFLICT (addonId, scope, key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
+                params: [
+                  input.id,
+                  FROM,
+                  JSON.stringify({
+                    version: row.version,
+                    origin: row.originJson ? JSON.parse(row.originJson) : null,
+                  }),
+                  this.store.now(),
+                ],
+              },
+            ]
+          : this.dataStatements(input.id)),
       ],
       { erase: !input.keepData },
     );
@@ -403,7 +489,43 @@ export class Addons implements AddonPort {
   private shut(id: string): void {
     const run = this.running.get(id);
     this.running.delete(id);
+    this.shuts.set(id, (this.shuts.get(id) ?? 0) + 1);
+    if (run) this.dropQuestions(run);
     run?.process?.die(new Error("The addon was turned off"), true);
+  }
+
+  /** False once the addon was turned off, removed or replaced. */
+  isCurrent(run: RunningAddon): boolean {
+    return this.running.get(run.id) === run;
+  }
+
+  private dropQuestions(run: RunningAddon): void {
+    for (const [askId, question] of this.questions) {
+      if (question.run === run) this.answer({ askId, yes: false });
+    }
+  }
+
+  private async spendingOf(id: string): Promise<Spending[]> {
+    const row = await this.store.one<{ valueJson: string }>(
+      "SELECT valueJson FROM addon_storage WHERE addonId = ? AND scope = 'local' AND key = ?",
+      [id, SPENT],
+    );
+    const known = this.spent.get(id) ?? (row ? (JSON.parse(row.valueJson) as Spending[]) : []);
+    this.spent.set(id, known);
+    return known;
+  }
+
+  saveSpending(run: RunningAddon): void {
+    const entries = run.spending.map(({ at, tokens }) => ({ at, tokens }));
+    this.store
+      .batch([
+        {
+          sql: `INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES (?, 'local', ?, ?, ?)
+                ON CONFLICT (addonId, scope, key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
+          params: [run.id, SPENT, JSON.stringify(entries), this.store.now()],
+        },
+      ])
+      .catch((error) => console.error("Couldn't save what an addon spent", error));
   }
 
   private async packageOf(row: Row): Promise<AddonPackage> {
@@ -423,16 +545,23 @@ export class Addons implements AddonPort {
   }
 
   /** Gives the addon back once it runs. Starts it if it has to. */
-  private async ready(row: Row): Promise<RunningAddon> {
-    const approval = this.approvalOf(row);
-    let run = this.running.get(row.id);
+  private async ready(id: string): Promise<RunningAddon> {
+    let run = this.running.get(id);
     if (!run) {
+      const shuts = this.shuts.get(id);
+      const row = await this.row(id);
+      if (!row.isEnabled) throw new EngineError("ADDON_FAILED", `${row.name} is turned off`);
+      const approval = this.approvalOf(row);
+      const spending = await this.spendingOf(id);
       const pkg = await this.packageOf(row);
       if (!approval || !isCovered(pkg.manifest, approval)) {
         throw new EngineError("ADDON_NOT_APPROVED", `${row.name} isn't approved`);
       }
-      run = this.running.get(row.id) ?? new RunningAddon(row.id, pkg.manifest, approval, pkg);
-      this.running.set(row.id, run);
+      if (this.shuts.get(id) !== shuts) {
+        throw new EngineError("ADDON_FAILED", `${row.name} was turned off`);
+      }
+      run = this.running.get(id) ?? new RunningAddon(id, pkg.manifest, approval, pkg, spending);
+      this.running.set(id, run);
     }
     if (run.process && !run.process.isDead) return run;
     run.starting ??= this.start(run).finally(() => {
@@ -451,7 +580,12 @@ export class Addons implements AddonPort {
       this.sandbox,
       { addonId: id, code: run.pkg.main },
       {
-        call: (method, args) => handleCall(this.callContext(run), method, args),
+        call: async (method, args) => {
+          if (!this.isCurrent(run)) {
+            throw new AddonError("PERMISSION_DENIED", "The addon was turned off");
+          }
+          return handleCall(this.callContext(run), method, args);
+        },
         message: (message) => {
           if (message.t === "registered") {
             try {
@@ -481,6 +615,10 @@ export class Addons implements AddonPort {
         died: (error) => void this.failed(run, error),
       },
     );
+    if (!this.isCurrent(run)) {
+      process.die(new Error("The addon was turned off"), true);
+      throw new EngineError("ADDON_FAILED", `${name} was turned off`);
+    }
     run.process = process;
     try {
       const { r } = await process.call("start", {}, LIMIT.start);
@@ -528,7 +666,8 @@ export class Addons implements AddonPort {
   /** Counts a crash or missed time limit. Three in ten minutes turn the addon off. */
   private async failed(run: RunningAddon, error: Error): Promise<void> {
     const { id } = run;
-    if (this.running.get(id) !== run) return;
+    if (!this.isCurrent(run)) return;
+    this.dropQuestions(run);
     const now = this.store.now();
     const recent = [...(this.failures.get(id) ?? []), now].filter(
       (at) => now - at < FAILURES.within,
@@ -572,10 +711,14 @@ export class Addons implements AddonPort {
       askToKeep: (what, itemName) => {
         const askId = this.store.id();
         return new Promise<boolean>((resolve) => {
-          if (run.process) run.process.paused += 1;
-          this.questions.set(askId, (yes) => {
-            if (run.process) run.process.paused -= 1;
-            resolve(yes);
+          const { process } = run;
+          if (process) process.paused += 1;
+          this.questions.set(askId, {
+            run,
+            answer: (yes) => {
+              if (process) process.paused -= 1;
+              resolve(yes);
+            },
           });
           this.events.emit("addon", {
             addonId: run.id,
@@ -591,8 +734,9 @@ export class Addons implements AddonPort {
   }
 
   answer(input: { askId: string; yes: boolean }): void {
-    this.questions.get(input.askId)?.(input.yes);
+    const question = this.questions.get(input.askId);
     this.questions.delete(input.askId);
+    question?.answer(input.yes);
   }
 
   // Stories
@@ -712,7 +856,7 @@ export class Addons implements AddonPort {
       return index < 0 ? addonOrder.length : index;
     };
     rows.sort((a, b) => at(a.id) - at(b.id));
-    const runs = await Promise.all(rows.map((row) => this.ready(row).catch(() => undefined)));
+    const runs = await Promise.all(rows.map((row) => this.ready(row.id).catch(() => undefined)));
     return runs.filter((run): run is RunningAddon => run?.registered !== undefined);
   }
 
@@ -1000,7 +1144,7 @@ export class Addons implements AddonPort {
     const row = await this.row(id);
     if (!row.isEnabled) throw new EngineError("ADDON_FAILED", `${row.name} is turned off`);
     try {
-      return await this.ready(row);
+      return await this.ready(row.id);
     } catch (error) {
       if (error instanceof EngineError) throw error;
       throw new EngineError("ADDON_FAILED", `${row.name} couldn't start`, { cause: error });

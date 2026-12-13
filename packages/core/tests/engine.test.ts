@@ -480,3 +480,38 @@ describe("starting a story", () => {
     expect((await engine.request("chats.open", { id: chat.id })).messages).toEqual([]);
   });
 });
+
+describe("acting in the middle of a turn", () => {
+  it("doesn't take an edit while the reply is being continued", async () => {
+    const { engine, ai } = await connected();
+    const chatId = await tale(engine, "Mara");
+    ai.next(["Once"]);
+    await say(engine, chatId, "Go on");
+    const reply = (await engine.request("chats.open", { id: chatId })).messages.at(-1);
+    const messageId = reply?.id ?? "";
+    ai.next({ text: [" upon"], hold: true });
+    const asked = ai.nextRequest();
+    const done = ended(engine, chatId);
+    await engine.request("turn.continue", { chatId, messageId });
+    await asked;
+    await expect(
+      engine.request("messages.edit", { chatId, messageId, text: "Mine" }),
+    ).rejects.toMatchObject({ code: "BUSY" });
+    ai.letGo();
+    await done;
+  });
+
+  it("takes back the message that is still being sent", async () => {
+    const { engine, ai } = await connected();
+    const chatId = await tale(engine, "Mara");
+    ai.next(["First."]);
+    await say(engine, chatId, "One");
+    const sending = engine.request("turn.send", { chatId, text: "Two" });
+    const undoing = engine.request("turn.undo", { chatId });
+    await sending;
+    await undoing;
+    const story = await engine.request("chats.open", { id: chatId });
+    expect(words(story.messages.at(-1))).toBe("First.");
+    expect(story.draft.text).toBe("Two");
+  });
+});

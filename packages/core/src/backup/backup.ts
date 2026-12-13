@@ -205,13 +205,14 @@ export type RestoreOptions = { schema?: SchemaPlan };
 /**
  * Replaces everything with the backup. A new database is built on the side and swapped in only
  * when everything worked; the old one becomes a safety copy. Stop every reply first.
+ * Gives the addons whose code differs from what was here: they may not have this device's secrets.
  */
 export async function restoreBackup(
   bridge: DatabaseBridge,
   files: FileStore,
   backup: OpenedBackup,
   options: RestoreOptions = {},
-): Promise<void> {
+): Promise<{ strangeAddons: string[] }> {
   const schema = options.schema ?? CURRENT_SCHEMA;
   const { manifest, entries } = backup;
   for (const file of manifest.files) {
@@ -223,6 +224,14 @@ export async function restoreBackup(
     "main",
     "SELECT * FROM addon_storage WHERE scope = 'local'",
   );
+  const here = new Map(
+    (await bridge.query("main", "SELECT id, packageHash FROM addons")).map((row) => [
+      row.id,
+      row.packageHash,
+    ]),
+  );
+  /** Addons from the backup whose code isn't exactly what this device already had. */
+  let strangers = new Set<unknown>();
   await bridge.createWork("empty");
   try {
     const base = SCHEMAS[manifest.schemaVersion] as readonly string[];
@@ -253,6 +262,11 @@ export async function restoreBackup(
       if (!Array.isArray(rows) || !rows.every(isPlainRow)) {
         throw new BackupError("DAMAGED_BACKUP", `The backup's ${table} is damaged`);
       }
+      if (table === "addons") {
+        strangers = new Set(
+          rows.filter((row) => here.get(row.id) !== row.packageHash).map((row) => row.id),
+        );
+      }
       for (const row of rows) {
         // Addon storage kept only on a device stays with that device.
         if (table === "addon_storage" && row.scope === "local") continue;
@@ -278,7 +292,11 @@ export async function restoreBackup(
       };
     };
     statements.push(...deviceSettings.map((row) => carry("device_settings", row)));
-    statements.push(...localStorage.map((row) => carry("addon_storage", row)));
+    statements.push(
+      ...localStorage
+        .filter((row) => !strangers.has(row.addonId))
+        .map((row) => carry("addon_storage", row)),
+    );
     // Addons from a backup never run by themselves: only the app's own count as bundled, and
     // every other one waits for the user to approve it again on this device.
     const bundled = BUNDLED_ADDON_IDS.map(() => "?").join(", ");
@@ -288,7 +306,7 @@ export async function restoreBackup(
         params: BUNDLED_ADDON_IDS,
       },
       {
-        sql: `UPDATE addons SET isBundled = 0, isEnabled = 0, approvedJson = '{}' WHERE id NOT IN (${bundled})`,
+        sql: `UPDATE addons SET isBundled = 0, isEnabled = 0, approvedJson = '{}', originJson = '{"kind":"backup"}' WHERE id NOT IN (${bundled})`,
         params: BUNDLED_ADDON_IDS,
       },
       {
@@ -296,6 +314,14 @@ export async function restoreBackup(
         params: BUNDLED_ADDON_IDS,
       },
     );
+    // Servers an addon may reach are typed by the user on this device, never taken from a file.
+    statements.push({ sql: "DELETE FROM addon_storage WHERE key = '$servers'" });
+    // Nor is the file believed about where a removed addon's data came from.
+    statements.push({
+      sql: `UPDATE addon_storage SET valueJson = json_object(
+              'version', CAST(coalesce(json_extract(valueJson, '$.version'), '') AS TEXT),
+              'origin', json('{"kind":"backup"}')) WHERE key = '$from'`,
+    });
     statements.push({ sql: "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'" });
     if (manifest.schemaVersion < schema.version) {
       statements.push(...migrationStatements(schema, manifest.schemaVersion));
@@ -308,6 +334,7 @@ export async function restoreBackup(
       throw new BackupError("DAMAGED_BACKUP", "The backup lists a file it doesn't contain");
     }
     await bridge.promoteWork("restore");
+    return { strangeAddons: [...strangers].map(String) };
   } catch (error) {
     await bridge.discardWork();
     throw error;

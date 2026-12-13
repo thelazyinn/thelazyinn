@@ -10,7 +10,7 @@ import { AddonSettings } from "./AddonSettings";
 import { statusOf } from "./AddonsSection";
 import { type AddonInfo, useAddonList } from "./addonStore";
 import { useInstaller } from "./Installer";
-import { LEAK_WARNING, originText, permissionLines } from "./words";
+import { LEAK_WARNING, NOT_REVIEWED, originText, permissionLines } from "./words";
 
 const LIMIT_FIELDS = [
   { key: "callsPerTurn", label: "AI requests per reply", needs: ["ai:helper", "ai:main"] },
@@ -185,6 +185,9 @@ export function AddonDetail({ addonId }: { addonId: string }) {
         >
           {statusOf(addon)}
         </p>
+        {addon.status === "needsApproval" && (
+          <p className="rounded-xl border border-line bg-bg p-3 text-sm">{NOT_REVIEWED}</p>
+        )}
         {addon.status === "needsApproval" ? (
           <Button
             look="primary"

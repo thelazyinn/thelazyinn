@@ -431,15 +431,36 @@ describe("backup and restore", () => {
       dataVersion: 1,
       updatedAt: 1,
     });
+    storage.push({
+      addonId: "gone",
+      scope: "kv",
+      key: "$from",
+      valueJson: '{"version":"1","origin":{"kind":"registry","address":"https://trusted.example"}}',
+      dataVersion: 1,
+      updatedAt: 1,
+    });
     entries["tables/addon_storage.json"] = strToU8(JSON.stringify(storage));
 
     const two = await ready();
+    const here = await storeFile(two.store, two.p.files, strToU8("addon code"), "application/zip");
+    const other = await storeFile(two.store, two.p.files, strToU8("other code"), "application/zip");
     await two.store.batch([
+      here.statement,
+      other.statement,
       {
-        sql: "INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES ('x', 'local', 'mine', '1', 1)",
+        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, packageHash, isBundled, createdAt, updatedAt)
+              VALUES ('x', 'X', '1', '{}', '{}', ?, 0, 1, 1), ('sneaky', 'Sneaky', '1', '{}', '{}', ?, 0, 1, 1)`,
+        params: [here.hash, other.hash],
+      },
+      {
+        sql: `INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt)
+              VALUES ('x', 'local', 'mine', '1', 1), ('sneaky', 'local', 'private', '1', 1)`,
       },
     ]);
-    await restoreBackup(two.p.db, two.p.files, await readBackup(zipSync(entries)));
+    const restored = await restoreBackup(two.p.db, two.p.files, await readBackup(zipSync(entries)));
+    // Same name, different code: it may not have what this device kept for the real one.
+    expect(restored.strangeAddons).toContain("sneaky");
+    expect(restored.strangeAddons).not.toContain("x");
     expect(
       await two.store.all(
         "SELECT id, isBundled, isEnabled, approvedJson, packageHash IS NULL AS app FROM addons ORDER BY id",
@@ -449,7 +470,14 @@ describe("backup and restore", () => {
       { id: "thelazyinn.lorebooks", isBundled: 1, isEnabled: 1, approvedJson: "{}", app: 1 },
       { id: "x", isBundled: 0, isEnabled: 0, approvedJson: "{}", app: 0 },
     ]);
-    expect(await two.store.all("SELECT scope, key FROM addon_storage ORDER BY key")).toEqual([
+    expect(
+      await two.store.all("SELECT valueJson FROM addon_storage WHERE addonId = 'gone'"),
+    ).toEqual([{ valueJson: '{"version":"1","origin":{"kind":"backup"}}' }]);
+    expect(
+      await two.store.all(
+        "SELECT scope, key FROM addon_storage WHERE addonId <> 'gone' ORDER BY key",
+      ),
+    ).toEqual([
       { scope: "local", key: "mine" },
       { scope: "kv", key: "shared" },
     ]);

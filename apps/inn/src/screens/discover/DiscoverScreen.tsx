@@ -114,7 +114,12 @@ function RegistryList({ section, query }: { section: string; query: string }) {
             await attempt(async () => {
               const bytes = await fetchItemFile(address, item);
               if (item.kind === "addon") {
-                await installer.fromBytes(bytes, { kind: "registry", address }, item.sha256);
+                await installer.fromBytes(
+                  bytes,
+                  { kind: "registry", address: `${address}#${item.id}` },
+                  item.sha256,
+                  item,
+                );
                 return;
               }
               if (

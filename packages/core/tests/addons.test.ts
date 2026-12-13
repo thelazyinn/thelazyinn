@@ -563,3 +563,237 @@ describe("addon data", () => {
     expect((await engine.request("addons.list"))[0]?.status).toBe("running");
   });
 });
+
+describe("what an independent review found", () => {
+  const reader = (kvKey: string, seen: unknown[]) =>
+    defineAddon({
+      register(inn) {
+        inn.commands.add({
+          name: "go",
+          description: "Reads, then writes",
+          execute: async () => {
+            seen.push(await inn.state.kv.get(kvKey));
+            await inn.state.kv.set(kvKey, "private");
+            return undefined;
+          },
+        });
+      },
+    });
+  const link = (n: number) => ({ kind: "link" as const, address: `https://a.example/${n}.zip` });
+
+  it("gives data that was kept only to the same addon", async () => {
+    const seen: unknown[] = [];
+    const { engine, file } = await withAddon(reader("note", seen));
+    const go = async () => {
+      const chatId = await tale(engine, "Mara");
+      await engine.request("addons.command", {
+        addonId: "test.addon",
+        name: "go",
+        args: "",
+        chatId,
+      });
+    };
+    const put = async (origin: ReturnType<typeof link>, keepData = false) => {
+      const found = await engine.request("addons.inspect", { file, origin });
+      await engine.request("addons.install", { id: found.id, origin, keepData });
+      return found.installed;
+    };
+    await put(link(1));
+    await engine.request("addons.setLimits", { id: "test.addon", limits: { callsPerHour: 500 } });
+    await go();
+    await engine.request("addons.remove", { id: "test.addon", keepData: true });
+    expect(await put(link(1), true)).toMatchObject({ isRemoved: true, isSameSource: true });
+    await go();
+    await engine.request("addons.remove", { id: "test.addon", keepData: true });
+    expect(await put(link(2))).toMatchObject({ isRemoved: true, isSameSource: false });
+    await go();
+    expect(seen).toEqual([undefined, "private", undefined]);
+
+    await engine.request("addons.setLimits", { id: "test.addon", limits: { callsPerHour: 500 } });
+    await put(link(2), true);
+    expect((await engine.request("addons.list"))[0]?.limits?.callsPerHour).toBe(500);
+    await put(link(3), true);
+    expect((await engine.request("addons.list"))[0]?.limits?.callsPerHour).toBe(60);
+  });
+
+  it("refuses a registry file that isn't the listed addon", async () => {
+    const { engine } = await setup(undefined, undefined, { sandbox: testSandbox() });
+    for (const listed of [
+      { id: "other.addon", version: "1.0.0" },
+      { id: "test.addon", version: "2.0.0" },
+    ]) {
+      await expect(
+        engine.request("addons.inspect", { file: zip("x"), listed }),
+      ).rejects.toMatchObject({ code: "INVALID_FILE" });
+    }
+  });
+
+  it("holds spending limits against many requests at once, a press and a restart", async () => {
+    const codes: string[] = [];
+    const note = (work: Promise<unknown>) =>
+      work.then(
+        () => void codes.push("ok"),
+        (error) => void codes.push(error.code),
+      );
+    const spender = defineAddon({
+      register(inn) {
+        inn.commands.add({
+          name: "many",
+          description: "Asks a lot at once",
+          execute: async () => {
+            const ask = () => inn.ai.ask({ prompt: "Hi", maxTokens: 64_000 });
+            await Promise.all(Array.from({ length: 8 }, () => note(ask())));
+            return undefined;
+          },
+        });
+        inn.commands.add({
+          name: "replies",
+          description: "Asks for two replies",
+          execute: async () => {
+            await note(inn.ai.reply());
+            await note(inn.ai.reply());
+            return undefined;
+          },
+        });
+      },
+    });
+    const { engine, ai } = await withAddon(spender, { permissions: ["ai:helper", "ai:main"] });
+    const chatId = await tale(engine, "Mara");
+    const run = (name: string) =>
+      engine.request("addons.command", { addonId: "test.addon", name, args: "", chatId });
+    await run("many");
+    expect(codes.filter((code) => code === "ok")).toHaveLength(4);
+    expect(ai.requests).toHaveLength(4);
+
+    codes.length = 0;
+    const done = ended(engine, chatId);
+    await run("replies");
+    await done;
+    expect(codes).toEqual(["ok", "PERMISSION_DENIED"]);
+
+    await engine.request("addons.setLimits", { id: "test.addon", limits: { callsPerHour: 5 } });
+    await engine.request("addons.setEnabled", { id: "test.addon", isEnabled: false });
+    await engine.request("addons.setEnabled", { id: "test.addon", isEnabled: true });
+    codes.length = 0;
+    await run("replies");
+    expect(codes[0]).toBe("LIMIT");
+  });
+
+  it("refuses tool descriptions that could freeze the app, or the same tool twice", async () => {
+    const tool = (inn: Inn, properties: Record<string, unknown>) =>
+      inn.tools.add({
+        name: "count",
+        parameters: { type: "object", properties } as never,
+        execute: () => ({ text: "" }),
+      });
+    const wrong = [
+      (inn: Inn) => void tool(inn, { a: { $ref: "#/properties/a" } }),
+      (inn: Inn) => void tool(inn, { a: { definitions: {} } }),
+      (inn: Inn) => {
+        tool(inn, {});
+        tool(inn, {});
+      },
+    ];
+    for (const register of wrong) {
+      const { addon } = await withAddon(defineAddon({ register }), { tools: [counter] });
+      expect(addon?.status).toBe("stopped");
+    }
+  });
+
+  it("stops an addon that was turned off while it was starting", async () => {
+    const inner = testSandbox();
+    let letGo = () => {};
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    let reached = () => {};
+    const starting = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const sandbox = {
+      start: async (input: Parameters<typeof inner.start>[0]) => {
+        reached();
+        await gate;
+        return inner.start(input);
+      },
+    };
+    const { engine } = await connected(undefined, { sandbox });
+    const { id } = await engine.request("addons.inspect", {
+      file: zip(inner.add(total), { tools: [counter] }),
+    });
+    const installing = engine.request("addons.install", { id });
+    await starting;
+    const turningOff = engine.request("addons.setEnabled", { id: "test.addon", isEnabled: false });
+    await turningOff;
+    letGo();
+    await installing;
+    expect((await engine.request("addons.list"))[0]?.status).toBe("off");
+    expect(inner.killed).toEqual(["test.addon"]);
+  });
+
+  it("keeps time limits after an addon stops in the middle of a question", async () => {
+    const sandbox = testSandbox();
+    const { engine } = await connected(undefined, { sandbox });
+    let speak: ((message: unknown) => void) | undefined;
+    const none = { tools: [], commands: [], buttons: [], cards: [], panels: [], fields: [] };
+    const code = sandbox.addRaw((port) => {
+      speak = (message) => port.postMessage(JSON.stringify(message));
+      port.onmessage = (event) => {
+        const { id, m } = JSON.parse(event.data as string);
+        const hooks = { preTurn: false, postTurn: false, inject: true };
+        if (m === "start") {
+          speak?.({ t: "reply", id, r: { ...none, hooks, memory: null, catalog: null } });
+        }
+      };
+    });
+    await install(engine, zip(code, { permissions: ["prompt"] }));
+    const asked = new Promise<string>((resolve) => {
+      engine.on("addon", (event) => event.kind === "keep" && resolve(event.askId));
+    });
+    const book = {
+      name: "Town",
+      description: "",
+      isGlobal: false,
+      isEnabled: true,
+      scanDepth: null,
+      tokenBudget: null,
+      recursiveScanning: false,
+      entries: [],
+    };
+    speak?.({ t: "call", id: 1, m: "lorebooks.save", a: [book] });
+    const askId = await asked;
+    speak?.({ t: "nonsense" });
+    const chatId = await tale(engine, "Mara");
+    await engine.request("addons.answer", { askId, yes: true });
+    expect(await say(engine, chatId, "Hi")).toMatchObject({ status: "complete" });
+    expect(await engine.request("lorebooks.list")).toHaveLength(0);
+  }, 10_000);
+
+  it("trusts neither the source nor the servers a backup names", async () => {
+    const helper = defineAddon({
+      register(inn) {
+        inn.ui.settings({ fields: [{ kind: "server", name: "home", label: "Server" }] });
+      },
+    });
+    const { engine, file } = await withAddon(helper, { permissions: ["network"] });
+    const origin = {
+      kind: "registry" as const,
+      address: "https://r.example/index.json#test.addon",
+    };
+    const { id } = await engine.request("addons.inspect", { file, origin });
+    await engine.request("addons.install", { id, origin });
+    await engine.request("addons.saveSettings", {
+      addonId: "test.addon",
+      values: { home: "http://192.168.1.5:8000" },
+      secrets: {},
+    });
+    const backup = await engine.request("backup.create");
+    const opened = await engine.request("backup.inspect", { file: backup.content });
+    await engine.request("backup.restore", { id: opened.id });
+    const [addon] = await engine.request("addons.list");
+    expect(addon).toMatchObject({ status: "needsApproval", origin: { kind: "backup" } });
+    await engine.request("addons.approve", { id: "test.addon" });
+    const settings = await engine.request("addons.settings", { addonId: "test.addon" });
+    expect(settings.values.home ?? "").toBe("");
+  });
+});
