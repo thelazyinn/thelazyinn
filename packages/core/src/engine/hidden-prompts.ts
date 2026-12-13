@@ -1,0 +1,95 @@
+import type { SqlStatement } from "@thelazyinn/platform";
+import type { Store } from "../db/store.js";
+
+/** Raise `version` when a text changes, so someone who edited it can be told there is a new one. */
+const PROMPTS = {
+  chooseSpeaker: {
+    version: 1,
+    name: "Choosing who speaks",
+    text: `You decide who speaks next in a roleplay scene. Read the latest messages and pick the character who would most naturally react now. Vary who speaks when several fit.
+
+Characters: {{names}}
+
+Answer with one name from the list and nothing else.`,
+  },
+  title: {
+    version: 1,
+    name: "Naming a story",
+    text: "Give this story a short title of two to five words that hints at its mood or place. Answer with the title only, without quotes or a full stop.",
+  },
+  writeAsMe: {
+    version: 1,
+    name: "Write as me",
+    text: "[Write the next message as {{user}}, not as any other character. Match the voice, length and perspective of {{user}}'s earlier messages. Write only that message.]",
+  },
+  continue: {
+    version: 1,
+    name: "Continuing a reply",
+    text: "[Continue your last message from exactly where it stops. Don't repeat any of it and don't comment on it.]",
+  },
+  nextReply: {
+    version: 1,
+    name: "Replying without a message",
+    text: "[{{user}} waits. Write {{char}}'s next reply and move the scene forward.]",
+  },
+} as const;
+
+export type HiddenPromptKey = keyof typeof PROMPTS;
+export type HiddenPrompt = {
+  key: HiddenPromptKey;
+  name: string;
+  text: string;
+  original: string;
+  isChanged: boolean;
+  /** The app's own text changed after the user edited theirs. */
+  hasNewOriginal: boolean;
+};
+
+export async function hiddenPrompts(store: Store): Promise<HiddenPrompt[]> {
+  const rows = await store.all<{ promptKey: string; text: string; basedOnVersion: number }>(
+    "SELECT promptKey, text, basedOnVersion FROM prompt_overrides",
+  );
+  const own = new Map(rows.map((row) => [row.promptKey, row]));
+  return (Object.keys(PROMPTS) as HiddenPromptKey[]).map((key) => {
+    const { name, text, version } = PROMPTS[key];
+    const mine = own.get(key);
+    return {
+      key,
+      name,
+      text: mine?.text ?? text,
+      original: text,
+      isChanged: mine !== undefined,
+      hasNewOriginal: mine !== undefined && mine.basedOnVersion < version,
+    };
+  });
+}
+
+export async function hiddenPrompt(
+  store: Store,
+  key: HiddenPromptKey,
+  values: Record<string, string> = {},
+): Promise<string> {
+  const row = await store.one<{ text: string }>(
+    "SELECT text FROM prompt_overrides WHERE promptKey = ?",
+    [key],
+  );
+  return (row?.text ?? PROMPTS[key].text).replace(
+    /\{\{\s*(\w+)\s*\}\}/g,
+    (match, name: string) => values[name] ?? match,
+  );
+}
+
+/** Saves the user's version of a prompt, or goes back to the original with `null`. */
+export function hiddenPromptStatement(
+  store: Store,
+  key: HiddenPromptKey,
+  text: string | null,
+): SqlStatement {
+  if (text === null)
+    return { sql: "DELETE FROM prompt_overrides WHERE promptKey = ?", params: [key] };
+  return {
+    sql: `INSERT INTO prompt_overrides (promptKey, text, basedOnVersion, updatedAt) VALUES (?, ?, ?, ?)
+          ON CONFLICT (promptKey) DO UPDATE SET text = excluded.text, basedOnVersion = excluded.basedOnVersion, updatedAt = excluded.updatedAt`,
+    params: [key, text, PROMPTS[key].version, store.now()],
+  };
+}

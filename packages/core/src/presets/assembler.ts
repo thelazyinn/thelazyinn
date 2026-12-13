@@ -17,20 +17,27 @@ import {
   sortVisibilityGraph,
 } from "./conditions.js";
 
+export interface PromptCharacter {
+  readonly participantId: string;
+  readonly name: string;
+  readonly nickname?: string;
+  readonly description?: string;
+  readonly personality?: string;
+  readonly scenario?: string;
+  readonly exampleDialogue?: string;
+  readonly systemPrompt?: string;
+  readonly postHistoryInstructions?: string;
+}
+
 export interface PromptAssemblerInput {
   readonly preset: PresetV1;
   readonly controlValues?: PresetControlValues;
-  readonly activeSpeaker: {
-    readonly participantId: string;
-    readonly name: string;
-    readonly nickname?: string;
-    readonly description?: string;
-    readonly personality?: string;
-    readonly scenario?: string;
-    readonly exampleDialogue?: string;
-    readonly systemPrompt?: string;
-    readonly postHistoryInstructions?: string;
-  };
+  readonly activeSpeaker: PromptCharacter;
+  /**
+   * Every character in the scene, in a fixed order. With two or more, each card is sent and the part
+   * before the story reads the same whoever speaks, so providers can reuse it.
+   */
+  readonly presentCharacters?: readonly PromptCharacter[];
   readonly activeUser?: {
     readonly participantId?: string;
     readonly name: string;
@@ -41,6 +48,8 @@ export interface PromptAssemblerInput {
     readonly id: string;
     readonly title: string;
     readonly participants: readonly ChatParticipant[];
+    /** Names of people who left, for the messages they wrote. */
+    readonly formerParticipants?: readonly { readonly id: string; readonly name: string }[];
   };
   readonly branchMessages: readonly ChatMessage[];
   readonly addonInjections?: readonly {
@@ -85,6 +94,17 @@ type DepthItem = {
   readonly inputIndex: number;
   readonly message: AssembledMessage;
 };
+
+/** Which character the text talks about: one of them, or whoever speaks next. */
+type Voice = {
+  readonly expand: (text: string | undefined) => string;
+  readonly interpolate: (template: string, valueOverride?: string) => string;
+  readonly nonEmpty: ReadonlyMap<string, boolean>;
+};
+
+const CARD_FIELD =
+  /\{\{\s*char\.(description|personality|scenario|exampleDialogue|systemPrompt)\s*\}\}/;
+const WHOEVER_SPEAKS = "the character who speaks next";
 
 type TaggedAddonInjection = {
   readonly addonId: string;
@@ -339,6 +359,11 @@ function renderBlockMessage(
   };
 }
 
+/** Blocks about one character's card, sent once for everyone present in a group. */
+function isCardBlock(block: PresetPromptBlock | undefined): boolean {
+  return block !== undefined && block.depth === undefined && CARD_FIELD.test(block.prompt);
+}
+
 function buildEffectiveOrder(order: readonly string[]): string[] {
   const result = [...order];
   if (!result.includes("@anchor:staticPrefix")) {
@@ -418,25 +443,6 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     warnings,
   );
 
-  const charNickname = input.activeSpeaker.nickname?.trim() || input.activeSpeaker.name;
-  const expandMacros = (text: string | undefined): string => {
-    if (!text) return "";
-    return text.replace(/\{\{\s*(char|user)\s*\}\}/gi, (_, key: string) =>
-      key.toLowerCase() === "char" ? charNickname : activeUser.name,
-    );
-  };
-  // Card instructions are added to the preset's own, so {{original}} has nothing left to insert.
-  const expandCardInstructions = (text: string | undefined): string =>
-    expandMacros(text?.replace(/\{\{\s*original\s*\}\}/gi, "")).trim();
-
-  const charDescription = expandMacros(input.activeSpeaker.description);
-  const charPersonality = expandMacros(input.activeSpeaker.personality);
-  const charScenario = expandMacros(input.activeSpeaker.scenario);
-  const charExampleDialogue = expandMacros(input.activeSpeaker.exampleDialogue);
-  const charSystemPrompt = expandCardInstructions(input.activeSpeaker.systemPrompt);
-  const charPostHistory = expandCardInstructions(input.activeSpeaker.postHistoryInstructions);
-  const userDescription = expandMacros(activeUser.description);
-
   const activeParticipants = [...input.chat.participants]
     .filter((p) => !p.isMuted)
     .sort((a, b) => a.turnOrder - b.turnOrder);
@@ -446,21 +452,68 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
   const humanCount = input.chat.participants.filter((p) => p.kind === "human").length;
   const isGroupChat = aiCount > 1 || humanCount > 1;
 
-  const rawNonEmptyBuiltins = new Map<string, boolean>([
-    ["char.name", input.activeSpeaker.name.trim().length > 0],
-    ["char.nickname", (input.activeSpeaker.nickname?.trim().length ?? 0) > 0],
-    ["char.description", charDescription.trim().length > 0],
-    ["char.personality", charPersonality.trim().length > 0],
-    ["char.scenario", charScenario.trim().length > 0],
-    ["char.exampleDialogue", charExampleDialogue.trim().length > 0],
-    ["char.systemPrompt", charSystemPrompt.length > 0],
-    ["char.postHistoryInstructions", charPostHistory.length > 0],
-    ["user.name", activeUser.name.trim().length > 0],
-    ["user.nickname", (activeUser.nickname?.trim().length ?? 0) > 0],
-    ["user.description", userDescription.trim().length > 0],
-    ["chat.title", input.chat.title.trim().length > 0],
-    ["chat.participants", activeParticipantsText.trim().length > 0],
-  ]);
+  const makeVoice = (character: PromptCharacter): Voice => {
+    const nickname = character.nickname?.trim() || character.name;
+    const expand = (text: string | undefined): string => {
+      if (!text) return "";
+      return text.replace(/\{\{\s*(char|user)\s*\}\}/gi, (_, key: string) =>
+        key.toLowerCase() === "char" ? nickname : activeUser.name,
+      );
+    };
+    // Card instructions are added to the preset's own, so {{original}} has nothing left to insert.
+    const expandInstructions = (text: string | undefined): string =>
+      expand(text?.replace(/\{\{\s*original\s*\}\}/gi, "")).trim();
+    const vars = new Map<string, string>([
+      ["char", nickname],
+      ["char.name", character.name],
+      ["char.nickname", nickname],
+      ["char.description", expand(character.description)],
+      ["char.personality", expand(character.personality)],
+      ["char.scenario", expand(character.scenario)],
+      ["char.exampleDialogue", expand(character.exampleDialogue)],
+      ["char.systemPrompt", expandInstructions(character.systemPrompt)],
+      ["char.postHistoryInstructions", expandInstructions(character.postHistoryInstructions)],
+      ["user", activeUser.name],
+      ["user.name", activeUser.name],
+      ["user.nickname", activeUser.nickname?.trim() || activeUser.name],
+      ["user.description", expand(activeUser.description)],
+      ["chat.title", input.chat.title],
+      ["chat.isGroup", isGroupChat ? "true" : "false"],
+      ["chat.participants", activeParticipantsText],
+      ["chat.messageCount", String(input.branchMessages.length)],
+      ["tools.active", input.hasTools ? "true" : "false"],
+    ]);
+    const nonEmpty = new Map([...vars].map(([key, value]) => [key, value.trim().length > 0]));
+    nonEmpty.set("char.nickname", (character.nickname?.trim().length ?? 0) > 0);
+    nonEmpty.set("user.nickname", (activeUser.nickname?.trim().length ?? 0) > 0);
+    const interpolate = (template: string, valueOverride?: string): string =>
+      template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, key: string) => {
+        if (key === "value" && valueOverride !== undefined) return expand(valueOverride);
+        const builtin = vars.get(key);
+        if (builtin !== undefined) return builtin;
+        if (key.startsWith("control.")) {
+          const controlId = key.slice("control.".length);
+          if (!controlById.has(controlId)) return match;
+          if (hiddenControlIds.has(controlId)) return "";
+          const val = valueMap.get(controlId);
+          return val !== undefined ? expand(formatControlValue(val)) : "";
+        }
+        return match;
+      });
+    return { expand, interpolate, nonEmpty };
+  };
+
+  const hiddenSectionIds = new Set<string>();
+  const hiddenControlIds = new Set<string>();
+  const speakerVoice = makeVoice(input.activeSpeaker);
+  const cast = input.presentCharacters ?? [];
+  const everyVoice = cast.length > 1 ? cast.map(makeVoice) : null;
+  const sharedVoice = everyVoice
+    ? makeVoice({ ...input.activeSpeaker, name: WHOEVER_SPEAKS, nickname: undefined })
+    : speakerVoice;
+  const effectiveOrder = buildEffectiveOrder(preset.order);
+  const historyAt = effectiveOrder.indexOf("@history");
+  const beforeStory = new Set(historyAt < 0 ? effectiveOrder : effectiveOrder.slice(0, historyAt));
 
   const visibilityGraph = buildVisibilityGraph(preset.sections);
   const graphSort = sortVisibilityGraph(visibilityGraph);
@@ -471,15 +524,14 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     );
   }
 
-  const hiddenSectionIds = new Set<string>();
-  const hiddenControlIds = new Set<string>();
-  const evalCtx: ConditionEvalContext = {
+  const contextFor = (voice: Voice): ConditionEvalContext => ({
     controlById,
     resolvedValues: valueMap,
     hiddenControlIds,
-    rawNonEmptyBuiltins,
+    rawNonEmptyBuiltins: voice.nonEmpty,
     flags: { isGroupChat, hasTools: input.hasTools },
-  };
+  });
+  const evalCtx = contextFor(speakerVoice);
 
   for (const node of graphSort.order) {
     if (node.startsWith("section:")) {
@@ -503,42 +555,6 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     }
   }
 
-  const templateVars = new Map<string, string>([
-    ["char", charNickname],
-    ["char.name", input.activeSpeaker.name],
-    ["char.nickname", charNickname],
-    ["char.description", charDescription],
-    ["char.personality", charPersonality],
-    ["char.scenario", charScenario],
-    ["char.exampleDialogue", charExampleDialogue],
-    ["char.systemPrompt", charSystemPrompt],
-    ["char.postHistoryInstructions", charPostHistory],
-    ["user", activeUser.name],
-    ["user.name", activeUser.name],
-    ["user.nickname", activeUser.nickname?.trim() || activeUser.name],
-    ["user.description", userDescription],
-    ["chat.title", input.chat.title],
-    ["chat.isGroup", isGroupChat ? "true" : "false"],
-    ["chat.participants", activeParticipantsText],
-    ["chat.messageCount", String(input.branchMessages.length)],
-    ["tools.active", input.hasTools ? "true" : "false"],
-  ]);
-
-  const interpolate = (template: string, valueOverride?: string): string =>
-    template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, key: string) => {
-      if (key === "value" && valueOverride !== undefined) return expandMacros(valueOverride);
-      const builtin = templateVars.get(key);
-      if (builtin !== undefined) return builtin;
-      if (key.startsWith("control.")) {
-        const controlId = key.slice("control.".length);
-        if (!controlById.has(controlId)) return match;
-        if (hiddenControlIds.has(controlId)) return "";
-        const val = valueMap.get(controlId);
-        return val !== undefined ? expandMacros(formatControlValue(val)) : "";
-      }
-      return match;
-    });
-
   const renderedItemMessages = new Map<string, AssembledMessage>();
   const depthItems: DepthItem[] = [];
   let declarationCounter = 0;
@@ -549,7 +565,9 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
       if (hiddenControlIds.has(control.id)) continue;
       const value = valueMap.get(control.id);
       if (value === undefined) continue;
-      const msg = renderControlMessage(control, value, interpolate);
+      const voice =
+        control.depth === undefined && beforeStory.has(control.id) ? sharedVoice : speakerVoice;
+      const msg = renderControlMessage(control, value, voice.interpolate);
       if (!msg) continue;
       if (control.depth !== undefined) {
         depthItems.push({
@@ -570,8 +588,11 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
   for (const block of preset.blocks) {
     const order = declarationCounter++;
     if (block.enabled === false) continue;
+    if (everyVoice && isCardBlock(block)) continue;
     if (block.showWhen && !evaluateCondition(block.showWhen, evalCtx)) continue;
-    const msg = renderBlockMessage(block, interpolate);
+    const voice =
+      block.depth === undefined && beforeStory.has(block.id) ? sharedVoice : speakerVoice;
+    const msg = renderBlockMessage(block, voice.interpolate);
     if (!msg) continue;
     if (block.depth !== undefined) {
       depthItems.push({
@@ -598,7 +619,11 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
       anchor: rawInjection.anchor,
       role: rawInjection.role,
       priority: rawInjection.priority,
-      content: expandMacros(rawInjection.content),
+      content: (rawInjection.anchor.zone === "staticPrefix" ||
+      rawInjection.anchor.zone === "beforeHistory"
+        ? sharedVoice
+        : speakerVoice
+      ).expand(rawInjection.content),
     };
     if (injection.content.trim().length === 0) return;
     const { anchor } = injection;
@@ -631,7 +656,12 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     }
   });
 
-  const participantNameById = new Map(input.chat.participants.map((p) => [p.id, p.name]));
+  const participantNameById = new Map(
+    [...(input.chat.formerParticipants ?? []), ...input.chat.participants].map((p) => [
+      p.id,
+      p.name,
+    ]),
+  );
   const speakerPrefixMode = preset.historyFormatting?.speakerPrefixMode ?? "groupOnly";
   const shouldPrefixSpeaker =
     speakerPrefixMode === "always" || (speakerPrefixMode === "groupOnly" && isGroupChat);
@@ -684,9 +714,32 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
 
   const rawMessages: AssembledMessage[] = [];
   let staticBoundaryPreIndex: number | null = null;
-  const effectiveOrder = buildEffectiveOrder(preset.order);
 
-  for (const item of effectiveOrder) {
+  for (let at = 0; at < effectiveOrder.length; at += 1) {
+    const item = effectiveOrder[at] as string;
+    if (everyVoice && isCardBlock(blockById.get(item))) {
+      const run: PresetPromptBlock[] = [];
+      for (; at < effectiveOrder.length; at += 1) {
+        const block = blockById.get(effectiveOrder[at] as string);
+        if (!block || !isCardBlock(block)) break;
+        if (block.enabled !== false) run.push(block);
+      }
+      at -= 1;
+      everyVoice.forEach((voice, index) => {
+        const said = run.flatMap((block) => {
+          if (block.showWhen && !evaluateCondition(block.showWhen, contextFor(voice))) return [];
+          const msg = renderBlockMessage(block, voice.interpolate);
+          return msg ? [msg] : [];
+        });
+        const first = said[0];
+        if (!first) return;
+        rawMessages.push(
+          { ...first, content: `# ${cast[index]?.name}\n\n${first.content}` },
+          ...said.slice(1),
+        );
+      });
+      continue;
+    }
     if (item === "@anchor:staticPrefix") {
       rawMessages.push(...sortAddonBucket(staticBucket));
       staticBoundaryPreIndex = rawMessages.length - 1;

@@ -92,12 +92,12 @@ function normalize(raw: unknown): Json {
   throw new CardError("This doesn't look like a character card");
 }
 
-function fromCharacterBook(book: Json, fallbackName: string): LorebookData {
+export function readCharacterBook(book: Json, fallbackName: string): LorebookData {
   const { name, description, scan_depth, token_budget, recursive_scanning, entries, ...extras } =
     book;
   const list = Array.isArray(entries) ? entries.filter(isObject) : [];
   return {
-    name: str(name) || `${fallbackName} lorebook`,
+    name: str(name) || fallbackName,
     description: str(description),
     scanDepth: typeof scan_depth === "number" ? scan_depth : null,
     tokenBudget: typeof token_budget === "number" ? token_budget : null,
@@ -144,7 +144,7 @@ function fromCharacterBook(book: Json, fallbackName: string): LorebookData {
   };
 }
 
-/** The reverse of `fromCharacterBook`, for export. */
+/** The reverse of `readCharacterBook`, for export. */
 export function toCharacterBook(book: LorebookData): Json {
   const out: Json = { ...book.extras, name: book.name };
   if (book.description) out.description = book.description;
@@ -180,7 +180,7 @@ function fromParsed(raw: unknown, png: Uint8Array | null): ImportedCard {
   if (!name) throw new CardError("The card has no name");
   let lorebook: LorebookData | null = null;
   if (isObject(data.character_book)) {
-    lorebook = fromCharacterBook(data.character_book, name);
+    lorebook = readCharacterBook(data.character_book, `${name} lorebook`);
   }
   delete data.character_book;
   const greetings = [str(data.first_mes), ...strings(data.alternate_greetings)].filter(

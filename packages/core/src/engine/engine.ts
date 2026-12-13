@@ -1,0 +1,508 @@
+import type { PlatformBridge } from "@thelazyinn/platform";
+import {
+  createBackup,
+  currentCounts,
+  type OpenedBackup,
+  readBackup,
+  restoreBackup,
+} from "../backup/backup.js";
+import {
+  type Clock,
+  openStore,
+  type StartupReport,
+  Store,
+  startupCleanup,
+  systemClock,
+} from "../db/store.js";
+import { storeFile } from "../library/characters.js";
+import {
+  Ai,
+  type Connection,
+  type Generation,
+  keyHeader,
+  type ModelInfo,
+  type ModelRef,
+  PROTOCOLS,
+  type Protocol,
+  SERVICES,
+} from "./ai.js";
+import { Chats } from "./chats.js";
+import { EngineError, toEngineError } from "./errors.js";
+import { type EngineEvents, Events } from "./events.js";
+import { type HiddenPromptKey, hiddenPromptStatement, hiddenPrompts } from "./hidden-prompts.js";
+import { Library, type SharedFile } from "./library.js";
+import { canvasPictures, type Pictures } from "./pictures.js";
+import { readSettings, type Settings, settingsStatements } from "./settings.js";
+import { Turns } from "./turns.js";
+
+export type EngineOptions = {
+  platform: PlatformBridge;
+  appVersion: string;
+  clock?: Clock;
+  pictures?: Pictures;
+};
+
+export type StartResult =
+  | { status: "ready"; persistent: boolean; startup: StartupReport; settings: Settings }
+  | { status: "inUse" }
+  | { status: "tooNew" }
+  | { status: "failed"; message: string };
+
+type Parts = {
+  store: Store;
+  ai: Ai;
+  turns: Turns;
+  library: Library;
+  chats: Chats;
+};
+
+const MAX_FILE = 25 * 1024 ** 2;
+
+/** The one door between the screens and everything behind them. */
+export function createEngine(options: EngineOptions) {
+  const { platform } = options;
+  const clock = options.clock ?? systemClock;
+  const pictures = options.pictures ?? canvasPictures;
+  const events = new Events();
+  let parts: Parts | undefined;
+  let openedBackup: { id: string; backup: OpenedBackup } | undefined;
+
+  const on = (): Parts => {
+    if (!parts) throw new EngineError("IN_USE", "The app isn't open in this window");
+    return parts;
+  };
+
+  platform.db.onReleaseRequested(async () => {
+    const old = parts;
+    await old?.turns.stopAll();
+    parts = undefined;
+    events.emit("released", { reason: "takenOver" });
+  });
+  platform.db.onClosed(() => {
+    if (!parts) return;
+    parts = undefined;
+    events.emit("released", { reason: "closed" });
+  });
+
+  const start = async (takeOver = false): Promise<StartResult> => {
+    await parts?.turns.stopAll();
+    parts = undefined;
+    let opened: Awaited<ReturnType<typeof openStore>>;
+    try {
+      opened = await openStore(platform.db, { takeOver });
+    } catch (error) {
+      return { status: "failed", message: toEngineError(error).message };
+    }
+    if (opened.status === "failed") return { status: "failed", message: opened.message };
+    if (opened.status !== "ready") return { status: opened.status };
+    const store = new Store(platform.db, clock);
+    const ai = new Ai(store, platform);
+    const library = new Library(store, platform, events, pictures);
+    const turns = new Turns(store, platform, ai, events);
+    const chats = new Chats(store, events, turns, library);
+    try {
+      const startup = await startupCleanup(store, platform.files);
+      await library.seed();
+      const settings = await readSettings(store);
+      parts = { store, ai, turns, library, chats };
+      return { status: "ready", persistent: opened.persistent, startup, settings };
+    } catch (error) {
+      return { status: "failed", message: toEngineError(error).message };
+    }
+  };
+
+  const saveSettings = async (changes: Partial<Settings>) => {
+    const { store } = on();
+    const statements = settingsStatements(store, changes);
+    if (statements.length > 0) await store.batch(statements);
+    events.changed("settings");
+  };
+
+  const requests = {
+    "app.start": (_: undefined) => start(),
+    "app.takeOver": (_: undefined) => start(true),
+    "settings.get": (_: undefined) => readSettings(on().store),
+    "settings.set": saveSettings,
+
+    "chats.list": (input: Parameters<Chats["list"]>[0]) => on().chats.list(input),
+    "chats.create": (input: Parameters<Chats["create"]>[0]) => on().chats.create(input),
+    "chats.open": (input: { id: string }) => on().chats.open(input.id),
+    "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
+    "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
+    "chats.search": (input: { query: string }) => on().chats.search(input.query),
+    "chats.export": (input: Parameters<Chats["export"]>[0]) => on().chats.export(input),
+    "folders.list": (_: undefined) => on().chats.folders(),
+    "folders.save": (input: Parameters<Chats["saveFolder"]>[0]) => on().chats.saveFolder(input),
+    "folders.reorder": (input: { ids: string[] }) => on().chats.reorderFolders(input.ids),
+    "folders.delete": (input: Parameters<Chats["deleteFolder"]>[0]) =>
+      on().chats.deleteFolder(input),
+
+    "messages.page": (input: Parameters<Chats["page"]>[0]) => on().chats.page(input),
+    "messages.edit": (input: Parameters<Chats["editMessage"]>[0]) => on().chats.editMessage(input),
+    "messages.delete": (input: Parameters<Chats["deleteMessage"]>[0]) =>
+      on().chats.deleteMessage(input),
+    "messages.select": (input: Parameters<Chats["selectMessage"]>[0]) =>
+      on().chats.selectMessage(input),
+
+    "turn.send": (input: Parameters<Turns["send"]>[0]) => on().turns.send(input),
+    "turn.reply": (input: Parameters<Turns["reply"]>[0]) => on().turns.reply(input),
+    "turn.regenerate": (input: Parameters<Turns["regenerate"]>[0]) => on().turns.regenerate(input),
+    "turn.continue": (input: Parameters<Turns["continue"]>[0]) => on().turns.continue(input),
+    "turn.stop": (input: { chatId: string }) => on().turns.stop(input.chatId),
+    "turn.undo": (input: { chatId: string }) => on().turns.undo(input.chatId),
+    "turn.writeAsMe": (input: { chatId: string }) => on().turns.writeAsMe(input),
+    "turn.skipAddons": (input: { chatId: string }) => on().turns.skipAddons(input.chatId),
+    "turn.saveAgain": (input: { chatId: string }) => on().turns.saveAgain(input.chatId),
+
+    "cast.add": (input: Parameters<Chats["addCharacter"]>[0]) => on().chats.addCharacter(input),
+    "cast.update": (input: Parameters<Chats["updateMember"]>[0]) => on().chats.updateMember(input),
+    "cast.reorder": (input: Parameters<Chats["reorderCast"]>[0]) => on().chats.reorderCast(input),
+    "cast.remove": (input: Parameters<Chats["removeMember"]>[0]) => on().chats.removeMember(input),
+    "cast.replace": (input: Parameters<Chats["replaceMember"]>[0]) =>
+      on().chats.replaceMember(input),
+    "cast.setPersona": (input: Parameters<Chats["setPersona"]>[0]) => on().chats.setPersona(input),
+
+    "notes.save": (input: Parameters<Chats["saveNote"]>[0]) => on().chats.saveNote(input),
+    "notes.delete": (input: Parameters<Chats["deleteNote"]>[0]) => on().chats.deleteNote(input),
+    "draft.save": (input: Parameters<Chats["saveDraft"]>[0]) => on().chats.saveDraft(input),
+
+    "memory.measure": (input: { chatId: string }) => on().turns.measure(input.chatId),
+    "memory.setStart": (input: Parameters<Chats["setStart"]>[0]) => on().chats.setStart(input),
+
+    "prompt.lastSent": (input: { chatId: string }) => on().chats.lastSent(input.chatId),
+    "prompt.overrides.list": (_: undefined) => hiddenPrompts(on().store),
+    "prompt.overrides.save": async (input: { key: HiddenPromptKey; text: string }) => {
+      await on().store.batch([hiddenPromptStatement(on().store, input.key, input.text)]);
+      events.changed("settings");
+    },
+    "prompt.overrides.reset": async (input: { key: HiddenPromptKey }) => {
+      await on().store.batch([hiddenPromptStatement(on().store, input.key, null)]);
+      events.changed("settings");
+    },
+
+    "characters.list": (_: undefined) => on().library.characters(),
+    "characters.get": (input: { id: string }) => on().library.character(input.id),
+    "characters.save": (input: Parameters<Library["saveCharacter"]>[0]) =>
+      on().library.saveCharacter(input),
+    "characters.delete": (input: { id: string }) => on().library.deleteCharacter(input.id),
+    "personas.list": (_: undefined) => on().library.personas(),
+    "personas.save": (input: Parameters<Library["savePersona"]>[0]) =>
+      on().library.savePersona(input),
+    "personas.delete": (input: { id: string }) => on().library.deletePersona(input.id),
+    "presets.list": (_: undefined) => on().library.presets(),
+    "presets.get": (input: { id: string }) => on().library.preset(input.id),
+    "presets.save": (input: { id?: string; preset: unknown }) => on().library.savePreset(input),
+    "presets.saveDefaults": (input: {
+      id: string;
+      values: Parameters<Library["savePresetDefaults"]>[1];
+    }) => on().library.savePresetDefaults(input.id, input.values),
+    "presets.delete": (input: { id: string }) => on().library.deletePreset(input.id),
+    "lorebooks.list": (_: undefined) => on().library.lorebooks(),
+    "lorebooks.get": (input: { id: string }) => on().library.lorebook(input.id),
+    "lorebooks.save": (input: Parameters<Library["saveLorebook"]>[0]) =>
+      on().library.saveLorebook(input),
+    "lorebooks.setLinks": (input: Parameters<Library["setLorebookLinks"]>[0]) =>
+      on().library.setLorebookLinks(input),
+    "lorebooks.delete": (input: { id: string }) => on().library.deleteLorebook(input.id),
+    "themes.list": (_: undefined) => on().library.themes(),
+    "themes.save": (input: Parameters<Library["saveTheme"]>[0]) => on().library.saveTheme(input),
+    "themes.delete": (input: { id: string }) => on().library.deleteTheme(input.id),
+    "savedTexts.list": (_: undefined) => on().library.savedTexts(),
+    "savedTexts.save": (input: Parameters<Library["saveText"]>[0]) => on().library.saveText(input),
+    "savedTexts.delete": (input: { id: string }) => on().library.deleteText(input.id),
+    "library.usedBy": (input: { kind: Parameters<Library["usedBy"]>[0]; id: string }) =>
+      on().library.usedBy(input.kind, input.id),
+    "library.import": (input: { file: SharedFile; choice?: "keepBoth" | "replace" }) =>
+      on().library.importItem(input.file, { choice: input.choice }),
+    "library.export": (input: Parameters<Library["exportItem"]>[0]) =>
+      on().library.exportItem(input),
+
+    "connections.services": async (_: undefined) => SERVICES,
+    "connections.list": async (_: undefined) => {
+      const list = await on().ai.connections();
+      return Promise.all(
+        list.map(async (connection) => ({
+          ...connection,
+          hasKey: connection.usesKey && (await platform.vault.hasSecret(connection.id)),
+        })),
+      );
+    },
+    "connections.save": async (input: {
+      id?: string;
+      name: string;
+      protocol: Protocol;
+      baseUrl: string;
+      usesKey: boolean;
+      key?: string;
+    }) => {
+      const { store, ai } = on();
+      const name = input.name.trim();
+      const baseUrl = checkAddress(input.baseUrl);
+      if (!name) throw new EngineError("INVALID", "A connection needs a name");
+      if (!PROTOCOLS.includes(input.protocol)) throw new EngineError("INVALID", "Unknown kind");
+      const old = input.id ? await ai.connection(input.id) : undefined;
+      const id = input.id ?? store.id();
+      const now = store.now();
+      const key = input.key?.trim();
+      const origin = new URL(baseUrl).origin;
+      if (key && input.usesKey) {
+        await platform.vault.saveSecret(id, {
+          secret: key,
+          origin,
+          ...keyHeader(input.protocol),
+        });
+      } else if (
+        old &&
+        (!input.usesKey ||
+          new URL(old.baseUrl).origin !== origin ||
+          old.protocol !== input.protocol)
+      ) {
+        // A key belongs to one server, so a new address needs it typed again.
+        await platform.vault.deleteSecret(id);
+      }
+      await store.batch([
+        {
+          sql: `INSERT INTO connections (id, name, protocol, baseUrl, usesKey, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, protocol = excluded.protocol, baseUrl = excluded.baseUrl, usesKey = excluded.usesKey, updatedAt = excluded.updatedAt`,
+          params: [id, name, input.protocol, baseUrl, input.usesKey ? 1 : 0, now, now],
+        },
+      ]);
+      events.changed("connections", id);
+      return { id };
+    },
+    "connections.delete": async (input: { id: string }) => {
+      const { store } = on();
+      await platform.vault.deleteSecret(input.id);
+      await store.batch([
+        {
+          sql: "UPDATE chats SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+          params: [input.id],
+        },
+        {
+          sql: "UPDATE chat_participants SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+          params: [input.id],
+        },
+        { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [input.id] },
+        { sql: "DELETE FROM model_settings WHERE connectionId = ?", params: [input.id] },
+        {
+          sql: "DELETE FROM settings WHERE key IN ('mainModel', 'helperModel') AND json_extract(valueJson, '$.connectionId') = ?",
+          params: [input.id],
+        },
+        { sql: "DELETE FROM connections WHERE id = ?", params: [input.id] },
+      ]);
+      events.changed("connections", input.id);
+      events.changed("settings");
+    },
+    /** Asks the service for its models, which also proves that the address and key work. */
+    "connections.test": async (input: { id: string }) => {
+      const models = await on().ai.refreshModels(input.id);
+      events.changed("models", input.id);
+      return { models };
+    },
+    "models.list": async (input: { connectionId: string }) => {
+      const rows = await on().store.all<{ modelId: string; infoJson: string }>(
+        "SELECT modelId, infoJson FROM model_catalog WHERE connectionId = ? ORDER BY modelId COLLATE NOCASE",
+        [input.connectionId],
+      );
+      return rows.map((row) => ({
+        id: row.modelId,
+        info: JSON.parse(row.infoJson) as ModelInfo,
+      }));
+    },
+    "models.get": async (input: ModelRef) => {
+      const ready = await on().ai.ready(input);
+      return {
+        name: ready.model.name,
+        info: ready.info,
+        knowsSize: ready.knowsSize,
+        knowsPrice: ready.knowsPrice,
+        memoryLimit: ready.memoryLimit,
+        generation: ready.generation,
+      };
+    },
+    "models.saveSettings": async (
+      input: ModelRef & {
+        contextWindow?: number | null;
+        memoryLimit?: number | null;
+        inputPrice?: number | null;
+        outputPrice?: number | null;
+        generation?: Generation;
+      },
+    ) => {
+      const { store } = on();
+      const { connectionId, modelId, generation, ...numbers } = input;
+      const sets: Record<string, string | number | null> = {};
+      for (const [name, value] of Object.entries(numbers)) {
+        if (value !== undefined && value !== null && !(Number.isFinite(value) && value >= 0)) {
+          throw new EngineError("INVALID", `${name} must be a number`);
+        }
+        if (value !== undefined) sets[name] = value;
+      }
+      if (generation) sets.generationJson = JSON.stringify(generation);
+      await store.batch([
+        {
+          sql: `INSERT INTO model_settings (connectionId, modelId, updatedAt) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+          params: [connectionId, modelId, store.now()],
+        },
+        ...Object.entries(sets)
+          .filter(([name]) => MODEL_COLUMNS.has(name))
+          .map(([name, value]) => ({
+            sql: `UPDATE model_settings SET ${name} = ?, updatedAt = ? WHERE connectionId = ? AND modelId = ?`,
+            params: [value, store.now(), connectionId, modelId],
+          })),
+      ]);
+      events.changed("models", connectionId);
+    },
+
+    "keys.status": (_: undefined) => platform.vault.status(),
+    "keys.unlock": (input: { passphrase: string }) => platform.vault.unlock(input.passphrase),
+    "keys.setPassphrase": (input: { passphrase: string | null }) =>
+      platform.vault.setPassphrase(input.passphrase),
+    "keys.reset": async (_: undefined) => {
+      await platform.vault.reset();
+      events.changed("connections");
+    },
+
+    /** Pictures are redrawn smaller, which also removes hidden data such as a location. */
+    "files.add": async (input: { file: Blob }) => {
+      if (input.file.size > MAX_FILE) {
+        throw new EngineError("INVALID_FILE", "The picture is larger than 25 MB");
+      }
+      const { store } = on();
+      const clean = await pictures.prepare(input.file, { maxSize: 1568 });
+      const bytes = new Uint8Array(await clean.arrayBuffer());
+      const saved = await storeFile(store, platform.files, bytes, clean.type);
+      await store.batch([saved.statement]);
+      return { hash: saved.hash, mimeType: clean.type };
+    },
+    "files.get": async (input: { hash: string }) => {
+      const row = await on().store.one<{ mimeType: string }>(
+        "SELECT mimeType FROM files WHERE hash = ?",
+        [input.hash],
+      );
+      const blob = await platform.files.get(input.hash);
+      if (!row || !blob) throw new EngineError("NOT_FOUND", "The picture is missing");
+      return new Blob([blob], { type: row.mimeType });
+    },
+
+    "usage.summary": async (input: { since: number }) => {
+      const { store } = on();
+      const sums = `count(*) AS requests, coalesce(sum(inputTokens), 0) + coalesce(sum(cacheReadTokens), 0) + coalesce(sum(cacheWriteTokens), 0) AS inputTokens,
+        coalesce(sum(outputTokens), 0) AS outputTokens, coalesce(sum(costUsd), 0) AS costUsd, sum(costSource = 'unknown') AS unknownCost`;
+      type Sum = {
+        requests: number;
+        inputTokens: number;
+        outputTokens: number;
+        costUsd: number;
+        unknownCost: number | null;
+      };
+      const total = await store.one<Sum>(`SELECT ${sums} FROM usage_log WHERE createdAt >= ?`, [
+        input.since,
+      ]);
+      const models = await store.all<Sum & { modelId: string; connectionName: string }>(
+        `SELECT modelId, connectionName, ${sums} FROM usage_log WHERE createdAt >= ? GROUP BY modelId, connectionName ORDER BY costUsd DESC, requests DESC`,
+        [input.since],
+      );
+      const stories = await store.all<Sum & { chatId: string | null; title: string | null }>(
+        `SELECT u.chatId, c.title, ${sums.replaceAll("costUsd", "u.costUsd").replace("AS u.costUsd", "AS costUsd")} FROM usage_log u LEFT JOIN chats c ON c.id = u.chatId
+         WHERE u.createdAt >= ? GROUP BY u.chatId ORDER BY costUsd DESC, requests DESC LIMIT 50`,
+        [input.since],
+      );
+      const days = await store.all<{ day: string; costUsd: number; requests: number }>(
+        `SELECT date(createdAt / 1000, 'unixepoch', 'localtime') AS day, coalesce(sum(costUsd), 0) AS costUsd, count(*) AS requests
+         FROM usage_log WHERE createdAt >= ? GROUP BY day ORDER BY day`,
+        [input.since],
+      );
+      return { total, models, stories, days };
+    },
+
+    "backup.create": async (_: undefined): Promise<SharedFile> => {
+      on();
+      const { name, bytes } = await createBackup(platform.db, platform.files, {
+        appVersion: options.appVersion,
+        clock,
+      });
+      return {
+        name,
+        content: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+      };
+    },
+    /** Reads a backup and says what is in it and what it would replace. Nothing changes yet. */
+    "backup.inspect": async (input: { file: Blob }) => {
+      const { store } = on();
+      const backup = await readBackup(new Uint8Array(await input.file.arrayBuffer()));
+      openedBackup = { id: store.id(), backup };
+      return {
+        id: openedBackup.id,
+        createdAt: backup.manifest.createdAt,
+        appVersion: backup.manifest.appVersion,
+        counts: backup.manifest.counts,
+        replaces: await currentCounts(platform.db),
+      };
+    },
+    "backup.restore": async (input: { id: string }): Promise<StartResult> => {
+      const { turns } = on();
+      if (openedBackup?.id !== input.id) {
+        throw new EngineError("NOT_FOUND", "Choose the backup again");
+      }
+      const { backup } = openedBackup;
+      await turns.stopAll();
+      await restoreBackup(platform.db, platform.files, backup);
+      openedBackup = undefined;
+      return start();
+    },
+    "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
+    "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
+      await parts?.turns.stopAll();
+      await platform.db.restoreSafetyCopy(input.id);
+      return start();
+    },
+    "safetyCopies.delete": (input: { id: string }) => platform.db.deleteSafetyCopy(input.id),
+  };
+
+  type Requests = typeof requests;
+  type Input<K extends keyof Requests> = Parameters<Requests[K]>[0];
+
+  return {
+    /** Either finishes completely or changes nothing, and fails with an `EngineError`. */
+    async request<K extends keyof Requests>(
+      name: K,
+      ...[input]: undefined extends Input<K> ? [Input<K>?] : [Input<K>]
+    ): Promise<Awaited<ReturnType<Requests[K]>>> {
+      try {
+        return (await (requests[name] as (input: unknown) => unknown)(input)) as Awaited<
+          ReturnType<Requests[K]>
+        >;
+      } catch (error) {
+        throw toEngineError(error);
+      }
+    },
+    on<K extends keyof EngineEvents>(event: K, listener: (data: EngineEvents[K]) => void) {
+      return events.on(event, listener);
+    },
+  };
+}
+
+export type Engine = ReturnType<typeof createEngine>;
+export type ConnectionWithKey = Connection & { hasKey: boolean };
+
+const MODEL_COLUMNS = new Set([
+  "contextWindow",
+  "memoryLimit",
+  "inputPrice",
+  "outputPrice",
+  "generationJson",
+]);
+
+function checkAddress(text: string): string {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch (cause) {
+    throw new EngineError("INVALID", "That address isn't complete", { cause });
+  }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.hash || url.search) {
+    throw new EngineError("INVALID", "Use a plain web address, without a name, password or query");
+  }
+  return url.href.replace(/\/$/, "");
+}

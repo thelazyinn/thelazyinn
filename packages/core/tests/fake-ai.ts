@@ -1,0 +1,102 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+type ChatRequest = {
+  model: string;
+  messages: { role: string; content: unknown; tool_calls?: unknown }[];
+  tools?: { function: { name: string } }[];
+  max_tokens?: number;
+  max_completion_tokens?: number;
+};
+export type Turn =
+  | string[]
+  | { status: number; body: string }
+  | { tool: { name: string; args: unknown } }
+  | { text: string[]; finish?: string; hold?: boolean; die?: boolean };
+
+/** A small OpenAI-like service on this machine. Each request takes the next prepared answer. */
+export async function fakeAi() {
+  const answers: Turn[] = [];
+  const requests: { headers: IncomingMessage["headers"]; body: ChatRequest }[] = [];
+  const release: (() => void)[] = [];
+  let onRequest: (() => void)[] = [];
+  let models: unknown = { data: [{ id: "test-model", context_length: 32_000 }] };
+
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    if (req.url?.endsWith("/models")) {
+      if (req.headers.authorization === "Bearer wrong") {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "Bad key sk-wrong12345678" } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(models));
+      return;
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const body = JSON.parse(Buffer.concat(chunks).toString()) as ChatRequest;
+    requests.push({ headers: req.headers, body });
+    for (const wake of onRequest.splice(0)) wake();
+    const answer = answers.shift() ?? ["Fine."];
+    if ("status" in answer) {
+      res.writeHead(answer.status, { "content-type": "application/json" });
+      res.end(answer.body);
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    const chunk = (delta: unknown, finish: string | null = null, more = {}) =>
+      res.write(
+        `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta, finish_reason: finish }], ...more })}\n\n`,
+      );
+    const usage = { prompt_tokens: 400, completion_tokens: 20, total_tokens: 420 };
+    if ("tool" in answer) {
+      chunk({
+        tool_calls: [
+          {
+            index: 0,
+            id: `call_${requests.length}`,
+            type: "function",
+            function: { name: answer.tool.name, arguments: JSON.stringify(answer.tool.args) },
+          },
+        ],
+      });
+      chunk({}, "tool_calls", { usage });
+      res.end("data: [DONE]\n\n");
+      return;
+    }
+    const { text, finish, hold, die } = Array.isArray(answer)
+      ? { text: answer, finish: undefined, hold: false, die: false }
+      : answer;
+    for (const piece of text) chunk({ content: piece });
+    if (hold) await new Promise<void>((resolve) => release.push(resolve));
+    if (die) {
+      res.destroy();
+      return;
+    }
+    chunk({}, finish ?? "stop", { usage });
+    res.end("data: [DONE]\n\n");
+  };
+  const server = createServer((req, res) => void handle(req, res));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    requests,
+    next: (...turns: Turn[]) => answers.push(...turns),
+    setModels: (value: unknown) => {
+      models = value;
+    },
+    nextRequest: () => new Promise<void>((resolve) => onRequest.push(resolve)),
+    letGo: () => {
+      for (const go of release.splice(0)) go();
+    },
+    close: () => {
+      onRequest = [];
+      server.closeAllConnections();
+      return new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+export type FakeAi = Awaited<ReturnType<typeof fakeAi>>;

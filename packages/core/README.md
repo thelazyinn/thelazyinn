@@ -3,7 +3,7 @@
 Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 
 ## Responsibilities
-- Local SQLite schema, migrations, and sync-ready repositories (UUIDv7, soft deletes, content-addressed blobs).
+- Local SQLite schema, migrations and stored files.
 - Multi-participant chat model (`human` | `ai`), branching chat tree (`parentMessageId` + `currentLeafId`), and branch-anchored `node_state` rollback on swipes.
 - **Core Declarative Prompt Engine (`lazyinn-preset/v1`)** with KV-cache-safe ordering and named prompt injection anchors.
 - **`pi-agent-core` 3-Phase Turn Runner** (`preTurn` → `mainTurn` inline tool calls → async `postTurn`) powered by `@earendil-works/pi-agent-core` and `@earendil-works/pi-ai`.
@@ -20,6 +20,12 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `stories/export.ts` | Export the open branch as Markdown or SillyTavern JSONL. |
 | `cards/*` | PNG text chunks (tEXt/zTXt/iTXt), character cards v1/v2/v3 in and out, lorebook mapping. |
 | `library/characters.ts` | Import a card with its picture and lorebook (ask, keep both or replace), export as PNG or JSON. |
+| `engine/engine.ts` | `createEngine`: the one door for screens. `request(name, input)` and `on(event, listener)`. Every failure is an `EngineError` with a code. |
+| `engine/ai.ts` | Connections, model lists, sizes and prices, and requests through `pi-ai` with the device layer's `streamFetch`. |
+| `engine/turns.ts` | One reply at a time per story: send, reply, regenerate, continue, stop, undo, "write as me", choosing a speaker, memory limits, tools, titles, and the usage log. |
+| `engine/prompt.ts` | Loads a story and builds the request: preset, every present card, notes, addon text, pictures, size estimates. |
+| `engine/library.ts`, `engine/chats.ts` | Characters, personas, presets, lorebooks, themes, saved texts and sharing; the story list, folders, cast, notes and drafts. |
+| `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
 | `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |
 
 Tests run against the real SQLite engine through `@thelazyinn/node-host`.
