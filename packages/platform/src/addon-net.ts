@@ -73,20 +73,24 @@ export class ParallelLimit {
   private running = new Map<string, number>();
   private waiting = new Map<string, (() => void)[]>();
 
+  /** A finished request hands its place straight to the next waiting one. */
   async run<T>(key: string, task: () => Promise<T>): Promise<T> {
-    if ((this.running.get(key) ?? 0) >= ADDON_PARALLEL_LIMIT) {
+    const count = this.running.get(key) ?? 0;
+    if (count >= ADDON_PARALLEL_LIMIT) {
       await new Promise<void>((resolve) => {
         const list = this.waiting.get(key) ?? [];
         list.push(resolve);
         this.waiting.set(key, list);
       });
+    } else {
+      this.running.set(key, count + 1);
     }
-    this.running.set(key, (this.running.get(key) ?? 0) + 1);
     try {
       return await task();
     } finally {
-      this.running.set(key, (this.running.get(key) ?? 1) - 1);
-      this.waiting.get(key)?.shift()?.();
+      const next = this.waiting.get(key)?.shift();
+      if (next) next();
+      else this.running.set(key, (this.running.get(key) ?? 1) - 1);
     }
   }
 }

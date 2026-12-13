@@ -70,7 +70,18 @@ export async function generateDeviceKey(extractable: boolean): Promise<CryptoKey
   ]);
 }
 
-const empty = (): VaultData => ({ connections: {}, addons: {} });
+/** Maps with no prototype, so ids like "constructor" or "__proto__" are only ever plain keys. */
+function bare<T>(from: Record<string, T> = {}): Record<string, T> {
+  return Object.assign(Object.create(null) as Record<string, T>, from);
+}
+
+const empty = (): VaultData => ({ connections: bare(), addons: bare() });
+
+function toBare(data: VaultData): VaultData {
+  const addons = bare<Record<string, { value: string; host: string }>>();
+  for (const [id, secrets] of Object.entries(data.addons ?? {})) addons[id] = bare(secrets);
+  return { connections: bare(data.connections), addons };
+}
 
 /**
  * One AES-256-GCM file holding AI keys and addon secrets. Shared by the web and the desktop main
@@ -124,7 +135,7 @@ export class VaultCore {
       key,
       fromBase64(file.data),
     );
-    return JSON.parse(new TextDecoder().decode(plain)) as VaultData;
+    return toBare(JSON.parse(new TextDecoder().decode(plain)) as VaultData);
   }
 
   private async save(): Promise<void> {
@@ -253,7 +264,7 @@ export class VaultCore {
     return this.serial(async () => {
       await this.load();
       const data = this.unlocked();
-      data.addons[addonId] = { ...data.addons[addonId], [name]: { value, host } };
+      data.addons[addonId] = bare({ ...data.addons[addonId], [name]: { value, host } });
       await this.save();
     });
   }

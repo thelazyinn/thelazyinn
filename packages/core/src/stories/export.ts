@@ -12,13 +12,14 @@ function textOf(message: { parts: StoredMessage["parts"] }): string {
     .trim();
 }
 
-export function safeFileName(name: string): string {
+export function safeFileName(name: string, fallback = "story"): string {
   return (
     name
       .replace(/[\\/:*?"<>|\p{Cc}]+/gu, "")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 80) || "story"
+      .slice(0, 80)
+      .replace(/^\.+/, "") || fallback
   );
 }
 

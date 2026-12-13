@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PlatformError } from "@thelazyinn/platform";
+import { classifyIp, ParallelLimit, PlatformError } from "@thelazyinn/platform";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createNodeDbHost, createNodePlatform, nodeFileStore, nodeVault } from "../src/index.js";
 
@@ -232,6 +232,14 @@ describe("network", () => {
     );
   });
 
+  it("connects by host name, checking every address the name has", async () => {
+    const platform = createNodePlatform(tempDir());
+    const named = base.replace("127.0.0.1", "localhost");
+    await platform.vault.saveSecret("c2", { secret: "k2", origin: named, headerName: "x-key" });
+    const response = await platform.streamFetch({ url: `${named}/stream`, connectionId: "c2" });
+    expect(await response.text()).toContain("data: two");
+  });
+
   it("refuses plain http on the internet, before and after name lookup", async () => {
     const platform = createNodePlatform(tempDir());
     await expectCode(platform.streamFetch({ url: "http://8.8.8.8/" }), "INSECURE_ADDRESS");
@@ -277,5 +285,110 @@ describe("network", () => {
     await expect(
       platform.streamFetch({ url: `${base}/stream`, signal: controller.signal }),
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("what the engine may ask the database", () => {
+  it("refuses statements that reach other files or change safety settings", async () => {
+    const platform = createNodePlatform(tempDir());
+    await platform.db.open();
+    const outside = join(tempDir(), "elsewhere.sqlite3");
+    for (const sql of [
+      `ATTACH DATABASE '${outside}' AS x`,
+      "  /* hidden */ attach ':memory:' as y",
+      "DETACH x",
+      `VACUUM INTO '${outside}'`,
+      "PRAGMA foreign_keys = OFF",
+      "pragma secure_delete=0",
+      "PRAGMA writable_schema = ON",
+      `SELECT 1; ATTACH '${outside}' AS z`,
+      `SELECT ';' AS s; -- fine so far\nATTACH '${outside}' AS z`,
+    ]) {
+      await expectCode(platform.db.query("main", sql), "DB_ERROR");
+      await expectCode(platform.db.batch("main", [{ sql }]), "DB_ERROR");
+    }
+    expect(existsSync(outside)).toBe(false);
+    expect(await platform.db.query("main", "SELECT ';' AS s; -- a comment")).toEqual([{ s: ";" }]);
+    expect(await platform.db.query("main", "PRAGMA user_version")).toEqual([{ user_version: 0 }]);
+    await platform.db.batch("main", [
+      { sql: "CREATE TABLE t (a TEXT)" },
+      {
+        sql: "CREATE TRIGGER tr AFTER INSERT ON t BEGIN UPDATE t SET a = CASE WHEN new.a = 'x' THEN 'y' ELSE new.a END WHERE rowid = new.rowid; END",
+      },
+      { sql: "INSERT INTO t VALUES ('x')" },
+      { sql: "PRAGMA user_version = 3" },
+    ]);
+    expect(await platform.db.query("main", 'PRAGMA table_info("t")')).toHaveLength(1);
+    expect(await platform.db.query("main", "SELECT a FROM t")).toEqual([{ a: "y" }]);
+    platform.close();
+  });
+});
+
+describe("small guards", () => {
+  it("treats odd ids as plain names in the vault", async () => {
+    const vault = nodeVault(tempDir());
+    expect(await vault.hasSecret("constructor")).toBe(false);
+    expect(await vault.hasSecret("__proto__")).toBe(false);
+    await vault.saveSecret("__proto__", {
+      secret: "s",
+      origin: "https://a.example",
+      headerName: "x",
+    });
+    expect(await vault.hasSecret("__proto__")).toBe(true);
+    expect(await vault.hasSecret("toString")).toBe(false);
+  });
+
+  it("never runs more than six addon requests at once", async () => {
+    const limit = new ParallelLimit();
+    let now = 0;
+    let most = 0;
+    const gates: (() => void)[] = [];
+    const tasks = Array.from({ length: 20 }, () =>
+      limit.run("a", async () => {
+        now += 1;
+        most = Math.max(most, now);
+        await new Promise<void>((resolve) => gates.push(resolve));
+        now -= 1;
+      }),
+    );
+    while (gates.length > 0 || now > 0) {
+      await Promise.resolve();
+      const gate = gates.shift();
+      gate?.();
+      // A new caller arriving while a slot frees must still wait its turn.
+      if (gate)
+        void limit.run("a", async () => {
+          now += 1;
+          most = Math.max(most, now);
+          now -= 1;
+        });
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await Promise.all(tasks);
+    expect(most).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("address kinds", () => {
+  it("knows this device, the home network and the internet, however the address is written", () => {
+    const cases: [string, string][] = [
+      ["127.0.0.1", "loopback"],
+      ["0.0.0.0", "loopback"],
+      ["[::]", "loopback"],
+      ["::1", "loopback"],
+      ["[::ffff:7f00:1]", "loopback"],
+      ["::ffff:127.0.0.1", "loopback"],
+      ["64:ff9b::7f00:1", "loopback"],
+      ["192.168.1.20", "home"],
+      ["100.100.1.1", "home"],
+      ["::ffff:c0a8:0101", "home"],
+      ["fd12::1", "home"],
+      ["8.8.8.8", "public"],
+      ["::ffff:808:808", "public"],
+      ["2606:4700::1111", "public"],
+    ];
+    for (const [address, kind] of cases)
+      expect([address, classifyIp(address)]).toEqual([address, kind]);
+    expect(classifyIp("example.com")).toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@thelazyinn/sdk";
 import { validatePresetV1 } from "./presets/schema.js";
 
+export * from "./addons/bundled.js";
 export * from "./backup/backup.js";
 export * from "./cards/base64.js";
 export * from "./cards/card.js";

@@ -19,23 +19,29 @@ import {
 
 type Checker = (address: string) => void;
 
+/** Looks the name up, checks every address it gave, and answers in the form Node asked for. */
 function checkedLookup(check: Checker): LookupFunction {
   return (hostname, options, callback) => {
-    dnsLookup(hostname, { ...options, all: false }, (error, address, family) => {
+    dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) {
         callback(error, "", 0);
         return;
       }
-      const one = (
-        Array.isArray(address) ? (address[0] as LookupAddress).address : address
-      ) as string;
+      const list = addresses as unknown as LookupAddress[];
       try {
-        check(one);
+        if (list.length === 0)
+          throw new PlatformError("NETWORK_ERROR", `${hostname} has no address`);
+        for (const entry of list) check(entry.address);
       } catch (refused) {
         callback(refused as NodeJS.ErrnoException, "", 0);
         return;
       }
-      callback(null, one, family as number);
+      if (options.all) {
+        (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
+        return;
+      }
+      const first = list[0] as LookupAddress;
+      callback(null, first.address, first.family);
     });
   };
 }

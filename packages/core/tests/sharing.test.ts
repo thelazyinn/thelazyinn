@@ -399,7 +399,7 @@ describe("backup and restore", () => {
     expect(await two.p.db.listSafetyCopies()).toEqual([]);
   });
 
-  it("turns off addons from a backup until they are approved again", async () => {
+  it("turns off addons from a backup until they are approved again, whatever the file says", async () => {
     const one = await ready();
     const pkg = await storeFile(one.store, one.p.files, strToU8("addon code"), "application/zip");
     await one.store.batch([
@@ -407,21 +407,111 @@ describe("backup and restore", () => {
       {
         sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, packageHash, isBundled, createdAt, updatedAt)
               VALUES ('x', 'X', '1', '{}', '{"net":["a.com"]}', ?, 0, 1, 1),
-                     ('lorebooks', 'Lorebooks', '1', '{}', '{}', NULL, 1, 1, 1)`,
-        params: [pkg.hash],
+                     ('sneaky', 'Sneaky', '1', '{}', '{"net":["*"]}', ?, 1, 1, 1),
+                     ('ghost', 'Ghost', '1', '{}', '{}', NULL, 1, 1, 1),
+                     ('thelazyinn.lorebooks', 'Lorebooks', '1', '{}', '{"net":["*"]}', ?, 1, 1, 1)`,
+        params: [pkg.hash, pkg.hash, pkg.hash],
+      },
+      {
+        sql: `INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt)
+              VALUES ('x', 'kv', 'shared', '1', 1), ('x', 'local', 'theirs', '1', 1)`,
       },
     ]);
     const backup = await createBackup(one.p.db, one.p.files, {
       appVersion: "0.1.0",
       clock: { now: () => 1 },
     });
+    const entries = unzipSync(backup.bytes);
+    const storage = JSON.parse(strFromU8(entries["tables/addon_storage.json"] as Uint8Array));
+    storage.push({
+      addonId: "x",
+      scope: "local",
+      key: "smuggled",
+      valueJson: "1",
+      dataVersion: 1,
+      updatedAt: 1,
+    });
+    entries["tables/addon_storage.json"] = strToU8(JSON.stringify(storage));
+
     const two = await ready();
-    await restoreBackup(two.p.db, two.p.files, await readBackup(backup.bytes));
-    expect(
-      await two.store.all("SELECT id, isEnabled, approvedJson FROM addons ORDER BY id"),
-    ).toEqual([
-      { id: "lorebooks", isEnabled: 1, approvedJson: "{}" },
-      { id: "x", isEnabled: 0, approvedJson: "{}" },
+    await two.store.batch([
+      {
+        sql: "INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES ('x', 'local', 'mine', '1', 1)",
+      },
     ]);
+    await restoreBackup(two.p.db, two.p.files, await readBackup(zipSync(entries)));
+    expect(
+      await two.store.all(
+        "SELECT id, isBundled, isEnabled, approvedJson, packageHash IS NULL AS app FROM addons ORDER BY id",
+      ),
+    ).toEqual([
+      { id: "sneaky", isBundled: 0, isEnabled: 0, approvedJson: "{}", app: 0 },
+      { id: "thelazyinn.lorebooks", isBundled: 1, isEnabled: 1, approvedJson: "{}", app: 1 },
+      { id: "x", isBundled: 0, isEnabled: 0, approvedJson: "{}", app: 0 },
+    ]);
+    expect(await two.store.all("SELECT scope, key FROM addon_storage ORDER BY key")).toEqual([
+      { scope: "local", key: "mine" },
+      { scope: "kv", key: "shared" },
+    ]);
+  });
+
+  it("refuses backups whose stories loop or whose contents list is malformed", async () => {
+    const one = await ready();
+    const { chatId } = await fullStory(one.store, one.p.files);
+    const good = await createBackup(one.p.db, one.p.files, {
+      appVersion: "0.1.0",
+      clock: { now: () => 1 },
+    });
+    const entries = unzipSync(good.bytes);
+    const messages = JSON.parse(strFromU8(entries["tables/messages.json"] as Uint8Array));
+    const root = messages.find(
+      (m: { parentMessageId: string | null }) => m.parentMessageId === null,
+    );
+    const child = messages.find(
+      (m: { parentMessageId: string | null }) => m.parentMessageId === root.id,
+    );
+    root.parentMessageId = child.id;
+    const looped = { ...entries, "tables/messages.json": strToU8(JSON.stringify(messages)) };
+    const two = await ready();
+    await expect(
+      restoreBackup(two.p.db, two.p.files, await readBackup(zipSync(looped))),
+    ).rejects.toMatchObject({
+      code: "DAMAGED_BACKUP",
+    });
+    expect(chatId).toBeTruthy();
+
+    const manifest = JSON.parse(strFromU8(entries["manifest.json"] as Uint8Array));
+    for (const bad of [
+      { ...manifest, schemaVersion: "1" },
+      { ...manifest, files: "nope" },
+    ]) {
+      await expect(
+        readBackup(zipSync({ ...entries, "manifest.json": strToU8(JSON.stringify(bad)) })),
+      ).rejects.toMatchObject({
+        code: "DAMAGED_BACKUP",
+      });
+    }
+    const notRows = { ...entries, "tables/chats.json": strToU8(JSON.stringify([[1, 2]])) };
+    await expect(
+      restoreBackup(two.p.db, two.p.files, await readBackup(zipSync(notRows))),
+    ).rejects.toMatchObject({
+      code: "DAMAGED_BACKUP",
+    });
+    // A zip that claims one table unpacks to 600 MB is refused before anything is unpacked.
+    const claimed = zipSync({
+      ...entries,
+      "tables/chats.json": [entries["tables/chats.json"] as Uint8Array, { level: 0 }],
+    });
+    const view = new DataView(claimed.buffer);
+    const name = strToU8("tables/chats.json");
+    for (let at = 0; at < claimed.length - 46; at += 1) {
+      if (view.getUint32(at, true) !== 0x02014b50) continue;
+      const length = view.getUint16(at + 28, true);
+      const entryName = claimed.subarray(at + 46, at + 46 + length);
+      if (entryName.length === name.length && entryName.every((b, i) => b === name[i])) {
+        view.setUint32(at + 24, 600 * 1024 ** 2, true);
+      }
+    }
+    await expect(readBackup(claimed)).rejects.toMatchObject({ code: "DAMAGED_BACKUP" });
   });
 });

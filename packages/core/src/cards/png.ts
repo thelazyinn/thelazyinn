@@ -1,4 +1,4 @@
-import { unzlibSync } from "fflate";
+import { Unzlib } from "fflate";
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -40,24 +40,48 @@ function* chunks(png: Uint8Array): Generator<Chunk> {
   if (offset < png.length) throw new Error("The PNG file is cut short");
 }
 
+/** The most one text chunk may unpack to. Real cards are far smaller. */
+export const PNG_TEXT_LIMIT = 16 * 1024 * 1024;
+
+function inflate(data: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  const stream = new Unzlib((chunk) => {
+    total += chunk.length;
+    if (total > PNG_TEXT_LIMIT) throw new Error("A text chunk in the PNG is too large");
+    parts.push(chunk);
+  });
+  stream.push(data, true);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 const latin1 = new TextDecoder("latin1");
 const utf8 = new TextDecoder();
 
-/** The text chunks of a PNG (tEXt, zTXt and iTXt), keyword to text. The first of each keyword wins. */
-export function readPngText(png: Uint8Array): Map<string, string> {
+/**
+ * The text chunks of a PNG (tEXt, zTXt and iTXt), keyword to text. The first of each keyword
+ * wins. With `only`, other keywords are skipped without unpacking them.
+ */
+export function readPngText(png: Uint8Array, only?: ReadonlySet<string>): Map<string, string> {
   const out = new Map<string, string>();
   for (const { type, data } of chunks(png)) {
     if (type !== "tEXt" && type !== "zTXt" && type !== "iTXt") continue;
     const sep = data.indexOf(0);
     if (sep <= 0) continue;
     const keyword = latin1.decode(data.subarray(0, sep));
-    if (out.has(keyword)) continue;
+    if (out.has(keyword) || (only && !only.has(keyword))) continue;
     try {
       if (type === "tEXt") {
         // Card tools write UTF-8 here even though PNG says Latin-1.
         out.set(keyword, utf8.decode(data.subarray(sep + 1)));
       } else if (type === "zTXt") {
-        out.set(keyword, utf8.decode(unzlibSync(data.subarray(sep + 2))));
+        out.set(keyword, utf8.decode(inflate(data.subarray(sep + 2))));
       } else {
         const compressed = data[sep + 1] === 1;
         let p = sep + 3;
@@ -65,7 +89,7 @@ export function readPngText(png: Uint8Array): Map<string, string> {
         p += 1;
         while (p < data.length && data[p] !== 0) p += 1;
         const text = data.subarray(p + 1);
-        out.set(keyword, utf8.decode(compressed ? unzlibSync(text) : text));
+        out.set(keyword, utf8.decode(compressed ? inflate(text) : text));
       }
     } catch {
       // A damaged chunk is skipped; another chunk may still hold the card.

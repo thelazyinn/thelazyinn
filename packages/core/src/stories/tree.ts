@@ -67,8 +67,11 @@ export class StoryTree {
   /** Every row from the root down to `id`, deleted ones included. */
   pathTo(id: string | null): TreeRow[] {
     const path: TreeRow[] = [];
+    const seen = new Set<string>();
     let at = id;
     while (at) {
+      if (seen.has(at)) throw new StoryError("INVALID", "This story's messages form a loop");
+      seen.add(at);
       const row = this.get(at);
       path.push(row);
       at = row.parentMessageId;
@@ -101,7 +104,7 @@ export class StoryTree {
     };
     add(this.siblings(id));
     let parent = this.get(id).parentMessageId;
-    while (parent) {
+    for (let steps = 0; parent && steps <= this.byId.size; steps += 1) {
       const row = this.get(parent);
       if (!row.isDeleted) break;
       add(this.siblings(row.id));
@@ -113,7 +116,9 @@ export class StoryTree {
   /** From `id`, follow `lastChildId` down to the end, then step back to a message that isn't deleted. */
   descend(id: string): string | null {
     let at: TreeRow = this.get(id);
-    for (;;) {
+    const seen = new Set<string>();
+    while (!seen.has(at.id)) {
+      seen.add(at.id);
       const kids = this.children.get(at.id) ?? [];
       if (kids.length === 0) break;
       const next = kids.find((k) => k.id === at.lastChildId) ?? kids[kids.length - 1];
@@ -125,7 +130,7 @@ export class StoryTree {
 
   visibleAtOrAbove(id: string | null): string | null {
     let at = id;
-    while (at) {
+    for (let steps = 0; at && steps <= this.byId.size; steps += 1) {
       const row = this.get(at);
       if (!row.isDeleted) return row.id;
       at = row.parentMessageId;

@@ -1,6 +1,8 @@
 import { base64ToUtf8, utf8ToBase64 } from "./base64.js";
 import { isPng, readPngText, writePngText } from "./png.js";
 
+const CARD_KEYWORDS: ReadonlySet<string> = new Set(["chara", "ccv3"]);
+
 type Json = Record<string, unknown>;
 
 /** A lorebook in the shape the database keeps, without ids. */
@@ -190,7 +192,7 @@ function fromParsed(raw: unknown, png: Uint8Array | null): ImportedCard {
 /** Reads a card from a PNG or a JSON file. Prefers the v3 chunk, then v2. */
 export function parseCard(bytes: Uint8Array): ImportedCard {
   if (isPng(bytes)) {
-    const text = readPngText(bytes);
+    const text = readPngText(bytes, CARD_KEYWORDS);
     for (const keyword of ["ccv3", "chara"]) {
       const value = text.get(keyword);
       if (value === undefined) continue;
@@ -250,7 +252,7 @@ export function exportCardPng(
 
 /** Fills {{char}} and {{user}} (and the old <BOT> and <USER>) in a greeting. */
 export function fillNames(text: string, names: { char: string; user: string }): string {
-  return text
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, names.char)
-    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, names.user);
+  return text.replace(/\{\{\s*(char|user)\s*\}\}|<(BOT|USER)>/gi, (_, macro, tag) =>
+    String(macro ?? tag).toLowerCase() === "user" ? names.user : names.char,
+  );
 }

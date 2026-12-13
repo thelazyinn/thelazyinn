@@ -159,8 +159,23 @@ const VAULT_OPS = [
   "setPassphrase",
   "reset",
 ];
-const fetches = new Map<string, AbortController>();
-const blockers = new Set<number>();
+/** Requests and keep-awake blocks, each with the page that asked, so they end with that page. */
+const fetches = new Map<string, { controller: AbortController; owner: number }>();
+const blockers = new Map<number, number>();
+
+/** When a page crashes, reloads or closes, nobody can save its replies any more: stop them. */
+function releasePage(owner: number): void {
+  for (const [id, entry] of fetches) {
+    if (entry.owner !== owner) continue;
+    entry.controller.abort();
+    fetches.delete(id);
+  }
+  for (const [blocker, by] of blockers) {
+    if (by !== owner) continue;
+    powerSaveBlocker.stop(blocker);
+    blockers.delete(blocker);
+  }
+}
 
 function registerHandlers(): void {
   handle("db", (_e, op: string, ...args: unknown[]) => {
@@ -196,9 +211,10 @@ function registerHandlers(): void {
   });
   handle("fetch:start", (event, request: DesktopFetchRequest) => {
     const controller = new AbortController();
-    fetches.set(request.id, controller);
+    fetches.set(request.id, { controller, owner: event.sender.id });
     const send = (data: DesktopFetchEvent) => {
-      if (!event.sender.isDestroyed()) event.sender.send("fetch:event", data);
+      if (event.sender.isDestroyed()) controller.abort();
+      else event.sender.send("fetch:event", data);
     };
     const { id, kind, ...rest } = request;
     const withSignal = { ...rest, signal: controller.signal };
@@ -218,6 +234,10 @@ function registerHandlers(): void {
         });
         const reader = response.body?.getReader();
         for (;;) {
+          if (controller.signal.aborted) {
+            await reader?.cancel();
+            break;
+          }
           const next = await reader?.read();
           if (!next || next.done) break;
           send({ id, type: "chunk", bytes: next.value });
@@ -232,14 +252,16 @@ function registerHandlers(): void {
     })();
     return true;
   });
-  handle("fetch:abort", (_e, id: string) => {
-    fetches.get(id)?.abort();
+  handle("fetch:abort", (event, id: string) => {
+    const entry = fetches.get(id);
+    if (entry?.owner !== event.sender.id) return;
+    entry.controller.abort();
     fetches.delete(id);
   });
-  handle("keepRunning", (_e, op: string, id?: number) => {
+  handle("keepRunning", (event, op: string, id?: number) => {
     if (op === "start") {
       const blocker = powerSaveBlocker.start("prevent-app-suspension");
-      blockers.add(blocker);
+      blockers.set(blocker, event.sender.id);
       return blocker;
     }
     if (op === "stop" && id !== undefined && blockers.has(id)) {
@@ -291,6 +313,12 @@ function lockDown(): void {
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
   app.on("web-contents-created", (_event, contents) => {
+    const owner = contents.id;
+    contents.on("render-process-gone", () => releasePage(owner));
+    contents.on("destroyed", () => releasePage(owner));
+    contents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) releasePage(owner);
+    });
     contents.on("will-navigate", (event, url) => {
       if (originOf(url) !== appOrigin) event.preventDefault();
     });
@@ -342,7 +370,7 @@ app.on("before-quit", (event) => {
   if (stopping) return;
   stopping = true;
   event.preventDefault();
-  for (const controller of fetches.values()) controller.abort();
+  for (const entry of fetches.values()) entry.controller.abort();
   void db.stop().finally(() => app.quit());
 });
 

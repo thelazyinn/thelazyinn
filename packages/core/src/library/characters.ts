@@ -8,6 +8,7 @@ import {
 } from "../cards/card.js";
 import { isPng } from "../cards/png.js";
 import type { Store } from "../db/store.js";
+import { safeFileName } from "../stories/export.js";
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(
@@ -268,10 +269,10 @@ export async function exportCharacter(
       throw new LibraryError("INVALID_FILE", "A PNG card needs a PNG picture");
     }
     const bytes = exportCardPng(full, lorebook, pictureBytes);
-    return { name: `${row.name}.png`, bytes, mimeType: "image/png" };
+    return { name: `${safeFileName(row.name, "character")}.png`, bytes, mimeType: "image/png" };
   }
   return {
-    name: `${row.name}.json`,
+    name: `${safeFileName(row.name, "character")}.json`,
     bytes: new TextEncoder().encode(exportCardJson(full, lorebook)),
     mimeType: "application/json",
   };

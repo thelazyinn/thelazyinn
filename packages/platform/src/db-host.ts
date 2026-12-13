@@ -1,4 +1,5 @@
 import { PlatformError } from "./errors.js";
+import { checkStatement } from "./sql-guard.js";
 import type { DbName, PromoteReason, SafetyCopy, SqlRow, SqlStatement, SqlValue } from "./types.js";
 
 /** One open SQLite connection, as each SQLite build exposes it. Synchronous on every host. */
@@ -138,6 +139,7 @@ export class DbHostCore {
   }
 
   query(db: DbName, sql: string, params: readonly SqlValue[] = []): SqlRow[] {
+    checkStatement(sql);
     const conn = this.conn(db);
     conn.exec("PRAGMA query_only = ON");
     try {
@@ -150,6 +152,7 @@ export class DbHostCore {
   }
 
   batch(db: DbName, statements: readonly SqlStatement[], options?: { erase?: boolean }): void {
+    for (const statement of statements) checkStatement(statement.sql);
     const conn = this.conn(db);
     try {
       conn.exec("BEGIN IMMEDIATE");
