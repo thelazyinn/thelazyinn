@@ -31,6 +31,13 @@ export function formatWhen(time: number, now = Date.now()): string {
   }
 }
 
+/** The first words of a message without the stars and marks that style them. */
+export const plainPreview = (text: string): string =>
+  text
+    .replace(/[*`~]+|(?<!\w)_+|_+(?!\w)|^\s*[#>]+\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** Plain words for who added a part of what the AI was sent. */
 export function describePart(part: { kind: PromptPartKind; source: string }): string {
   const [from, id = "", detail = ""] = part.source.split(":");

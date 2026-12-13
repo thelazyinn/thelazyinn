@@ -26,7 +26,8 @@ function InstallScreen({
   const info = pending?.info;
   const old = info?.installed;
   const manifest = info?.manifest;
-  const isUpdate = old?.isSameSource === true;
+  const isSameSource = old?.isSameSource === true;
+  const isUpdate = isSameSource && !old?.isRemoved;
   const isOther = old != null && !old.isSameSource;
   const checked = pending?.origin.kind === "registry";
 
@@ -37,7 +38,7 @@ function InstallScreen({
       ask("addons.install", {
         id: info.id,
         origin: pending.origin,
-        keepData: isUpdate || (isOther && isSame),
+        keepData: isSameSource || (isOther && isSame),
       }),
     );
     setIsBusy(false);
@@ -97,6 +98,7 @@ function InstallScreen({
               {old.asksForMore && " It asks for more than before, so please read the list above."}
             </p>
           )}
+          {isSameSource && old?.isRemoved && <p>It gets back the data you kept.</p>}
           {isOther && old && (
             <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <p>

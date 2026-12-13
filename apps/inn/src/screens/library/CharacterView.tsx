@@ -83,11 +83,15 @@ export function CharacterView({ id }: { id: string }) {
             },
             { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
             "line",
-            {
-              label: "Export as picture card (PNG)",
-              icon: <Download />,
-              onSelect: () => void exportItem("characters", id, "png"),
-            },
+            ...(character.avatarHash
+              ? [
+                  {
+                    label: "Export as picture card (PNG)",
+                    icon: <Download />,
+                    onSelect: () => void exportItem("characters", id, "png"),
+                  },
+                ]
+              : []),
             {
               label: "Export as text file (JSON)",
               icon: <Download />,

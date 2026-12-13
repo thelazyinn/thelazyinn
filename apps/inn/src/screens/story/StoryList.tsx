@@ -7,7 +7,7 @@ import { Button, cx, IconButton, TextInput } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Menu } from "../../ui/overlays";
 import { FoldersSheet } from "./FoldersSheet";
-import { formatWhen } from "./format";
+import { formatWhen, plainPreview } from "./format";
 import { useDebounced, useLatest } from "./hooks";
 import { NewStorySheet } from "./NewStorySheet";
 import { storyHref, useStoryMenu } from "./useStoryMenu";
@@ -32,7 +32,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
       ...(filter.kind === "folder" && { folderId: filter.id }),
       limit,
     },
-    ["chats", "folders", "messages"],
+    ["chats", "cast", "folders", "messages"],
   );
   const found = useQuery("chats.search", words ? { query: words } : null, ["chats", "messages"]);
   useEngineEvent("turn", ({ stage }) => {
@@ -203,7 +203,7 @@ function StoryRow({
                 Replying…
               </span>
             ) : (
-              chat.preview || "No messages yet"
+              plainPreview(chat.preview) || "No messages yet"
             )}
           </span>
         </span>

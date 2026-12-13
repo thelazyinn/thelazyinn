@@ -6,7 +6,7 @@ function showUpdate(worker: ServiceWorker) {
   bar.setAttribute("role", "status");
   bar.dataset.updateBar = "";
   bar.className =
-    "fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm text-text shadow-xl md:bottom-6";
+    "fixed inset-x-4 top-[calc(4rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm text-text shadow-xl";
   bar.textContent = "A new version is ready.";
   const reload = document.createElement("button");
   reload.type = "button";

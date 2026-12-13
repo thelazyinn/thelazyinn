@@ -100,7 +100,7 @@ export function CastSection({
               type="button"
               aria-expanded={opened === member.id}
               onClick={() => setOpened(opened === member.id ? undefined : member.id)}
-              className="mt-1 flex min-h-9 items-center gap-1 px-1 text-sm text-muted hover:text-text"
+              className="mt-1 flex min-h-11 items-center gap-1 px-1 text-sm md:min-h-9 text-muted hover:text-text"
             >
               <ChevronRight
                 className={`size-4 transition ${opened === member.id ? "rotate-90" : ""}`}

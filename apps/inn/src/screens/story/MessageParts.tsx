@@ -12,7 +12,7 @@ export function Thinking({ text, isLive }: { text: string; isLive: boolean }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-muted hover:text-text"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-muted hover:text-text md:min-h-8"
       >
         {isLive ? (
           <LoaderCircle className="size-3.5 animate-spin" aria-hidden />

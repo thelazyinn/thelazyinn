@@ -137,7 +137,15 @@ function RegistryList({ section, query }: { section: string; query: string }) {
       });
   }, [state.registry, section, query, list, address, attempt, installer, library]);
 
-  if (state.error) return <ErrorState error={state.error} onRetry={load} />;
+  if (state.error) {
+    return (
+      <EmptyState
+        title="Discover isn't available right now"
+        text="The list of shared things couldn't be loaded. Check your internet, or try again later."
+        action={<Button onClick={load}>Try again</Button>}
+      />
+    );
+  }
   if (!state.registry) return <Loading />;
   return (
     <>
