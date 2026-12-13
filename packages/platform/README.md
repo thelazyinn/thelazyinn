@@ -1,8 +1,22 @@
 # `@thelazyinn/platform`
 
-Thin cross-platform adapter contract (`PlatformBridge`) and runtime implementations for **Web**, **Tauri v2 (Desktop)**, and **Capacitor (Mobile)**.
+The device layer of THE LAZY INN. `PlatformBridge` (in `src/types.ts`) is the one contract the engine uses, and this package holds what the three targets share plus the parts that run in a window.
 
-## Primitives
-- `streamFetch`: Zero-CORS streaming HTTP/SSE (`reqwest` + Tauri `Channel` on Desktop, an app-owned native HTTP plugin on Mobile, browser `fetch` on Web) with `connectionId`-based auth injection.
-- `vault`: Encrypted local secret storage (`saveSecret`, `deleteSecret`, `hasSecret` — never `getSecret()`).
-- `db` & `blobs` *(Phase 1.2+)*: Unified SQLite and content-addressed binary blob storage across targets.
+| Entry | Runs in | What it is |
+| :--- | :--- | :--- |
+| `@thelazyinn/platform` | anywhere | Types, errors, address rules, the key vault and the database host logic |
+| `@thelazyinn/platform/web` | browser | SQLite in a worker over OPFS, one window at a time, OPFS files, the vault in OPFS with a key that can't leave the browser |
+| `@thelazyinn/platform/web/db-worker` | browser worker | The worker side of the web database |
+| `@thelazyinn/platform/electron` | desktop window | Sends every request to the Electron main process by name |
+| `@thelazyinn/platform/capacitor` | Android WebView | Sends every request to the app's own Android plugin |
+
+The Node side of the desktop app (database helper, files, vault, requests) is in `@thelazyinn/node-host`.
+
+## Rules the bridge keeps
+
+- Keys go into the vault once and never come back out to the window. `streamFetch({ connectionId })` adds the key only for the origin it was saved for, and a redirect stops the request.
+- Plain `http` works only for this computer and the home network.
+- `query` can't write. `batch` runs everything or nothing.
+- Migrations and restores run on a work copy, which replaces the database only after every link and the search index check out. The old database stays as a safety copy for 7 days.
+
+The full design is in `.lazyinn-dev/docs/platform-bridge.md`.

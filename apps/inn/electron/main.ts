@@ -1,0 +1,344 @@
+import { writeFile } from "node:fs/promises";
+import { dirname, join, normalize, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  freeSpaceAt,
+  nodeAddonFetch,
+  nodeFileStore,
+  nodeStreamFetch,
+  nodeVault,
+} from "@thelazyinn/node-host";
+import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
+import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  Notification,
+  net,
+  powerSaveBlocker,
+  protocol,
+  session,
+  shell,
+  type UtilityProcess,
+  utilityProcess,
+} from "electron";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const APP_ORIGIN = "app://inn";
+const devUrl = process.env.LAZYINN_DEV_URL;
+const appOrigin = devUrl ? new URL(devUrl).origin : APP_ORIGIN;
+
+if (process.env.LAZYINN_USER_DATA) app.setPath("userData", process.env.LAZYINN_USER_DATA);
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+  },
+]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+const dataDir = join(app.getPath("userData"), "data");
+const files = nodeFileStore(join(dataDir, "files"));
+const vault = nodeVault(join(dataDir, "vault"));
+let mainWindow: BrowserWindow | undefined;
+
+/** The database lives in its own helper process so a long write never freezes the window. */
+class DbHelper {
+  private child: UtilityProcess | undefined;
+  private next = 1;
+  private pending = new Map<
+    number,
+    { resolve: (v: unknown) => void; reject: (e: Error) => void }
+  >();
+
+  private start(): UtilityProcess {
+    if (this.child) return this.child;
+    const child = utilityProcess.fork(join(here, "db-helper.js"), [join(dataDir, "db")], {
+      serviceName: "Lazy Inn database",
+      stdio: "inherit",
+    });
+    child.on("message", (reply: { id: number; ok: boolean; value?: unknown; message?: string }) => {
+      const waiter = this.pending.get(reply.id);
+      if (!waiter) return;
+      this.pending.delete(reply.id);
+      if (reply.ok) waiter.resolve(reply.value);
+      else waiter.reject(new Error(reply.message));
+    });
+    child.on("exit", () => {
+      this.child = undefined;
+      for (const waiter of this.pending.values()) {
+        waiter.reject(new Error("[DB_CLOSED] The database helper stopped"));
+      }
+      this.pending.clear();
+      mainWindow?.webContents.send("db:closed");
+    });
+    this.child = child;
+    return child;
+  }
+
+  call(op: string, args: unknown[]): Promise<unknown> {
+    const child = op === "open" ? this.start() : this.child;
+    if (!child) return Promise.reject(new Error("[DB_CLOSED] The database is not open"));
+    return new Promise((resolve, reject) => {
+      const id = this.next;
+      this.next += 1;
+      this.pending.set(id, { resolve, reject });
+      child.postMessage({ id, op, args });
+    });
+  }
+
+  async stop(): Promise<void> {
+    if (!this.child) return;
+    try {
+      await this.call("close", []);
+    } finally {
+      this.child?.kill();
+    }
+  }
+}
+
+const db = new DbHelper();
+const DB_OPS = new Set([
+  "open",
+  "query",
+  "batch",
+  "createWork",
+  "promoteWork",
+  "discardWork",
+  "listSafetyCopies",
+  "restoreSafetyCopy",
+  "deleteSafetyCopy",
+]);
+
+type Handler = (event: IpcMainInvokeEvent, ...args: never[]) => unknown;
+
+/** Every request must come from the app's own page, and its errors keep their code. */
+function handle(channel: string, handler: Handler): void {
+  ipcMain.handle(channel, async (event, ...args) => {
+    const from = event.senderFrame?.url;
+    if (!from || new URL(from).origin !== appOrigin) {
+      throw new Error("[STORAGE_UNAVAILABLE] Requests are only taken from the app itself");
+    }
+    try {
+      return await handler(event, ...(args as never[]));
+    } catch (error) {
+      throw new Error(errorText(error, "STORAGE_UNAVAILABLE"));
+    }
+  });
+}
+
+function pick<T extends object>(target: T, allowed: readonly string[], op: string) {
+  if (!allowed.includes(op)) throw new Error(`Unknown request: ${op}`);
+  const fn = (target as Record<string, unknown>)[op] as (...args: unknown[]) => unknown;
+  return fn.bind(target);
+}
+
+const VAULT_OPS = [
+  "saveSecret",
+  "hasSecret",
+  "deleteSecret",
+  "status",
+  "unlock",
+  "setPassphrase",
+  "reset",
+];
+const fetches = new Map<string, AbortController>();
+const blockers = new Set<number>();
+
+function registerHandlers(): void {
+  handle("db", (_e, op: string, ...args: unknown[]) => {
+    if (!DB_OPS.has(op)) throw new Error(`Unknown request: ${op}`);
+    return db.call(op, args);
+  });
+  handle("files", async (_e, op: string, arg: unknown) => {
+    switch (op) {
+      case "put":
+        return files.put(new Blob([arg as Uint8Array<ArrayBuffer>]));
+      case "get": {
+        const blob = await files.get(arg as string);
+        return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined;
+      }
+      case "delete":
+        return files.delete(arg as string);
+      case "list":
+        return files.list();
+      default:
+        throw new Error(`Unknown request: ${op}`);
+    }
+  });
+  handle("vault", (_e, op: string, ...args: unknown[]) => pick(vault, VAULT_OPS, op)(...args));
+  handle("addonSecrets", (_e, op: string, ...args: unknown[]) => {
+    const map: Record<string, string> = {
+      set: "setAddonSecret",
+      list: "listAddonSecrets",
+      delete: "deleteAddonSecret",
+    };
+    const name = map[op];
+    if (!name) throw new Error(`Unknown request: ${op}`);
+    return pick(vault, Object.values(map), name)(...args);
+  });
+  handle("fetch:start", (event, request: DesktopFetchRequest) => {
+    const controller = new AbortController();
+    fetches.set(request.id, controller);
+    const send = (data: DesktopFetchEvent) => {
+      if (!event.sender.isDestroyed()) event.sender.send("fetch:event", data);
+    };
+    const { id, kind, ...rest } = request;
+    const withSignal = { ...rest, signal: controller.signal };
+    const run =
+      kind === "addon"
+        ? nodeAddonFetch(withSignal as unknown as AddonFetchRequest, vault)
+        : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
+    void (async () => {
+      try {
+        const response = await run;
+        send({
+          id,
+          type: "head",
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers.entries()],
+        });
+        const reader = response.body?.getReader();
+        for (;;) {
+          const next = await reader?.read();
+          if (!next || next.done) break;
+          send({ id, type: "chunk", bytes: next.value });
+        }
+        send({ id, type: "end" });
+      } catch (error) {
+        const name = (error as Error).name === "AbortError" ? "AbortError" : "Error";
+        send({ id, type: "error", error: { name, message: errorText(error, "NETWORK_ERROR") } });
+      } finally {
+        fetches.delete(id);
+      }
+    })();
+    return true;
+  });
+  handle("fetch:abort", (_e, id: string) => {
+    fetches.get(id)?.abort();
+    fetches.delete(id);
+  });
+  handle("keepRunning", (_e, op: string, id?: number) => {
+    if (op === "start") {
+      const blocker = powerSaveBlocker.start("prevent-app-suspension");
+      blockers.add(blocker);
+      return blocker;
+    }
+    if (op === "stop" && id !== undefined && blockers.has(id)) {
+      powerSaveBlocker.stop(id);
+      blockers.delete(id);
+    }
+    return undefined;
+  });
+  handle("notify", (_e, note: { title: string; body?: string }) => {
+    if (!Notification.isSupported()) return;
+    const shown = new Notification({ title: note.title, body: note.body ?? "" });
+    shown.on("click", () => {
+      mainWindow?.show();
+      mainWindow?.focus();
+    });
+    shown.show();
+  });
+  handle("notifications", () => (Notification.isSupported() ? "granted" : "unsupported"));
+  handle("saveFile", async (_e, name: string, bytes: Uint8Array) => {
+    const options = { defaultPath: name };
+    const answer = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    if (answer.canceled || !answer.filePath) return "cancelled";
+    await writeFile(answer.filePath, bytes);
+    return "saved";
+  });
+  handle("freeSpace", () => freeSpaceAt(dataDir));
+}
+
+function serveApp(): void {
+  const root = join(here, "..", "dist");
+  protocol.handle("app", (request) => {
+    const url = new URL(request.url);
+    if (url.host !== "inn") return new Response("Not found", { status: 404 });
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    const inside = relative(root, path);
+    if (inside.startsWith("..") || inside.includes(`..${sep}`)) {
+      return new Response("Not found", { status: 404 });
+    }
+    const target = inside === "" || !/\.[a-z0-9]+$/i.test(inside) ? join(root, "index.html") : path;
+    return net.fetch(pathToFileURL(target).href);
+  });
+}
+
+function lockDown(): void {
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false),
+  );
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("will-navigate", (event, url) => {
+      if (new URL(url).origin !== appOrigin) event.preventDefault();
+    });
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    contents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith("https://")) void shell.openExternal(url);
+      return { action: "deny" };
+    });
+  });
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 360,
+    minHeight: 500,
+    title: "The Lazy Inn",
+    backgroundColor: "#1c1917",
+    show: false,
+    webPreferences: {
+      preload: join(here, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("closed", () => {
+    mainWindow = undefined;
+  });
+  void mainWindow.loadURL(devUrl ?? `${APP_ORIGIN}/`);
+}
+
+app.on("second-instance", () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+
+app.on("window-all-closed", () => {
+  app.quit();
+});
+
+let stopping = false;
+app.on("before-quit", (event) => {
+  if (stopping) return;
+  stopping = true;
+  event.preventDefault();
+  for (const controller of fetches.values()) controller.abort();
+  void db.stop().finally(() => app.quit());
+});
+
+void app.whenReady().then(() => {
+  lockDown();
+  serveApp();
+  registerHandlers();
+  createWindow();
+});

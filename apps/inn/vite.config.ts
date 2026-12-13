@@ -7,6 +7,12 @@ export default defineConfig({
   resolve: {
     conditions: ["@thelazyinn/source", "import", "module", "browser", "default"],
   },
+  optimizeDeps: {
+    exclude: ["@sqlite.org/sqlite-wasm"],
+  },
+  worker: {
+    format: "es",
+  },
   clearScreen: false,
   server: {
     port: 1420,

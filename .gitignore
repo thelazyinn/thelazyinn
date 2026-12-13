@@ -9,8 +9,8 @@ build/
 *.tsbuildinfo
 
 # Native build artifacts
-apps/inn/src-tauri/target/
-apps/inn/src-tauri/gen/
+apps/inn/dist-electron/
+apps/inn/release/
 apps/inn/ios/App/Pods/
 apps/inn/ios/DerivedData/
 apps/inn/android/.gradle/

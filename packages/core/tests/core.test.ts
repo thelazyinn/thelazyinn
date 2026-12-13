@@ -1,17 +1,12 @@
-import type { PlatformBridge } from "@thelazyinn/platform";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createNodePlatform } from "@thelazyinn/node-host";
 import { defineAddon, InnSdkError, SDK_API_VERSION } from "@thelazyinn/sdk";
 import { describe, expect, it } from "vitest";
 import { createInnEngine, HEARTHSIDE_DEFAULT_PRESET } from "../src/index.js";
 
-const mockPlatform: PlatformBridge = {
-  target: "web",
-  vault: {
-    saveSecret: async () => {},
-    deleteSecret: async () => {},
-    hasSecret: async () => false,
-  },
-  streamFetch: async () => new Response(),
-};
+const mockPlatform = createNodePlatform(mkdtempSync(join(tmpdir(), "lazyinn-core-")));
 
 describe("@thelazyinn/core Phase 1.1 bootstrap", () => {
   it("loads registered addons, validates presets via inn.presets, and guards uninitialized host surfaces", async () => {

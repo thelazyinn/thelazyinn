@@ -2,31 +2,15 @@ import { lorebooksAddon } from "@thelazyinn/addon-lorebooks";
 import { presetSmithAddon } from "@thelazyinn/addon-preset-smith";
 import { rpgToolsAddon } from "@thelazyinn/addon-rpg-tools";
 import { createInnEngine } from "@thelazyinn/core";
-import type { PlatformBridge } from "@thelazyinn/platform";
 import { useEffect, useState } from "react";
-
-const bootstrapWebPlatform: PlatformBridge = {
-  target: "web",
-  vault: {
-    saveSecret: async () => {},
-    deleteSecret: async () => {},
-    hasSecret: async () => false,
-  },
-  streamFetch: (request) =>
-    fetch(request.url, {
-      method: request.method ?? "POST",
-      headers: request.headers,
-      body: request.body,
-      signal: request.signal,
-    }),
-};
+import { choosePlatform } from "./platform";
 
 export function App() {
   const [loadedAddons, setLoadedAddons] = useState<readonly string[]>([]);
 
   useEffect(() => {
     const engine = createInnEngine({
-      platform: bootstrapWebPlatform,
+      platform: choosePlatform(),
       addons: [lorebooksAddon, rpgToolsAddon, presetSmithAddon],
     });
     void engine.init().then(() => {

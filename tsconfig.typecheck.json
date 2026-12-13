@@ -12,6 +12,7 @@
     "packages/addons/*/tests",
     "apps/inn/src",
     "apps/inn/vite.config.ts",
+    "apps/inn/electron",
     "scripts/tests"
   ]
 }

@@ -2,7 +2,7 @@
   "name": "@thelazyinn/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Core local-first roleplay engine, Declarative Prompt Engine, and pi-agent-core host for THE LAZY INN",
+  "description": "The engine of THE LAZY INN: database, stories, turns, prompts and the addon host. Runs in the browser, the desktop window and the Android WebView.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",
@@ -23,6 +23,10 @@
     "@earendil-works/pi-ai": "^1.9.1",
     "@thelazyinn/platform": "workspace:*",
     "@thelazyinn/sdk": "workspace:*",
+    "fflate": "0.8.4",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@thelazyinn/node-host": "workspace:*"
   }
 }

@@ -1,0 +1,124 @@
+export type RuntimeTarget = "web" | "electron" | "capacitor";
+
+export type PlatformErrorCode =
+  | "DB_IN_USE"
+  | "DB_CLOSED"
+  | "DB_ERROR"
+  | "DB_CHECK_FAILED"
+  | "STORAGE_UNAVAILABLE"
+  | "STORAGE_FULL"
+  | "VAULT_LOCKED"
+  | "WRONG_PASSPHRASE"
+  | "SECRET_NOT_FOUND"
+  | "ORIGIN_MISMATCH"
+  | "REDIRECT_BLOCKED"
+  | "INSECURE_ADDRESS"
+  | "LOCAL_NETWORK_DENIED"
+  | "NETWORK_ERROR";
+
+export type SqlValue = string | number | null;
+export type SqlStatement = { sql: string; params?: readonly SqlValue[] };
+export type SqlRow = Record<string, SqlValue>;
+export type DbName = "main" | "work";
+export type PromoteReason = "setup" | "migration" | "restore";
+
+export type SafetyCopy = { id: string; reason: string; createdAt: number; bytes: number };
+
+export type DatabaseBridge = {
+  open(options?: { takeOver?: boolean }): Promise<{ persistent: boolean }>;
+  onReleaseRequested(handler: () => Promise<void>): () => void;
+  onClosed(listener: () => void): () => void;
+
+  query(db: DbName, sql: string, params?: readonly SqlValue[]): Promise<SqlRow[]>;
+  batch(
+    db: DbName,
+    statements: readonly SqlStatement[],
+    options?: { erase?: boolean },
+  ): Promise<void>;
+
+  createWork(from: "empty" | "main"): Promise<void>;
+  promoteWork(reason: PromoteReason): Promise<void>;
+  discardWork(): Promise<void>;
+
+  listSafetyCopies(): Promise<SafetyCopy[]>;
+  restoreSafetyCopy(id: string): Promise<void>;
+  deleteSafetyCopy(id: string): Promise<void>;
+};
+
+export type StoredFile = { hash: string; bytes: number; modifiedAt: number };
+
+export type FileStore = {
+  put(bytes: Blob): Promise<string>;
+  get(hash: string): Promise<Blob | undefined>;
+  delete(hash: string): Promise<void>;
+  list(): Promise<StoredFile[]>;
+};
+
+export type SavedKey = {
+  secret: string;
+  origin: string;
+  headerName: string;
+  headerPrefix?: string;
+};
+export type VaultStatus = "no-passphrase" | "locked" | "unlocked";
+
+export type VaultBridge = {
+  saveSecret(connectionId: string, key: SavedKey): Promise<void>;
+  hasSecret(connectionId: string): Promise<boolean>;
+  deleteSecret(connectionId: string): Promise<void>;
+  status(): Promise<VaultStatus>;
+  unlock(passphrase: string): Promise<void>;
+  setPassphrase(passphrase: string | null): Promise<void>;
+  reset(): Promise<void>;
+};
+
+export type StreamFetchRequest = {
+  url: string;
+  connectionId?: string;
+  method?: "GET" | "POST";
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+};
+
+export type AddonFetchRequest = {
+  addonId: string;
+  url: string;
+  allowed: readonly string[];
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+  headers?: Record<string, string>;
+  secretHeaders?: Record<string, string>;
+  body?: string | Uint8Array;
+  signal?: AbortSignal;
+};
+
+export type AddonSecretsBridge = {
+  set(addonId: string, name: string, value: string, host: string): Promise<void>;
+  list(addonId: string): Promise<{ name: string; host: string }[]>;
+  delete(addonId: string, name?: string): Promise<void>;
+};
+
+export type PermissionAnswer = "granted" | "denied" | "unsupported" | "unknown";
+
+export type PlatformBridge = {
+  target: RuntimeTarget;
+  db: DatabaseBridge;
+  files: FileStore;
+  vault: VaultBridge;
+  streamFetch(request: StreamFetchRequest): Promise<Response>;
+  addonFetch(request: AddonFetchRequest): Promise<Response>;
+  addonSecrets: AddonSecretsBridge;
+  localNetwork(
+    url: string,
+    options?: { ask?: boolean },
+  ): Promise<"not-needed" | "granted" | "denied" | "unknown">;
+  keepRunning(): Promise<() => Promise<void>>;
+  notify(note: { title: string; body?: string; chatId?: string }): Promise<void>;
+  notifications(options?: { ask?: boolean }): Promise<PermissionAnswer>;
+  pickFiles(options: {
+    accept: readonly string[];
+    multiple?: boolean;
+  }): Promise<{ name: string; content: Blob }[]>;
+  saveFile(file: { name: string; content: Blob }): Promise<"saved" | "cancelled" | "unknown">;
+  freeSpace(): Promise<number | undefined>;
+};

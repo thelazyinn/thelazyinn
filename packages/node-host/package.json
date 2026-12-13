@@ -1,0 +1,24 @@
+{
+  "name": "@thelazyinn/node-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node implementation of the THE LAZY INN device layer: database, files, key vault and streaming requests, used by the Electron main process and by tests",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@thelazyinn/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@thelazyinn/platform": "workspace:*"
+  }
+}

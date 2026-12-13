@@ -131,10 +131,13 @@ for (const file of walkSourceFiles(join(sdkDir, "src"))) {
 }
 
 // 3. Verify browser/WebView purity (zero node:* imports) in core, addons, and app src
-for (const dir of ["packages/core/src", "apps/inn/src"]) {
+for (const dir of ["packages/core/src", "packages/platform/src", "apps/inn/src"]) {
   for (const file of walkSourceFiles(join(ROOT, dir))) {
     const rel = relative(ROOT, file);
     for (const { specifier } of extractImports(file)) {
+      if (specifier === "@thelazyinn/node-host" || specifier === "electron") {
+        errors.push(`${rel}: "${specifier}" runs only in Node and may not be imported here.`);
+      }
       if (specifier.startsWith("node:")) {
         errors.push(
           `${rel}: forbidden Node built-in import "${specifier}" in browser/WebView code.`,

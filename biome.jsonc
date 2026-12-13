@@ -12,8 +12,9 @@
       "!**/dist",
       "!**/node_modules",
       "!**/.lazyinn-dev",
-      "!apps/inn/src-tauri/target",
-      "!apps/inn/src-tauri/gen",
+      "!**/dist-electron",
+      "!apps/inn/release",
+      "!apps/inn/android",
       "!**/*.md"
     ]
   },

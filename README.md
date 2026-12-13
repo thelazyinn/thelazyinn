@@ -1,6 +1,6 @@
 # THE LAZY INN
 
-A local-first, server-independent, extension-forward AI roleplay sanctuary for **Desktop** (Tauri v2), **Mobile** (Capacitor), and **Web**.
+A local-first, server-independent, extension-forward AI roleplay sanctuary for **Desktop** (Electron), **Android** (Capacitor), and **Web**.
 
 > *"A cozy tavern hiding an extremely powerful roleplay engine."*
 
@@ -19,13 +19,14 @@ thelazyinn/
 ├── packages/
 │   ├── sdk/                  # @thelazyinn/sdk (MIT — published to npm)
 │   ├── core/                 # @thelazyinn/core (AGPL-3.0)
-│   ├── platform/             # @thelazyinn/platform (Web / Tauri / Capacitor bridge)
+│   ├── platform/             # @thelazyinn/platform (web, desktop and Android device layer)
+│   ├── node-host/            # @thelazyinn/node-host (desktop main process and tests)
 │   └── addons/               # Bundled essential addons (strictly @thelazyinn/sdk-only)
 │       ├── lorebooks/
 │       ├── rpg-tools/
 │       └── preset-smith/
 └── apps/
-    └── inn/                  # React 19 + Vite + Tailwind v4 (+ Tauri v2 & Capacitor)
+    └── inn/                  # React 19 + Vite + Tailwind v4 (+ Electron & Capacitor)
 ```
 
 ## Development
