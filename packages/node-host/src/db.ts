@@ -21,7 +21,6 @@ function toRow(row: Record<string, unknown>): SqlRow {
 function connection(path: string): SqlConnection {
   const db = new DatabaseSync(path);
   return {
-    exec: (sql) => db.exec(sql),
     all: (sql, params) =>
       db
         .prepare(sql)

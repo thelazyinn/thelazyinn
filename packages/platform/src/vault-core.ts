@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from "./bytes.js";
 import { PlatformError } from "./errors.js";
 import type { SavedKey, VaultStatus } from "./types.js";
 
@@ -28,19 +29,6 @@ type VaultFile = {
 
 const PBKDF2_ITERATIONS = 600_000;
 const subtle = () => globalThis.crypto.subtle;
-
-function toBase64(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-}
-
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  const s = atob(text);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i);
-  return out;
-}
 
 async function passphraseKey(
   passphrase: string,
@@ -84,8 +72,8 @@ function toBare(data: VaultData): VaultData {
 }
 
 /**
- * One AES-256-GCM file holding AI keys and addon secrets. Shared by the web and the desktop main
- * process; Android keeps its own in native code. Nothing here returns a secret to the caller
+ * One AES-256-GCM file holding AI keys and addon secrets, the same on every target. Nothing here
+ * returns a secret to the caller
  * except `readKey`, which only device-layer code may call.
  */
 export class VaultCore {

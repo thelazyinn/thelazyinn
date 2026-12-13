@@ -39,7 +39,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "8.1.1",
     "@capacitor/core": "9.2.0",
-    "@sqlite.org/sqlite-wasm": "3.55.0-build1"
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capawesome-team/capacitor-android-foreground-service": "8.1.0",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "capacitor-stream-http": "0.2.2"
   }
 }

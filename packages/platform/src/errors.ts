@@ -23,7 +23,6 @@ const CODES = new Set<string>([
   "ORIGIN_MISMATCH",
   "REDIRECT_BLOCKED",
   "INSECURE_ADDRESS",
-  "LOCAL_NETWORK_DENIED",
   "NETWORK_ERROR",
 ]);
 

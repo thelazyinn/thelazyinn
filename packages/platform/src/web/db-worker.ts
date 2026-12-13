@@ -20,9 +20,6 @@ function sahpoolFileSystem(pool: Pool): DbFileSystem {
     open(name): SqlConnection {
       const db = new pool.OpfsSAHPoolDb(path(name));
       return {
-        exec: (sql) => {
-          db.exec(sql);
-        },
         all: (sql, params) =>
           db.exec({
             sql,
@@ -95,11 +92,11 @@ export function runDbWorker(
       const p = await ensurePool();
       await p.reserveMinimumCapacity(16);
       host ??= new DbHostCore(sahpoolFileSystem(p));
-      host.open();
+      await host.open();
       return true;
     },
-    close() {
-      host?.close();
+    async close() {
+      await host?.close();
       host = undefined;
       if (pool && !pool.isPaused()) pool.pauseVfs();
       return true;
@@ -110,7 +107,7 @@ export function runDbWorker(
     async createWork(from: "empty" | "main") {
       const h = need();
       if (pool) await pool.reserveMinimumCapacity(Number(pool.getFileCount()) * 2 + 8);
-      h.createWork(from);
+      await h.createWork(from);
     },
     promoteWork: (reason: never) => need().promoteWork(reason),
     discardWork: () => need().discardWork(),

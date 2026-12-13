@@ -6,7 +6,7 @@ The THE LAZY INN app (bundle id `app.thelazyinn`). One React 19 + Vite + Tailwin
 
 - **Web:** `pnpm --filter @thelazyinn/inn build` writes a static site with an offline service worker to `dist/`.
 - **Desktop:** Electron. `electron/main.ts` is the main process, `electron/preload.ts` gives the window its one narrow API, and `electron/db-helper.ts` runs SQLite in a helper process. `pnpm build` also writes these to `dist-electron/`; `pnpm desktop` runs the built app and `pnpm build:desktop` packs it with electron-builder.
-- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app; `android/app/src/main/java/app/thelazyinn/` is the device layer (database over SQLCipher's SQLite, files, key vault in the Android Keystore, AI requests over OkHttp, and the service that keeps a reply running).
+- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app, and Capacitor plugins do the native work. There is no Java of our own beyond `MainActivity`.
 
 ## Development
 
@@ -22,11 +22,10 @@ Capacitor's command-line tool needs Node 24 or newer. On a computer with the And
 ```bash
 pnpm --filter @thelazyinn/inn build
 cd apps/inn && npx cap sync android   # copies dist/ into the Android project
-cd android && ./gradlew test          # rule and request tests for the native code
-./gradlew installDebug                # onto a connected phone
+cd android && ./gradlew installDebug  # onto a connected phone
 ```
 
-`gradlew test` runs `app/src/test` on the computer, without a phone.
+`patches/` holds a one-line fix that lets `capacitor-stream-http` build with the current Android tools. The bridge is tested on a computer by `packages/node-host/tests/capacitor-bridge.test.ts`, against stand-ins for the plugins.
 
 ## End-to-end check
 

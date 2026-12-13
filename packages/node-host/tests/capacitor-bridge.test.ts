@@ -1,149 +1,19 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  type AddonFetchRequest,
-  type PlatformBridge,
-  PlatformError,
-  type StreamFetchRequest,
-} from "@thelazyinn/platform";
-import {
-  createCapacitorPlatform,
-  decodeFromBridge,
-  encodeForBridge,
-  type InnPlugin,
-} from "@thelazyinn/platform/capacitor";
+import type { PlatformError } from "@thelazyinn/platform";
+import { createCapacitorPlatform } from "@thelazyinn/platform/capacitor";
 import { afterEach, describe, expect, it } from "vitest";
-import { createNodePlatform } from "../src/index.js";
-
-type Listener = (data: Record<string, unknown>) => void;
-
-/**
- * Stands in for the Android plugin: it speaks the same channels, sends everything through JSON as
- * the Capacitor bridge does, and rejects with `{ code, message }` as Capacitor's `call.reject` does.
- */
-function fakePlugin(native: PlatformBridge) {
-  const listeners = new Map<string, Listener[]>();
-  const emit = (event: string, data: unknown) => {
-    const plain = JSON.parse(JSON.stringify(encodeForBridge(data))) as Record<string, unknown>;
-    for (const listener of listeners.get(event) ?? []) listener(plain);
-  };
-  const live = new Map<string, AbortController>();
-  const keeps = new Set<number>();
-  const saved: { name: string; bytes: Uint8Array }[] = [];
-  const started = { count: 0 };
-
-  async function handle(channel: string, args: unknown[]): Promise<unknown> {
-    const [op, ...rest] = args as [string, ...unknown[]];
-    switch (channel) {
-      case "db":
-        return (native.db as unknown as Record<string, (...a: unknown[]) => unknown>)[op]?.(
-          ...rest,
-        );
-      case "files":
-        if (op === "put") return native.files.put(new Blob([rest[0] as Uint8Array<ArrayBuffer>]));
-        if (op === "get") {
-          const blob = await native.files.get(rest[0] as string);
-          return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined;
-        }
-        return (native.files as unknown as Record<string, (...a: unknown[]) => unknown>)[op]?.(
-          ...rest,
-        );
-      case "vault":
-        return (native.vault as unknown as Record<string, (...a: unknown[]) => unknown>)[op]?.(
-          ...rest,
-        );
-      case "fetch:start": {
-        const request = args[0] as Record<string, unknown> & { id: string; kind: string };
-        const controller = new AbortController();
-        live.set(request.id, controller);
-        void (async () => {
-          try {
-            const { id: _id, kind, ...rest } = request;
-            const withSignal = { ...rest, signal: controller.signal };
-            const response =
-              kind === "stream"
-                ? await native.streamFetch(withSignal as unknown as StreamFetchRequest)
-                : await native.addonFetch(withSignal as unknown as AddonFetchRequest);
-            emit("fetch", {
-              id: request.id,
-              type: "head",
-              status: response.status,
-              statusText: response.statusText,
-              headers: [...response.headers.entries()],
-            });
-            const reader = response.body?.getReader();
-            for (;;) {
-              const part = await reader?.read();
-              if (!part || part.done) break;
-              emit("fetch", { id: request.id, type: "chunk", bytes: part.value });
-            }
-            emit("fetch", { id: request.id, type: "end" });
-          } catch (error) {
-            const e = error as { code?: string; name: string; message: string };
-            emit("fetch", {
-              id: request.id,
-              type: "error",
-              error: { code: e.code, name: e.name, message: e.message },
-            });
-          } finally {
-            live.delete(request.id);
-          }
-        })();
-        return undefined;
-      }
-      case "fetch:abort":
-        live.get(args[0] as string)?.abort();
-        return undefined;
-      case "keepRunning":
-        if (op === "start") {
-          const id = keeps.size + 1;
-          keeps.add(id);
-          return id;
-        }
-        keeps.delete(rest[0] as number);
-        return undefined;
-      case "saveFile":
-        saved.push({ name: op, bytes: rest[0] as Uint8Array });
-        return "saved";
-      case "localNetwork":
-        return new URL(op).hostname.startsWith("192.168.") ? "granted" : "not-needed";
-      case "freeSpace":
-        return 1234;
-      case "pageStarted":
-        for (const controller of live.values()) controller.abort();
-        keeps.clear();
-        started.count += 1;
-        return undefined;
-      default:
-        throw new PlatformError("DB_ERROR", `Unknown channel ${channel}`);
-    }
-  }
-
-  const plugin: InnPlugin = {
-    async call({ channel, args }) {
-      const plainArgs = decodeFromBridge(JSON.parse(JSON.stringify(args))) as unknown[];
-      try {
-        const value = await handle(channel, plainArgs);
-        return JSON.parse(JSON.stringify({ value: encodeForBridge(value) ?? null }));
-      } catch (error) {
-        const e = error as { code?: string; message: string };
-        throw Object.assign(new Error(e.message), { code: e.code });
-      }
-    },
-    async addListener(event, listener) {
-      listeners.set(event, [...(listeners.get(event) ?? []), listener]);
-      return { remove: async () => {} };
-    },
-  };
-  return { plugin, keeps, saved, live, started };
-}
+import { fakeCapacitor } from "./fake-capacitor.js";
 
 const servers: Server[] = [];
 afterEach(() => {
-  for (const s of servers.splice(0)) s.close();
+  for (const s of servers.splice(0)) {
+    s.closeAllConnections();
+    s.close();
+  }
 });
 
 function serve(handler: Parameters<typeof createServer>[1]): Promise<string> {
@@ -156,98 +26,129 @@ function serve(handler: Parameters<typeof createServer>[1]): Promise<string> {
   });
 }
 
-describe("Android bridge in the page", () => {
-  const make = () => {
-    const native = createNodePlatform(mkdtempSync(join(tmpdir(), "lazyinn-cap-")));
-    const fake = fakePlugin(native);
-    return { app: createCapacitorPlatform(fake.plugin), ...fake };
+const code = (task: Promise<unknown>) =>
+  task.then(
+    () => "no error",
+    (error: PlatformError) => error.code ?? error.name,
+  );
+
+describe("Android bridge", () => {
+  const make = (dir = mkdtempSync(join(tmpdir(), "lazyinn-cap-"))) => {
+    const fake = fakeCapacitor(dir);
+    return { app: createCapacitorPlatform(fake.plugins), dir, ...fake };
   };
 
-  it("keeps every byte value intact across the bridge", () => {
-    const bytes = new Uint8Array(70_000).map((_, i) => (i * 7) % 256);
-    const round = decodeFromBridge(
-      JSON.parse(JSON.stringify(encodeForBridge({ a: [bytes], b: "x" }))),
-    ) as { a: Uint8Array[]; b: string };
-    expect(round.b).toBe("x");
-    expect(round.a[0]).toEqual(bytes);
-  });
-
-  it("runs the database, files and vault through the channels", async () => {
-    const { app } = make();
-    expect(app.target).toBe("capacitor");
+  it("opens again after the page reloads and leaves its old connections behind", async () => {
+    const { app, plugins } = make();
     await app.db.open();
     await app.db.batch("main", [
       { sql: "CREATE TABLE t (x INTEGER PRIMARY KEY, y TEXT) STRICT" },
       { sql: "INSERT INTO t VALUES (?, ?)", params: [1, null] },
     ]);
-    expect(await app.db.query("main", "SELECT * FROM t")).toEqual([{ x: 1, y: null }]);
-
-    const bytes = new Uint8Array(256).map((_, i) => i);
-    const hash = await app.files.put(new Blob([bytes]));
-    const back = await app.files.get(hash);
-    expect(new Uint8Array(await (back as Blob).arrayBuffer())).toEqual(bytes);
-    expect(await app.files.get("0".repeat(64))).toBeUndefined();
-
-    await app.vault.saveSecret("c1", {
-      secret: "k",
-      origin: "https://api.example.com",
-      headerName: "Authorization",
-    });
-    expect(await app.vault.hasSecret("c1")).toBe(true);
+    const reloaded = createCapacitorPlatform(plugins);
+    await reloaded.db.open();
+    expect(await reloaded.db.query("main", "SELECT * FROM t")).toEqual([{ x: 1, y: null }]);
   });
 
-  it("keeps error codes from native code", async () => {
+  it("keeps every byte of a large file", async () => {
     const { app } = make();
-    await app.db.open();
-    const error = await app.db.query("main", "ATTACH 'x' AS y").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(PlatformError);
-    expect((error as PlatformError).code).toBe("DB_ERROR");
-    const empty = await app.vault.setPassphrase("").catch((e: unknown) => e);
-    expect((empty as PlatformError).code).toBe("WRONG_PASSPHRASE");
+    const bytes = new Uint8Array(2_000_000).map((_, i) => (i * 7) % 256);
+    const hash = await app.files.put(new Blob([bytes]));
+    const back = new Uint8Array(await ((await app.files.get(hash)) as Blob).arrayBuffer());
+    expect(Buffer.compare(back, bytes)).toBe(0);
+    expect((await app.files.list()).map((f) => [f.hash, f.bytes])).toEqual([[hash, bytes.length]]);
+    await app.files.delete(hash);
+    await app.files.delete(hash);
+    expect(await app.files.get(hash)).toBeUndefined();
+    await expect(app.files.get("../../vault/vault.key")).rejects.toThrow();
+  });
+
+  it("keeps keys encrypted on disk and sends them only to their own server", async () => {
+    const { app, dir } = make();
+    const seen: (string | undefined)[] = [];
+    const url = await serve((req, res) => {
+      seen.push(req.headers.authorization);
+      if (req.url === "/away") res.writeHead(302, { location: "/elsewhere" });
+      res.end("ok");
+    });
+    await app.vault.saveSecret("c1", {
+      secret: "sk-SUPERSECRET",
+      origin: url,
+      headerName: "Authorization",
+      headerPrefix: "Bearer ",
+    });
+    expect(readFileSync(join(dir, "DATA/vault/vault.json"), "utf8")).not.toContain("SUPERSECRET");
+    const send = (to: string) => app.streamFetch({ url: to, connectionId: "c1" });
+    expect(await (await send(`${url}/`)).text()).toBe("ok");
+    expect(await code(send("http://127.0.0.2:1/"))).toBe("ORIGIN_MISMATCH");
+    expect(await code(send(`${url}/away`))).toBe("REDIRECT_BLOCKED");
+    expect(await code(app.streamFetch({ url: "http://example.com/" }))).toBe("INSECURE_ADDRESS");
+    expect(seen).toEqual(["Bearer sk-SUPERSECRET", "Bearer sk-SUPERSECRET"]);
   });
 
   it("streams a reply in pieces and cancels it", async () => {
     const { app, live } = make();
-    let release: () => void = () => {};
     const url = await serve((req, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
-      res.write("data: one\n\n");
-      release = () => res.end("data: two\n\n");
-      if (req.url === "/stall") return;
-      release();
+      res.write("data: é one\n\n");
+      if (req.url !== "/stall") res.end("data: two\n\n");
     });
     const response = await app.streamFetch({ url: `${url}/`, method: "POST", body: "{}" });
     expect(response.headers.get("content-type")).toBe("text/event-stream");
-    expect(await response.text()).toBe("data: one\n\ndata: two\n\n");
+    expect(await response.text()).toBe("data: é one\n\ndata: two\n\n");
 
     const controller = new AbortController();
     const stalled = await app.streamFetch({ url: `${url}/stall`, signal: controller.signal });
     const reader = stalled.body?.getReader();
-    expect(new TextDecoder().decode((await reader?.read())?.value)).toBe("data: one\n\n");
+    expect(new TextDecoder().decode((await reader?.read())?.value)).toBe("data: é one\n\n");
     controller.abort();
     await expect(reader?.read()).rejects.toThrow(/cancelled/);
-    await expect.poll(() => live.size).toBe(0);
-    release();
+    expect(live.size).toBe(0);
   });
 
-  it("reports refused addresses with their code", async () => {
+  it("gives addons whole pictures and JSON, and stops at a redirect", async () => {
     const { app } = make();
-    const error = await app
-      .streamFetch({ url: "http://example.com/v1/chat" })
-      .catch((e: unknown) => e);
-    expect((error as PlatformError).code).toBe("INSECURE_ADDRESS");
+    const picture = new Uint8Array(1000).map((_, i) => i % 256);
+    const url = await serve((req, res) => {
+      if (req.url === "/json") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end('{"a":1}');
+      } else if (req.url === "/away") {
+        res.writeHead(302, { location: "/json" });
+        res.end();
+      } else {
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(picture);
+      }
+    });
+    const ask = (path: string) =>
+      app.addonFetch({ addonId: "a", url: `${url}${path}`, allowed: [url] });
+    const bytes = new Uint8Array(await (await ask("/picture")).arrayBuffer());
+    expect(bytes).toEqual(picture);
+    expect(await (await ask("/json")).json()).toEqual({ a: 1 });
+    expect(await code(ask("/away"))).toBe("REDIRECT_BLOCKED");
   });
 
-  it("asks native code about the home network and keeps the app awake", async () => {
-    const { app, keeps, saved, started } = make();
-    await expect.poll(() => started.count).toBe(1);
-    expect(await app.localNetwork("http://192.168.1.5:8080")).toBe("granted");
-    const stop = await app.keepRunning();
-    expect(keeps.size).toBe(1);
-    await stop();
-    expect(keeps.size).toBe(0);
+  it("holds the phone awake until the last reply ends, and asks before notifying", async () => {
+    const { app, service, shown } = make();
+    const first = await app.keepRunning();
+    const second = await app.keepRunning();
+    await first();
+    await first();
+    expect(service).toEqual(["start"]);
+    await second();
+    expect(service).toEqual(["start", "stop"]);
+
+    await app.notify({ title: "hidden" });
+    expect(await app.notifications()).toBe("unknown");
+    expect(await app.notifications({ ask: true })).toBe("granted");
+    await app.notify({ title: "Ready" });
+    expect(shown).toEqual(["Ready"]);
+  });
+
+  it("saves an exported file under Documents", async () => {
+    const { app, dir } = make();
     expect(await app.saveFile({ name: "a.zip", content: new Blob(["hi"]) })).toBe("saved");
-    expect(new TextDecoder().decode(saved[0]?.bytes)).toBe("hi");
-    expect(await app.freeSpace()).toBe(1234);
+    expect(readFileSync(join(dir, "DOCUMENTS/The Lazy Inn/a.zip"), "utf8")).toBe("hi");
   });
 });

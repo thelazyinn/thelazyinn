@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Build-time annotations that the database plugin's encryption library refers to but never ships.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**

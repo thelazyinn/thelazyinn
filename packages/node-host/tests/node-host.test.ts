@@ -3,9 +3,11 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classifyIp, ParallelLimit, PlatformError } from "@thelazyinn/platform";
+import { classifyIp, DbHostCore, ParallelLimit, PlatformError } from "@thelazyinn/platform";
+import { createCapacitorDbFiles } from "@thelazyinn/platform/capacitor";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createNodeDbHost, createNodePlatform, nodeFileStore, nodeVault } from "../src/index.js";
+import { fakeCapacitor } from "./fake-capacitor.js";
 
 const tempDir = () => mkdtempSync(join(tmpdir(), "lazyinn-node-host-"));
 
@@ -20,123 +22,143 @@ async function expectCode(promise: Promise<unknown> | (() => unknown), code: str
   throw new Error(`Expected ${code}, but it succeeded`);
 }
 
-describe("database host", () => {
-  it("commits a batch completely or not at all", () => {
-    const host = createNodeDbHost(tempDir());
-    host.open();
-    host.batch("main", [{ sql: "CREATE TABLE t (x INTEGER PRIMARY KEY, y TEXT NOT NULL) STRICT" }]);
-    expect(() =>
+describe.each([
+  ["desktop", createNodeDbHost, (dir: string) => dir],
+  [
+    "Android",
+    (dir: string) => {
+      const { plugins } = fakeCapacitor(dir);
+      return new DbHostCore(createCapacitorDbFiles(plugins.sqlite, plugins.filesystem));
+    },
+    (dir: string) => join(dir, "databases"),
+  ],
+])("database host: %s", (_name, createHost, folder) => {
+  const dbFiles = (dir: string) =>
+    readdirSync(folder(dir)).filter((f) => /\.(sqlite3|db)$/.test(f));
+
+  it("commits a batch completely or not at all", async () => {
+    const host = createHost(tempDir());
+    await host.open();
+    await host.batch("main", [
+      { sql: "CREATE TABLE t (x INTEGER PRIMARY KEY, y TEXT NOT NULL) STRICT" },
+    ]);
+    await expect(
       host.batch("main", [
         { sql: "INSERT INTO t VALUES (1, 'a')" },
         { sql: "INSERT INTO t VALUES (2, NULL)" },
       ]),
-    ).toThrow(PlatformError);
-    expect(host.query("main", "SELECT count(*) AS n FROM t")).toEqual([{ n: 0 }]);
-    host.batch("main", [{ sql: "INSERT INTO t VALUES (?, ?)", params: [1, "a"] }]);
-    host.batch("main", [{ sql: "INSERT INTO t VALUES (?, ?)", params: [2, "b"] }]);
-    expect(host.query("main", "SELECT y FROM t ORDER BY x")).toEqual([{ y: "a" }, { y: "b" }]);
+    ).rejects.toThrow(PlatformError);
+    expect(await host.query("main", "SELECT count(*) AS n FROM t")).toEqual([{ n: 0 }]);
+    await host.batch("main", [{ sql: "INSERT INTO t VALUES (?, ?)", params: [1, "a"] }]);
+    await host.batch("main", [{ sql: "INSERT INTO t VALUES (?, ?)", params: [2, "b"] }]);
+    expect(await host.query("main", "SELECT y FROM t ORDER BY x")).toEqual([
+      { y: "a" },
+      { y: "b" },
+    ]);
   });
 
-  it("refuses writes through query", () => {
-    const host = createNodeDbHost(tempDir());
-    host.open();
-    host.batch("main", [{ sql: "CREATE TABLE t (x INTEGER)" }]);
-    expect(() => host.query("main", "INSERT INTO t VALUES (1)")).toThrow(PlatformError);
-    host.batch("main", [{ sql: "INSERT INTO t VALUES (1)" }]);
-    expect(host.query("main", "SELECT count(*) AS n FROM t")).toEqual([{ n: 1 }]);
+  it("refuses writes through query", async () => {
+    const host = createHost(tempDir());
+    await host.open();
+    await host.batch("main", [{ sql: "CREATE TABLE t (x INTEGER)" }]);
+    await expect(host.query("main", "INSERT INTO t VALUES (1)")).rejects.toThrow(PlatformError);
+    await host.batch("main", [{ sql: "INSERT INTO t VALUES (1)" }]);
+    expect(await host.query("main", "SELECT count(*) AS n FROM t")).toEqual([{ n: 1 }]);
   });
 
-  it("enforces links on main but not on work", () => {
-    const host = createNodeDbHost(tempDir());
-    host.open();
+  it("enforces links on main but not on work", async () => {
+    const host = createHost(tempDir());
+    await host.open();
     const schema = [
       { sql: "CREATE TABLE p (id TEXT PRIMARY KEY)" },
       { sql: "CREATE TABLE c (id TEXT PRIMARY KEY, p TEXT REFERENCES p(id))" },
     ];
-    host.batch("main", schema);
-    expect(() => host.batch("main", [{ sql: "INSERT INTO c VALUES ('c', 'missing')" }])).toThrow();
-    host.createWork("empty");
-    host.batch("work", schema);
-    host.batch("work", [{ sql: "INSERT INTO c VALUES ('c', 'missing')" }]);
-    expect(() => host.promoteWork("migration")).toThrow(/broken links/);
-    host.batch("work", [{ sql: "INSERT INTO p VALUES ('missing')" }]);
-    host.promoteWork("migration");
-    expect(host.query("main", "SELECT id FROM c")).toEqual([{ id: "c" }]);
+    await host.batch("main", schema);
+    await expect(
+      host.batch("main", [{ sql: "INSERT INTO c VALUES ('c', 'missing')" }]),
+    ).rejects.toThrow();
+    await host.createWork("empty");
+    await host.batch("work", schema);
+    await host.batch("work", [{ sql: "INSERT INTO c VALUES ('c', 'missing')" }]);
+    await expect(host.promoteWork("migration")).rejects.toThrow(/broken links/);
+    await host.batch("work", [{ sql: "INSERT INTO p VALUES ('missing')" }]);
+    await host.promoteWork("migration");
+    expect(await host.query("main", "SELECT id FROM c")).toEqual([{ id: "c" }]);
   });
 
-  it("keeps the old database as a safety copy and survives reopening", () => {
+  it("keeps the old database as a safety copy and survives reopening", async () => {
     const dir = tempDir();
-    const host = createNodeDbHost(dir);
-    host.open();
-    host.createWork("empty");
-    host.batch("work", [
+    const host = createHost(dir);
+    await host.open();
+    await host.createWork("empty");
+    await host.batch("work", [
       { sql: "CREATE TABLE t (v TEXT)" },
       { sql: "INSERT INTO t VALUES ('one')" },
     ]);
-    host.promoteWork("setup");
-    expect(host.listSafetyCopies()).toEqual([]);
-    host.createWork("main");
-    host.batch("work", [{ sql: "UPDATE t SET v = 'two'" }]);
-    host.promoteWork("migration");
-    const copies = host.listSafetyCopies();
+    await host.promoteWork("setup");
+    expect(await host.listSafetyCopies()).toEqual([]);
+    await host.createWork("main");
+    await host.batch("work", [{ sql: "UPDATE t SET v = 'two'" }]);
+    await host.promoteWork("migration");
+    const copies = await host.listSafetyCopies();
     expect(copies).toHaveLength(1);
     expect(copies[0]?.reason).toBe("migration");
-    host.close();
+    await host.close();
 
-    const again = createNodeDbHost(dir);
-    again.open();
-    expect(again.query("main", "SELECT v FROM t")).toEqual([{ v: "two" }]);
-    again.restoreSafetyCopy(copies[0]?.id ?? "");
-    expect(again.query("main", "SELECT v FROM t")).toEqual([{ v: "one" }]);
-    expect(again.listSafetyCopies().map((c) => c.reason)).toEqual(["replaced"]);
-    again.close();
+    const again = createHost(dir);
+    await again.open();
+    expect(await again.query("main", "SELECT v FROM t")).toEqual([{ v: "two" }]);
+    await again.restoreSafetyCopy(copies[0]?.id ?? "");
+    expect(await again.query("main", "SELECT v FROM t")).toEqual([{ v: "one" }]);
+    expect((await again.listSafetyCopies()).map((c) => c.reason)).toEqual(["replaced"]);
+    await again.close();
   });
 
-  it("removes a work copy and stray files left by a crash", () => {
+  it("removes a work copy and stray files left by a crash", async () => {
     const dir = tempDir();
-    const host = createNodeDbHost(dir);
-    host.open();
-    host.createWork("main");
-    host.batch("work", [{ sql: "CREATE TABLE half (x)" }]);
+    const host = createHost(dir);
+    await host.open();
+    await host.createWork("main");
+    await host.batch("work", [{ sql: "CREATE TABLE half (x)" }]);
     // No close: the process "crashes" with a work copy open.
-    const before = readdirSync(dir).filter((f) => f.endsWith(".sqlite3"));
+    const before = dbFiles(dir);
     expect(before).toHaveLength(3);
-    const again = createNodeDbHost(dir);
-    again.open();
-    const after = readdirSync(dir).filter((f) => f.endsWith(".sqlite3"));
+    const again = createHost(dir);
+    await again.open();
+    const after = dbFiles(dir);
     expect(after).toHaveLength(2);
     expect(
-      again.query("main", "SELECT count(*) AS n FROM sqlite_schema WHERE name = 'half'"),
+      await again.query("main", "SELECT count(*) AS n FROM sqlite_schema WHERE name = 'half'"),
     ).toEqual([{ n: 0 }]);
   });
 
-  it("copies main into work as one consistent moment, leaving main untouched until promoted", () => {
-    const host = createNodeDbHost(tempDir());
-    host.open();
-    host.batch("main", [
+  it("copies main into work as one consistent moment, leaving main untouched until promoted", async () => {
+    const host = createHost(tempDir());
+    await host.open();
+    await host.batch("main", [
       { sql: "CREATE TABLE t (v INTEGER)" },
       { sql: "INSERT INTO t VALUES (1)" },
     ]);
-    host.createWork("main");
-    host.batch("main", [{ sql: "INSERT INTO t VALUES (2)" }]);
-    host.batch("work", [{ sql: "INSERT INTO t VALUES (3)" }]);
-    expect(host.query("work", "SELECT v FROM t ORDER BY v")).toEqual([{ v: 1 }, { v: 3 }]);
-    expect(host.query("main", "SELECT v FROM t ORDER BY v")).toEqual([{ v: 1 }, { v: 2 }]);
-    host.discardWork();
-    expect(() => host.query("work", "SELECT 1")).toThrow(/no work database/);
+    await host.createWork("main");
+    await host.batch("main", [{ sql: "INSERT INTO t VALUES (2)" }]);
+    await host.batch("work", [{ sql: "INSERT INTO t VALUES (3)" }]);
+    expect(await host.query("work", "SELECT v FROM t ORDER BY v")).toEqual([{ v: 1 }, { v: 3 }]);
+    expect(await host.query("main", "SELECT v FROM t ORDER BY v")).toEqual([{ v: 1 }, { v: 2 }]);
+    await host.discardWork();
+    await expect(host.query("work", "SELECT 1")).rejects.toThrow(/no work database/);
   });
 
-  it("erases deleted text from the files when asked", () => {
+  it("erases deleted text from the files when asked", async () => {
     const dir = tempDir();
-    const host = createNodeDbHost(dir);
-    host.open();
-    host.batch("main", [
+    const host = createHost(dir);
+    await host.open();
+    await host.batch("main", [
       { sql: "CREATE TABLE m (t TEXT)" },
       { sql: "INSERT INTO m VALUES ('SECRET-ZEPHYR-TEXT')" },
     ]);
-    host.batch("main", [{ sql: "DELETE FROM m" }], { erase: true });
-    for (const name of readdirSync(dir)) {
-      expect(readFileSync(join(dir, name)).includes("SECRET-ZEPHYR-TEXT")).toBe(false);
+    await host.batch("main", [{ sql: "DELETE FROM m" }], { erase: true });
+    for (const name of readdirSync(folder(dir))) {
+      expect(readFileSync(join(folder(dir), name)).includes("SECRET-ZEPHYR-TEXT")).toBe(false);
     }
   });
 });
@@ -299,6 +321,7 @@ describe("what the engine may ask the database", () => {
       "DETACH x",
       `VACUUM INTO '${outside}'`,
       "PRAGMA foreign_keys = OFF",
+      "EXPLAIN PRAGMA foreign_keys = OFF",
       "pragma secure_delete=0",
       "PRAGMA writable_schema = ON",
       `SELECT 1; ATTACH '${outside}' AS z`,
@@ -320,7 +343,7 @@ describe("what the engine may ask the database", () => {
     ]);
     expect(await platform.db.query("main", 'PRAGMA table_info("t")')).toHaveLength(1);
     expect(await platform.db.query("main", "SELECT a FROM t")).toEqual([{ a: "y" }]);
-    platform.close();
+    await platform.close();
   });
 });
 
@@ -390,5 +413,7 @@ describe("address kinds", () => {
     for (const [address, kind] of cases)
       expect([address, classifyIp(address)]).toEqual([address, kind]);
     expect(classifyIp("example.com")).toBeUndefined();
+    // Some systems read a leading zero as octal, so this could be 8.0.0.1.
+    expect(classifyIp("010.0.0.1")).toBeUndefined();
   });
 });

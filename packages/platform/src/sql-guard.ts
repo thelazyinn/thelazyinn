@@ -7,7 +7,7 @@ const ALLOWED_PRAGMAS = [
   /^PRAGMA\s+table_info\s*\(\s*("[^"]*(?:""[^"]*)*"|\w+)\s*\)$/i,
 ];
 
-const REFUSED = new Set(["ATTACH", "DETACH", "VACUUM", "PRAGMA"]);
+const REFUSED = new Set(["ATTACH", "DETACH", "VACUUM", "PRAGMA", "EXPLAIN"]);
 
 /**
  * Splits off the first statement, skipping quotes and comments, and the semicolons inside a
@@ -64,7 +64,8 @@ function stripComments(sql: string): string {
 /**
  * Statements from the engine may read and change the database's own tables, nothing else: no
  * second statement, no ATTACH, DETACH or VACUUM (they reach other files), and only the few
- * PRAGMAs the engine needs (others could turn off link checks or secure delete).
+ * PRAGMAs the engine needs (others could turn off link checks or secure delete). EXPLAIN is
+ * refused because SQLite applies some PRAGMAs even when they are only explained.
  */
 export function checkStatement(sql: string): void {
   const { text, more } = firstStatement(sql);

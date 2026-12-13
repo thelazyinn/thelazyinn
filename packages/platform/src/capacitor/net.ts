@@ -1,0 +1,176 @@
+import type { CapacitorHttp } from "@capacitor/core";
+import type { StreamHttpPlugin } from "capacitor-stream-http";
+import { fromBase64, toBase64 } from "../bytes.js";
+import { PlatformError } from "../errors.js";
+import type { Send } from "../page-bridge.js";
+
+type StreamEvent = {
+  id: string;
+  status?: number;
+  headers?: Record<string, string>;
+  chunk?: string;
+  error?: string;
+};
+type EventName = "response" | "chunk" | "end" | "error";
+type Handler = (name: EventName, event: StreamEvent) => void;
+
+const EVENTS: readonly EventName[] = ["response", "chunk", "end", "error"];
+const NO_BODY = new Set([204, 205, 304]);
+
+const aborted = () => new DOMException("The request was cancelled", "AbortError");
+
+function networkError(message: string): PlatformError {
+  return /redirect rejected/i.test(message)
+    ? new PlatformError("REDIRECT_BLOCKED", "The server redirected the request, so it stopped")
+    : new PlatformError("NETWORK_ERROR", message);
+}
+
+/** AI replies through `capacitor-stream-http`, piece by piece. Text only. */
+export function createStreamSend(plugin: StreamHttpPlugin): Send {
+  const handlers = new Map<string, Handler>();
+  // The first events can arrive before `startStream` has told us the id they belong to.
+  const early: [EventName, StreamEvent][] = [];
+  let starting = 0;
+  const listening = Promise.all(
+    EVENTS.map((name) =>
+      plugin.addListener(name as "chunk", (event: StreamEvent) => {
+        const handler = handlers.get(event.id);
+        if (handler) handler(name, event);
+        else if (starting > 0) early.push([name, event]);
+      }),
+    ),
+  );
+  const stop = (id: string) => {
+    handlers.delete(id);
+    return plugin.cancelStream({ id });
+  };
+  globalThis.addEventListener?.("pagehide", () => {
+    for (const id of handlers.keys()) void stop(id);
+  });
+
+  return async (url, request) => {
+    if (request.body instanceof Uint8Array) throw new TypeError("Only text can be sent here");
+    const { signal } = request;
+    await listening;
+    if (signal?.aborted) throw aborted();
+    return new Promise<Response>((resolve, reject) => {
+      let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const encoder = new TextEncoder();
+      const fail = (error: unknown) => {
+        if (controller) controller.error(error);
+        else reject(error);
+      };
+      const attach = (id: string) => {
+        const onAbort = () => {
+          fail(aborted());
+          void stop(id);
+        };
+        const done = () => {
+          handlers.delete(id);
+          signal?.removeEventListener("abort", onAbort);
+        };
+        handlers.set(id, (name, event) => {
+          switch (name) {
+            case "response": {
+              const body = new ReadableStream<Uint8Array>({
+                start(c) {
+                  controller = c;
+                },
+                cancel() {
+                  signal?.removeEventListener("abort", onAbort);
+                  return stop(id);
+                },
+              });
+              const status = event.status ?? 0;
+              if (status < 200 || status > 599) {
+                done();
+                reject(networkError(`The server answered with an unknown status: ${status}`));
+                return;
+              }
+              resolve(
+                new Response(NO_BODY.has(status) ? null : body, { status, headers: event.headers }),
+              );
+              return;
+            }
+            case "chunk":
+              controller?.enqueue(encoder.encode(event.chunk ?? ""));
+              return;
+            case "end":
+              done();
+              controller?.close();
+              return;
+            case "error":
+              done();
+              fail(networkError(event.error ?? "The connection failed"));
+          }
+        });
+        signal?.addEventListener("abort", onAbort);
+        if (signal?.aborted) onAbort();
+        for (const [name, event] of early.filter(([, e]) => e.id === id)) {
+          handlers.get(id)?.(name, event);
+        }
+      };
+
+      starting += 1;
+      plugin
+        .startStream({
+          url,
+          method: request.method,
+          headers: request.headers,
+          body: request.body as string | undefined,
+          redirect: request.redirect,
+        })
+        .then(({ id }) => attach(id))
+        .catch((error: unknown) => fail(networkError((error as Error).message)))
+        .finally(() => {
+          starting -= 1;
+          if (starting === 0) early.length = 0;
+        });
+    });
+  };
+}
+
+/**
+ * Addon requests through Capacitor's own HTTP plugin, which keeps binary replies whole. It parses
+ * JSON itself, so JSON is written out again here. A running request can't be cancelled, only left.
+ */
+export function createAddonSend(http: typeof CapacitorHttp): Send {
+  return async (url, request) => {
+    const { signal, body } = request;
+    if (signal?.aborted) throw aborted();
+    const binary = body instanceof Uint8Array;
+    const abandoned = new Promise<never>((_, reject) => {
+      signal?.addEventListener("abort", () => reject(aborted()), { once: true });
+    });
+    const reply = http
+      .request({
+        url,
+        method: request.method,
+        headers: request.headers,
+        data: binary ? toBase64(body) : body,
+        ...(binary && { dataType: "file" as const }),
+        responseType: "blob",
+        disableRedirects: request.redirect === "error",
+      })
+      .catch((error: unknown) => {
+        throw networkError((error as Error).message);
+      });
+    const { status, headers: raw, data } = await Promise.race([reply, abandoned]);
+    if (request.redirect === "error" && status >= 300 && status < 400 && status !== 304) {
+      throw networkError("redirect rejected");
+    }
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(raw as Record<string, string>)) {
+      // The body is already decoded, and the status line arrives under the name "null".
+      if (!/^(null|content-encoding|content-length|transfer-encoding)$/i.test(name)) {
+        headers.set(name, value);
+      }
+    }
+    const isJson = /json/i.test(headers.get("content-type") ?? "");
+    let bytes: BodyInit | null;
+    if (NO_BODY.has(status)) bytes = null;
+    else if (typeof data !== "string") bytes = JSON.stringify(data);
+    else bytes = status >= 400 || isJson ? data : fromBase64(data.replace(/\s/g, ""));
+    return new Response(bytes, { status, headers });
+  };
+}

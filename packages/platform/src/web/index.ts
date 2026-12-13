@@ -1,7 +1,7 @@
-import { ADDON_RESPONSE_LIMIT, checkAddonUrl, limitBody, ParallelLimit } from "../addon-net.js";
+import { FILE_HASH, sha256Hex } from "../bytes.js";
 import { PlatformError, toPlatformError } from "../errors.js";
-import { applySavedKey, checkPlainHttp } from "../net.js";
-import type { DatabaseBridge, FileStore, PlatformBridge, SqlRow, VaultBridge } from "../types.js";
+import { createPageBridge, type PageRequest } from "../page-bridge.js";
+import type { DatabaseBridge, FileStore, PlatformBridge, SqlRow } from "../types.js";
 import { generateDeviceKey, VaultCore, type VaultStorage } from "../vault-core.js";
 import type { DbWorkerRequest, DbWorkerResponse } from "./db-worker.js";
 import { downloadFile, pickFilesWithInput } from "./dom.js";
@@ -188,13 +188,6 @@ async function writeOpfs(dir: FileSystemDirectoryHandle, name: string, data: Blo
   }
 }
 
-const HASH = /^[0-9a-f]{64}$/;
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export function createWebFileStore(): FileStore {
   const dir = () => opfsDir("files");
   return {
@@ -204,7 +197,7 @@ export function createWebFileStore(): FileStore {
       return hash;
     },
     async get(hash) {
-      if (!HASH.test(hash)) throw new Error(`Not a file hash: ${hash}`);
+      if (!FILE_HASH.test(hash)) throw new Error(`Not a file hash: ${hash}`);
       try {
         const handle = await (await dir()).getFileHandle(hash);
         return await handle.getFile();
@@ -214,7 +207,7 @@ export function createWebFileStore(): FileStore {
       }
     },
     async delete(hash) {
-      if (!HASH.test(hash)) throw new Error(`Not a file hash: ${hash}`);
+      if (!FILE_HASH.test(hash)) throw new Error(`Not a file hash: ${hash}`);
       try {
         await (await dir()).removeEntry(hash);
       } catch (error) {
@@ -227,7 +220,7 @@ export function createWebFileStore(): FileStore {
       for await (const [name, handle] of d as unknown as AsyncIterable<
         [string, FileSystemHandle]
       >) {
-        if (handle.kind !== "file" || !HASH.test(name)) continue;
+        if (handle.kind !== "file" || !FILE_HASH.test(name)) continue;
         const file = await (handle as FileSystemFileHandle).getFile();
         out.push({ hash: name, bytes: file.size, modifiedAt: file.lastModified });
       }
@@ -286,22 +279,18 @@ export function createWebVault(): VaultCore {
   return new VaultCore(storage);
 }
 
-function vaultBridge(vault: VaultCore): VaultBridge {
-  return {
-    saveSecret: (id, key) => vault.saveSecret(id, key),
-    hasSecret: (id) => vault.hasSecret(id),
-    deleteSecret: (id) => vault.deleteSecret(id),
-    status: () => vault.status(),
-    unlock: (p) => vault.unlock(p),
-    setPassphrase: (p) => vault.setPassphrase(p),
-    reset: () => vault.reset(),
-  };
-}
-
-async function webFetch(url: string, init: RequestInit): Promise<Response> {
+async function webFetch(url: string, request: PageRequest): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { ...init, credentials: "omit", cache: "no-store" });
+    response = await fetch(url, {
+      method: request.method,
+      headers: request.headers,
+      body: request.body as BodyInit | undefined,
+      signal: request.signal,
+      redirect: request.redirect === "error" ? "manual" : "follow",
+      credentials: "omit",
+      cache: "no-store",
+    });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
     throw new PlatformError(
@@ -319,67 +308,11 @@ async function webFetch(url: string, init: RequestInit): Promise<Response> {
 export type WebPlatformOptions = { createDbWorker: () => Worker };
 
 export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
-  const vault = createWebVault();
-  const addonLimit = new ParallelLimit();
   return {
     target: "web",
     db: createWebDatabase(options.createDbWorker),
     files: createWebFileStore(),
-    vault: vaultBridge(vault),
-    async streamFetch(request) {
-      let headers = request.headers ?? {};
-      if (request.connectionId) {
-        headers = applySavedKey(request.url, headers, await vault.readKey(request.connectionId));
-      }
-      checkPlainHttp(request.url);
-      return webFetch(request.url, {
-        method: request.method ?? "GET",
-        headers,
-        body: request.body,
-        signal: request.signal,
-        redirect: request.connectionId ? "manual" : "follow",
-      });
-    },
-    addonFetch(request) {
-      return addonLimit.run(request.addonId, async () => {
-        const { isUserServer } = checkAddonUrl(request.url, request.allowed);
-        if (isUserServer) checkPlainHttp(request.url);
-        const host = new URL(request.url).host.toLowerCase();
-        const headers: Record<string, string> = {};
-        for (const [k, v] of Object.entries(request.headers ?? {})) {
-          if (k.toLowerCase() !== "cookie") headers[k] = v;
-        }
-        for (const [header, name] of Object.entries(request.secretHeaders ?? {})) {
-          const secret = await vault.readAddonSecret(request.addonId, name);
-          const allowedHost = secret.host.toLowerCase();
-          if (allowedHost !== host && allowedHost !== new URL(request.url).hostname.toLowerCase()) {
-            throw new PlatformError(
-              "ORIGIN_MISMATCH",
-              `The secret ${name} belongs to ${secret.host}`,
-            );
-          }
-          headers[header] = secret.value;
-        }
-        const response = await webFetch(request.url, {
-          method: request.method ?? "GET",
-          headers,
-          body: request.body as BodyInit | undefined,
-          signal: request.signal,
-          redirect: "manual",
-        });
-        return new Response(limitBody(response.body, ADDON_RESPONSE_LIMIT), {
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-        });
-      });
-    },
-    addonSecrets: {
-      set: (addonId, name, value, host) => vault.setAddonSecret(addonId, name, value, host),
-      list: (addonId) => vault.listAddonSecrets(addonId),
-      delete: (addonId, name) => vault.deleteAddonSecret(addonId, name),
-    },
-    localNetwork: async () => "not-needed",
+    ...createPageBridge(createWebVault(), { stream: webFetch, addon: webFetch }),
     keepRunning: async () => async () => {},
     async notify(note) {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;

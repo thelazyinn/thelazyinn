@@ -1,13 +1,12 @@
-import type { DesktopApi, DesktopChannel, DesktopFetchEvent } from "./electron/api.js";
-import { toPlatformError } from "./errors.js";
+import { toPlatformError } from "../errors.js";
 import type {
   AddonFetchRequest,
   DatabaseBridge,
   PlatformBridge,
-  RuntimeTarget,
   StreamFetchRequest,
-} from "./types.js";
-import { pickFilesWithInput } from "./web/dom.js";
+} from "../types.js";
+import { pickFilesWithInput } from "../web/dom.js";
+import type { DesktopApi, DesktopChannel, DesktopFetchEvent } from "./api.js";
 
 function caller(api: DesktopApi) {
   return async <T>(channel: DesktopChannel, ...args: unknown[]): Promise<T> => {
@@ -92,16 +91,11 @@ function fetcher(api: DesktopApi, call: ReturnType<typeof caller>) {
     });
 }
 
-export type ChannelOptions = {
-  target: Exclude<RuntimeTarget, "web">;
-  localNetwork?: PlatformBridge["localNetwork"];
-};
-
 /**
- * The bridge for apps whose device layer lives outside the page (Electron's main process,
- * Android's native code). Every call goes by channel name; keys and files never reach the page.
+ * The desktop bridge in the window. The device layer lives in Electron's main process, so every
+ * call goes there by channel name and saved keys never reach the page.
  */
-export function createChannelPlatform(api: DesktopApi, options: ChannelOptions): PlatformBridge {
+export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
   const call = caller(api);
   const fetchVia = fetcher(api, call);
   const closed = new Set<() => void>();
@@ -134,7 +128,7 @@ export function createChannelPlatform(api: DesktopApi, options: ChannelOptions):
     (...args: unknown[]) =>
       call("vault", op, ...args);
   return {
-    target: options.target,
+    target: "electron",
     db: database,
     files: {
       async put(blob) {
@@ -163,7 +157,6 @@ export function createChannelPlatform(api: DesktopApi, options: ChannelOptions):
       list: (addonId) => call("addonSecrets", "list", addonId),
       delete: (...args) => call("addonSecrets", "delete", ...args),
     },
-    localNetwork: options.localNetwork ?? (async () => "not-needed"),
     async keepRunning() {
       const id = await call<number>("keepRunning", "start");
       return async () => {
@@ -171,7 +164,7 @@ export function createChannelPlatform(api: DesktopApi, options: ChannelOptions):
       };
     },
     notify: (note) => call("notify", note),
-    notifications: () => call("notifications"),
+    notifications: (options) => call("notifications", options),
     pickFiles: (options) => pickFilesWithInput(options),
     async saveFile({ name, content }) {
       return call("saveFile", name, new Uint8Array(await content.arrayBuffer()));

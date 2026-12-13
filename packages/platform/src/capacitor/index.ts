@@ -1,91 +1,122 @@
-import { createChannelPlatform } from "../channel.js";
-import type { DesktopApi, DesktopFetchEvent } from "../electron/api.js";
-import type { PlatformBridge } from "../types.js";
+import type { CapacitorHttp } from "@capacitor/core";
+import type { Directory, FilesystemPlugin } from "@capacitor/filesystem";
+import type { LocalNotificationsPlugin } from "@capacitor/local-notifications";
+import type { CapacitorSQLitePlugin } from "@capacitor-community/sqlite";
+import type {
+  ForegroundServicePlugin,
+  ServiceType,
+} from "@capawesome-team/capacitor-android-foreground-service";
+import type { StreamHttpPlugin } from "capacitor-stream-http";
+import { DbHostCore } from "../db-host.js";
+import { createFileVault } from "../file-vault.js";
+import { createPageBridge } from "../page-bridge.js";
+import type { PermissionAnswer, PlatformBridge } from "../types.js";
+import { pickFilesWithInput } from "../web/dom.js";
+import { createCapacitorDbFiles } from "./database.js";
+import {
+  type ConvertFileSrc,
+  createCapacitorFileStore,
+  createCapacitorPrivateFiles,
+  writeInPieces,
+} from "./files.js";
+import { createAddonSend, createStreamSend } from "./net.js";
 
-/**
- * The native `LazyInn` plugin as Capacitor exposes it. One method carries every channel, so the
- * Android code checks the same names as the desktop main process. Bytes cross as base64.
- */
-export type InnPlugin = {
-  call(options: { channel: string; args: unknown[] }): Promise<{ value?: unknown }>;
-  addListener(
-    event: "fetch" | "dbClosed",
-    listener: (data: Record<string, unknown>) => void,
-  ): Promise<unknown>;
+export { createCapacitorDbFiles };
+
+export type CapacitorPlugins = {
+  sqlite: CapacitorSQLitePlugin;
+  filesystem: FilesystemPlugin;
+  stream: StreamHttpPlugin;
+  http: typeof CapacitorHttp;
+  foreground: ForegroundServicePlugin;
+  notifications: LocalNotificationsPlugin;
+  convertFileSrc: ConvertFileSrc;
 };
 
-const BYTES = "$bytes";
+/** The drawable in `apps/inn/android/app/src/main/res/drawable`. */
+const ICON = "ic_stat_inn";
+const WORKING = { id: "working", name: "Writing replies", importance: 2 };
+const REPLIES = { id: "replies", name: "Finished replies", importance: 3 as const };
+/** Android's FOREGROUND_SERVICE_TYPE_DATA_SYNC, which the plugin's own list leaves out. */
+const DATA_SYNC = 1 as ServiceType;
 
-function toBase64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+/** The Android bridge: the shared rules from this package over ready-made Capacitor plugins. */
+export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBridge {
+  const { filesystem, foreground, notifications, convertFileSrc } = plugins;
+  const host = new DbHostCore(createCapacitorDbFiles(plugins.sqlite, filesystem));
+  let keeping = 0;
+  let lastNote = 1;
+
+  async function permission(ask: boolean): Promise<PermissionAnswer> {
+    const { display } = ask
+      ? await notifications.requestPermissions()
+      : await notifications.checkPermissions();
+    return display === "granted" || display === "denied" ? display : "unknown";
   }
-  return btoa(s);
-}
 
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  const s = atob(text);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i);
-  return out;
-}
-
-/** Turns byte arrays into `{ $bytes: base64 }` so they survive the JSON bridge. */
-export function encodeForBridge(value: unknown): unknown {
-  if (value instanceof Uint8Array) return { [BYTES]: toBase64(value) };
-  if (Array.isArray(value)) return value.map(encodeForBridge);
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) if (v !== undefined) out[k] = encodeForBridge(v);
-    return out;
-  }
-  return value;
-}
-
-export function decodeFromBridge(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(decodeFromBridge);
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const keys = Object.keys(record);
-    if (keys.length === 1 && keys[0] === BYTES && typeof record[BYTES] === "string") {
-      return fromBase64(record[BYTES]);
-    }
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(record)) out[k] = decodeFromBridge(v);
-    return out;
-  }
-  return value;
-}
-
-/** Adapts the plugin to the channel interface the desktop bridge already speaks. */
-export function capacitorApi(plugin: InnPlugin): DesktopApi {
   return {
-    async invoke(channel, ...args) {
-      const result = await plugin.call({ channel, args: encodeForBridge(args) as unknown[] });
-      return decodeFromBridge(result.value);
+    target: "capacitor",
+    db: {
+      async open() {
+        await host.open();
+        return { persistent: true };
+      },
+      onReleaseRequested: () => () => {},
+      onClosed: () => () => {},
+      query: (db, sql, params) => host.query(db, sql, params),
+      batch: (db, statements, options) => host.batch(db, statements, options),
+      createWork: (from) => host.createWork(from),
+      promoteWork: (reason) => host.promoteWork(reason),
+      discardWork: () => host.discardWork(),
+      listSafetyCopies: () => host.listSafetyCopies(),
+      restoreSafetyCopy: (id) => host.restoreSafetyCopy(id),
+      deleteSafetyCopy: (id) => host.deleteSafetyCopy(id),
     },
-    onFetchEvent(listener) {
-      void plugin.addListener("fetch", (data) => {
-        listener(decodeFromBridge(data) as DesktopFetchEvent);
+    files: createCapacitorFileStore(filesystem, convertFileSrc),
+    ...createPageBridge(createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc)), {
+      stream: createStreamSend(plugins.stream),
+      addon: createAddonSend(plugins.http),
+    }),
+    async keepRunning() {
+      keeping += 1;
+      if (keeping === 1) {
+        await foreground.createNotificationChannel(WORKING);
+        await foreground.startForegroundService({
+          id: 1,
+          title: "Writing a reply",
+          body: "",
+          smallIcon: ICON,
+          notificationChannelId: WORKING.id,
+          serviceType: DATA_SYNC,
+          silent: true,
+        });
+      }
+      let held = true;
+      return async () => {
+        if (!held) return;
+        held = false;
+        keeping -= 1;
+        if (keeping === 0) await foreground.stopForegroundService();
+      };
+    },
+    async notify({ title, body }) {
+      if ((await permission(false)) !== "granted") return;
+      await notifications.createChannel(REPLIES);
+      lastNote += 1;
+      await notifications.schedule({
+        notifications: [
+          { id: lastNote, title, body: body ?? "", smallIcon: ICON, channelId: REPLIES.id },
+        ],
       });
     },
-    onDbClosed(listener) {
-      void plugin.addListener("dbClosed", () => listener());
+    notifications: (options) => permission(options?.ask ?? false),
+    pickFiles: (options) => pickFilesWithInput(options),
+    /** Android lets an app add files to Documents without asking. */
+    async saveFile({ name, content }) {
+      const bytes = new Uint8Array(await content.arrayBuffer());
+      await writeInPieces(filesystem, `The Lazy Inn/${name}`, "DOCUMENTS" as Directory, bytes);
+      return "saved";
     },
+    freeSpace: async () => undefined,
   };
-}
-
-/** The Android bridge: the database, keys and requests live in native code. */
-export function createCapacitorPlatform(plugin: InnPlugin): PlatformBridge {
-  const api = capacitorApi(plugin);
-  // A new page means the old one is gone: native code cancels its replies and lets the phone sleep.
-  void api.invoke("pageStarted");
-  return createChannelPlatform(api, {
-    target: "capacitor",
-    localNetwork: async (url, options) =>
-      (await api.invoke("localNetwork", url, options ?? {})) as Awaited<
-        ReturnType<PlatformBridge["localNetwork"]>
-      >,
-  });
 }

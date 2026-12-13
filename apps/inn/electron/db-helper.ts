@@ -9,8 +9,8 @@ const host = createNodeDbHost(dir);
 const port = process.parentPort;
 
 const ops: Record<string, (...args: never[]) => unknown> = {
-  open: () => {
-    host.open();
+  open: async () => {
+    await host.open();
     return { persistent: true };
   },
   close: () => host.close(),
@@ -24,12 +24,12 @@ const ops: Record<string, (...args: never[]) => unknown> = {
   deleteSafetyCopy: (id) => host.deleteSafetyCopy(id),
 };
 
-port.on("message", (event: { data: Request }) => {
+port.on("message", async (event: { data: Request }) => {
   const { id, op, args } = event.data;
   try {
     const run = ops[op];
     if (!run) throw new Error(`Unknown database request: ${op}`);
-    const value = run(...(args as never[]));
+    const value = await run(...(args as never[]));
     port.postMessage({ id, ok: true, value });
   } catch (error) {
     port.postMessage({ id, ok: false, message: errorText(error, "DB_ERROR") });

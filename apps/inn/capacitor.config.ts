@@ -5,6 +5,9 @@ const config = {
   server: {
     androidScheme: "https",
   },
+  plugins: {
+    CapacitorSQLite: { androidIsEncryption: false },
+  },
 };
 
 export default config;

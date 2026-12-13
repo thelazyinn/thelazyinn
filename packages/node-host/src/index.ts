@@ -24,17 +24,16 @@ export async function freeSpaceAt(dir: string): Promise<number | undefined> {
  * The whole bridge in one Node process. Tests use it, and it is the reference for the Electron
  * split, where the same parts run in the main process and a database helper process.
  */
-export function createNodePlatform(dataDir: string): PlatformBridge & { close(): void } {
+export function createNodePlatform(dataDir: string): PlatformBridge & { close(): Promise<void> } {
   const host = createNodeDbHost(join(dataDir, "db"));
   const files = nodeFileStore(join(dataDir, "files"));
   const vault = nodeVault(join(dataDir, "vault"));
   const closed = new Set<() => void>();
-  const wrap = async <T>(task: () => T): Promise<T> => task();
   return {
     target: "electron",
     db: {
       open: async () => {
-        host.open();
+        await host.open();
         return { persistent: true };
       },
       onReleaseRequested: () => () => {},
@@ -42,14 +41,14 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
         closed.add(listener);
         return () => closed.delete(listener);
       },
-      query: (db, sql, params) => wrap(() => host.query(db, sql, params)),
-      batch: (db, statements, options) => wrap(() => host.batch(db, statements, options)),
-      createWork: (from) => wrap(() => host.createWork(from)),
-      promoteWork: (reason) => wrap(() => host.promoteWork(reason)),
-      discardWork: () => wrap(() => host.discardWork()),
-      listSafetyCopies: () => wrap(() => host.listSafetyCopies()),
-      restoreSafetyCopy: (id) => wrap(() => host.restoreSafetyCopy(id)),
-      deleteSafetyCopy: (id) => wrap(() => host.deleteSafetyCopy(id)),
+      query: (db, sql, params) => host.query(db, sql, params),
+      batch: (db, statements, options) => host.batch(db, statements, options),
+      createWork: (from) => host.createWork(from),
+      promoteWork: (reason) => host.promoteWork(reason),
+      discardWork: () => host.discardWork(),
+      listSafetyCopies: () => host.listSafetyCopies(),
+      restoreSafetyCopy: (id) => host.restoreSafetyCopy(id),
+      deleteSafetyCopy: (id) => host.deleteSafetyCopy(id),
     },
     files,
     vault: {
@@ -68,7 +67,6 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
       list: (addonId) => vault.listAddonSecrets(addonId),
       delete: (addonId, name) => vault.deleteAddonSecret(addonId, name),
     },
-    localNetwork: async () => "not-needed",
     keepRunning: async () => async () => {},
     notify: async () => {},
     notifications: async () => "unsupported",
@@ -77,8 +75,8 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
     },
     saveFile: async () => "unknown",
     freeSpace: () => freeSpaceAt(dataDir),
-    close: () => {
-      host.close();
+    close: async () => {
+      await host.close();
       for (const listener of closed) listener();
     },
   };

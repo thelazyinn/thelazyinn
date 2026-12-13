@@ -2,20 +2,28 @@ import { PlatformError } from "./errors.js";
 import { checkStatement } from "./sql-guard.js";
 import type { DbName, PromoteReason, SafetyCopy, SqlRow, SqlStatement, SqlValue } from "./types.js";
 
-/** One open SQLite connection, as each SQLite build exposes it. Synchronous on every host. */
+type Awaitable<T> = T | Promise<T>;
+
+/** One open SQLite connection, as each SQLite build exposes it. */
 export type SqlConnection = {
-  exec(sql: string): void;
-  all(sql: string, params: readonly SqlValue[]): SqlRow[];
-  run(sql: string, params: readonly SqlValue[]): void;
-  close(): void;
+  all(sql: string, params: readonly SqlValue[]): Awaitable<SqlRow[]>;
+  run(sql: string, params: readonly SqlValue[]): Awaitable<void>;
+  /**
+   * Runs every statement or none. Only for hosts where the page can disappear between two calls;
+   * the others get BEGIN, the statements and COMMIT through `run`.
+   */
+  batch?(statements: readonly SqlStatement[]): Promise<void>;
+  close(): Awaitable<void>;
 };
 
-/** Where database files live: a folder on desktop, an OPFS pool on the web. */
+/** Where database files live: a folder on desktop and Android, an OPFS pool on the web. */
 export type DbFileSystem = {
-  open(name: string): SqlConnection;
-  remove(name: string): void;
-  list(): string[];
-  size(name: string): number;
+  /** Runs before anything is opened, to let go of what an earlier page left open. */
+  prepare?(): Promise<void>;
+  open(name: string): Awaitable<SqlConnection>;
+  remove(name: string): Awaitable<void>;
+  list(): Awaitable<string[]>;
+  size(name: string): Awaitable<number>;
   /** The text to put in `VACUUM INTO ?` so the copy lands in file `name`. */
   vacuumTarget(name: string): string;
   /** "wal" where the build supports it. The web's OPFS pool does not. */
@@ -43,16 +51,20 @@ function dbError(error: unknown, what: string): PlatformError {
 }
 
 /**
- * The database rules from `platform-bridge.md`, shared by every host that runs SQLite in-process:
- * `query` is read-only, `batch` commits all or nothing, and the whole database is replaced only by
- * promoting a checked `work` copy. A small `meta` database names the current file, so promoting is
- * one committed transaction: a crash leaves either the old database or the new one.
+ * The database rules from `platform-bridge.md`, shared by every host: `query` is read-only, `batch`
+ * commits all or nothing, and the whole database is replaced only by promoting a checked `work`
+ * copy. A small `meta` database names the current file, so promoting is one committed
+ * transaction: a crash leaves either the old database or the new one.
+ *
+ * Calls run one at a time in the order they arrive, so nothing lands inside another call's
+ * transaction or between its PRAGMAs.
  */
 export class DbHostCore {
   private meta: SqlConnection | undefined;
   private main: SqlConnection | undefined;
   private work: SqlConnection | undefined;
   private workName: string | undefined;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly fs: DbFileSystem) {}
 
@@ -60,70 +72,77 @@ export class DbHostCore {
     return this.main !== undefined;
   }
 
-  open(): void {
-    if (this.main) return;
-    try {
-      const meta = this.fs.open(META);
-      meta.exec(
-        "CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('current','work','safety')), reason TEXT NOT NULL, createdAt INTEGER NOT NULL) STRICT",
-      );
-      this.meta = meta;
-      meta.exec("BEGIN IMMEDIATE");
-      try {
-        meta.run("DELETE FROM files WHERE role = 'work'", []);
-        if (!this.currentName()) {
-          meta.run("INSERT INTO files VALUES (?, 'current', 'setup', ?)", [
-            `db-${this.fs.newId()}`,
-            this.fs.now(),
-          ]);
-        }
-        meta.exec("COMMIT");
-      } catch (error) {
-        meta.exec("ROLLBACK");
-        throw error;
-      }
-      const known = new Set(this.rows().map((r) => r.name));
-      for (const name of this.fs.list()) {
-        if (name !== META && !known.has(name)) this.fs.remove(name);
-      }
-      this.main = this.connect(this.requireCurrent(), true);
-    } catch (error) {
-      this.close();
-      throw dbError(error, "Could not open the database");
-    }
+  private inTurn<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => {});
+    return result;
   }
 
-  close(): void {
-    this.work?.close();
-    this.main?.close();
-    this.meta?.close();
+  open(): Promise<void> {
+    return this.inTurn(async () => {
+      if (this.main) return;
+      try {
+        await this.fs.prepare?.();
+        const meta = await this.fs.open(META);
+        this.meta = meta;
+        await meta.run(
+          "CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('current','work','safety')), reason TEXT NOT NULL, createdAt INTEGER NOT NULL) STRICT",
+          [],
+        );
+        await this.transact(meta, [
+          { sql: "DELETE FROM files WHERE role = 'work'" },
+          {
+            sql: "INSERT INTO files SELECT ?, 'current', 'setup', ? WHERE NOT EXISTS (SELECT 1 FROM files WHERE role = 'current')",
+            params: [`db-${this.fs.newId()}`, this.fs.now()],
+          },
+        ]);
+        const known = new Set((await this.rows()).map((r) => r.name));
+        for (const name of await this.fs.list()) {
+          if (name !== META && !known.has(name)) await this.fs.remove(name);
+        }
+        this.main = await this.connect(await this.requireCurrent(), true);
+      } catch (error) {
+        await this.closeAll();
+        throw dbError(error, "Could not open the database");
+      }
+    });
+  }
+
+  close(): Promise<void> {
+    return this.inTurn(() => this.closeAll());
+  }
+
+  private async closeAll(): Promise<void> {
+    const open = [this.work, this.main, this.meta];
     this.work = undefined;
     this.workName = undefined;
     this.main = undefined;
     this.meta = undefined;
+    for (const conn of open) await conn?.close();
   }
 
-  private rows(): MetaRow[] {
+  private needMeta(): SqlConnection {
     if (!this.meta) throw new PlatformError("DB_CLOSED", "The database is not open");
-    return this.meta.all("SELECT name, role, reason, createdAt FROM files", []) as MetaRow[];
+    return this.meta;
   }
 
-  private currentName(): string | undefined {
-    return this.rows().find((r) => r.role === "current")?.name;
+  private async rows(): Promise<MetaRow[]> {
+    const rows = await this.needMeta().all("SELECT name, role, reason, createdAt FROM files", []);
+    return rows as MetaRow[];
   }
 
-  private requireCurrent(): string {
-    const name = this.currentName();
+  private async requireCurrent(): Promise<string> {
+    const name = (await this.rows()).find((r) => r.role === "current")?.name;
     if (!name) throw new PlatformError("DB_ERROR", "No current database is recorded");
     return name;
   }
 
-  private connect(name: string, isMain: boolean): SqlConnection {
-    const conn = this.fs.open(name);
-    conn.exec("PRAGMA secure_delete = ON");
-    conn.exec(`PRAGMA foreign_keys = ${isMain ? "ON" : "OFF"}`);
-    if (this.fs.journalMode === "wal") conn.exec("PRAGMA journal_mode = WAL");
-    conn.exec("PRAGMA busy_timeout = 5000");
+  private async connect(name: string, isMain: boolean): Promise<SqlConnection> {
+    const conn = await this.fs.open(name);
+    await conn.all("PRAGMA secure_delete = ON", []);
+    await conn.run(`PRAGMA foreign_keys = ${isMain ? "ON" : "OFF"}`, []);
+    if (this.fs.journalMode === "wal") await conn.all("PRAGMA journal_mode = WAL", []);
+    await conn.all("PRAGMA busy_timeout = 5000", []);
     return conn;
   }
 
@@ -138,81 +157,99 @@ export class DbHostCore {
     return conn;
   }
 
-  query(db: DbName, sql: string, params: readonly SqlValue[] = []): SqlRow[] {
-    checkStatement(sql);
-    const conn = this.conn(db);
-    conn.exec("PRAGMA query_only = ON");
+  private async transact(conn: SqlConnection, statements: readonly SqlStatement[]): Promise<void> {
+    if (conn.batch) return conn.batch(statements);
+    await conn.run("BEGIN IMMEDIATE", []);
     try {
-      return conn.all(sql, params);
-    } catch (error) {
-      throw dbError(error, "Query failed");
-    } finally {
-      conn.exec("PRAGMA query_only = OFF");
-    }
-  }
-
-  batch(db: DbName, statements: readonly SqlStatement[], options?: { erase?: boolean }): void {
-    for (const statement of statements) checkStatement(statement.sql);
-    const conn = this.conn(db);
-    try {
-      conn.exec("BEGIN IMMEDIATE");
-    } catch (error) {
-      throw dbError(error, "Could not start saving");
-    }
-    try {
-      for (const statement of statements) conn.run(statement.sql, statement.params ?? []);
-      conn.exec("COMMIT");
+      for (const statement of statements) await conn.run(statement.sql, statement.params ?? []);
+      await conn.run("COMMIT", []);
     } catch (error) {
       try {
-        conn.exec("ROLLBACK");
+        await conn.run("ROLLBACK", []);
       } catch {
         // SQLite already rolled back after some errors; the original error is what matters.
       }
-      throw dbError(error, "Saving failed, nothing was changed");
-    }
-    if (options?.erase && this.fs.journalMode === "wal") {
-      conn.all("PRAGMA wal_checkpoint(TRUNCATE)", []);
+      throw error;
     }
   }
 
-  createWork(from: "empty" | "main"): void {
-    this.discardWork();
-    const name = `db-${this.fs.newId()}`;
-    const meta = this.meta;
-    if (!meta) throw new PlatformError("DB_CLOSED", "The database is not open");
-    meta.run("INSERT INTO files VALUES (?, 'work', ?, ?)", [name, from, this.fs.now()]);
-    try {
-      if (from === "main") {
-        this.conn("main").run("VACUUM INTO ?", [this.fs.vacuumTarget(name)]);
+  query(db: DbName, sql: string, params: readonly SqlValue[] = []): Promise<SqlRow[]> {
+    return this.inTurn(async () => {
+      checkStatement(sql);
+      const conn = this.conn(db);
+      await conn.run("PRAGMA query_only = ON", []);
+      try {
+        return await conn.all(sql, params);
+      } catch (error) {
+        throw dbError(error, "Query failed");
+      } finally {
+        await conn.run("PRAGMA query_only = OFF", []);
       }
-      this.work = this.connect(name, false);
-      this.workName = name;
-    } catch (error) {
-      meta.run("DELETE FROM files WHERE name = ?", [name]);
-      this.fs.remove(name);
-      throw dbError(error, "Could not make a working copy");
-    }
+    });
   }
 
-  discardWork(): void {
+  batch(
+    db: DbName,
+    statements: readonly SqlStatement[],
+    options?: { erase?: boolean },
+  ): Promise<void> {
+    return this.inTurn(async () => {
+      for (const statement of statements) checkStatement(statement.sql);
+      const conn = this.conn(db);
+      try {
+        await this.transact(conn, statements);
+      } catch (error) {
+        throw dbError(error, "Saving failed, nothing was changed");
+      }
+      if (options?.erase && this.fs.journalMode === "wal") {
+        await conn.all("PRAGMA wal_checkpoint(TRUNCATE)", []);
+      }
+    });
+  }
+
+  createWork(from: "empty" | "main"): Promise<void> {
+    return this.inTurn(async () => {
+      await this.dropWork();
+      const name = `db-${this.fs.newId()}`;
+      const meta = this.needMeta();
+      await meta.run("INSERT INTO files VALUES (?, 'work', ?, ?)", [name, from, this.fs.now()]);
+      try {
+        if (from === "main") {
+          await this.conn("main").run("VACUUM INTO ?", [this.fs.vacuumTarget(name)]);
+        }
+        this.work = await this.connect(name, false);
+        this.workName = name;
+      } catch (error) {
+        await meta.run("DELETE FROM files WHERE name = ?", [name]);
+        await this.fs.remove(name);
+        throw dbError(error, "Could not make a working copy");
+      }
+    });
+  }
+
+  discardWork(): Promise<void> {
+    return this.inTurn(() => this.dropWork());
+  }
+
+  private async dropWork(): Promise<void> {
     const name = this.workName;
-    this.work?.close();
+    await this.work?.close();
     this.work = undefined;
     this.workName = undefined;
     if (name) {
-      this.meta?.run("DELETE FROM files WHERE name = ?", [name]);
-      this.fs.remove(name);
+      await this.meta?.run("DELETE FROM files WHERE name = ?", [name]);
+      await this.fs.remove(name);
     }
   }
 
   /** Checks every link and the file itself. Throws DB_CHECK_FAILED with what went wrong. */
-  private check(conn: SqlConnection): void {
-    const integrity = conn.all("PRAGMA integrity_check", []);
+  private async check(conn: SqlConnection): Promise<void> {
+    const integrity = await conn.all("PRAGMA integrity_check", []);
     const first = integrity[0] ? Object.values(integrity[0])[0] : undefined;
     if (integrity.length !== 1 || first !== "ok") {
       throw new PlatformError("DB_CHECK_FAILED", `The database file is damaged: ${String(first)}`);
     }
-    const links = conn.all("PRAGMA foreign_key_check", []);
+    const links = await conn.all("PRAGMA foreign_key_check", []);
     if (links.length > 0) {
       const sample = links[0] as { table?: SqlValue; parent?: SqlValue };
       throw new PlatformError(
@@ -220,13 +257,13 @@ export class DbHostCore {
         `${links.length} broken links, the first in ${String(sample.table)} to ${String(sample.parent)}`,
       );
     }
-    const hasSearch = conn.all(
+    const hasSearch = await conn.all(
       "SELECT 1 AS x FROM sqlite_schema WHERE name = 'message_search' AND type = 'table'",
       [],
     );
     if (hasSearch.length > 0) {
       try {
-        conn.run(
+        await conn.run(
           "INSERT INTO message_search(message_search, rank) VALUES ('integrity-check', 1)",
           [],
         );
@@ -238,86 +275,89 @@ export class DbHostCore {
     }
   }
 
-  promoteWork(reason: PromoteReason): void {
-    const work = this.work;
-    const workName = this.workName;
-    const meta = this.meta;
-    if (!work || !workName || !meta)
-      throw new PlatformError("DB_CLOSED", "There is no work database");
-    this.check(work);
-    work.close();
-    this.work = undefined;
-    this.workName = undefined;
-    const oldName = this.requireCurrent();
-    meta.exec("BEGIN IMMEDIATE");
-    try {
-      if (reason === "setup") {
-        meta.run("DELETE FROM files WHERE name = ?", [oldName]);
-      } else {
-        meta.run("UPDATE files SET role = 'safety', reason = ?, createdAt = ? WHERE name = ?", [
-          reason,
-          this.fs.now(),
-          oldName,
+  promoteWork(reason: PromoteReason): Promise<void> {
+    return this.inTurn(async () => {
+      const work = this.work;
+      const workName = this.workName;
+      if (!work || !workName) throw new PlatformError("DB_CLOSED", "There is no work database");
+      const meta = this.needMeta();
+      await this.check(work);
+      await work.close();
+      this.work = undefined;
+      this.workName = undefined;
+      const oldName = await this.requireCurrent();
+      const retire: SqlStatement =
+        reason === "setup"
+          ? { sql: "DELETE FROM files WHERE name = ?", params: [oldName] }
+          : {
+              sql: "UPDATE files SET role = 'safety', reason = ?, createdAt = ? WHERE name = ?",
+              params: [reason, this.fs.now(), oldName],
+            };
+      try {
+        await this.transact(meta, [
+          retire,
+          { sql: "UPDATE files SET role = 'current' WHERE name = ?", params: [workName] },
         ]);
+      } catch (error) {
+        await this.fs.remove(workName);
+        throw dbError(error, "Could not switch to the new database");
       }
-      meta.run("UPDATE files SET role = 'current' WHERE name = ?", [workName]);
-      meta.exec("COMMIT");
-    } catch (error) {
-      meta.exec("ROLLBACK");
-      this.fs.remove(workName);
-      throw dbError(error, "Could not switch to the new database");
-    }
-    this.main?.close();
-    this.main = this.connect(workName, true);
-    if (reason === "setup") this.fs.remove(oldName);
+      await this.main?.close();
+      this.main = await this.connect(workName, true);
+      if (reason === "setup") await this.fs.remove(oldName);
+    });
   }
 
-  listSafetyCopies(): SafetyCopy[] {
-    return this.rows()
-      .filter((r) => r.role === "safety")
-      .map((r) => ({
-        id: r.name,
-        reason: r.reason,
-        createdAt: r.createdAt,
-        bytes: this.fs.size(r.name),
-      }))
-      .sort((a, b) => b.createdAt - a.createdAt);
+  listSafetyCopies(): Promise<SafetyCopy[]> {
+    return this.inTurn(async () => {
+      const copies: SafetyCopy[] = [];
+      for (const { name, role, reason, createdAt } of await this.rows()) {
+        if (role !== "safety") continue;
+        copies.push({ id: name, reason, createdAt, bytes: await this.fs.size(name) });
+      }
+      return copies.sort((a, b) => b.createdAt - a.createdAt);
+    });
   }
 
-  restoreSafetyCopy(id: string): void {
-    const meta = this.meta;
-    if (!meta) throw new PlatformError("DB_CLOSED", "The database is not open");
-    if (!this.rows().some((r) => r.name === id && r.role === "safety")) {
-      throw new PlatformError("DB_ERROR", "That safety copy no longer exists");
-    }
-    const candidate = this.fs.open(id);
-    try {
-      this.check(candidate);
-    } finally {
-      candidate.close();
-    }
-    const oldName = this.requireCurrent();
-    meta.exec("BEGIN IMMEDIATE");
-    try {
-      meta.run(
-        "UPDATE files SET role = 'safety', reason = 'replaced', createdAt = ? WHERE name = ?",
-        [this.fs.now(), oldName],
-      );
-      meta.run("UPDATE files SET role = 'current' WHERE name = ?", [id]);
-      meta.exec("COMMIT");
-    } catch (error) {
-      meta.exec("ROLLBACK");
-      throw dbError(error, "Could not restore the safety copy");
-    }
-    this.main?.close();
-    this.main = this.connect(id, true);
+  private async isSafetyCopy(id: string): Promise<boolean> {
+    return (await this.rows()).some((r) => r.name === id && r.role === "safety");
   }
 
-  deleteSafetyCopy(id: string): void {
-    const meta = this.meta;
-    if (!meta) throw new PlatformError("DB_CLOSED", "The database is not open");
-    if (!this.rows().some((r) => r.name === id && r.role === "safety")) return;
-    meta.run("DELETE FROM files WHERE name = ?", [id]);
-    this.fs.remove(id);
+  restoreSafetyCopy(id: string): Promise<void> {
+    return this.inTurn(async () => {
+      const meta = this.needMeta();
+      if (!(await this.isSafetyCopy(id))) {
+        throw new PlatformError("DB_ERROR", "That safety copy no longer exists");
+      }
+      const candidate = await this.fs.open(id);
+      try {
+        await this.check(candidate);
+      } finally {
+        await candidate.close();
+      }
+      const oldName = await this.requireCurrent();
+      try {
+        await this.transact(meta, [
+          {
+            sql: "UPDATE files SET role = 'safety', reason = 'replaced', createdAt = ? WHERE name = ?",
+            params: [this.fs.now(), oldName],
+          },
+          { sql: "UPDATE files SET role = 'current' WHERE name = ?", params: [id] },
+        ]);
+      } catch (error) {
+        throw dbError(error, "Could not restore the safety copy");
+      }
+      await this.main?.close();
+      this.main = await this.connect(id, true);
+    });
+  }
+
+  deleteSafetyCopy(id: string): Promise<void> {
+    return this.inTurn(async () => {
+      const meta = this.needMeta();
+      if (!(await this.isSafetyCopy(id))) return;
+      await meta.run("DELETE FROM files WHERE name = ?", [id]);
+      await this.fs.remove(id);
+    });
   }
 }

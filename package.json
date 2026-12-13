@@ -34,6 +34,9 @@
     "onlyBuiltDependencies": [
       "electron",
       "esbuild"
-    ]
+    ],
+    "patchedDependencies": {
+      "capacitor-stream-http@0.2.2": "patches/capacitor-stream-http@0.2.2.patch"
+    }
   }
 }

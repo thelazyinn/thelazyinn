@@ -8,13 +8,13 @@ The device layer of THE LAZY INN. `PlatformBridge` (in `src/types.ts`) is the on
 | `@thelazyinn/platform/web` | browser | SQLite in a worker over OPFS, one window at a time, OPFS files, the vault in OPFS with a key that can't leave the browser |
 | `@thelazyinn/platform/web/db-worker` | browser worker | The worker side of the web database |
 | `@thelazyinn/platform/electron` | desktop window | Sends every request to the Electron main process by name |
-| `@thelazyinn/platform/capacitor` | Android WebView | Sends every request to the app's own Android plugin |
+| `@thelazyinn/platform/capacitor` | Android WebView | Adapts ready-made Capacitor plugins for SQLite, files, streaming and notifications to the bridge |
 
 The Node side of the desktop app (database helper, files, vault, requests) is in `@thelazyinn/node-host`.
 
 ## Rules the bridge keeps
 
-- Keys go into the vault once and never come back out to the window. `streamFetch({ connectionId })` adds the key only for the origin it was saved for, and a redirect stops the request.
+- Keys go into the vault once and never come back out through the bridge. `streamFetch({ connectionId })` adds the key only for the origin it was saved for, and a redirect stops the request.
 - Plain `http` works only for this computer and the home network.
 - `query` can't write. `batch` runs everything or nothing.
 - Migrations and restores run on a work copy, which replaces the database only after every link and the search index check out. The old database stays as a safety copy for 7 days.

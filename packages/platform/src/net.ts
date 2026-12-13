@@ -5,7 +5,7 @@ export type AddressKind = "loopback" | "home" | "public";
 function parseIpv4(host: string): number[] | undefined {
   const parts = host.split(".");
   if (parts.length !== 4) return undefined;
-  const nums = parts.map((p) => (/^\d{1,3}$/.test(p) ? Number(p) : Number.NaN));
+  const nums = parts.map((p) => (/^(0|[1-9]\d{0,2})$/.test(p) ? Number(p) : Number.NaN));
   return nums.every((n) => n >= 0 && n <= 255) ? nums : undefined;
 }
 

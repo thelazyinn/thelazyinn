@@ -19,9 +19,9 @@ import { createChat } from "../src/stories/chats.js";
 import { exportStory } from "../src/stories/export.js";
 import { addMessage, addVersion, readBranch } from "../src/stories/tree.js";
 
-const opened: { close(): void }[] = [];
-afterEach(() => {
-  for (const p of opened.splice(0)) p.close();
+const opened: { close(): Promise<void> }[] = [];
+afterEach(async () => {
+  for (const p of opened.splice(0)) await p.close();
 });
 
 async function ready() {

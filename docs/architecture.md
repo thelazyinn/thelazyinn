@@ -40,9 +40,9 @@ THE LAZY INN is one complete app. The engine ships inside it, with no server to 
 | Target | Version one | Shell | Streaming HTTP | Database | API key vault |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Desktop** | macOS, Windows | Electron | Electron main process | Electron's built-in `node:sqlite`, in a helper process | AES-256-GCM encrypted file, opened only in the main process |
-| **Android** | Yes | Capacitor | App-owned native plugin (`OkHttp`) | Native SQLite (SQLCipher library) through a small class of our own | AES-256-GCM encrypted file, opened only in native code |
+| **Android** | Yes | Capacitor | `capacitor-stream-http` plugin | `@capacitor-community/sqlite` plugin | AES-256-GCM encrypted file in the app's private folder |
 | **Web** | Yes, as an installable PWA | Browser | Browser `fetch` | SQLite WASM on OPFS (`@sqlite.org/sqlite-wasm`, `opfs-sahpool`) | WebCrypto, with an optional passphrase |
-| **iPhone, iPad** | Later | Capacitor | App-owned native plugin (`URLSession`) | As Android | As Android |
+| **iPhone, iPad** | Later | Capacitor | As Android | As Android | As Android |
 | **Linux** | Later | Electron | As Desktop | As Desktop | As Desktop |
 
 Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on the web.
@@ -53,10 +53,11 @@ Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on t
 - Migrations, backups, and restores work on a second database. It replaces the current one in a single step, only after its links and file have been checked.
 - The vault offers `saveSecret`, `deleteSecret`, and `hasSecret`, never `getSecret()`. Requests name a `connectionId`, and the device layer attaches the key.
 - Each key is bound to the server origin it was saved for and is never sent to another origin. Requests with a key never follow redirects.
-- Plain `http` works only for this device and the home network. The app asks for Android's local network permission before connecting there.
+- Plain `http` works only for this device and the home network.
 - A passphrase for the vault is optional on every target and off by default.
 - Android's own cloud backup is turned off, so stories and keys don't leave the device that way.
-- On Desktop and Android, code in the app's page cannot read a stored model key. On the web, the page must handle the key to send it.
+- On Desktop, code in the app's page cannot read a stored model key. On Android and the web the page must handle the key to send it, and addons can't reach it because they run in sandboxes.
+- Android uses ready-made plugins for the database, files, streaming, notifications and the service that keeps a reply running. The database rules live once, in `packages/platform/src/db-host.ts`. Its SQL must not use `RETURNING`, or columns named `last_modified` or `sql_deleted`, because the SQLite plugin rewrites such statements.
 
 **Desktop rules:** the page runs with context isolation and sandboxing on and Node integration off. It reaches the main process only through the typed bridge, and every browser permission request is refused unless the app itself needs it. Closing the window hides it to the tray. `electron-builder` makes the installers.
 

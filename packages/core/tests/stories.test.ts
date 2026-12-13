@@ -25,9 +25,9 @@ import {
   undo,
 } from "../src/stories/tree.js";
 
-const opened: { close(): void }[] = [];
-afterEach(() => {
-  for (const p of opened.splice(0)) p.close();
+const opened: { close(): Promise<void> }[] = [];
+afterEach(async () => {
+  for (const p of opened.splice(0)) await p.close();
 });
 
 function platform(dir = mkdtempSync(join(tmpdir(), "lazyinn-stories-"))) {
@@ -75,7 +75,7 @@ describe("opening the database", () => {
     const version = await p.db.query("main", "PRAGMA user_version");
     expect(Number(version[0]?.user_version)).toBe(SCHEMA_VERSION);
     expect(await p.db.listSafetyCopies()).toEqual([]);
-    p.close();
+    await p.close();
     opened.pop();
     const again = platform(dir).p;
     expect(await openStore(again.db)).toMatchObject({ status: "ready", createdNew: false });
@@ -86,7 +86,7 @@ describe("opening the database", () => {
     await p.db.createWork("main");
     await p.db.batch("work", [{ sql: `PRAGMA user_version = ${SCHEMA_VERSION + 1}` }]);
     await p.db.promoteWork("migration");
-    p.close();
+    await p.close();
     opened.pop();
     expect(await openStore(platform(dir).p.db)).toEqual({ status: "tooNew", version: 2 });
   });
@@ -94,7 +94,7 @@ describe("opening the database", () => {
   it("runs migrations on a copy and keeps the old database as a safety copy", async () => {
     const { p, dir, store } = await ready();
     await story(store);
-    p.close();
+    await p.close();
     opened.pop();
     const next = {
       ...CURRENT_SCHEMA,
@@ -117,7 +117,7 @@ describe("opening the database", () => {
   it("leaves the database alone when a migration fails its checks", async () => {
     const { p, dir, store } = await ready();
     await story(store);
-    p.close();
+    await p.close();
     opened.pop();
     const broken = {
       ...CURRENT_SCHEMA,

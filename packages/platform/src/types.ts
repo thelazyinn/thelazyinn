@@ -13,7 +13,6 @@ export type PlatformErrorCode =
   | "ORIGIN_MISMATCH"
   | "REDIRECT_BLOCKED"
   | "INSECURE_ADDRESS"
-  | "LOCAL_NETWORK_DENIED"
   | "NETWORK_ERROR";
 
 export type SqlValue = string | number | null;
@@ -108,10 +107,6 @@ export type PlatformBridge = {
   streamFetch(request: StreamFetchRequest): Promise<Response>;
   addonFetch(request: AddonFetchRequest): Promise<Response>;
   addonSecrets: AddonSecretsBridge;
-  localNetwork(
-    url: string,
-    options?: { ask?: boolean },
-  ): Promise<"not-needed" | "granted" | "denied" | "unknown">;
   keepRunning(): Promise<() => Promise<void>>;
   notify(note: { title: string; body?: string; chatId?: string }): Promise<void>;
   notifications(options?: { ask?: boolean }): Promise<PermissionAnswer>;
