@@ -1,4 +1,6 @@
 import type { PlatformBridge } from "@thelazyinn/platform";
+import { Addons, type BundledAddon } from "../addons/host.js";
+import type { Sandbox } from "../addons/protocol.js";
 import {
   createBackup,
   currentCounts,
@@ -40,6 +42,9 @@ export type EngineOptions = {
   appVersion: string;
   clock?: Clock;
   pictures?: Pictures;
+  bundledAddons?: readonly BundledAddon[];
+  /** Where addons run. Without it they stay off. */
+  sandbox?: Sandbox;
 };
 
 export type StartResult =
@@ -54,6 +59,7 @@ type Parts = {
   turns: Turns;
   library: Library;
   chats: Chats;
+  addons: Addons;
 };
 
 const MAX_FILE = 25 * 1024 ** 2;
@@ -72,21 +78,31 @@ export function createEngine(options: EngineOptions) {
     return parts;
   };
 
-  platform.db.onReleaseRequested(async () => {
+  const close = async () => {
     const old = parts;
     await old?.turns.stopAll();
+    old?.addons.stopAll();
     parts = undefined;
+  };
+  events.on("changed", ({ what, ids }) => {
+    if (what === "lorebooks") parts?.addons.tell("lorebooks:changed", {});
+    if (what === "messages" || what === "cast")
+      for (const id of ids) parts?.addons.storyChanged(id);
+  });
+
+  platform.db.onReleaseRequested(async () => {
+    await close();
     events.emit("released", { reason: "takenOver" });
   });
   platform.db.onClosed(() => {
     if (!parts) return;
+    parts.addons.stopAll();
     parts = undefined;
     events.emit("released", { reason: "closed" });
   });
 
   const start = async (takeOver = false): Promise<StartResult> => {
-    await parts?.turns.stopAll();
-    parts = undefined;
+    await close();
     let opened: Awaited<ReturnType<typeof openStore>>;
     try {
       opened = await openStore(platform.db, { takeOver });
@@ -100,11 +116,23 @@ export function createEngine(options: EngineOptions) {
     const library = new Library(store, platform, events, pictures);
     const turns = new Turns(store, platform, ai, events);
     const chats = new Chats(store, events, turns, library);
+    const addons = new Addons(
+      store,
+      platform,
+      events,
+      library,
+      turns,
+      options.bundledAddons ?? [],
+      options.sandbox,
+    );
+    turns.addons = addons;
     try {
       const startup = await startupCleanup(store, platform.files);
       await library.seed();
+      await addons.seed();
       const settings = await readSettings(store);
-      parts = { store, ai, turns, library, chats };
+      parts = { store, ai, turns, library, chats, addons };
+      void addons.startAll();
       return { status: "ready", persistent: opened.persistent, startup, settings };
     } catch (error) {
       return { status: "failed", message: toEngineError(error).message };
@@ -364,6 +392,35 @@ export function createEngine(options: EngineOptions) {
     },
 
     /** Pictures are redrawn smaller, which also removes hidden data such as a location. */
+    /** Says which story is on screen. Addons may only read that one. */
+    "chats.show": async (input: { id: string | null }) => on().addons.setOpenStory(input.id),
+    "addons.list": (_: undefined) => on().addons.list(),
+    "addons.inspect": (input: Parameters<Addons["inspect"]>[0]) => on().addons.inspect(input),
+    "addons.install": (input: Parameters<Addons["install"]>[0]) => on().addons.install(input),
+    "addons.setEnabled": (input: Parameters<Addons["setEnabled"]>[0]) =>
+      on().addons.setEnabled(input),
+    "addons.setLimits": (input: Parameters<Addons["setLimits"]>[0]) => on().addons.setLimits(input),
+    "addons.remove": (input: Parameters<Addons["remove"]>[0]) => on().addons.remove(input),
+    "addons.press": (input: Parameters<Addons["press"]>[0]) => on().addons.press(input),
+    "addons.card": (input: Parameters<Addons["card"]>[0]) => on().addons.card(input),
+    "addons.cardAction": (input: Parameters<Addons["cardAction"]>[0]) =>
+      on().addons.cardAction(input),
+    "addons.panel": (input: Parameters<Addons["panel"]>[0]) => on().addons.panel(input),
+    "addons.panelAction": (input: Parameters<Addons["panelAction"]>[0]) =>
+      on().addons.panelAction(input),
+    "addons.command": (input: Parameters<Addons["command"]>[0]) => on().addons.command(input),
+    "addons.asset": (input: Parameters<Addons["asset"]>[0]) => on().addons.asset(input),
+    "addons.ownPanel": (input: Parameters<Addons["ownPanel"]>[0]) => on().addons.ownPanel(input),
+    "addons.saveSettings": (input: Parameters<Addons["saveSettings"]>[0]) =>
+      on().addons.saveSettings(input),
+    "addons.browse": (input: Parameters<Addons["browse"]>[0]) => on().addons.browse(input),
+    "addons.download": (input: Parameters<Addons["download"]>[0]) => on().addons.download(input),
+    "addons.approve": (input: { id: string }) => on().addons.approve(input.id),
+    "addons.settings": (input: { addonId: string }) => on().addons.settings(input.addonId),
+    "addons.answer": async (input: { askId: string; yes: boolean }) => on().addons.answer(input),
+    "addons.panelMessage": async (input: Parameters<Addons["panelMessage"]>[0]) =>
+      on().addons.panelMessage(input),
+
     "files.add": async (input: { file: Blob }) => {
       if (input.file.size > MAX_FILE) {
         throw new EngineError("INVALID_FILE", "The picture is larger than 25 MB");
@@ -441,49 +498,61 @@ export function createEngine(options: EngineOptions) {
       };
     },
     "backup.restore": async (input: { id: string }): Promise<StartResult> => {
-      const { turns } = on();
+      on();
       if (openedBackup?.id !== input.id) {
         throw new EngineError("NOT_FOUND", "Choose the backup again");
       }
       const { backup } = openedBackup;
-      await turns.stopAll();
-      await restoreBackup(platform.db, platform.files, backup);
+      await close();
+      try {
+        await restoreBackup(platform.db, platform.files, backup);
+      } catch (error) {
+        await start();
+        throw error;
+      }
       openedBackup = undefined;
       return start();
     },
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
-      await parts?.turns.stopAll();
-      await platform.db.restoreSafetyCopy(input.id);
+      await close();
+      try {
+        await platform.db.restoreSafetyCopy(input.id);
+      } catch (error) {
+        await start();
+        throw error;
+      }
       return start();
     },
     "safetyCopies.delete": (input: { id: string }) => platform.db.deleteSafetyCopy(input.id),
   };
 
-  type Requests = typeof requests;
-  type Input<K extends keyof Requests> = Parameters<Requests[K]>[0];
-
-  return {
-    /** Either finishes completely or changes nothing, and fails with an `EngineError`. */
-    async request<K extends keyof Requests>(
-      name: K,
-      ...[input]: undefined extends Input<K> ? [Input<K>?] : [Input<K>]
-    ): Promise<Awaited<ReturnType<Requests[K]>>> {
+  const engine: EngineFor<typeof requests> = {
+    async request(name, ...[input]) {
       try {
-        return (await (requests[name] as (input: unknown) => unknown)(input)) as Awaited<
-          ReturnType<Requests[K]>
-        >;
+        return (await (requests[name] as (input: unknown) => unknown)(input)) as never;
       } catch (error) {
         throw toEngineError(error);
       }
     },
-    on<K extends keyof EngineEvents>(event: K, listener: (data: EngineEvents[K]) => void) {
-      return events.on(event, listener);
-    },
+    on: (event, listener) => events.on(event, listener),
   };
+  return engine;
+}
+
+type Handlers = Record<string, (input: never) => unknown>;
+export interface EngineFor<R extends Handlers> {
+  /** Either finishes completely or changes nothing, and fails with an `EngineError`. */
+  request<K extends keyof R>(
+    name: K,
+    ...input: undefined extends Parameters<R[K]>[0] ? [Parameters<R[K]>[0]?] : [Parameters<R[K]>[0]]
+  ): Promise<Awaited<ReturnType<R[K]>>>;
+  on<K extends keyof EngineEvents>(event: K, listener: (data: EngineEvents[K]) => void): () => void;
 }
 
 export type Engine = ReturnType<typeof createEngine>;
+/** Every request by name, with what it takes and gives back. */
+export type EngineRequests = Engine extends EngineFor<infer R> ? R : never;
 export type ConnectionWithKey = Connection & { hasKey: boolean };
 
 const MODEL_COLUMNS = new Set([

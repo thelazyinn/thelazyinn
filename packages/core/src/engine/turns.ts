@@ -644,7 +644,7 @@ export class Turns {
     const flush = () => {
       if (!turn.messageId) return;
       reply.parts.forEach((part, index) => {
-        if (part.type === "image") return;
+        if (part.type === "image" || part.type === "addon") return;
         const isTool = part.type === "tool_call";
         const full = isTool ? JSON.stringify(part) : part.text;
         const start = isTool ? 0 : (sent.get(index) ?? reply.startOf(index));

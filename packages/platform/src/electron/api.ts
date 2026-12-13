@@ -20,6 +20,8 @@ export type DesktopApi = {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>;
   onFetchEvent(listener: (event: DesktopFetchEvent) => void): void;
   onDbClosed(listener: () => void): void;
+  /** Calls back with each story a clicked notification asked for, including ones from before. */
+  onNotificationOpened(listener: (chatId: string) => void): void;
 };
 
 export const DESKTOP_CHANNELS = [
@@ -34,5 +36,8 @@ export const DESKTOP_CHANNELS = [
   "notifications",
   "saveFile",
   "freeSpace",
+  "desktop:setCloseToTray",
+  "desktop:checkForUpdate",
+  "desktop:openExternal",
 ] as const;
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[number];

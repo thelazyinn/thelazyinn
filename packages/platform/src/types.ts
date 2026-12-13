@@ -110,10 +110,16 @@ export type PlatformBridge = {
   keepRunning(): Promise<() => Promise<void>>;
   notify(note: { title: string; body?: string; chatId?: string }): Promise<void>;
   notifications(options?: { ask?: boolean }): Promise<PermissionAnswer>;
+  onNotificationOpened(listener: (chatId: string) => void): () => void;
   pickFiles(options: {
     accept: readonly string[];
     multiple?: boolean;
   }): Promise<{ name: string; content: Blob }[]>;
   saveFile(file: { name: string; content: Blob }): Promise<"saved" | "cancelled" | "unknown">;
   freeSpace(): Promise<number | undefined>;
+  desktop?: {
+    setCloseToTray(on: boolean): Promise<void>;
+    checkForUpdate(): Promise<{ version: string; url: string } | null>;
+    openExternal(url: string): Promise<void>;
+  };
 };

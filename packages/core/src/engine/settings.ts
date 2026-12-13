@@ -2,6 +2,19 @@ import type { SqlStatement } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
 import type { ModelRef } from "./ai.js";
 
+export const READING_FONTS = [
+  "lora",
+  "merriweather",
+  "inter",
+  "plus-jakarta-sans",
+  "outfit",
+  "space-grotesk",
+  "patrick-hand",
+  "caveat",
+  "system",
+] as const;
+export type ReadingFont = (typeof READING_FONTS)[number];
+
 /** Choices that travel with a backup and will sync one day. */
 export type SharedSettings = {
   mainModel: ModelRef | null;
@@ -10,7 +23,7 @@ export type SharedSettings = {
   defaultPersonaId: string | null;
   themeId: string | null;
   mode: "system" | "light" | "dark";
-  readingFont: "serif" | "sans" | "system";
+  readingFont: ReadingFont;
   autoTitles: boolean;
   addonOrder: string[];
   addonSlots: Record<string, string>;
@@ -36,7 +49,7 @@ const SHARED: SharedSettings = {
   defaultPersonaId: null,
   themeId: null,
   mode: "system",
-  readingFont: "serif",
+  readingFont: "lora",
   autoTitles: true,
   addonOrder: [],
   addonSlots: {},

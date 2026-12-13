@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PlatformError } from "@thelazyinn/platform";
 import { createCapacitorPlatform } from "@thelazyinn/platform/capacitor";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCapacitor } from "./fake-capacitor.js";
 
 const servers: Server[] = [];
@@ -144,6 +144,20 @@ describe("Android bridge", () => {
     expect(await app.notifications({ ask: true })).toBe("granted");
     await app.notify({ title: "Ready" });
     expect(shown).toEqual(["Ready"]);
+  });
+
+  it("sends the story of a tapped notification to the page", async () => {
+    const { app, extras, tapped } = make();
+    await app.notifications({ ask: true });
+    await app.notify({ title: "Ready", chatId: "chat-1" });
+    expect(extras).toEqual([{ chatId: "chat-1" }]);
+    const opened: string[] = [];
+    const stop = app.onNotificationOpened((id) => opened.push(id));
+    tapped[0]?.({ notification: { extra: extras[0] } });
+    tapped[0]?.({ notification: { extra: {} } });
+    expect(opened).toEqual(["chat-1"]);
+    stop();
+    await vi.waitFor(() => expect(tapped).toHaveLength(0));
   });
 
   it("saves an exported file under Documents", async () => {

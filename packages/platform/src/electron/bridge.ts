@@ -102,6 +102,8 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
   api.onDbClosed(() => {
     for (const listener of closed) listener();
   });
+  const opened = new Set<(chatId: string) => void>();
+  let subscribed = false;
   const db =
     (op: string) =>
     (...args: unknown[]) =>
@@ -164,11 +166,26 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       };
     },
     notify: (note) => call("notify", note),
+    onNotificationOpened(listener) {
+      opened.add(listener);
+      if (!subscribed) {
+        subscribed = true;
+        api.onNotificationOpened((chatId) => {
+          for (const each of opened) each(chatId);
+        });
+      }
+      return () => opened.delete(listener);
+    },
     notifications: (options) => call("notifications", options),
     pickFiles: (options) => pickFilesWithInput(options),
     async saveFile({ name, content }) {
       return call("saveFile", name, new Uint8Array(await content.arrayBuffer()));
     },
     freeSpace: () => call("freeSpace"),
+    desktop: {
+      setCloseToTray: (on) => call("desktop:setCloseToTray", on),
+      checkForUpdate: () => call("desktop:checkForUpdate"),
+      openExternal: (url) => call("desktop:openExternal", url),
+    },
   };
 }

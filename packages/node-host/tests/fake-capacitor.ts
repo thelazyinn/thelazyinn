@@ -199,15 +199,26 @@ export function fakeCapacitor(dir: string) {
     stopForegroundService: async () => void service.push("stop"),
   };
   const shown: string[] = [];
+  const extras: unknown[] = [];
+  const tapped: ((action: { notification: { extra?: unknown } }) => void)[] = [];
   const notifications = {
     allowed: false,
+    tapped,
+    async addListener(
+      _event: string,
+      listener: (action: { notification: { extra?: unknown } }) => void,
+    ) {
+      tapped.push(listener);
+      return { remove: async () => void tapped.splice(tapped.indexOf(listener), 1) };
+    },
     checkPermissions: async () => ({ display: notifications.allowed ? "granted" : "prompt" }),
     async requestPermissions() {
       notifications.allowed = true;
       return { display: "granted" };
     },
     createChannel: async () => {},
-    async schedule(o: { notifications: { title: string }[] }) {
+    async schedule(o: { notifications: { title: string; extra?: unknown }[] }) {
+      extras.push(...o.notifications.map((n) => n.extra));
       shown.push(...o.notifications.map((n) => n.title));
       return { notifications: [] };
     },
@@ -223,5 +234,5 @@ export function fakeCapacitor(dir: string) {
     convertFileSrc: (uri: string) =>
       `data:application/octet-stream;base64,${fs.readFileSync(fileURLToPath(uri), "base64")}`,
   } as unknown as CapacitorPlugins;
-  return { plugins, dbDir, live, service, shown };
+  return { plugins, dbDir, live, service, shown, extras, tapped };
 }

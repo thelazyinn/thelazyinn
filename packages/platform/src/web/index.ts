@@ -308,6 +308,7 @@ async function webFetch(url: string, request: PageRequest): Promise<Response> {
 export type WebPlatformOptions = { createDbWorker: () => Worker };
 
 export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
+  const opened = new Set<(chatId: string) => void>();
   return {
     target: "web",
     db: createWebDatabase(options.createDbWorker),
@@ -316,7 +317,17 @@ export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
     keepRunning: async () => async () => {},
     async notify(note) {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-      new Notification(note.title, { body: note.body, tag: note.chatId });
+      const shown = new Notification(note.title, { body: note.body, tag: note.chatId });
+      shown.onclick = () => {
+        window.focus();
+        shown.close();
+        const { chatId } = note;
+        if (chatId) for (const listener of opened) listener(chatId);
+      };
+    },
+    onNotificationOpened(listener) {
+      opened.add(listener);
+      return () => opened.delete(listener);
     },
     async notifications(opts) {
       if (typeof Notification === "undefined") return "unsupported";

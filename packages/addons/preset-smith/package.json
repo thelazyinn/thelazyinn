@@ -2,20 +2,19 @@
   "name": "@thelazyinn/addon-preset-smith",
   "version": "0.1.0",
   "private": true,
-  "description": "Bundled Preset Smith converter skill & helper agent for THE LAZY INN",
+  "description": "Bundled Preset Smith addon for THE LAZY INN",
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "@thelazyinn/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "default": "./dist/main.js"
+    },
+    "./main.js": "./dist/main.js",
+    "./manifest.json": "./manifest.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node ../build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

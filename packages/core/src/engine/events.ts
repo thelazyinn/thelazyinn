@@ -52,6 +52,15 @@ export type EngineEvents = {
   draft: { chatId: string; turnId: string; start: number; piece: string };
   changed: { what: Changed; ids: string[] };
   notice: { chatId?: string; addonId?: string; code: string; details?: Record<string, string> };
+  /** Something an addon asks of the screen. Always show its name with it. */
+  addon: { addonId: string; name: string } & (
+    | { kind: "refresh" }
+    | { kind: "toast"; text: string }
+    | { kind: "openPanel"; panelId: string }
+    | { kind: "panelMessage"; data: unknown }
+    /** Answer with `addons.answer`. */
+    | { kind: "keep"; askId: string; what: "preset" | "lorebook"; itemName: string }
+  );
   progress: { taskId: string; done: number; total: number };
   released: { reason: "takenOver" | "closed" };
 };

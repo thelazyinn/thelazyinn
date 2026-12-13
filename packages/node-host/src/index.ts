@@ -70,6 +70,7 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
     keepRunning: async () => async () => {},
     notify: async () => {},
     notifications: async () => "unsupported",
+    onNotificationOpened: () => () => {},
     pickFiles: async () => {
       throw new PlatformError("STORAGE_UNAVAILABLE", "There is no file picker here");
     },

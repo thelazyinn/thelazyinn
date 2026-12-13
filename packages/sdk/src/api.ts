@@ -1,244 +1,218 @@
-import type {
-  AddonToolDefinition,
-  PostTurnContext,
-  PreTurnContext,
-  PreTurnResult,
-  PromptAnchor,
-  PromptInjection,
-  PromptInjectorContext,
-  SlashCommandDefinition,
-} from "./hooks.js";
-import type { Disposable, SDK_API_VERSION, SwappableSlotKind } from "./manifest.js";
+import type { SDK_API_VERSION } from "./manifest.js";
 import type { PresetSummary, PresetV1, PresetValidationResult } from "./preset.js";
-import type { SlotProviderMap } from "./slots.js";
 import type {
   CharacterSummary,
   ChatMessage,
+  ChatParticipant,
   ChatSnapshot,
+  JsonObject,
+  JsonSchemaObject,
   JsonValue,
-  PersonaSummary,
 } from "./types.js";
-import type { SlotComponentRegistration, ToolRendererComponent } from "./ui.js";
+import type { ButtonPlace, CardPlace, SettingsField, View } from "./view.js";
 
-export type ModelRole = "utility" | "primary";
+export type Disposable = () => void;
+type MaybePromise<T> = T | Promise<T>;
 
-export interface SideAgentRequest {
-  /** Defaults to "utility"; requires matching "ai:utility" or "ai:primary" permission. */
-  readonly role?: ModelRole;
-  /** Allows fallback to Primary when no utility model is configured (requires "ai:primary"). */
-  readonly allowPrimaryFallback?: boolean;
-  readonly systemPrompt?: string;
-  readonly messages: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
-  readonly temperature?: number;
+export type PromptAnchor =
+  | { readonly zone: "staticPrefix" }
+  | { readonly zone: "beforeHistory" }
+  | { readonly zone: "inHistory"; readonly depth: number }
+  | { readonly zone: "postHistory" };
+
+export interface PromptInjection {
+  /** Stable within the addon. */
+  readonly id: string;
+  readonly anchor: PromptAnchor;
+  readonly role?: "system" | "user" | "assistant";
+  /** `{{char}}` and `{{user}}` are filled in. */
+  readonly content: string;
+  /** Higher comes first within an anchor, and is kept longest when space runs out. */
+  readonly priority?: number;
+  /** The most this text may use. Larger texts are left out whole. */
   readonly maxTokens?: number;
-  readonly responseFormat?: "text" | "json";
-  readonly onChunk?: (delta: string) => void;
-  readonly signal?: AbortSignal;
 }
 
-export interface SideAgentResult {
+/**
+ * The addon's value at this point of the story. Changes are saved with the reply, and undo,
+ * swipes and branches bring older values back.
+ */
+export interface StateHandle {
+  get<T extends JsonValue = JsonValue>(): T | undefined;
+  set(value: JsonValue): void;
+  clear(): void;
+}
+
+/** Where in which story something happens. */
+export interface StoryContext {
+  readonly chatId: string;
+  /** The message a card, button or finished reply belongs to. */
+  readonly messageId: string | null;
+  readonly participants: readonly ChatParticipant[];
+  readonly speaker: ChatParticipant | null;
+  /** The open branch, oldest first. Empty without `chat:read`. */
+  readonly messages: readonly ChatMessage[];
+  /** What the user just wrote. Empty without `chat:read`. */
+  readonly userText: string;
+  readonly state: StateHandle;
+  readonly signal: AbortSignal;
+}
+
+export interface PreTurnResult {
+  readonly speakerId?: string;
+  /** Stops the turn before anything is sent, and shows this reason. */
+  readonly cancel?: string;
+}
+
+export interface ToolResult {
+  /** What the AI reads. */
   readonly text: string;
-  readonly modelId: string;
-  readonly usage?: { readonly inputTokens: number; readonly outputTokens: number };
+  /** What the user sees instead of the text. */
+  readonly view?: View;
+  readonly isError?: boolean;
 }
 
-export interface LazyInnAIAPI {
-  runSideAgent(request: SideAgentRequest): Promise<SideAgentResult>;
-  isAvailable(role?: ModelRole): Promise<boolean>;
+export interface AddonTool {
+  /** One of the names in the manifest's `tools`, with the same label and description. */
+  readonly name: string;
+  readonly parameters: JsonSchemaObject;
+  readonly isEnabled?: (story: StoryContext) => MaybePromise<boolean>;
+  execute(args: JsonObject, story: StoryContext): MaybePromise<ToolResult>;
+}
+
+export interface CommandResult {
+  readonly text?: string;
+  readonly view?: View;
+}
+export interface AddonCommand {
+  /** Without the slash. Matches `^[a-z0-9][a-z0-9_-]{0,31}$`. */
+  readonly name: string;
+  readonly description: string;
+  readonly usage?: string;
+  execute(args: string, story: StoryContext): MaybePromise<CommandResult | undefined>;
+}
+
+export interface AddonAction {
+  readonly action: string;
+  readonly value?: JsonValue;
+  /** What the inputs in the same view hold, by name. */
+  readonly inputs: JsonObject;
+}
+
+export interface AddonButton {
+  readonly id: string;
+  readonly place: ButtonPlace;
+  readonly label: string;
+  readonly icon?: string;
+  onAction(story: StoryContext): MaybePromise<void>;
+}
+export interface AddonCard {
+  readonly id: string;
+  readonly place: CardPlace;
+  render(story: StoryContext): MaybePromise<View | null>;
+  onAction?(action: AddonAction, story: StoryContext): MaybePromise<void>;
+}
+export interface AddonPanel {
+  readonly id: string;
+  readonly title: string;
+  readonly icon?: string;
+  /** `null` when no story is open. */
+  render(story: StoryContext | null): MaybePromise<View>;
+  onAction?(action: AddonAction, story: StoryContext | null): MaybePromise<void>;
+}
+
+/** Takes the place of the built-in way of remembering a long story. */
+export interface MemoryProvider {
+  recall(story: StoryContext): MaybePromise<readonly PromptInjection[]>;
+  learn?(story: StoryContext): MaybePromise<void>;
+}
+export interface CatalogItem {
+  readonly id: string;
+  readonly kind: "character" | "preset" | "theme" | "lorebook";
+  readonly name: string;
+  readonly author?: string;
+  readonly summary?: string;
+  /** A small picture as base64, at most 200 KB. */
+  readonly thumbnail?: { readonly mimeType: string; readonly data: string };
+}
+/** Adds a source to Discover. */
+export interface CatalogProvider {
+  readonly name: string;
+  list(query: {
+    readonly text: string;
+    readonly page: number;
+  }): MaybePromise<{ readonly items: readonly CatalogItem[]; readonly hasMore: boolean }>;
+  /** The whole file, as base64. */
+  download(id: string): MaybePromise<{ readonly name: string; readonly data: string }>;
 }
 
 export interface KeyValueStore {
   get<T extends JsonValue = JsonValue>(key: string): Promise<T | undefined>;
-  set<T extends JsonValue = JsonValue>(key: string, value: T): Promise<void>;
+  set(key: string, value: JsonValue): Promise<void>;
   delete(key: string): Promise<void>;
   keys(): Promise<readonly string[]>;
 }
 
-export interface LazyInnStateAPI {
-  /** Synced per-addon key-value storage. */
-  readonly kv: KeyValueStore;
-  /** Device-local unsynced storage for heavy caches or embeddings. */
-  readonly local: KeyValueStore;
-  /** Branch-anchored world state for this addon (rolled back automatically on swipe). */
-  readonly node: {
-    get<T extends JsonValue = JsonValue>(
-      chatId: string,
-      messageId?: string | null,
-    ): Promise<T | undefined>;
-    set<T extends JsonValue = JsonValue>(
-      chatId: string,
-      value: T,
-      messageId?: string | null,
-    ): Promise<void>;
-    clear(chatId: string, messageId?: string | null): Promise<void>;
-    subscribe<T extends JsonValue = JsonValue>(
-      chatId: string,
-      listener: (state: T | undefined, leafMessageId: string | null) => void,
-    ): Disposable;
-  };
+export interface AskRequest {
+  /** `helper` needs `ai:helper`, `main` needs `ai:main`. */
+  readonly model?: "helper" | "main";
+  readonly system?: string;
+  readonly prompt: string;
+  readonly maxTokens?: number;
 }
 
-export interface LazyInnPresetsAPI {
-  validate(raw: unknown): PresetValidationResult;
-  list(): Promise<readonly PresetSummary[]>;
-  get(id: string): Promise<PresetV1 | null>;
-  save(preset: PresetV1): Promise<{ readonly id: string }>;
-  delete(id: string): Promise<void>;
+export interface HttpRequest {
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+  readonly headers?: { readonly [name: string]: string };
+  /** Header name to secret name. The app adds the value; the addon never sees it. */
+  readonly secretHeaders?: { readonly [name: string]: string };
+  readonly body?: string;
 }
-
-export type LorebookSelectiveLogic = "andAny" | "notAll" | "notAny" | "andAll";
+export interface HttpResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly headers: { readonly [name: string]: string };
+  text(): string;
+  json<T = JsonValue>(): T;
+  bytes(): Uint8Array;
+}
 
 export interface LorebookEntry {
-  readonly id: string;
-  readonly lorebookId: string;
   readonly name: string;
-  readonly keys: readonly string[];
-  readonly secondaryKeys?: readonly string[];
-  readonly selectiveLogic?: LorebookSelectiveLogic;
   readonly content: string;
-  readonly enabled: boolean;
-  readonly constant?: boolean;
-  readonly caseSensitive?: boolean;
-  readonly matchWholeWords?: boolean;
-  readonly useRegex?: boolean;
+  readonly keys: readonly string[];
+  readonly isEnabled: boolean;
+  /** `secondaryKeys`, `selective`, `caseSensitive`, `constant`, `position`, `useRegex`. */
+  readonly rules: JsonObject;
   readonly priority: number;
-  readonly anchor: PromptAnchor;
-  readonly scanDepth?: number;
+  /** Fields from the original file that the app doesn't use. Give them back when saving. */
+  readonly extras?: JsonObject;
 }
-
-export type LorebookEntryInput = Omit<LorebookEntry, "id" | "lorebookId"> & {
-  readonly id?: string;
-};
-
 export interface Lorebook {
   readonly id: string;
   readonly name: string;
-  readonly description?: string;
-  readonly scope: "global" | "chat" | "character";
-  readonly characterId?: string;
-  readonly readOnly?: boolean;
-  readonly enabled: boolean;
-  readonly scanDepth?: number;
-  readonly tokenBudget?: number;
-  readonly recursiveScanning?: boolean;
+  readonly description: string;
+  readonly isGlobal: boolean;
+  readonly isEnabled: boolean;
+  /** How many of the latest messages are searched for keys. */
+  readonly scanDepth: number | null;
+  readonly tokenBudget: number | null;
+  readonly recursiveScanning: boolean;
   readonly entries: readonly LorebookEntry[];
+  readonly chatIds: readonly string[];
+  readonly characterIds: readonly string[];
 }
-
-export interface LorebookInput {
+export type LorebookInput = Omit<Lorebook, "id" | "chatIds" | "characterIds"> & {
   readonly id?: string;
-  readonly name: string;
-  readonly description?: string;
-  readonly scope: "global" | "chat";
-  readonly enabled: boolean;
-  readonly scanDepth?: number;
-  readonly tokenBudget?: number;
-  readonly recursiveScanning?: boolean;
-  readonly entries: readonly LorebookEntryInput[];
-}
+};
 
-export interface LazyInnLorebooksAPI {
-  listForChat(chatId: string): Promise<readonly Lorebook[]>;
-  listAll(): Promise<readonly Lorebook[]>;
-  get(id: string): Promise<Lorebook | null>;
-  save(lorebook: LorebookInput): Promise<Lorebook>;
-  delete(id: string): Promise<void>;
-  setChatAttachments(chatId: string, lorebookIds: readonly string[]): Promise<void>;
-}
-
-export interface SendMessageOptions {
-  readonly role?: "user" | "system";
-  readonly senderParticipantId?: string;
-  readonly triggerTurn?: boolean;
-}
-
-export interface TriggerTurnOptions {
-  readonly speakerParticipantId?: string;
-}
-
-export interface LazyInnChatsAPI {
-  getActiveChatId(): string | null;
-  getSnapshot(chatId: string): Promise<ChatSnapshot | null>;
-  getCharacter(characterId: string): Promise<CharacterSummary | null>;
-  getPersona(personaId: string): Promise<PersonaSummary | null>;
-  sendMessage(
-    chatId: string,
-    text: string,
-    options?: SendMessageOptions,
-  ): Promise<{ readonly messageId: string }>;
-  triggerTurn(chatId: string, options?: TriggerTurnOptions): Promise<void>;
-}
-
-/**
- * Addon-scoped encrypted secret storage (AES-256-GCM / WebCrypto vault).
- * Strictly isolated per addonId, never synced, and separate from Core LLM connection keys.
- */
-export interface LazyInnSecretsAPI {
-  set(key: string, value: string): Promise<void>;
-  has(key: string): Promise<boolean>;
-  delete(key: string): Promise<void>;
-  listKeys(): Promise<readonly string[]>;
-  get(key: string): Promise<string | undefined>;
-}
-
-export interface AddonHttpRequest {
-  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
-  readonly headers?: { readonly [key: string]: string };
-  readonly secretHeaders?: { readonly [headerName: string]: string };
-  readonly body?: string | Uint8Array;
-  readonly signal?: AbortSignal;
-}
-
-export interface AddonHttpResponse {
-  readonly ok: boolean;
-  readonly status: number;
-  readonly headers: { readonly [key: string]: string };
-  text(): Promise<string>;
-  json<T = JsonValue>(): Promise<T>;
-  bytes(): Promise<Uint8Array>;
-  readonly body: ReadableStream<Uint8Array> | null;
-}
-
-export interface LazyInnNetAPI {
-  fetch(url: string, init?: AddonHttpRequest): Promise<AddonHttpResponse>;
-}
-
-export interface LazyInnAssetsAPI {
-  getUrl(relativePath: string): Promise<string>;
-}
-
-export interface ThemeInfo {
-  readonly paletteId: string;
-  readonly mode: "light" | "dark";
-}
-
-export interface LazyInnUIAPI {
-  toast(message: string, variant?: "info" | "success" | "warning" | "error"): void;
-  openDrawer(registrationId?: string): void;
-  closeDrawer(): void;
-  getTheme(): ThemeInfo;
-}
-
-export interface InnEventMap {
-  "chat:selected": { readonly chatId: string | null };
-  "branch:changed": { readonly chatId: string; readonly leafMessageId: string | null };
-  "turn:started": { readonly chatId: string; readonly speakerParticipantId: string };
-  "turn:delta": {
-    readonly chatId: string;
-    readonly speakerParticipantId: string;
-    readonly textDelta: string;
-    readonly fullText: string;
-  };
-  "turn:completed": { readonly chatId: string; readonly message: ChatMessage };
-  "turn:aborted": { readonly chatId: string; readonly reason?: string };
-  "theme:changed": ThemeInfo;
-  "state:kvChanged": { readonly scope: "kv" | "local"; readonly key: string };
-}
-
-export interface LazyInnEventsAPI {
-  on<K extends keyof InnEventMap>(
-    event: K,
-    listener: (payload: InnEventMap[K]) => void,
-  ): Disposable;
+export interface InnEvents {
+  /** The user opened a story, or left one. */
+  "story:opened": { readonly chatId: string | null };
+  /** Messages, branch or people changed in the open story. */
+  "story:changed": { readonly chatId: string };
+  "lorebooks:changed": Record<string, never>;
+  "settings:changed": Record<string, never>;
 }
 
 export type InnSdkErrorCode =
@@ -248,60 +222,131 @@ export type InnSdkErrorCode =
   | "CONFLICT"
   | "AI_UNAVAILABLE"
   | "ABORTED"
-  | "DISPOSED"
+  | "BUSY"
+  | "LIMIT"
+  | "TIMEOUT"
+  | "HOST_NOT_ALLOWED"
+  | "STATE_TOO_OLD"
   | "INTERNAL_ERROR";
 
-/** Typed error thrown across the addon/host SDK boundary. */
+/** What a failed call to the app throws. Check `code`, not `instanceof`. */
 export class InnSdkError extends Error {
-  readonly code: InnSdkErrorCode;
-  readonly details?: JsonValue;
-
-  constructor(code: InnSdkErrorCode, message: string, details?: JsonValue) {
+  constructor(
+    readonly code: InnSdkErrorCode,
+    message: string,
+    readonly details?: JsonValue,
+  ) {
     super(message);
     this.name = "InnSdkError";
-    this.code = code;
-    this.details = details;
   }
 }
 
-export interface LazyInnAPI {
+/** Everything an addon can do. Functions stay in the addon; only data crosses to the app. */
+export interface Inn {
   readonly sdkVersion: typeof SDK_API_VERSION;
   readonly addonId: string;
 
-  registerSlotProvider<K extends SwappableSlotKind>(
-    kind: K,
-    provider: SlotProviderMap[K],
-  ): Disposable;
+  readonly tools: { add(tool: AddonTool): Disposable };
+  readonly hooks: {
+    /** Runs before a reply. Needs `prompt`. At most 30 seconds. */
+    preTurn(
+      handler:
+        | ((story: StoryContext) => MaybePromise<PreTurnResult | undefined>)
+        | ((story: StoryContext) => MaybePromise<void>),
+    ): Disposable;
+    /** Runs after a reply is saved. Needs `chat:read`. At most 2 minutes. */
+    postTurn(handler: (story: StoryContext) => MaybePromise<void>): Disposable;
+  };
+  readonly prompt: {
+    /** Adds text to what the AI is told. Needs `prompt`. At most 2 seconds, and no `ai` or `net`. */
+    inject(
+      handler: (
+        story: StoryContext,
+        info: { readonly isPreview: boolean },
+      ) => MaybePromise<readonly PromptInjection[]>,
+    ): Disposable;
+  };
+  readonly commands: { add(command: AddonCommand): Disposable };
+  readonly ui: {
+    button(button: AddonButton): Disposable;
+    card(card: AddonCard): Disposable;
+    panel(panel: AddonPanel): Disposable;
+    settings(settings: { readonly fields: readonly SettingsField[] }): Disposable;
+    /** Asks the app to draw this addon's cards and panels again. */
+    refresh(): void;
+    toast(message: string): void;
+    openPanel(id: string): void;
+    /** Offers the user a file to keep. */
+    saveFile(file: { readonly name: string; readonly text: string }): Promise<void>;
+  };
+  readonly slots: {
+    memory(provider: MemoryProvider): Disposable;
+    catalog(provider: CatalogProvider): Disposable;
+  };
+  readonly events: {
+    on<K extends keyof InnEvents>(name: K, listener: (data: InnEvents[K]) => void): Disposable;
+  };
 
-  registerTool(tool: AddonToolDefinition): Disposable;
-  registerPreTurnHook(
-    hook: (
-      ctx: PreTurnContext,
-    ) => PreTurnResult | void | Promise<void> | Promise<PreTurnResult | undefined>,
-  ): Disposable;
-  registerPostTurnHook(hook: (ctx: PostTurnContext) => void | Promise<void>): Disposable;
-  registerPromptInjector(
-    injector: (
-      ctx: PromptInjectorContext,
-    ) =>
-      | readonly PromptInjection[]
-      | void
-      | Promise<void>
-      | Promise<readonly PromptInjection[] | undefined>,
-  ): Disposable;
-  registerSlashCommand(command: SlashCommandDefinition): Disposable;
+  readonly state: {
+    /** In backups. */
+    readonly kv: KeyValueStore;
+    /** Only on this device. */
+    readonly local: KeyValueStore;
+    /** Turns a value saved by an older `stateVersion` into today's shape. */
+    onUpgrade(handler: (value: JsonValue, oldVersion: number) => JsonValue): void;
+  };
+  /** The values of the fields from `ui.settings`. Secrets are left out. */
+  readonly settings: { get(): Promise<{ readonly [name: string]: JsonValue }> };
+  readonly ai: {
+    ask(request: AskRequest): Promise<string>;
+    /** Makes a character reply. Only right after the user presses a button or runs a command. */
+    reply(request?: { readonly speakerId?: string }): Promise<void>;
+    countTokens(text: string): number;
+  };
+  readonly secrets: {
+    /** Kept for one approved host, and never readable again. Users normally type secrets in settings. */
+    set(name: string, value: string, host: string): Promise<void>;
+    has(name: string): Promise<boolean>;
+    delete(name: string): Promise<void>;
+    listKeys(): Promise<readonly string[]>;
+  };
+  readonly net: { fetch(url: string, request?: HttpRequest): Promise<HttpResponse> };
+  readonly presets: {
+    validate(raw: unknown): Promise<PresetValidationResult>;
+    list(): Promise<readonly PresetSummary[]>;
+    get(id: string): Promise<PresetV1>;
+    /** Without `presets:write`, the app asks the user to keep one new preset. */
+    save(preset: PresetV1, options?: { readonly id?: string }): Promise<{ readonly id: string }>;
+    delete(id: string): Promise<void>;
+  };
+  readonly lorebooks: {
+    list(): Promise<readonly Lorebook[]>;
+    /** Every book that counts in this story: global, linked to it, or to someone in it. */
+    forStory(chatId: string): Promise<readonly Lorebook[]>;
+    save(book: LorebookInput): Promise<{ readonly id: string }>;
+    delete(id: string): Promise<void>;
+  };
+  readonly chats: {
+    /** The open story, or null. Needs `chat:read`. */
+    current(): Promise<ChatSnapshot | null>;
+    character(id: string): Promise<CharacterSummary>;
+    /** Adds a message under the addon's name. Needs `chat:write`. */
+    addMessage(text: string): Promise<void>;
+  };
+  readonly assets: { text(path: string): Promise<string> };
+  /** Messages to and from the addon's own drawn panel. */
+  readonly panel: {
+    post(data: JsonValue): void;
+    onMessage(handler: (data: JsonValue) => void): Disposable;
+  };
+}
 
-  registerSlotComponent(registration: SlotComponentRegistration): Disposable;
-  registerToolRenderer(toolName: string, component: ToolRendererComponent): Disposable;
+export interface AddonDefinition {
+  /** Runs once when the addon starts. Must finish within 10 seconds. */
+  register(inn: Inn): MaybePromise<void>;
+}
 
-  readonly ai: LazyInnAIAPI;
-  readonly state: LazyInnStateAPI;
-  readonly secrets: LazyInnSecretsAPI;
-  readonly net: LazyInnNetAPI;
-  readonly presets: LazyInnPresetsAPI;
-  readonly lorebooks: LazyInnLorebooksAPI;
-  readonly chats: LazyInnChatsAPI;
-  readonly assets: LazyInnAssetsAPI;
-  readonly ui: LazyInnUIAPI;
-  readonly events: LazyInnEventsAPI;
+/** The default export of an addon's `main.js`. */
+export function defineAddon(definition: AddonDefinition): AddonDefinition {
+  return definition;
 }

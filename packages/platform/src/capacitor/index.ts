@@ -99,13 +99,27 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
         if (keeping === 0) await foreground.stopForegroundService();
       };
     },
-    async notify({ title, body }) {
+    onNotificationOpened(listener) {
+      const handle = notifications.addListener("localNotificationActionPerformed", (action) => {
+        const chatId = (action.notification.extra as { chatId?: unknown } | undefined)?.chatId;
+        if (typeof chatId === "string") listener(chatId);
+      });
+      return () => void handle.then((h) => h.remove());
+    },
+    async notify({ title, body, chatId }) {
       if ((await permission(false)) !== "granted") return;
       await notifications.createChannel(REPLIES);
       lastNote += 1;
       await notifications.schedule({
         notifications: [
-          { id: lastNote, title, body: body ?? "", smallIcon: ICON, channelId: REPLIES.id },
+          {
+            id: lastNote,
+            title,
+            body: body ?? "",
+            smallIcon: ICON,
+            channelId: REPLIES.id,
+            extra: chatId ? { chatId } : undefined,
+          },
         ],
       });
     },

@@ -155,7 +155,9 @@ export type MessagePart =
       result?: unknown;
       status: "pending" | "done" | "failed";
       signature?: Signature;
-    };
+    }
+  /** Marks a message as written by an addon, with what the app draws for it. */
+  | { type: "addon"; addonId: string; name: string; view?: unknown };
 
 export type Signature = { value: string; protocol: string; baseUrl: string; modelId: string };
 

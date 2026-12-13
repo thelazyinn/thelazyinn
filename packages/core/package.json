@@ -15,7 +15,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/presets', { recursive: true }); fs.copyFileSync('src/presets/hearthside-default.json', 'dist/presets/hearthside-default.json'); fs.mkdirSync('dist/themes', { recursive: true }); fs.copyFileSync('src/themes/palettes.json', 'dist/themes/palettes.json'); })\"",
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/presets', { recursive: true }); fs.copyFileSync('src/presets/hearthside-default.json', 'dist/presets/hearthside-default.json'); })\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

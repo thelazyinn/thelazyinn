@@ -252,14 +252,14 @@ export function sdkParticipants(cast: readonly CastRow[]): ChatParticipant[] {
 /** Messages as addons and the assembler see them: words only, never pictures or thinking. */
 export function sdkMessages(story: Story): ChatMessage[] {
   return story.messages.map((message, index) => {
-    const text = searchTextOf(message.parts);
+    const addon = message.parts.find((part) => part.type === "addon");
+    const text = `${addon ? `[${addon.name}] ` : ""}${searchTextOf(message.parts)}`;
     return {
       id: message.id,
       chatId: story.chat.id,
       parentMessageId: story.messages[index - 1]?.id ?? null,
       senderParticipantId: message.participantId,
       role: message.role,
-      parts: [{ type: "text", text }],
       text,
       createdAt: message.createdAt,
     };

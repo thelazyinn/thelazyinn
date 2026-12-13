@@ -553,11 +553,12 @@ export async function readBranch(
   };
 }
 
-/** The current addon state on the open branch: the snapshot nearest the leaf. */
+/** An addon's state at a message (the newest one unless given): the snapshot nearest above it. */
 export async function readNodeState(
   store: Store,
   chatId: string,
   addonId: string,
+  atId?: string | null,
 ): Promise<{ state: unknown; dataVersion: number } | undefined> {
   const tree = await StoryTree.load(store, chatId);
   const rows = await store.all<{
@@ -569,7 +570,7 @@ export async function readNodeState(
     addonId,
   ]);
   const byMessage = new Map(rows.map((r) => [r.messageId, r]));
-  const branch = tree.branch();
+  const branch = atId === undefined ? tree.branch() : tree.pathTo(atId);
   for (let i = branch.length - 1; i >= 0; i -= 1) {
     const found = byMessage.get((branch[i] as TreeRow).id);
     if (found)
