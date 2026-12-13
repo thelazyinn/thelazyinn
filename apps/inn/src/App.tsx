@@ -1,12 +1,13 @@
 import type { StartResult } from "@thelazyinn/core";
 import { BookOpen, Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ask, engine, toError, useQuery } from "./lib/engine";
-import { href, type Place, usePlace } from "./lib/nav";
-import { SettingsContext } from "./lib/settings";
+import { ask, engine, platform, toError, useQuery } from "./lib/engine";
+import { go, href, type Place, usePlace } from "./lib/nav";
+import { SettingsContext, useSettings } from "./lib/settings";
 import { useTheme } from "./lib/theme";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
+import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
@@ -18,6 +19,7 @@ type State = StartResult | { status: "opening" } | { status: "moved" } | { statu
 
 export function App() {
   const [state, setState] = useState<State>({ status: "opening" });
+  const [opened, setOpened] = useState(0);
 
   const start = useCallback(async (takeOver = false) => {
     setState({ status: "opening" });
@@ -35,7 +37,18 @@ export function App() {
     );
   }, [start]);
 
-  if (state.status === "ready") return <Ready onReplaced={setState} />;
+  // A new key after restoring a backup, so no screen keeps showing what was there before.
+  if (state.status === "ready") {
+    return (
+      <Ready
+        key={opened}
+        onReplaced={(result) => {
+          setState(result);
+          setOpened((count) => count + 1);
+        }}
+      />
+    );
+  }
   return (
     <main className="flex h-full items-center justify-center">
       <Closed state={state} onStart={start} />
@@ -89,6 +102,7 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
     <SettingsContext value={settings}>
       <FeedbackProvider>
         <Themed />
+        <Background />
         {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
       </FeedbackProvider>
     </SettingsContext>
@@ -97,6 +111,20 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
 
 function Themed() {
   useTheme();
+  return null;
+}
+
+/** Work that goes on whichever screen is open. */
+function Background() {
+  useReplyNotices();
+  useStartupUpdateCheck();
+  const closeToTray = useSettings()?.closeToTray === true;
+  useEffect(() => {
+    platform.desktop
+      ?.setCloseToTray(closeToTray)
+      .catch((error) => console.error("Couldn't set what closing the window does", error));
+  }, [closeToTray]);
+  useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
   return null;
 }
 

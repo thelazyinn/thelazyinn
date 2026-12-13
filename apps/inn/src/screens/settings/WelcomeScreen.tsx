@@ -90,9 +90,10 @@ function Notice() {
 function Connect({ onSkip }: { onSkip: () => void }) {
   const { attempt } = useFeedback();
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
-  const [isAdding, setIsAdding] = useState(false);
+  // Stays on the form after saving until the test has worked, so a failed test can be read.
+  const [isAdding, setIsAdding] = useState<boolean>();
   if (!connections) return <Loading />;
-  const showForm = isAdding || connections.length === 0;
+  if (isAdding === undefined) setIsAdding(connections.length === 0);
   return (
     <>
       <div className="text-center">
@@ -103,7 +104,7 @@ function Connect({ onSkip }: { onSkip: () => void }) {
         </p>
       </div>
       <div className="rounded-2xl border border-line bg-card p-4">
-        {showForm ? (
+        {isAdding ? (
           <ConnectionForm
             onDone={() => setIsAdding(false)}
             onCancel={connections.length > 0 ? () => setIsAdding(false) : undefined}

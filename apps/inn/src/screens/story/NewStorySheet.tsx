@@ -42,16 +42,9 @@ export function NewStorySheet({
       const { id } = await ask("chats.create", {
         characterIds: chosen,
         folderId,
+        ...(start === "blank" && { greeting: null }),
         ...(persona !== DEFAULT && { personaId: persona === NONE ? null : persona }),
       });
-      if (start === "blank") {
-        const opened = await ask("chats.open", { id });
-        for (const first of opened.messages.slice(0, 1)) {
-          for (const messageId of first.versionIds) {
-            await ask("messages.delete", { chatId: id, messageId });
-          }
-        }
-      }
       go("story", id);
     });
     setBusy(false);

@@ -22,11 +22,8 @@ import { AppSection } from "./AppSection";
 import { BackupSection } from "./BackupSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
-import { useReplyNotices } from "./notices";
 import { UsageSection } from "./UsageSection";
 import { WritingSection } from "./WritingSection";
-
-export { useReplyNotices, useStartupUpdateCheck } from "./notices";
 
 const SECTIONS = [
   { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
@@ -43,7 +40,6 @@ const SECTIONS = [
 type Props = { path: string[]; onReplaced: (result: StartResult) => void };
 
 export function SettingsScreen({ path, onReplaced }: Props) {
-  useReplyNotices();
   const isWide = useIsWide();
   const [name, ...rest] = path;
   const current = SECTIONS.find((section) => section.id === name);

@@ -136,7 +136,8 @@ export class Chats {
   async create(input: {
     characterIds: string[];
     personaId?: string | null;
-    greeting?: number;
+    /** Which greeting starts the story. `null` starts with an empty page. */
+    greeting?: number | null;
     folderId?: string | null;
   }): Promise<{ id: string }> {
     const characters = await Promise.all(
@@ -158,7 +159,7 @@ export class Chats {
           avatarHash: character.avatarHash,
         })),
       ],
-      greetings: first.greetings.map((text) =>
+      greetings: (input.greeting === null ? [] : first.greetings).map((text) =>
         fillNames(text, { char: first.nickname || first.name, user: human.name }),
       ),
     });

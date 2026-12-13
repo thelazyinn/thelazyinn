@@ -23,6 +23,12 @@ export async function fakeAi() {
   let models: unknown = { data: [{ id: "test-model", context_length: 32_000 }] };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "*, authorization");
+    if (req.method === "OPTIONS") {
+      res.end();
+      return;
+    }
     if (req.url?.endsWith("/models")) {
       if (req.headers.authorization === "Bearer wrong") {
         res.writeHead(401, { "content-type": "application/json" });

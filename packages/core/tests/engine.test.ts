@@ -471,3 +471,12 @@ describe("the library", () => {
     expect((await engine.request("chats.list", {})).chats).toHaveLength(1);
   });
 });
+
+describe("starting a story", () => {
+  it("can start with an empty page", async () => {
+    const { engine } = await connected();
+    const { id } = await engine.request("characters.save", person("Mara"));
+    const chat = await engine.request("chats.create", { characterIds: [id], greeting: null });
+    expect((await engine.request("chats.open", { id: chat.id })).messages).toEqual([]);
+  });
+});

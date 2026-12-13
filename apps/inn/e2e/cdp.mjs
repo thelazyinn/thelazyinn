@@ -116,17 +116,46 @@ export async function connect(url) {
     async waitForText(text, timeoutMs) {
       await waitUntil(`"${text}"`, async () => (await page.text()).includes(text), timeoutMs);
     },
-    stories: () =>
-      page.evaluate(
-        `[...document.querySelectorAll('[data-testid=stories] li > span')].map((span) => span.firstChild.textContent)`,
-      ),
-    async click(label) {
-      await waitUntil(`button "${label}"`, () =>
-        page.evaluate(
-          `(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled); if (b) b.click(); return Boolean(b); })()`,
-        ),
-      );
+    /** Clicks like a person: a real mouse press in the middle of what shows this label. */
+    async click(label, role = "button, a, [role=switch], [role=option], [role=menuitem]") {
+      let before = "";
+      const at = await waitUntil(`"${label}" to click`, async () => {
+        const found = await page.evaluate(`(() => {
+          const wanted = ${JSON.stringify(label)};
+          const el = [...document.querySelectorAll(${JSON.stringify(role)})].findLast((e) =>
+            [e.textContent.trim(), e.getAttribute("aria-label"), ...[...(e.labels ?? [])].map((l) => l.textContent.trim())].some((t) => t?.startsWith(wanted)) && !e.disabled && e.getClientRects().length);
+          if (!el) return null;
+          el.scrollIntoView({ block: "center", behavior: "instant" });
+          const r = el.getBoundingClientRect();
+          const at = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          const hit = document.elementFromPoint(at.x, at.y);
+          return el === hit || el.contains(hit) ? at : null;
+        })()`);
+        // Something that is still opening or moving would be missed.
+        const isStill = JSON.stringify(found) === before;
+        before = JSON.stringify(found);
+        return isStill && found;
+      });
+      const mouse = (type) =>
+        send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+      await mouse("mousePressed");
+      await mouse("mouseReleased");
     },
+    async type(label, text) {
+      await waitUntil(`the field "${label}"`, () =>
+        page.evaluate(`(() => {
+          const wanted = ${JSON.stringify(label)};
+          const el = [...document.querySelectorAll("input, textarea")].find((e) =>
+            e.getAttribute("aria-label") === wanted || [...(e.labels ?? [])].some((l) => l.textContent.trim() === wanted));
+          if (!el) return false;
+          el.focus();
+          el.select();
+          return document.activeElement === el;
+        })()`),
+      );
+      await send("Input.insertText", { text });
+    },
+    go: (place) => page.evaluate(`location.hash = ${JSON.stringify(`#/${place}`)}; true`),
     /** Answers the next file picker with this file instead of opening the system dialog. */
     async chooseFile(label, path) {
       await page.evaluate(
