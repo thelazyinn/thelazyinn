@@ -1,0 +1,83 @@
+name: Build installers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            flags: --mac dmg zip --arm64 --x64
+            artifact: installers-macos
+          - os: windows-latest
+            flags: --win nsis --x64
+            artifact: installers-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @thelazyinn/inn build
+      - name: Package (unsigned)
+        working-directory: apps/inn
+        run: pnpm exec electron-builder ${{ matrix.flags }} --config electron-builder.yml --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            apps/inn/release/*.dmg
+            apps/inn/release/*.zip
+            apps/inn/release/*.exe
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @thelazyinn/inn build
+      - name: Copy the web build into the Android project
+        working-directory: apps/inn
+        run: pnpm exec cap sync android
+      - name: Build the debug APK (debug-signed)
+        working-directory: apps/inn/android
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apps/inn/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

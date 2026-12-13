@@ -4,40 +4,77 @@ A local-first, server-independent, extension-forward AI roleplay sanctuary for *
 
 > *"A cozy tavern hiding an extremely powerful roleplay engine."*
 
-## Core Principles
+## What it is
 
-- **Zero Server Dependency**: Runs 100% locally with zero login wall. Bring your own API keys (Anthropic, OpenAI, Gemini, OpenRouter, DeepSeek, Custom) or local models (Ollama, LM Studio).
-- **Agentic Roleplay Harness**: Powered by `@earendil-works/pi-agent-core` & `@earendil-works/pi-ai` with a tool-calls-only 3-phase turn pipeline (`preTurn` → `mainTurn` → async `postTurn`) and **Branch-Anchored State** so swipes cleanly rewind world state.
-- **Extension-Forward Architecture**: Lean, polished Core + typed swappable slots (`STT`, `TTS`, `Image`, `Memory`, `Sync`, `CatalogSource`) + additive hooks (tools, prompt anchors, slash commands, UI mount slots).
-- **Core Declarative Prompt Engine (`lazyinn-preset/v1`)**: Presets declare native sliders, radio groups, toggles, sections, and conditional blocks directly in portable JSON.
-- **Multi-Participant Roleplay**: Built from day one for 1-on-1 stories, multi-AI group RP / RPG parties, and multi-persona sessions.
+A calm chat app for long roleplay stories. It runs on your own device, with no account and no server of ours. You bring your own AI provider key, or point it at a local model.
 
-## Workspace Layout
+## Status
+
+Early. Nothing is released yet.
+
+- **Desktop** (macOS, Windows) builds and runs. Installers are unsigned, so your system will warn you.
+- **Android** builds, but it has not been tried on a real phone yet.
+- **Web** builds as an installable PWA.
+- The screens are still being built. Expect rough edges and changes.
+
+## Features
+
+- Stories that branch. Swipe to another reply and the story state rolls back with it.
+- Single characters, group stories with several AI characters, and several personas.
+- Your own AI keys, encrypted on the device and tied to one server. Local models work too.
+- Addons that run sandboxed, with permissions you approve. Lorebooks, RPG tools and a preset editor come with the app.
+- Presets written as portable JSON, with toggles, sliders and conditional blocks.
+- Backups you can move between devices.
+- A memory limit you set, so long stories never lose messages behind your back.
+- Desktop tray, so a reply can finish after you close the window.
+- Update checks only when you ask. Nothing downloads by itself.
+
+## Run it
+
+You need Node 22 or newer and pnpm 10.
+
+```bash
+pnpm install
+pnpm dev                                        # web, at http://localhost:1420
+pnpm build                                      # builds every package and the app
+pnpm --filter @thelazyinn/inn desktop           # desktop app, after pnpm build
+```
+
+## Build installers
+
+Run `pnpm build` first.
+
+```bash
+cd apps/inn
+pnpm exec electron-builder --mac dmg zip --arm64 --x64   # macOS
+pnpm exec electron-builder --win nsis --x64              # Windows, build this on Windows
+```
+
+Files go to `apps/inn/release/`. The **Build installers** GitHub Action does the same for macOS and Windows, and builds a debug-signed Android APK. You start it by hand and it publishes nothing. Android steps are in [apps/inn/README.md](./apps/inn/README.md).
+
+## Check everything
+
+```bash
+pnpm verify       # boundary check, lint, types, tests, build
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) to help, and [docs/decisions.md](./docs/decisions.md) for why things are built this way.
+
+## Workspace layout
 
 ```text
 thelazyinn/
 ├── packages/
-│   ├── sdk/                  # @thelazyinn/sdk (MIT — published to npm)
+│   ├── sdk/                  # @thelazyinn/sdk (MIT, published to npm)
 │   ├── core/                 # @thelazyinn/core (AGPL-3.0)
 │   ├── platform/             # @thelazyinn/platform (web, desktop and Android device layer)
 │   ├── node-host/            # @thelazyinn/node-host (desktop main process and tests)
-│   └── addons/               # Bundled essential addons (strictly @thelazyinn/sdk-only)
-│       ├── lorebooks/
-│       ├── rpg-tools/
-│       └── preset-smith/
+│   └── addons/               # bundled addons, using only the public SDK
 └── apps/
-    └── inn/                  # React 19 + Vite + Tailwind v4 (+ Electron & Capacitor)
+    └── inn/                  # React 19 + Vite + Tailwind v4 (+ Electron and Capacitor)
 ```
 
-## Development
+## Licence
 
-```bash
-pnpm install
-pnpm verify       # boundary check, lint, typecheck, unit tests, build
-pnpm dev          # start Vite dev server
-```
-
-## Licensing
-
-- Core application & packages: **AGPL-3.0-or-later** (see [LICENSE](./LICENSE), including the Extension Independence Note).
-- Extension SDK (`packages/sdk` / `@thelazyinn/sdk`): **MIT License** (see [packages/sdk/LICENSE](./packages/sdk/LICENSE)).
+- The app and its packages: **AGPL-3.0-or-later** (see [LICENSE](./LICENSE)).
+- The addon SDK (`packages/sdk`, `@thelazyinn/sdk`): **MIT** (see [packages/sdk/LICENSE](./packages/sdk/LICENSE)).

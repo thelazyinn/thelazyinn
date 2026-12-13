@@ -16,15 +16,21 @@ import {
   dialog,
   type IpcMainInvokeEvent,
   ipcMain,
+  Menu,
   Notification,
+  nativeImage,
   net,
   powerSaveBlocker,
   protocol,
   session,
   shell,
+  Tray,
   type UtilityProcess,
   utilityProcess,
 } from "electron";
+import rootPackage from "../../../package.json";
+import { closeAction, trayWanted } from "./tray.js";
+import { checkForUpdate, checkReleaseUrl, checkWebUrl } from "./update.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_ORIGIN = "app://inn";
@@ -58,6 +64,9 @@ const dataDir = join(app.getPath("userData"), "data");
 const files = nodeFileStore(join(dataDir, "files"));
 const vault = nodeVault(join(dataDir, "vault"));
 let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
+let closeToTray = false;
+let stopping = false;
 
 /** The database lives in its own helper process so a long write never freezes the window. */
 class DbHelper {
@@ -270,15 +279,20 @@ function registerHandlers(): void {
     }
     return undefined;
   });
-  handle("notify", (_e, note: { title: string; body?: string }) => {
+  handle("notify", (_e, note: { title: string; body?: string; chatId?: string }) => {
     if (!Notification.isSupported()) return;
     const shown = new Notification({ title: note.title, body: note.body ?? "" });
-    shown.on("click", () => {
-      mainWindow?.show();
-      mainWindow?.focus();
-    });
+    shown.on("click", () => openChat(note.chatId));
     shown.show();
   });
+  handle("desktop:setCloseToTray", (_e, on: boolean) => {
+    closeToTray = on === true;
+    syncTray();
+  });
+  handle("desktop:checkForUpdate", () =>
+    checkForUpdate(rootPackage.repository.url, app.getVersion()),
+  );
+  handle("desktop:openExternal", (_e, url: string) => shell.openExternal(checkReleaseUrl(url)));
   handle("notifications", () => (Notification.isSupported() ? "granted" : "unsupported"));
   handle("saveFile", async (_e, name: string, bytes: Uint8Array) => {
     const options = { defaultPath: name };
@@ -324,7 +338,11 @@ function lockDown(): void {
     });
     contents.on("will-attach-webview", (event) => event.preventDefault());
     contents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith("https://")) void shell.openExternal(url);
+      try {
+        void shell.openExternal(checkWebUrl(url).href);
+      } catch {
+        // Not a web address: nothing is opened.
+      }
       return { action: "deny" };
     });
   });
@@ -345,27 +363,95 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false,
       webviewTag: false,
+      backgroundThrottling: false,
     },
   });
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("close", (event) => {
+    const action = closeAction({
+      quitting: stopping,
+      replyRunning: blockers.size > 0,
+      closeToTray,
+    });
+    if (action === "close") return;
+    event.preventDefault();
+    mainWindow?.hide();
+    addTray();
+  });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
+    if (process.platform === "darwin" && !stopping) void db.stop();
   });
   void mainWindow.loadURL(devUrl ?? `${APP_ORIGIN}/`);
 }
 
-app.on("second-instance", () => {
-  if (!mainWindow) return;
+function showWindow(): void {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+  syncTray();
+}
+
+function syncTray(): void {
+  const wanted = trayWanted({
+    replyRunning: blockers.size > 0,
+    closeToTray,
+    windowVisible: mainWindow?.isVisible() === true,
+  });
+  if (!wanted) removeTray();
+}
+
+/** Shows the window and tells the page which story to open, after a new window has loaded. */
+function openChat(chatId: string | undefined): void {
+  const fresh = !mainWindow;
+  showWindow();
+  if (!chatId || !mainWindow) return;
+  const contents = mainWindow.webContents;
+  const send = () => contents.send("notification:opened", chatId);
+  if (fresh || contents.isLoading()) contents.once("did-finish-load", send);
+  else send();
+}
+
+function trayIcon() {
+  const file = app.isPackaged
+    ? join(process.resourcesPath, "tray.png")
+    : join(here, "..", "build-resources", "tray.png");
+  const image = nativeImage.createFromPath(file);
+  return process.platform === "darwin" ? image.resize({ width: 16, height: 16 }) : image;
+}
+
+function addTray(): void {
+  if (tray) return;
+  tray = new Tray(trayIcon());
+  tray.setToolTip("The Lazy Inn");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open", click: showWindow },
+      { label: "Quit", click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", showWindow);
+}
+
+function removeTray(): void {
+  tray?.destroy();
+  tray = undefined;
+}
+
+app.on("second-instance", showWindow);
+
+app.on("activate", () => {
+  if (app.isReady()) showWindow();
 });
 
 app.on("window-all-closed", () => {
-  app.quit();
+  if (process.platform !== "darwin") app.quit();
 });
 
-let stopping = false;
 app.on("before-quit", (event) => {
   if (stopping) return;
   stopping = true;
