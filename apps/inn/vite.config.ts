@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { FRAME_SCRIPT } from "../../packages/core/src/addons/frame";
 
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -12,9 +14,13 @@ const { version } = JSON.parse(
 
 // The page never runs code from elsewhere. AI requests on the web go from the page itself, so
 // connections stay open; on desktop and Android they go through native code anyway.
+// Addons run in closed-off frames that inherit this policy: their one starter script is allowed by
+// its fingerprint and their code as `blob:`. The frames add a stricter policy of their own.
+const ADDON_STARTER = `'sha256-${createHash("sha256").update(FRAME_SCRIPT).digest("base64")}'`;
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  `script-src 'self' 'wasm-unsafe-eval' blob: ${ADDON_STARTER}`,
+  "frame-src 'none'",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
@@ -79,6 +85,10 @@ export default defineConfig({
   },
   worker: {
     format: "es",
+  },
+  build: {
+    // The page allows fonts and pictures only as files, never written into the styles.
+    assetsInlineLimit: 0,
   },
   clearScreen: false,
   server: {

@@ -1,0 +1,242 @@
+import type { ModelRef } from "@thelazyinn/core";
+import { Check, ChevronDown, RefreshCw, Search } from "lucide-react";
+import { useState } from "react";
+import { ask, useQuery } from "../../lib/engine";
+import { href } from "../../lib/nav";
+import { Button, Choice, cx, TextInput } from "../../ui/controls";
+import { EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { Sheet, useFeedback } from "../../ui/overlays";
+import { describeModel, MAX_SHOWN, modelName, searchModels } from "./models";
+
+type Props = {
+  value: ModelRef | null;
+  onChange: (value: ModelRef | null) => void;
+  emptyLabel: string;
+  id?: string;
+};
+
+const same = (a: ModelRef | null, b: ModelRef) =>
+  a !== null && a.connectionId === b.connectionId && a.modelId === b.modelId;
+
+/** A button that opens a searchable list of models, grouped by connection. */
+export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
+  const { data: models } = useQuery(
+    "models.list",
+    value ? { connectionId: value.connectionId } : null,
+    ["models"],
+  );
+  const connection = connections?.find((row) => row.id === value?.connectionId);
+  const listed = models?.find((row) => row.id === value?.modelId);
+  const label = value
+    ? `${listed ? modelName(listed) : value.modelId}${connection ? ` · ${connection.name}` : ""}`
+    : emptyLabel;
+
+  return (
+    <>
+      <button
+        type="button"
+        id={id}
+        onClick={() => setIsOpen(true)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line bg-bg px-3 text-left text-base md:min-h-10 md:text-sm"
+      >
+        <span className={cx("truncate", !value && "text-muted")}>{label}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
+      </button>
+      {isOpen && (
+        <Picker
+          value={value}
+          emptyLabel={emptyLabel}
+          onClose={() => setIsOpen(false)}
+          onPick={(next) => {
+            onChange(next);
+            setIsOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Picker({
+  value,
+  emptyLabel,
+  onPick,
+  onClose,
+}: {
+  value: ModelRef | null;
+  emptyLabel: string;
+  onPick: (value: ModelRef | null) => void;
+  onClose: () => void;
+}) {
+  const { attempt } = useFeedback();
+  const {
+    data: connections,
+    error,
+    reload,
+  } = useQuery("connections.list", undefined, ["connections"]);
+  const [chosen, setChosen] = useState(value?.connectionId);
+  const [query, setQuery] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const connectionId = chosen ?? connections?.[0]?.id;
+  const { data: models, error: modelsError } = useQuery(
+    "models.list",
+    connectionId ? { connectionId } : null,
+    ["models"],
+  );
+
+  const result = models ? searchModels(models, query) : undefined;
+  const typed = query.trim();
+  const canUseTyped = typed !== "" && !models?.some((model) => model.id === typed);
+
+  const refresh = async () => {
+    if (!connectionId) return;
+    setIsRefreshing(true);
+    await attempt(() => ask("connections.test", { id: connectionId }));
+    setIsRefreshing(false);
+  };
+
+  return (
+    <Sheet isOpen onClose={onClose} title="Choose a model" isWide>
+      {error ? (
+        <ErrorState error={error} onRetry={() => void reload()} />
+      ) : !connections ? (
+        <Loading />
+      ) : connections.length === 0 ? (
+        <EmptyState
+          title="No connections yet"
+          text="Connect an AI service first, then choose one of its models."
+          action={
+            <a
+              href={href("settings", "connections")}
+              onClick={onClose}
+              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary"
+            >
+              Add a connection
+            </a>
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <Button
+            look="quiet"
+            className="justify-start"
+            onClick={() => onPick(null)}
+            aria-current={value === null ? "true" : undefined}
+          >
+            {value === null && <Check className="size-4 text-primary" aria-hidden />}
+            {emptyLabel}
+          </Button>
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <Choice
+                label="Connection"
+                value={connectionId ?? null}
+                onChange={setChosen}
+                options={connections.map((row) => ({ value: row.id, label: row.name }))}
+              />
+            </div>
+            <Button
+              isBusy={isRefreshing}
+              onClick={() => void refresh()}
+              aria-label="Refresh the list"
+            >
+              <RefreshCw className="size-4" aria-hidden />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
+          </div>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              aria-hidden
+            />
+            <TextInput
+              type="search"
+              aria-label="Search models"
+              placeholder="Search or type a model name"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {modelsError ? (
+            <ErrorState error={modelsError} />
+          ) : !result ? (
+            <Loading />
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {canUseTyped && connectionId && (
+                <li>
+                  <Row
+                    title={`Use "${typed}"`}
+                    facts={["Not in the list. Use this name as it is."]}
+                    isChosen={false}
+                    onPick={() => onPick({ connectionId, modelId: typed })}
+                  />
+                </li>
+              )}
+              {connectionId &&
+                result.shown.map((model) => (
+                  <li key={model.id}>
+                    <Row
+                      title={modelName(model)}
+                      subtitle={model.info.name ? model.id : undefined}
+                      facts={describeModel(model.info)}
+                      isChosen={same(value, { connectionId, modelId: model.id })}
+                      onPick={() => onPick({ connectionId, modelId: model.id })}
+                    />
+                  </li>
+                ))}
+              {result.total === 0 && !canUseTyped && (
+                <li className="px-2 py-6 text-center text-sm text-muted">
+                  {models?.length === 0
+                    ? "This connection hasn't listed any models. Press Refresh, or type a model name."
+                    : "No model matches. Try fewer words."}
+                </li>
+              )}
+              {result.total > result.shown.length && (
+                <li className="px-2 py-3 text-center text-sm text-muted">
+                  Showing {MAX_SHOWN} of {result.total}. Type to narrow the list.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function Row({
+  title,
+  subtitle,
+  facts,
+  isChosen,
+  onPick,
+}: {
+  title: string;
+  subtitle?: string;
+  facts: string[];
+  isChosen: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-current={isChosen ? "true" : undefined}
+      className={cx(
+        "flex min-h-11 w-full items-start gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent",
+        isChosen && "bg-accent",
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{title}</span>
+        {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
+        <span className="block text-xs text-muted">{facts.join(" · ")}</span>
+      </span>
+      {isChosen && <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />}
+    </button>
+  );
+}

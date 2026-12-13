@@ -1,193 +1,163 @@
-import { useEffect, useState } from "react";
-import { describe, Inn, type InnState, type StorySummary } from "./inn";
-import { choosePlatform } from "./platform";
+import type { StartResult } from "@thelazyinn/core";
+import { BookOpen, Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ask, engine, toError, useQuery } from "./lib/engine";
+import { href, type Place, usePlace } from "./lib/nav";
+import { SettingsContext } from "./lib/settings";
+import { useTheme } from "./lib/theme";
+import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
+import { LibraryScreen } from "./screens/library/LibraryScreen";
+import { SettingsScreen } from "./screens/settings/SettingsScreen";
+import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
+import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { Button, cx } from "./ui/controls";
+import { EmptyState, Loading } from "./ui/layout";
+import { FeedbackProvider } from "./ui/overlays";
 
-const inn = new Inn(choosePlatform());
-
-function Button(props: { onClick: () => void; children: string; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
-    >
-      {props.children}
-    </button>
-  );
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="space-y-3 rounded-xl border border-amber-500/20 bg-stone-900/70 p-5 text-sm text-stone-200">
-      {children}
-    </section>
-  );
-}
+type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
 
 export function App() {
-  const [state, setState] = useState<InnState>(inn.state);
-  const [stories, setStories] = useState<StorySummary[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [state, setState] = useState<State>({ status: "opening" });
 
-  useEffect(() => {
-    const stop = inn.subscribe(setState);
-    void inn.open();
-    return stop;
+  const start = useCallback(async (takeOver = false) => {
+    setState({ status: "opening" });
+    try {
+      setState(await ask(takeOver ? "app.takeOver" : "app.start"));
+    } catch (error) {
+      setState({ status: "failed", message: toError(error).message });
+    }
   }, []);
 
   useEffect(() => {
-    if (state.kind === "ready") void inn.stories().then(setStories);
-  }, [state]);
+    void start();
+    return engine.on("released", ({ reason }) =>
+      setState({ status: reason === "takenOver" ? "moved" : "closed" }),
+    );
+  }, [start]);
 
-  async function act(work: () => Promise<string | undefined>) {
-    setBusy(true);
-    setMessage("");
-    try {
-      const done = await work();
-      if (done) setMessage(done);
-      if (inn.state.kind === "ready") setStories(await inn.stories());
-    } catch (error) {
-      setMessage(describe(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  if (state.status === "ready") return <Ready onReplaced={setState} />;
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-6 py-12">
-      <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight text-amber-50">THE LAZY INN</h1>
-        <p className="text-xs text-stone-400">
-          Foundation check, version {__APP_VERSION__} on {inn.platform.target}
-        </p>
-      </header>
-
-      {state.kind === "opening" && <p className="text-sm text-stone-300">Opening your inn…</p>}
-
-      {state.kind === "inUse" && (
-        <Notice>
-          <p>THE LAZY INN is open in another window. It can only be open in one at a time.</p>
-          <Button onClick={() => void inn.open(true)}>Use here instead</Button>
-        </Notice>
-      )}
-
-      {(state.kind === "movedAway" || state.kind === "closed") && (
-        <Notice>
-          <p>
-            {state.kind === "movedAway"
-              ? "Your inn moved to another window."
-              : "Your inn closed unexpectedly. Nothing that was saved is lost."}
-          </p>
-          <Button onClick={() => void inn.open(true)}>Use here instead</Button>
-        </Notice>
-      )}
-
-      {state.kind === "tooNew" && (
-        <Notice>
-          <p>This inn was saved by a newer version of the app. Update the app to open it.</p>
-        </Notice>
-      )}
-
-      {state.kind === "failed" && (
-        <Notice>
-          <p>The inn couldn't open.</p>
-          <p className="font-mono text-xs text-stone-400">{state.message}</p>
-        </Notice>
-      )}
-
-      {state.kind === "ready" && (
-        <>
-          {!state.persistent && inn.platform.target === "web" && (
-            <Notice>
-              <p data-testid="storage-warning">
-                Your stories are kept in this browser. Clearing site data, or the browser running
-                low on space, removes them. Make a backup now and then, or install the app.
-              </p>
-            </Notice>
-          )}
-          {state.startup.stoppedReplies > 0 && (
-            <p className="text-sm text-stone-300">
-              {state.startup.stoppedReplies} reply was cut off when the app closed. Its text is
-              kept.
-            </p>
-          )}
-
-          <section className="space-y-3">
-            <h2 className="text-xs font-medium tracking-wider text-amber-300/90 uppercase">
-              Stories ({stories.length})
-            </h2>
-            <ul data-testid="stories" className="space-y-2">
-              {stories.map((story) => (
-                <li
-                  key={story.id}
-                  className="flex items-center justify-between rounded-lg border border-stone-700/60 px-3 py-2 text-sm"
-                >
-                  <span>
-                    {story.title}
-                    <span className="ml-2 text-xs text-stone-400">{story.messages} messages</span>
-                  </span>
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      void act(async () => {
-                        await inn.deleteStory(story.id);
-                        return `Deleted "${story.title}".`;
-                      })
-                    }
-                  >
-                    Delete
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  await inn.addSampleStory();
-                  return undefined;
-                })
-              }
-            >
-              Add a test story
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const { manifest, saved } = await inn.backup();
-                  if (saved === "cancelled") return "Backup not saved.";
-                  return `Backup saved with ${manifest.counts.chats ?? 0} stories.`;
-                })
-              }
-            >
-              Make a backup
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const manifest = await inn.restore();
-                  if (!manifest) return undefined;
-                  return `Restored ${manifest.counts.chats ?? 0} stories. The old inn is kept as a safety copy for a week.`;
-                })
-              }
-            >
-              Restore a backup
-            </Button>
-          </div>
-          {message && (
-            <p data-testid="message" className="text-sm text-stone-300">
-              {message}
-            </p>
-          )}
-        </>
-      )}
+    <main className="flex h-full items-center justify-center">
+      <Closed state={state} onStart={start} />
     </main>
   );
+}
+
+function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean) => void }) {
+  const here = (
+    <Button look="primary" onClick={() => onStart(true)}>
+      Use here instead
+    </Button>
+  );
+  const again = <Button onClick={() => onStart()}>Try again</Button>;
+  switch (state.status) {
+    case "opening":
+      return <Loading label="Opening the inn" />;
+    case "inUse":
+      return (
+        <EmptyState
+          title="The inn is open in another window"
+          text="Only one window can use it at a time, so your stories stay safe."
+          action={here}
+        />
+      );
+    case "moved":
+      return <EmptyState title="Your inn moved to another window" action={here} />;
+    case "closed":
+      return (
+        <EmptyState title="The inn closed" text="Everything up to now is saved." action={again} />
+      );
+    case "tooNew":
+      return (
+        <EmptyState
+          title="These stories were made with a newer version"
+          text="Update the app to open them. Nothing was changed."
+        />
+      );
+    case "failed":
+      return <EmptyState title="The inn couldn't open" text={state.message} action={again} />;
+    default:
+      return null;
+  }
+}
+
+/** `onReplaced` takes the result of restoring a backup, which opens the app again. */
+function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
+  const { data: settings } = useQuery("settings.get", undefined, ["settings"]);
+  if (!settings) return <Loading />;
+  return (
+    <SettingsContext value={settings}>
+      <FeedbackProvider>
+        <Themed />
+        {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
+      </FeedbackProvider>
+    </SettingsContext>
+  );
+}
+
+function Themed() {
+  useTheme();
+  return null;
+}
+
+const TABS = [
+  { tab: "stories", label: "Stories", icon: MessageCircle },
+  { tab: "library", label: "Library", icon: Library },
+  { tab: "discover", label: "Discover", icon: Compass },
+  { tab: "settings", label: "Settings", icon: SettingsIcon },
+] as const;
+
+function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
+  const place = usePlace();
+  const current = place.tab === "story" ? "stories" : place.tab;
+  return (
+    <div className="flex h-full flex-col-reverse md:flex-row">
+      <nav
+        aria-label="Main"
+        className={cx(
+          "flex shrink-0 justify-around border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:w-18 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-2 md:py-4",
+          // An open story has the whole phone screen to itself.
+          place.tab === "story" && "hidden md:flex",
+        )}
+      >
+        <BookOpen className="mx-auto mb-3 hidden size-6 text-primary md:block" aria-hidden />
+        {TABS.map(({ tab, label, icon: Icon }) => (
+          <a
+            key={tab}
+            href={href(tab)}
+            aria-current={tab === current ? "page" : undefined}
+            className={cx(
+              "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition md:flex-none",
+              tab === current ? "text-primary md:bg-accent" : "text-muted hover:text-text",
+            )}
+          >
+            <Icon className="size-5" aria-hidden />
+            {label}
+          </a>
+        ))}
+      </nav>
+      <main className="min-h-0 min-w-0 flex-1">
+        <Screen place={place} onReplaced={onReplaced} />
+      </main>
+    </div>
+  );
+}
+
+function Screen({
+  place,
+  onReplaced,
+}: {
+  place: Place;
+  onReplaced: (result: StartResult) => void;
+}) {
+  switch (place.tab) {
+    case "library":
+      return <LibraryScreen path={place.rest} />;
+    case "discover":
+      return <DiscoverScreen path={place.rest} />;
+    case "settings":
+      return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
+    default:
+      return <StoriesScreen storyId={place.tab === "story" ? place.rest[0] : undefined} />;
+  }
 }

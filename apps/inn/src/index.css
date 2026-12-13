@@ -1,1 +1,103 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/lora/wght-italic.css";
+@import "@fontsource-variable/merriweather";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/caveat";
+@import "@fontsource/patrick-hand";
+
+/* The --inn-* values come from the chosen theme (src/lib/theme.ts). */
+:root {
+  --inn-bg: oklch(0.18 0.015 50);
+  --inn-card: oklch(0.22 0.018 55);
+  --inn-border: oklch(0.28 0.02 55);
+  --inn-accent: oklch(0.28 0.02 55);
+  --inn-primary: oklch(0.76 0.16 70);
+  --inn-text: oklch(0.92 0.015 75);
+  --inn-dialogue: oklch(0.84 0.12 75);
+  --inn-narration: oklch(0.68 0.03 60);
+  --inn-danger: oklch(0.7 0.17 25);
+  --inn-reading: "Lora Variable", Georgia, serif;
+  --inn-text-size: 17px;
+  color-scheme: dark;
+}
+:root[data-mode="light"] {
+  --inn-danger: oklch(0.5 0.19 27);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--inn-bg);
+  --color-card: var(--inn-card);
+  --color-line: var(--inn-border);
+  --color-accent: var(--inn-accent);
+  --color-primary: var(--inn-primary);
+  --color-on-primary: var(--inn-bg);
+  --color-text: var(--inn-text);
+  --color-muted: var(--inn-narration);
+  --color-dialogue: var(--inn-dialogue);
+  --color-narration: var(--inn-narration);
+  --color-danger: var(--inn-danger);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-reading: var(--inn-reading);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--inn-bg);
+    color: var(--inn-text);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--inn-primary);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-color: var(--inn-border) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inn-fade[data-state="open"] {
+    animation: inn-fade 150ms ease-out;
+  }
+  .inn-sheet[data-state="open"] {
+    animation: inn-sheet 200ms ease-out;
+  }
+  @media (min-width: 768px) {
+    .inn-side[data-state="open"] {
+      animation-name: inn-drawer;
+    }
+  }
+}
+@keyframes inn-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes inn-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+@keyframes inn-drawer {
+  from {
+    opacity: 0;
+    transform: translateX(2rem);
+  }
+}

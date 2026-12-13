@@ -6,11 +6,12 @@ function showUpdate(worker: ServiceWorker) {
   bar.setAttribute("role", "status");
   bar.dataset.updateBar = "";
   bar.className =
-    "fixed inset-x-4 bottom-4 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-stone-900 px-4 py-3 text-sm text-stone-100";
+    "fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm text-text shadow-xl md:bottom-6";
   bar.textContent = "A new version is ready.";
   const reload = document.createElement("button");
   reload.type = "button";
-  reload.className = "rounded-md bg-amber-500/20 px-3 py-1 text-amber-100";
+  reload.className =
+    "min-h-11 rounded-xl bg-primary px-4 font-medium text-on-primary hover:opacity-90 md:min-h-9";
   reload.textContent = "Reload";
   reload.addEventListener("click", () => worker.postMessage({ type: "SKIP_WAITING" }));
   bar.append(reload);

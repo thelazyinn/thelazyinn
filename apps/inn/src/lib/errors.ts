@@ -1,0 +1,178 @@
+import { EngineError, type EngineErrorCode, type EngineErrorData } from "@thelazyinn/core";
+
+export type ErrorAction =
+  | "connections"
+  | "chooseModel"
+  | "memory"
+  | "cast"
+  | "backup"
+  | "unlock"
+  | "addons"
+  | "retry"
+  | "continue";
+export type ErrorText = {
+  title: string;
+  help: string;
+  /** What the user can do about it, for a button beside the message. */
+  action?: ErrorAction;
+  /** The AI service's own words. Show them small, as plain text. */
+  service?: string;
+};
+
+const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
+  NO_MODEL: {
+    title: "No AI chosen yet",
+    help: "Choose which AI model writes your stories.",
+    action: "chooseModel",
+  },
+  KEY_MISSING: {
+    title: "This connection needs its key",
+    help: "Enter the key again. Keys are never part of a backup.",
+    action: "connections",
+  },
+  KEY_REFUSED: {
+    title: "The AI service refused the key",
+    help: "Check that the key is complete and still active.",
+    action: "connections",
+  },
+  NO_CREDIT: {
+    title: "The AI service says you're out of credit",
+    help: "Add credit at the service, or choose another connection.",
+    action: "connections",
+  },
+  RATE_LIMITED: {
+    title: "Too many requests",
+    help: "The AI service wants a short break. Try again in a minute.",
+    action: "retry",
+  },
+  PROVIDER_ERROR: {
+    title: "The AI service had a problem",
+    help: "It may pass by itself. Try again, or choose another model.",
+    action: "retry",
+  },
+  MODEL_NOT_FOUND: {
+    title: "This model isn't available",
+    help: "The service may have removed it. Choose another model.",
+    action: "chooseModel",
+  },
+  OFFLINE_OR_BLOCKED: {
+    title: "Couldn't reach the AI service",
+    help: "Check your internet and the address. In a browser, some services and home servers refuse requests; the desktop app can reach them.",
+    action: "retry",
+  },
+  INSECURE_ADDRESS: {
+    title: "This address isn't safe",
+    help: "Plain http works only for this device and your home network. Use https.",
+    action: "connections",
+  },
+  REDIRECT_BLOCKED: {
+    title: "The service sent us to another address",
+    help: "Your key is never sent on to another place. Check the connection's address.",
+    action: "connections",
+  },
+  REFUSED: {
+    title: "The AI service declined to write this",
+    help: "Change the message, or use another model.",
+    action: "retry",
+  },
+  EMPTY_REPLY: {
+    title: "The AI sent back nothing",
+    help: "Try again, or choose another model.",
+    action: "retry",
+  },
+  CUT_OFF: {
+    title: "The reply reached its length limit",
+    help: "Continue it, or allow longer replies in the story's settings.",
+    action: "continue",
+  },
+  NO_PICTURES: {
+    title: "This model can't see pictures",
+    help: "Choose a model that can, or leave the pictures out.",
+    action: "chooseModel",
+  },
+  STORY_TOO_LARGE: {
+    title: "The story no longer fits in the AI's memory",
+    help: "Raise the limit, use a model with more memory, or leave out the oldest messages.",
+    action: "memory",
+  },
+  FIXED_PARTS_TOO_LARGE: {
+    title: "Characters and notes alone fill the AI's memory",
+    help: "Raise the limit, use a model with more memory, or shorten the characters and notes.",
+    action: "memory",
+  },
+  BUSY: {
+    title: "A reply is still being written",
+    help: "Wait for it to finish, or stop it first.",
+  },
+  NOT_FOUND: { title: "That doesn't exist any more", help: "It may have been deleted." },
+  CHARACTER_MISSING: {
+    title: "A character in this story was deleted",
+    help: "Choose who takes their place. Earlier messages stay as they are.",
+    action: "cast",
+  },
+  STORAGE_FULL: {
+    title: "This device is out of space",
+    help: "Free some space, then try again. Nothing already saved is lost.",
+    action: "retry",
+  },
+  STORAGE_UNAVAILABLE: {
+    title: "The app can't save here",
+    help: "Private windows often block saving. Open the inn in a normal window.",
+  },
+  DATABASE_ERROR: {
+    title: "Saving went wrong",
+    help: "Close the app and open it again. If it keeps happening, restore a backup.",
+    action: "backup",
+  },
+  IN_USE: { title: "The inn is open in another window", help: "Use it there, or move it here." },
+  INVALID: { title: "That didn't work", help: "" },
+  INVALID_FILE: { title: "This file can't be used", help: "" },
+  TOO_NEW: {
+    title: "This was made with a newer version",
+    help: "Update the app, then try again.",
+  },
+  DAMAGED_BACKUP: {
+    title: "This backup is damaged",
+    help: "Nothing was changed. Try another backup file.",
+  },
+  ALREADY_IMPORTED: { title: "You already have this one", help: "Keep both, or replace it." },
+  VAULT_LOCKED: {
+    title: "Your keys are locked",
+    help: "Enter your passphrase to use them.",
+    action: "unlock",
+  },
+  WRONG_PASSPHRASE: { title: "That passphrase isn't right", help: "Try again." },
+  ADDON_FAILED: {
+    title: "An addon had a problem",
+    help: "Your story is fine.",
+    action: "addons",
+  },
+  ADDON_NOT_APPROVED: {
+    title: "This addon needs your approval",
+    help: "Read what it may do, then decide.",
+    action: "addons",
+  },
+  ADDON_CANCELLED: { title: "An addon stopped this reply", help: "", action: "addons" },
+  INTERNAL: { title: "Something went wrong", help: "" },
+};
+
+/** The message itself says more than a general text for these. */
+const OWN_WORDS = new Set<EngineErrorCode>([
+  "INVALID",
+  "INVALID_FILE",
+  "ADDON_CANCELLED",
+  "INTERNAL",
+]);
+
+/** Plain words for any error, whether thrown or saved with a message. */
+export function describeError(error: unknown): ErrorText {
+  const data =
+    typeof error === "object" && error !== null && "code" in error
+      ? (error as EngineErrorData)
+      : undefined;
+  const known = data ? TEXT[data.code] : undefined;
+  const said = error instanceof Error ? error.message : "";
+  if (!known || !data) return { ...TEXT.INTERNAL, help: said };
+  const help = known.help || (error instanceof EngineError && OWN_WORDS.has(data.code) ? said : "");
+  return { ...known, help, ...(data.providerMessage && { service: data.providerMessage }) };
+}

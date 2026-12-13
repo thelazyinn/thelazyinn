@@ -1,0 +1,88 @@
+import type { Character, CharacterFields } from "@thelazyinn/core";
+
+export const copyName = (name: string): string => `${name} (copy)`;
+
+const words = (text: string): string[] => text.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** True when every word typed appears in the text, ignoring case. */
+export const matchesQuery = (query: string, ...texts: readonly string[]): boolean => {
+  const haystack = texts.join("\n").toLowerCase();
+  return words(query).every((word) => haystack.includes(word));
+};
+
+type Card = { name: string; tags: readonly string[]; summary: string };
+
+export function filterCharacters<T extends Card>(
+  list: readonly T[],
+  { query, tag }: { query: string; tag: string | null },
+): T[] {
+  return list.filter(
+    (card) =>
+      (tag === null || card.tags.includes(tag)) &&
+      matchesQuery(query, card.name, card.tags.join(" "), card.summary),
+  );
+}
+
+/** Every tag in use, commonest first. */
+export function tagsOf(list: readonly { tags: readonly string[] }[]): string[] {
+  const counts = new Map<string, number>();
+  for (const card of list) for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
+}
+
+/** The editor's form. `picture` is undefined while the saved one stays, null once removed. */
+export type CharacterForm = CharacterFields & { picture: Blob | null | undefined };
+
+export const emptyCharacter = (): CharacterForm => ({
+  name: "",
+  nickname: "",
+  description: "",
+  personality: "",
+  scenario: "",
+  greetings: [""],
+  exampleDialogue: "",
+  systemPrompt: "",
+  postHistoryInstructions: "",
+  creatorNotes: "",
+  tags: [],
+  picture: undefined,
+});
+
+export function characterToForm(character: Character): CharacterForm {
+  const { id: _id, avatarHash: _avatarHash, ...fields } = character;
+  return {
+    ...fields,
+    greetings: fields.greetings.length > 0 ? fields.greetings : [""],
+    picture: undefined,
+  };
+}
+
+/** What `characters.save` takes: no empty greetings, no blank or repeated tags. */
+export function formToCharacter(
+  form: CharacterForm,
+  id?: string,
+): CharacterFields & { id?: string; avatar?: Blob | null } {
+  const { picture, ...fields } = form;
+  const tags = [...new Set(form.tags.map((tag) => tag.trim()).filter(Boolean))];
+  return {
+    ...fields,
+    name: form.name.trim(),
+    nickname: form.nickname.trim(),
+    greetings: form.greetings.filter((text) => text.trim()),
+    tags,
+    ...(id && { id }),
+    ...(picture !== undefined && { avatar: picture }),
+  };
+}
+
+export function move<T>(list: readonly T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length || from === to) return [...list];
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  if (item !== undefined) next.splice(to, 0, item);
+  return next;
+}
+
+/** "1 story uses this character." or "3 stories use this character." */
+export const storiesUsing = (count: number, thing: string): string =>
+  `${count === 1 ? "1 story uses" : `${count} stories use`} this ${thing}.`;

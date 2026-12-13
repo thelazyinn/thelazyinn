@@ -1,0 +1,100 @@
+import type { HiddenPrompt, HiddenPromptKey } from "@thelazyinn/core";
+import { useState } from "react";
+import { ask, useQuery } from "../../lib/engine";
+import { saveSettings, useSettings } from "../../lib/settings";
+import { Button, TextArea, Toggle } from "../../ui/controls";
+import { ErrorState, Loading, Section } from "../../ui/layout";
+import { useFeedback } from "../../ui/overlays";
+
+const WHAT: Record<HiddenPromptKey, string> = {
+  chooseSpeaker: "Asks the helper model who should speak next when a story has several characters.",
+  title: "Asks the helper model to name a story after the first few messages.",
+  writeAsMe: "Used by Write as me, which drafts your next message in your own voice.",
+  continue: "Used when a reply is cut short and you press Continue.",
+  nextReply: "Used when you ask for a reply without writing a message first.",
+};
+
+export function WritingSection() {
+  const settings = useSettings();
+  const { attempt } = useFeedback();
+  const {
+    data: prompts,
+    error,
+    reload,
+  } = useQuery("prompt.overrides.list", undefined, ["settings"]);
+  return (
+    <>
+      <Section title="Titles">
+        <Toggle
+          label="Name stories automatically"
+          help="The helper model gives a new story a short title after a few messages."
+          checked={settings?.autoTitles ?? true}
+          onChange={(on) => void attempt(() => saveSettings({ autoTitles: on }))}
+        />
+      </Section>
+      <Section
+        title="Hidden instructions"
+        help="Small notes the inn sends to the AI behind the scenes. Words in double braces, like {{user}}, are filled in by the inn. You can always go back to the original."
+      >
+        {error ? (
+          <ErrorState error={error} onRetry={() => void reload()} />
+        ) : !prompts ? (
+          <Loading />
+        ) : (
+          prompts.map((prompt) => <PromptEditor key={prompt.key} prompt={prompt} />)
+        )}
+      </Section>
+    </>
+  );
+}
+
+function PromptEditor({ prompt }: { prompt: HiddenPrompt }) {
+  const { attempt, confirm, toast } = useFeedback();
+  const [text, setText] = useState(prompt.text);
+  const isEdited = text !== prompt.text;
+
+  const save = async () => {
+    if (await attempt(() => ask("prompt.overrides.save", { key: prompt.key, text }))) {
+      toast("Saved");
+    }
+  };
+  const reset = async () => {
+    const yes = await confirm({
+      title: `Go back to the original?`,
+      text: `Your version of "${prompt.name}" is replaced by the one that came with the app.`,
+      yes: "Use the original",
+    });
+    if (!yes) return;
+    if (await attempt(() => ask("prompt.overrides.reset", { key: prompt.key }))) {
+      setText(prompt.original);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
+      <h3 className="text-sm font-medium">{prompt.name}</h3>
+      <p className="text-sm text-muted">{WHAT[prompt.key]}</p>
+      {prompt.hasNewOriginal && (
+        <p className="text-sm text-primary">
+          The app's own version changed since you edited this one. Yours is still used.
+        </p>
+      )}
+      <TextArea
+        aria-label={prompt.name}
+        rows={5}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="flex flex-wrap justify-end gap-2">
+        {prompt.isChanged && (
+          <Button look="quiet" onClick={() => void reset()}>
+            Use the original
+          </Button>
+        )}
+        <Button look="primary" disabled={!isEdited || !text.trim()} onClick={() => void save()}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}
