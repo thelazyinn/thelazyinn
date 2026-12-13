@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { IconButton } from "../../ui/controls";
 import { Menu, type MenuItem } from "../../ui/overlays";
+import { useAddonItems } from "./AddonBits";
 import { type StoryActions, textOf } from "./actions";
 
 export type Other = { id: string; name: string };
@@ -36,6 +37,7 @@ export function MessageActions({
   const isReply = message.role === "assistant";
   const isStreaming = message.status === "streaming";
   const hasText = textOf(message).length > 0;
+  const addonItems = useAddonItems("message.menu", actions.chatId, message.id);
   const items: MenuItem[] = [
     hasText && { label: "Copy", icon: <Copy />, onSelect: () => actions.copy(message) },
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
@@ -66,6 +68,7 @@ export function MessageActions({
         isDisabled: isBusy || isStreaming,
         onSelect: () => actions.continueReply(message),
       },
+    ...addonItems,
     "line",
     isStart
       ? {
@@ -93,17 +96,13 @@ export function MessageActions({
   return (
     <div className="absolute top-1 right-1 flex items-center rounded-xl bg-bg/80 backdrop-blur-sm md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-state=open]]:opacity-100">
       {hasText && (
-        <IconButton
-          label="Copy"
-          className="hidden md:inline-flex"
-          onClick={() => actions.copy(message)}
-        >
+        <IconButton label="Copy" className="max-md:hidden" onClick={() => actions.copy(message)}>
           <Copy />
         </IconButton>
       )}
       <IconButton
         label="Edit"
-        className="hidden md:inline-flex"
+        className="max-md:hidden"
         disabled={isBusy || isStreaming}
         onClick={onEdit}
       >

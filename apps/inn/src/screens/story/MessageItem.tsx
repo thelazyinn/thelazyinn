@@ -1,7 +1,11 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
+import type { View } from "@thelazyinn/sdk";
 import { memo, useRef, useState } from "react";
 import { Button, cx, TextArea } from "../../ui/controls";
 import { Avatar } from "../../ui/layout";
+import { AddonPlace } from "../addons/AddonPlace";
+import { AddonView } from "../addons/AddonView";
+import { AddonButtons } from "./AddonBits";
 import { textOf, useActions } from "./actions";
 import { MessageActions, type Other } from "./MessageActions";
 import { Picture, Thinking } from "./MessageParts";
@@ -35,7 +39,8 @@ export const MessageItem = memo(function MessageItem({
   const isUser = message.role === "user";
   const isLatestReply = isLast && message.role === "assistant" && message.parentMessageId !== null;
   const isStreaming = message.status === "streaming";
-  const name = member?.name ?? (isUser ? "You" : "Narrator");
+  const addon = message.parts.find((part) => part.type === "addon");
+  const name = addon?.name ?? member?.name ?? (isUser ? "You" : "Narrator");
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const canSwipe = message.versionCount > 1 || isLatestReply;
 
@@ -91,6 +96,12 @@ export const MessageItem = memo(function MessageItem({
             onPick={pick}
           />
         )}
+        {!isStreaming && (
+          <div className="font-sans">
+            <AddonPlace place="message.footer" chatId={actions.chatId} messageId={message.id} />
+            <AddonButtons place="message.footer" chatId={actions.chatId} messageId={message.id} />
+          </div>
+        )}
         {message.status === "failed" && message.error !== null && (
           <ReplyProblem error={message.error} message={message} isLatest={isLast} />
         )}
@@ -117,6 +128,7 @@ export const MessageItem = memo(function MessageItem({
 
 function Parts({ message, isStreaming }: { message: StoredMessage; isStreaming: boolean }) {
   const pictures = message.parts.flatMap((part) => (part.type === "image" ? [part] : []));
+  const isDrawn = message.parts.some((part) => part.type === "addon" && part.view);
   const hasWords = message.parts.some((part) => part.type === "text" && part.text.trim());
   return (
     <div
@@ -127,11 +139,16 @@ function Parts({ message, isStreaming }: { message: StoredMessage; isStreaming: 
         // Parts only grow at the end, so their place is their identity.
         const key = `${message.id}-${index}`;
         const isLastPart = index === message.parts.length - 1;
+        // Where an addon draws its message, the words are only for the AI and for exports.
+        if (part.type === "text" && isDrawn) return null;
         if (part.type === "text") return part.text ? <Prose key={key} text={part.text} /> : null;
         if (part.type === "thinking") {
           return <Thinking key={key} text={part.text} isLive={isStreaming && isLastPart} />;
         }
         if (part.type === "tool_call") return <ToolPill key={key} part={part} />;
+        if (part.type === "addon" && part.view) {
+          return <AddonView key={key} addonId={part.addonId} view={part.view as View} />;
+        }
         return null;
       })}
       {pictures.length > 0 && (

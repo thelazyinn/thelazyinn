@@ -1,10 +1,12 @@
 import type { MessagePart } from "@thelazyinn/core";
+import type { View } from "@thelazyinn/sdk";
 import { Check, ChevronRight, LoaderCircle, TriangleAlert, Wrench } from "lucide-react";
 import { useState } from "react";
 import { cx } from "../../ui/controls";
+import { AddonView } from "../addons/AddonView";
 
 type ToolPart = Extract<MessagePart, { type: "tool_call" }>;
-type Outcome = { text?: string; isError?: boolean };
+type Outcome = { text?: string; isError?: boolean; view?: View | null };
 
 const outcomeOf = (part: ToolPart): Outcome =>
   typeof part.result === "object" && part.result !== null ? (part.result as Outcome) : {};
@@ -12,7 +14,7 @@ const outcomeOf = (part: ToolPart): Outcome =>
 /** A tool the AI used, as a quiet line that opens to show what came back. */
 export function ToolPill({ part }: { part: ToolPart }) {
   const [isOpen, setOpen] = useState(false);
-  const { text } = outcomeOf(part);
+  const { text, view } = outcomeOf(part);
   const name = part.tool.replace(/[_-]+/g, " ");
   const Icon =
     part.status === "pending" ? LoaderCircle : part.status === "failed" ? TriangleAlert : Check;
@@ -41,6 +43,11 @@ export function ToolPill({ part }: { part: ToolPart }) {
           aria-hidden
         />
       </button>
+      {view && part.addonId && (
+        <div className="mt-1">
+          <AddonView addonId={part.addonId} view={view} />
+        </div>
+      )}
       {isOpen && (
         <div className="mt-1 rounded-xl border border-line bg-card p-3">
           <p className="whitespace-pre-wrap break-words">{text || "No result yet."}</p>

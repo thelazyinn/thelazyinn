@@ -7,6 +7,7 @@ import { swap } from "../../lib/nav";
 import { Button, IconButton } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { AddonMenu } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { Composer } from "./Composer";
 import { DetailsDrawer } from "./DetailsDrawer";
@@ -51,6 +52,14 @@ export function StoryView({
   ]);
   const { memory, error: memoryError } = useMemory(chatId, measureKey, turn !== null || !meta);
 
+  // Addons may only read the story that is on screen.
+  useEffect(() => {
+    const show = (id: string | null) =>
+      ask("chats.show", { id }).catch((error) => console.error("Couldn't tell addons", error));
+    void show(chatId);
+    return () => void show(null);
+  }, [chatId]);
+
   const latest = useRef({ chatId, meta, story, attempt, confirm, toast });
   latest.current = { chatId, meta, story, attempt, confirm, toast };
 
@@ -66,6 +75,7 @@ export function StoryView({
         }),
       );
     return {
+      chatId,
       copy: (message) =>
         run(async () => {
           await navigator.clipboard.writeText(textOf(message));
@@ -123,7 +133,7 @@ export function StoryView({
       },
       saveAgain: () => run(() => ask("turn.saveAgain", { chatId: now().chatId })),
     };
-  }, []);
+  }, [chatId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -187,6 +197,7 @@ export function StoryView({
             ))}
           </div>
           <h1 className="min-w-0 flex-1 truncate px-2 text-base font-semibold">{meta.title}</h1>
+          <AddonMenu place="story.menu" chatId={chatId} />
           <IconButton label="About this story" onClick={() => setDetails(true)}>
             <PanelRight />
           </IconButton>
@@ -206,7 +217,7 @@ export function StoryView({
             <EmptyState title="A blank page" text="Write the first message below to begin." />
           )}
           {turn && <TurnLine chatId={chatId} turn={turn} speaker={speaker?.name} />}
-          {!turn && outcome?.error && !failedInMessage && (
+          {!turn && outcome?.error && !failedInMessage && last?.role === "user" && (
             <ReplyProblem error={outcome.error} isLatest />
           )}
           {!turn && last?.role === "user" && !outcome?.error && (

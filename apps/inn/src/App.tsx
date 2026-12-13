@@ -5,6 +5,7 @@ import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { useTheme } from "./lib/theme";
+import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
 import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
@@ -103,6 +104,7 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <FeedbackProvider>
         <Themed />
         <Background />
+        {settings.finishedSetup && <AddonPanelHost />}
         {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
       </FeedbackProvider>
     </SettingsContext>

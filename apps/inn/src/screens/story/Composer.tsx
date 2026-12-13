@@ -15,6 +15,8 @@ import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "
 import { cx, IconButton } from "../../ui/controls";
 import { Avatar } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
+import { AddonPlace } from "../addons/AddonPlace";
+import { AddonButtons, AddonMenu, useCommandsFromAddons } from "./AddonBits";
 import { type CommandContext, listCommands } from "./commands";
 import { applyDraftPiece } from "./streaming";
 import { TriggerMenu, type TriggerOption } from "./TriggerMenu";
@@ -57,6 +59,7 @@ export function Composer({
 
   useDraft(chatId, text, files, { saved: meta.draft, isPaused: isSending });
   const texts = useQuery("savedTexts.list", undefined, ["savedTexts"]);
+  useCommandsFromAddons();
   const personas = useQuery("personas.list", undefined, ["personas"]);
 
   const people = meta.cast.filter((member) => member.kind === "ai" && !member.hasLeft);
@@ -139,7 +142,11 @@ export function Composer({
     );
     if (command) {
       const found = listCommands().find((c) => c.name === command.name);
-      if (found && (await attempt(() => found.run(context(), command.argument)))) setText("");
+      if (found) {
+        const typed = text;
+        setText("");
+        if (!(await attempt(() => found.run(context(), command.argument)))) setText(typed);
+      }
       return;
     }
     if (!text.trim() && files.length === 0) {
@@ -168,7 +175,9 @@ export function Composer({
         const done = applyTrigger(text, trigger, `/${command.name} `);
         edit(done.text, done.caret);
       } else {
-        void attempt(() => command.run(context(), "")).then(() => setText(""));
+        const typed = text;
+        setText("");
+        void attempt(() => command.run(context(), "")).then((ok) => ok || setText(typed));
       }
       return;
     }
@@ -285,6 +294,10 @@ export function Composer({
             onPick={pick}
           />
         )}
+        <div className="mb-2 max-h-40 overflow-y-auto empty:hidden">
+          <AddonPlace place="composer.above" chatId={chatId} />
+          <AddonButtons place="composer.above" chatId={chatId} />
+        </div>
         {hasGroup && (
           <fieldset className="mb-2 flex items-center gap-1 overflow-x-auto">
             <legend className="sr-only">Let someone speak now</legend>
@@ -411,6 +424,7 @@ export function Composer({
               <span className="max-w-28 truncate">{me?.name ?? "You"}</span>
             </button>
           </Menu>
+          <AddonMenu place="composer.menu" chatId={chatId} />
           <div className="flex-1" />
           {gauge}
         </div>

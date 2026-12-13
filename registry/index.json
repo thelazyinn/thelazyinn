@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "lazyinn-registry/v1",
+  "updatedAt": "2026-12-13",
+  "items": [
+    {
+      "id": "marta-the-innkeeper",
+      "kind": "character",
+      "name": "Marta the Innkeeper",
+      "author": "THE LAZY INN",
+      "summary": "Marta runs the Lazy Inn by the old road. She is broad-shouldered, quick to laugh and slow to hurry, and keeps a pot of something warm on the stove at every hour.",
+      "tags": [
+        "innkeeper",
+        "cozy",
+        "slice-of-life",
+        "fantasy"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/characters/marta-the-innkeeper.json",
+      "sha256": "d37b1d139ee45d638e7b8cb82aa1bd43c65020ea6a536cc57412884b0f7b054d",
+      "size": 1126
+    },
+    {
+      "id": "pip-the-lantern-keeper",
+      "kind": "character",
+      "name": "Pip the Lantern Keeper",
+      "author": "THE LAZY INN",
+      "summary": "Pip is a small, bright-eyed lamplighter who walks the harbour town each dusk with a long pole and a pocketful of matches. Pip talks to the lanterns, collects odd stories from the fishers, and always knows a shortcut.",
+      "tags": [
+        "lamplighter",
+        "harbour",
+        "cozy",
+        "gentle"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/characters/pip-the-lantern-keeper.json",
+      "sha256": "e63abc83b0d29d6281e19b9cea76d1f2a01ac4899dd53878ae2923a911a7158c",
+      "size": 1156
+    },
+    {
+      "id": "professor-wren",
+      "kind": "character",
+      "name": "Professor Wren",
+      "author": "THE LAZY INN",
+      "summary": "Professor Wren is a retired cartographer who now tutors curious people in the lost art of reading maps. She keeps a cluttered study full of half-finished charts, tea stains and brass instruments, and believes every map hides a small mystery.",
+      "tags": [
+        "mentor",
+        "maps",
+        "mystery",
+        "cozy"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/characters/professor-wren.json",
+      "sha256": "27babd6a91d351bdbb225ccaa09700a1460d0002a31341bc6d5c333047f785c9",
+      "size": 1149
+    },
+    {
+      "id": "lantern-green",
+      "kind": "theme",
+      "name": "Lantern Green",
+      "author": "THE LAZY INN",
+      "summary": "Soft moss and lamplight, for evening reading",
+      "tags": [
+        "theme",
+        "colours"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/themes/lantern-green.json",
+      "sha256": "23a92e6b61a559f7a419e324f2153b8eea280b7a6facf224295ac02435375909",
+      "size": 832
+    },
+    {
+      "id": "com.example.dice",
+      "kind": "addon",
+      "name": "Pocket Dice",
+      "author": "Example author",
+      "summary": "Type /d6 or /d20 to roll a die in your story.",
+      "tags": [
+        "example",
+        "dice",
+        "commands"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/addons/com.example.dice.zip",
+      "sha256": "6d50ce4650ce6110f760760527d1b20bd59dd3c158d77fb6ef18582c3d7ec15e",
+      "size": 782
+    }
+  ]
+}

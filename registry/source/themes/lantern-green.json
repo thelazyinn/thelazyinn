@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "lazyinn-theme/v1",
+  "id": "registry.lantern-green",
+  "name": "Lantern Green",
+  "description": "Soft moss and lamplight, for evening reading",
+  "author": "THE LAZY INN",
+  "light": {
+    "accent": "oklch(0.93 0.025 150)",
+    "bg": "oklch(0.97 0.014 140)",
+    "border": "oklch(0.87 0.03 145)",
+    "card": "oklch(0.99 0.01 140)",
+    "dialogue": "oklch(0.42 0.1 160)",
+    "narration": "oklch(0.48 0.03 150)",
+    "primary": "oklch(0.48 0.11 155)",
+    "text": "oklch(0.2 0.025 150)"
+  },
+  "dark": {
+    "accent": "oklch(0.28 0.03 155)",
+    "bg": "oklch(0.18 0.02 155)",
+    "border": "oklch(0.3 0.03 155)",
+    "card": "oklch(0.22 0.025 155)",
+    "dialogue": "oklch(0.84 0.1 110)",
+    "narration": "oklch(0.7 0.04 150)",
+    "primary": "oklch(0.78 0.13 130)",
+    "text": "oklch(0.93 0.02 140)"
+  }
+}

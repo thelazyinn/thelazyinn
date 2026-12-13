@@ -4,6 +4,7 @@ import type { ErrorAction } from "../../lib/errors";
 
 /** What a message can ask the story to do. The object never changes, so messages needn't redraw. */
 export type StoryActions = {
+  chatId: string;
   copy: (message: StoredMessage) => void;
   edit: (message: StoredMessage, text: string, resend: boolean) => Promise<boolean>;
   remove: (message: StoredMessage) => void;
