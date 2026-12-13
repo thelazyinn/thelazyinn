@@ -185,7 +185,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **Self-drawn panels** run in a visible sandboxed frame. Browsers can't stop a page from looking up site names, so the install screen says that such a panel could contact other sites.
 - **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one. `STTProvider`, `TTSProvider`, `ImageProvider`, and `SyncAdapter` follow with their features.
 
-**SDK status:** the current SDK types predate this design. They pass React components into the app's page and load `main.js` there. They are replaced in Phases 1.4 and 1.6.
+**Status:** built for the web and desktop, with attack tests in `apps/inn/e2e`. On Android addons stay off until the same tests pass on a phone.
 
 ---
 

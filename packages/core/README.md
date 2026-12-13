@@ -7,7 +7,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 - Multi-participant chat model (`human` | `ai`), branching chat tree (`parentMessageId` + `currentLeafId`), and branch-anchored `node_state` rollback on swipes.
 - **Core Declarative Prompt Engine (`lazyinn-preset/v1`)** with KV-cache-safe ordering and named prompt injection anchors.
 - **`pi-agent-core` 3-Phase Turn Runner** (`preTurn` → `mainTurn` inline tool calls → async `postTurn`) powered by `@earendil-works/pi-agent-core` and `@earendil-works/pi-ai`.
-- Extension Host lifecycle, slot registry, error isolation, and scoped addon KV storage.
+- Addon host: closed-off frames, permission checks on every call, limits, per-story state and storage.
 - CCv2/CCv3 PNG/JSON character card codec, chat exporters, and full-tavern backup/restore (`.lazyinn.zip`).
 
 ## What's built so far
@@ -25,6 +25,9 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `engine/turns.ts` | One reply at a time per story: send, reply, regenerate, continue, stop, undo, "write as me", choosing a speaker, memory limits, tools, titles, and the usage log. |
 | `engine/prompt.ts` | Loads a story and builds the request: preset, every present card, notes, addon text, pictures, size estimates. |
 | `engine/library.ts`, `engine/chats.ts` | Characters, personas, presets, lorebooks, themes, saved texts and sharing; the story list, folders, cast, notes and drafts. |
+| `addons/host.ts`, `addons/calls.ts` | Installs, approves, starts and stops addons, and checks each thing they ask for against what the user approved. |
+| `addons/frame.ts`, `addons/runtime.ts`, `addons/protocol.ts` | The closed-off frame, the `inn` object inside it, and the checked messages between the two. |
+| `addons/package.ts`, `addons/manifest.ts` | Reads addon zips and manifests. |
 | `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
 | `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |
 

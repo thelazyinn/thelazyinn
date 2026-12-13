@@ -29,6 +29,19 @@ cd android && ./gradlew installDebug  # onto a connected phone
 
 ## End-to-end check
 
-`pnpm --filter @thelazyinn/inn e2e` (after `pnpm build`) drives the built web app in Electron's Chromium and the real desktop app through the Chrome DevTools Protocol, with no extra packages. It checks that stories survive killing the app on both, that a second browser window waits and can take over with "Use here instead", and that a backup from one restores on the other. On Linux without a screen it runs under `xvfb-run`. `e2e/desktop-host.mjs` only answers the save dialog with a fixed path; `e2e/web-host.mjs` serves `dist/` on `127.0.0.1`.
+`pnpm --filter @thelazyinn/inn e2e` (after `pnpm build`) drives the built web app in Electron's Chromium and the real desktop app through the Chrome DevTools Protocol, with no extra packages. It goes through the first start, connects a pretend AI on this computer, and writes a story. It then checks that stories survive killing the app, that a second browser window waits and can take over, that backups restore in both directions, that the desktop page can't see the AI key, and that a hostile addon (`e2e/attack.js`) gets nowhere. It needs Node 22.18 or newer. On Linux without a screen it runs under `xvfb-run`. `e2e/desktop-host.mjs` only answers the save dialog with a fixed path; `e2e/web-host.mjs` serves `dist/` on `127.0.0.1`.
 
-The screen in `src/App.tsx` is a small check screen for Phase 1.3 (stories, backup, restore), not the real interface.
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `src/App.tsx` | Opening states, the tabs, and work that goes on behind every screen. |
+| `src/lib/` | The engine and its React hooks, places (`#/story/<id>`), themes, settings, error texts, the bundled addons. |
+| `src/ui/` | Shared controls, windows, menus and layouts. |
+| `src/screens/story/` | Story list, chat, message box, details. |
+| `src/screens/library/` | Characters, personas, presets, lorebooks, saved texts. |
+| `src/screens/addons/` | Installing and running addons, and drawing what they send. |
+| `src/screens/discover/` | The registry of shared things (`registry/` in this repository). |
+| `src/screens/settings/` | First start, connections, models, appearance, backups. |
+
+In development, `await ask("chats.list")` reaches the engine from the page console.

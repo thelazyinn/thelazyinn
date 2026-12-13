@@ -15,7 +15,7 @@ Early. Nothing is released yet.
 - **Desktop** (macOS, Windows) builds and runs. Installers are unsigned, so your system will warn you.
 - **Android** builds, but it has not been tried on a real phone yet.
 - **Web** builds as an installable PWA.
-- The screens are still being built. Expect rough edges and changes.
+- All main screens are there, and they are new. Expect rough edges and changes.
 
 ## Features
 
@@ -55,7 +55,8 @@ Files go to `apps/inn/release/`. The **Build installers** GitHub Action does the
 ## Check everything
 
 ```bash
-pnpm verify       # boundary check, lint, types, tests, build
+pnpm verify                        # boundary check, lint, types, tests, build
+pnpm --filter @thelazyinn/inn e2e  # the built app, end to end
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) to help, and [docs/decisions.md](./docs/decisions.md) for why things are built this way.
@@ -65,7 +66,7 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) to help, and [docs/decisions.md](./docs
 ```text
 thelazyinn/
 ├── packages/
-│   ├── sdk/                  # @thelazyinn/sdk (MIT, published to npm)
+│   ├── sdk/                  # @thelazyinn/sdk (MIT, not on npm yet)
 │   ├── core/                 # @thelazyinn/core (AGPL-3.0)
 │   ├── platform/             # @thelazyinn/platform (web, desktop and Android device layer)
 │   ├── node-host/            # @thelazyinn/node-host (desktop main process and tests)
