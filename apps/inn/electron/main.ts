@@ -29,7 +29,17 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_ORIGIN = "app://inn";
 const devUrl = process.env.LAZYINN_DEV_URL;
-const appOrigin = devUrl ? new URL(devUrl).origin : APP_ORIGIN;
+const appOrigin = devUrl ? originOf(devUrl) : APP_ORIGIN;
+
+/** Node gives "null" as the origin of custom schemes like app://, so build it by hand. */
+function originOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return "";
+  }
+}
 
 if (process.env.LAZYINN_USER_DATA) app.setPath("userData", process.env.LAZYINN_USER_DATA);
 
@@ -123,7 +133,7 @@ type Handler = (event: IpcMainInvokeEvent, ...args: never[]) => unknown;
 function handle(channel: string, handler: Handler): void {
   ipcMain.handle(channel, async (event, ...args) => {
     const from = event.senderFrame?.url;
-    if (!from || new URL(from).origin !== appOrigin) {
+    if (!from || originOf(from) !== appOrigin) {
       throw new Error("[STORAGE_UNAVAILABLE] Requests are only taken from the app itself");
     }
     try {
@@ -282,7 +292,7 @@ function lockDown(): void {
   session.defaultSession.setPermissionCheckHandler(() => false);
   app.on("web-contents-created", (_event, contents) => {
     contents.on("will-navigate", (event, url) => {
-      if (new URL(url).origin !== appOrigin) event.preventDefault();
+      if (originOf(url) !== appOrigin) event.preventDefault();
     });
     contents.on("will-attach-webview", (event) => event.preventDefault());
     contents.setWindowOpenHandler(({ url }) => {

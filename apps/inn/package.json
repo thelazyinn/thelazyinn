@@ -12,7 +12,8 @@
     "build:desktop": "pnpm build && electron-builder --dir",
     "preview": "vite preview",
     "desktop": "electron .",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",

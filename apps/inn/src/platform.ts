@@ -5,7 +5,12 @@ import { createWebPlatform } from "@thelazyinn/platform/web";
 declare global {
   interface Window {
     lazyinnDesktop?: DesktopApi;
+    Capacitor?: { isNativePlatform(): boolean };
   }
+}
+
+export function isWebBuild(): boolean {
+  return !window.lazyinnDesktop && !window.Capacitor?.isNativePlatform();
 }
 
 /** Picks the device layer for where the app is running. */
