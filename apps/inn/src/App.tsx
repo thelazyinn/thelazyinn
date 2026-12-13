@@ -1,5 +1,5 @@
 import type { StartResult } from "@thelazyinn/core";
-import { BookOpen, Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
+import { Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, type Place, usePlace } from "./lib/nav";
@@ -12,8 +12,11 @@ import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notic
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { LazyInnIcon } from "./ui/brand";
+import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx } from "./ui/controls";
 import { EmptyState, Loading } from "./ui/layout";
+import { MotionRoot } from "./ui/motion";
 import { FeedbackProvider } from "./ui/overlays";
 
 type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
@@ -25,7 +28,13 @@ export function App() {
   const start = useCallback(async (takeOver = false) => {
     setState({ status: "opening" });
     try {
-      setState(await ask(takeOver ? "app.takeOver" : "app.start"));
+      let result = await ask(takeOver ? "app.takeOver" : "app.start");
+      // Brief grace retry on normal startup avoids flashing "inUse" while a previous tab reloads.
+      if (!takeOver && result.status === "inUse") {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        result = await ask("app.start");
+      }
+      setState(result);
     } catch (error) {
       setState({ status: "failed", message: toError(error).message });
     }
@@ -38,22 +47,22 @@ export function App() {
     );
   }, [start]);
 
-  // A new key after restoring a backup, so no screen keeps showing what was there before.
-  if (state.status === "ready") {
-    return (
-      <Ready
-        key={opened}
-        onReplaced={(result) => {
-          setState(result);
-          setOpened((count) => count + 1);
-        }}
-      />
-    );
-  }
   return (
-    <main className="flex h-full items-center justify-center">
-      <Closed state={state} onStart={start} />
-    </main>
+    <MotionRoot>
+      {state.status === "ready" ? (
+        <Ready
+          key={opened}
+          onReplaced={(result) => {
+            setState(result);
+            setOpened((count) => count + 1);
+          }}
+        />
+      ) : (
+        <main className="flex h-dvh items-center justify-center bg-bg">
+          <Closed state={state} onStart={start} />
+        </main>
+      )}
+    </MotionRoot>
   );
 }
 
@@ -64,32 +73,42 @@ function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean
     </Button>
   );
   const again = <Button onClick={() => onStart()}>Try again</Button>;
+  const mark = <LazyInnIcon size={28} />;
   switch (state.status) {
     case "opening":
       return <Loading label="Opening the inn" />;
     case "inUse":
       return (
         <EmptyState
+          icon={mark}
           title="The inn is open in another window"
           text="Only one window can use it at a time, so your stories stay safe."
           action={here}
         />
       );
     case "moved":
-      return <EmptyState title="Your inn moved to another window" action={here} />;
+      return <EmptyState icon={mark} title="Your inn moved to another window" action={here} />;
     case "closed":
       return (
-        <EmptyState title="The inn closed" text="Everything up to now is saved." action={again} />
+        <EmptyState
+          icon={mark}
+          title="The inn closed"
+          text="Everything up to now is saved."
+          action={again}
+        />
       );
     case "tooNew":
       return (
         <EmptyState
+          icon={mark}
           title="These stories were made with a newer version"
           text="Update the app to open them. Nothing was changed."
         />
       );
     case "failed":
-      return <EmptyState title="The inn couldn't open" text={state.message} action={again} />;
+      return (
+        <EmptyState icon={mark} title="The inn couldn't open" text={state.message} action={again} />
+      );
     default:
       return null;
   }
@@ -105,6 +124,7 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
         <Themed />
         <Background />
         {settings.finishedSetup && <AddonPanelHost />}
+        {settings.finishedSetup && <CommandPalette />}
         {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
       </FeedbackProvider>
     </SettingsContext>
@@ -127,44 +147,68 @@ function Background() {
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
   useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+        event.preventDefault();
+        go("settings");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return null;
 }
 
-const TABS = [
+const PRIMARY_TABS = [
   { tab: "stories", label: "Stories", icon: MessageCircle },
   { tab: "library", label: "Library", icon: Library },
   { tab: "discover", label: "Discover", icon: Compass },
-  { tab: "settings", label: "Settings", icon: SettingsIcon },
 ] as const;
+
+const SETTINGS_TAB = { tab: "settings", label: "Settings", icon: SettingsIcon } as const;
 
 function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const place = usePlace();
   const current = place.tab === "story" ? "stories" : place.tab;
+  const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
   return (
-    <div className="flex h-full flex-col-reverse md:flex-row">
+    <div className="flex h-dvh flex-col-reverse bg-bg md:flex-row">
       <nav
         aria-label="Main"
         className={cx(
-          "flex shrink-0 justify-around border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:w-18 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-2 md:py-4",
-          // An open story has the whole phone screen to itself.
+          "flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[env(safe-area-inset-bottom)] md:w-16 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:py-3",
           place.tab === "story" && "hidden md:flex",
         )}
       >
-        <BookOpen className="mx-auto mb-3 hidden size-6 text-primary md:block" aria-hidden />
-        {TABS.map(({ tab, label, icon: Icon }) => (
-          <a
-            key={tab}
-            href={href(tab)}
-            aria-current={tab === current ? "page" : undefined}
-            className={cx(
-              "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition md:flex-none",
-              tab === current ? "text-primary md:bg-accent" : "text-muted hover:text-text",
-            )}
-          >
-            <Icon className="size-5" aria-hidden />
-            {label}
-          </a>
-        ))}
+        <a
+          href={href("stories")}
+          title="The LazyInn"
+          aria-label="The LazyInn home"
+          className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+        >
+          <LazyInnIcon size={30} />
+        </a>
+        {allTabs.map(({ tab, label, icon: Icon }) => {
+          const isActive = tab === current;
+          return (
+            <a
+              key={tab}
+              href={href(tab)}
+              aria-current={isActive ? "page" : undefined}
+              className={cx(
+                "flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                tab === "settings" && "md:mt-auto",
+                isActive
+                  ? "text-primary md:bg-accent/80"
+                  : "text-muted hover:text-text md:hover:bg-accent/45",
+              )}
+            >
+              <Icon className="size-[19px]" aria-hidden />
+              <span>{label}</span>
+            </a>
+          );
+        })}
       </nav>
       <main className="min-h-0 min-w-0 flex-1">
         <Screen place={place} onReplaced={onReplaced} />

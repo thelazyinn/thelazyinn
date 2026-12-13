@@ -1,6 +1,6 @@
-import { MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIsWide } from "../../lib/engine";
+import { LazyInnIcon } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
 import { StoryList } from "./StoryList";
 import { StoryView } from "./StoryView";
@@ -31,22 +31,24 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
   );
   if (!isWide) return storyId ? view : <StoryList />;
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 bg-bg">
       {(isListOpen || !storyId) && (
         <aside
           aria-label="Your stories"
-          className="h-full w-75 shrink-0 border-r border-line bg-bg"
+          className="h-full w-74 shrink-0 border-r border-hairline bg-sidebar"
         >
           <StoryList activeId={storyId} />
         </aside>
       )}
-      <section className="min-w-0 flex-1" aria-label="Story">
+      <section className="flex min-w-0 flex-1 flex-col" aria-label="Story">
         {view || (
-          <EmptyState
-            icon={<MessageCircle />}
-            title="Pick a story"
-            text="Choose one from the list, or start a new one."
-          />
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState
+              icon={<LazyInnIcon size={26} />}
+              title="The hearth is quiet"
+              text="Pick a story from the list, or start a new chapter with someone from your library."
+            />
+          </div>
         )}
       </section>
     </div>

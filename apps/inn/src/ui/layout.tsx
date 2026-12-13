@@ -4,60 +4,77 @@ import { usePicture } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import { Button, cx, IconButton } from "./controls";
 
-/** A whole screen: a fixed title row, then a scrolling, centred column. */
+/** A full screen: header aligned to the exact same max-width column as its scrolling body. */
 export function Page({
   title,
   onBack,
   actions,
   isWide = false,
+  hideTitle = false,
   children,
 }: {
   title: string;
   onBack?: () => void;
   actions?: ReactNode;
   isWide?: boolean;
+  hideTitle?: boolean;
   children: ReactNode;
 }) {
+  const width = isWide ? "max-w-5xl" : "max-w-2xl";
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex min-h-14 shrink-0 items-center gap-1 px-2 pt-[env(safe-area-inset-top)] md:px-4">
-        {onBack && (
-          <IconButton label="Back" onClick={onBack}>
-            <ArrowLeft />
-          </IconButton>
-        )}
-        <h1 className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{title}</h1>
-        {actions}
+    <div className="flex h-full min-h-0 flex-col bg-bg">
+      <header className="shrink-0 border-b border-hairline pt-[env(safe-area-inset-top)]">
+        <div className={cx("mx-auto flex min-h-13 w-full items-center gap-2 px-4 md:px-6", width)}>
+          {onBack && (
+            <IconButton label="Back" size="sm" className="-ml-1.5" onClick={onBack}>
+              <ArrowLeft />
+            </IconButton>
+          )}
+          <h1
+            className={cx(
+              "min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-balance md:text-xl",
+              hideTitle && "sr-only",
+            )}
+          >
+            {title}
+          </h1>
+          {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
+        </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div
-          className={cx(
-            "mx-auto w-full px-4 pt-2 pb-10 md:px-6",
-            isWide ? "max-w-5xl" : "max-w-2xl",
-          )}
-        >
-          {children}
-        </div>
+        <div className={cx("mx-auto w-full px-4 pt-5 pb-12 md:px-6", width)}>{children}</div>
       </div>
     </div>
   );
 }
 
-/** A titled group of settings or fields. */
+/** A titled group of settings or fields. Use `variant="plain"` to avoid card-in-card nesting. */
 export function Section({
   title,
   help,
+  variant = "card",
   children,
 }: {
   title?: string;
   help?: ReactNode;
+  variant?: "card" | "plain";
   children: ReactNode;
 }) {
   return (
-    <section className="mb-6">
-      {title && <h2 className="mb-1 px-1 text-sm font-semibold text-muted">{title}</h2>}
-      {help && <p className="mb-2 px-1 text-sm text-muted">{help}</p>}
-      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4">
+    <section className="mb-6 last:mb-0">
+      {title && (
+        <h2 className="mb-1.5 px-0.5 text-xs font-semibold tracking-wider text-muted uppercase">
+          {title}
+        </h2>
+      )}
+      {help && <p className="mb-2.5 px-0.5 text-[13px] leading-snug text-muted">{help}</p>}
+      <div
+        className={cx(
+          "flex flex-col gap-4",
+          variant === "card" &&
+            "rounded-2xl border border-hairline bg-card p-4 shadow-[var(--shadow-card)]",
+        )}
+      >
         {children}
       </div>
     </section>
@@ -76,18 +93,24 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-      {icon && <div className="text-muted [&_svg]:size-10">{icon}</div>}
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {text && <p className="max-w-sm text-sm text-muted">{text}</p>}
-      {action}
+    <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
+      {icon && (
+        <div className="mb-1 flex size-12 items-center justify-center rounded-2xl border border-hairline bg-surface text-muted [&_svg]:size-5">
+          {icon}
+        </div>
+      )}
+      <h2 className="text-base font-semibold tracking-tight text-text">{title}</h2>
+      {text && (
+        <p className="max-w-sm text-[13.5px] leading-relaxed text-muted text-pretty">{text}</p>
+      )}
+      {action && <div className="mt-1.5">{action}</div>}
     </div>
   );
 }
 
 export const Loading = ({ label = "Loading" }: { label?: string }) => (
-  <div role="status" aria-label={label} className="flex justify-center py-16 text-muted">
-    <LoaderCircle className="size-6 animate-spin" aria-hidden />
+  <div role="status" aria-label={label} className="flex justify-center py-12 text-muted">
+    <LoaderCircle className="size-5 animate-spin" aria-hidden />
   </div>
 );
 
@@ -97,15 +120,22 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <EmptyState
       title={title}
       text={help}
-      action={onRetry && <Button onClick={onRetry}>Try again</Button>}
+      action={
+        onRetry && (
+          <Button size="sm" onClick={onRetry}>
+            Try again
+          </Button>
+        )
+      }
     />
   );
 }
 
+/** Circular 1:1 avatar for user personas and compact fallback tokens. */
 export function Avatar({
   name,
   hash,
-  className = "size-10",
+  className = "size-9",
 }: {
   name: string;
   hash?: string | null;
@@ -115,7 +145,7 @@ export function Avatar({
   return (
     <span
       className={cx(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent font-semibold text-primary uppercase",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-hairline bg-accent font-semibold text-primary uppercase select-none",
         className,
       )}
     >
@@ -123,6 +153,37 @@ export function Avatar({
         <img src={url} alt="" className="size-full object-cover object-top" />
       ) : (
         <span aria-hidden>{[...name.trim()][0] ?? "?"}</span>
+      )}
+    </span>
+  );
+}
+
+/** 2:3 character portrait with warm atmospheric fallback monogram when no artwork is set. */
+export function Portrait({
+  name,
+  hash,
+  className = "w-9",
+  letterClassName = "text-sm",
+}: {
+  name: string;
+  hash?: string | null;
+  className?: string;
+  letterClassName?: string;
+}) {
+  const url = usePicture(hash);
+  return (
+    <span
+      className={cx(
+        "relative flex aspect-2/3 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-hairline bg-gradient-to-b from-accent to-surface font-reading font-semibold text-primary uppercase shadow-[var(--shadow-card)] select-none",
+        className,
+      )}
+    >
+      {url ? (
+        <img src={url} alt="" className="size-full object-cover object-top" />
+      ) : (
+        <span aria-hidden className={cx("opacity-90", letterClassName)}>
+          {[...name.trim()][0] ?? "?"}
+        </span>
       )}
     </span>
   );

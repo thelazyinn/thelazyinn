@@ -55,10 +55,10 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       manifestFilename: "manifest.webmanifest",
-      includeAssets: ["apple-touch-icon.png"],
+      includeAssets: ["apple-touch-icon.png", "favicon.ico"],
       manifest: {
-        name: "THE LAZY INN",
-        short_name: "Lazy Inn",
+        name: "The LazyInn",
+        short_name: "The LazyInn",
         description: "Roleplay stories with AI, kept on your own device.",
         theme_color: "#181311",
         background_color: "#181311",

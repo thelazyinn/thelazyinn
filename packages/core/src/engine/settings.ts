@@ -15,6 +15,12 @@ export const READING_FONTS = [
 ] as const;
 export type ReadingFont = (typeof READING_FONTS)[number];
 
+export const CHAT_STYLES = ["bubbles", "novel", "script"] as const;
+export type ChatStyle = (typeof CHAT_STYLES)[number];
+
+export const UI_SCALES = ["compact", "default", "relaxed"] as const;
+export type UiScale = (typeof UI_SCALES)[number];
+
 /** Choices that travel with a backup and will sync one day. */
 export type SharedSettings = {
   mainModel: ModelRef | null;
@@ -23,7 +29,9 @@ export type SharedSettings = {
   defaultPersonaId: string | null;
   themeId: string | null;
   mode: "system" | "light" | "dark";
+  uiFont: ReadingFont;
   readingFont: ReadingFont;
+  chatStyle: ChatStyle;
   autoTitles: boolean;
   addonOrder: string[];
   addonSlots: Record<string, string>;
@@ -31,6 +39,7 @@ export type SharedSettings = {
 
 /** Choices that belong to this device. */
 export type DeviceSettings = {
+  uiScale: UiScale;
   textSize: number;
   acceptedNotice: boolean;
   finishedSetup: boolean;
@@ -49,13 +58,16 @@ const SHARED: SharedSettings = {
   defaultPersonaId: null,
   themeId: null,
   mode: "system",
+  uiFont: "plus-jakarta-sans",
   readingFont: "lora",
+  chatStyle: "bubbles",
   autoTitles: true,
   addonOrder: [],
   addonSlots: {},
 };
 const DEVICE: DeviceSettings = {
-  textSize: 17,
+  uiScale: "default",
+  textSize: 15,
   acceptedNotice: false,
   finishedSetup: false,
   lastBackupAt: null,

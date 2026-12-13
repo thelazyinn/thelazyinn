@@ -1,10 +1,11 @@
 import type { ChatSummary } from "@thelazyinn/core";
-import { Archive, FolderCog, MoreHorizontal, Pin, Plus, Search, X } from "lucide-react";
+import { Archive, FolderCog, MoreHorizontal, Pin, Search, SquarePen, X } from "lucide-react";
 import { useState } from "react";
 import { useEngineEvent, useQuery } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
+import { BrandLockup } from "../../ui/brand";
 import { Button, cx, IconButton, TextInput } from "../../ui/controls";
-import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { Menu } from "../../ui/overlays";
 import { FoldersSheet } from "./FoldersSheet";
 import { formatWhen, plainPreview } from "./format";
@@ -57,32 +58,41 @@ export function StoryList({ activeId }: { activeId?: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex min-h-14 shrink-0 items-center gap-1 px-4 pt-[env(safe-area-inset-top)]">
-        <h1 className="flex-1 text-lg font-semibold">Stories</h1>
-        <IconButton label="Folders" onClick={() => setFolders(true)}>
+      <header className="flex min-h-13 shrink-0 items-center gap-1 px-3.5 pt-[env(safe-area-inset-top)]">
+        <h1 className="min-w-0 flex-1">
+          <span className="sr-only">Stories</span>
+          <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
+        </h1>
+        <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
           <FolderCog />
         </IconButton>
-        <Button look="primary" onClick={() => setNew(true)}>
-          <Plus className="size-4" aria-hidden /> New story
-        </Button>
+        <IconButton
+          label="New story"
+          size="sm"
+          className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
+          onClick={() => setNew(true)}
+        >
+          <SquarePen />
+        </IconButton>
       </header>
-      <div className="relative px-4 pb-2">
+      <div className="relative px-3 pb-2">
         <Search
-          className="pointer-events-none absolute top-1/2 left-7 size-4 -translate-y-[70%] text-muted"
+          className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-[72%] text-muted"
           aria-hidden
         />
         <TextInput
           type="search"
           aria-label="Search stories"
-          placeholder="Search stories and messages"
-          className="pr-9 pl-9"
+          placeholder="Search stories…"
+          className="h-9 border-hairline bg-surface/80 pr-8 pl-8 text-[13.5px] md:h-8.5 md:text-[13px]"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         {query && (
           <IconButton
             label="Clear search"
-            className="absolute top-0 right-5 size-10 md:size-10"
+            size="xs"
+            className="absolute top-1 right-4"
             onClick={() => setQuery("")}
           >
             <X />
@@ -90,14 +100,14 @@ export function StoryList({ activeId }: { activeId?: string }) {
         )}
       </div>
       {!query && (
-        <div role="toolbar" aria-label="Show" className="flex gap-1.5 overflow-x-auto px-4 pb-2">
+        <div role="toolbar" aria-label="Show" className="inn-scroll-x flex gap-1 px-3 pb-2">
           {chips.map((chip) => (
             <button
               key={chip.filter.kind === "folder" ? chip.filter.id : chip.filter.kind}
               type="button"
               aria-pressed={isSame(chip.filter, filter)}
               onClick={() => choose(chip.filter)}
-              className="min-h-9 shrink-0 rounded-full border border-line px-3 text-sm text-muted transition hover:text-text aria-pressed:border-primary aria-pressed:text-text"
+              className="min-h-7.5 shrink-0 rounded-full border border-hairline px-2.5 text-xs font-medium text-muted transition-[background-color,color,border-color] duration-150 hover:text-text aria-pressed:border-primary/50 aria-pressed:bg-primary/12 aria-pressed:text-text"
             >
               {chip.label}
             </button>
@@ -115,15 +125,15 @@ export function StoryList({ activeId }: { activeId?: string }) {
             )}
             {shown?.chats.length === 0 && (
               <EmptyState
-                title={filter.kind === "archived" ? "Nothing archived" : "No stories here yet"}
+                title={filter.kind === "archived" ? "Nothing archived" : "No stories yet"}
                 text={
                   filter.kind === "all"
-                    ? "Start one with a character from your library."
-                    : "Stories you put here will show up in this list."
+                    ? "Start a chapter with a character from your library."
+                    : "Stories you move here will show up in this list."
                 }
                 action={
                   filter.kind === "all" && (
-                    <Button look="primary" onClick={() => setNew(true)}>
+                    <Button look="primary" size="sm" onClick={() => setNew(true)}>
                       New story
                     </Button>
                   )
@@ -144,6 +154,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
               <div className="flex justify-center py-3">
                 <Button
                   look="quiet"
+                  size="sm"
                   isBusy={list.isLoading}
                   onClick={() => setLimit((now) => now + PAGE)}
                 >
@@ -180,37 +191,36 @@ function StoryRow({
         href={storyHref(chat.id)}
         aria-current={isActive ? "page" : undefined}
         className={cx(
-          "flex min-h-16 items-center gap-3 rounded-xl py-2 pr-12 pl-2 transition hover:bg-accent/60",
-          isActive && "bg-accent",
+          "flex min-h-14.5 items-center gap-2.5 rounded-xl py-2 pr-9 pl-2 transition-[background-color] duration-150 hover:bg-accent/55",
+          isActive && "bg-accent/90 shadow-[inset_0_1px_0_oklch(1_0_0/0.04)]",
         )}
       >
         <AvatarStack avatars={chat.avatars} title={chat.title} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            {chat.isPinned && (
-              <Pin className="size-3.5 shrink-0 text-primary" aria-label="Pinned" />
-            )}
+          <span className="flex items-baseline gap-1.5">
+            {chat.isPinned && <Pin className="size-3 shrink-0 text-primary" aria-label="Pinned" />}
             {chat.isArchived && (
-              <Archive className="size-3.5 shrink-0 text-muted" aria-label="Archived" />
+              <Archive className="size-3 shrink-0 text-muted" aria-label="Archived" />
             )}
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{chat.title}</span>
-            <time className="shrink-0 text-xs text-muted">{formatWhen(chat.lastActivityAt)}</time>
+            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-text">
+              {chat.title}
+            </span>
+            <time className="shrink-0 text-[11px] text-muted/85 tabular-nums">
+              {formatWhen(chat.lastActivityAt)}
+            </time>
           </span>
-          <span className="block truncate text-sm text-muted">
+          <span className="mt-0.5 block truncate text-[12.5px] text-muted">
             {chat.isReplying ? (
-              <span className="inline-flex items-center gap-1.5 text-primary">
-                <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />
-                Replying…
-              </span>
+              <span className="inn-shimmer font-medium">Writing…</span>
             ) : (
               plainPreview(chat.preview) || "No messages yet"
             )}
           </span>
         </span>
       </a>
-      <div className="absolute top-1/2 right-1 -translate-y-1/2 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-state=open]]:opacity-100">
+      <div className="absolute top-1/2 right-1.5 -translate-y-1/2 md:opacity-0 md:transition-opacity md:duration-150 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100">
         <Menu items={items}>
-          <IconButton label={`More for ${chat.title}`}>
+          <IconButton label={`More for ${chat.title}`} size="xs">
             <MoreHorizontal />
           </IconButton>
         </Menu>
@@ -221,15 +231,26 @@ function StoryRow({
 
 function AvatarStack({ avatars, title }: { avatars: ChatSummary["avatars"]; title: string }) {
   const people = avatars.length > 0 ? avatars : [{ name: title, hash: null }];
-  const numbered = people.map((person, index) => ({ person, id: String(index) }));
+  if (people.length === 1) {
+    const first = people[0];
+    return (
+      <Portrait
+        name={first?.name ?? title}
+        hash={first?.hash}
+        className="w-7.5 rounded-md"
+        letterClassName="text-xs"
+      />
+    );
+  }
+  const numbered = people.slice(0, 2).map((person, index) => ({ person, id: String(index) }));
   return (
-    <span className="flex shrink-0">
+    <span className="flex shrink-0 items-center">
       {numbered.map(({ person, id }, index) => (
         <Avatar
           key={id}
           name={person.name}
           hash={person.hash}
-          className={cx("size-11 ring-2 ring-bg", index > 0 && "-ml-5 size-9 self-end")}
+          className={cx("size-8 text-xs ring-2 ring-sidebar", index > 0 && "-ml-3.5 size-7")}
         />
       ))}
     </span>
@@ -259,13 +280,15 @@ function SearchResults({
             type="button"
             onClick={() => go("story", hit.chatId)}
             aria-current={hit.chatId === activeId ? "page" : undefined}
-            className="flex min-h-14 w-full flex-col justify-center rounded-xl px-3 py-2 text-left hover:bg-accent/60 aria-[current=page]:bg-accent"
+            className="flex min-h-13 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/60 aria-[current=page]:bg-accent"
           >
             <span className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{hit.title}</span>
-              <time className="shrink-0 text-xs text-muted">{formatWhen(hit.createdAt)}</time>
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{hit.title}</span>
+              <time className="shrink-0 text-[11px] text-muted tabular-nums">
+                {formatWhen(hit.createdAt)}
+              </time>
             </span>
-            {hit.text && <span className="line-clamp-2 text-sm text-muted">{hit.text}</span>}
+            {hit.text && <span className="line-clamp-2 text-[12.5px] text-muted">{hit.text}</span>}
           </button>
         </li>
       ))}

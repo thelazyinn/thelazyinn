@@ -354,7 +354,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 360,
     minHeight: 500,
-    title: "The Lazy Inn",
+    title: "The LazyInn",
     backgroundColor: "#1c1917",
     show: false,
     webPreferences: {
@@ -427,7 +427,7 @@ function trayIcon() {
 function addTray(): void {
   if (tray) return;
   tray = new Tray(trayIcon());
-  tray.setToolTip("The Lazy Inn");
+  tray.setToolTip("The LazyInn");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Open", click: showWindow },

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
-import { cx, IconButton } from "../../ui/controls";
+import { IconButton } from "../../ui/controls";
+import { SlidingNumber } from "../../ui/motion";
 
 /** ‹ 1 / 3 ›, for choosing among versions. On the newest reply, › past the last writes a new one. */
 export function Versions({
@@ -17,22 +18,22 @@ export function Versions({
 }) {
   const isLast = index >= count - 1;
   return (
-    <fieldset className="mt-1 inline-flex items-center font-sans text-sm text-muted">
+    <fieldset className="inline-flex items-center gap-0.5 font-sans text-xs text-muted">
       <legend className="sr-only">Versions</legend>
       <IconButton
         label="Previous version"
-        className="size-9 md:size-8"
+        size="xs"
         disabled={isDisabled || index <= 0}
         onClick={() => onPick(index - 1)}
       >
         <ChevronLeft />
       </IconButton>
-      <span className="min-w-10 text-center tabular-nums" aria-live="polite">
-        {index + 1} / {count}
+      <span className="min-w-9 text-center font-medium tabular-nums" aria-live="polite">
+        <SlidingNumber value={index + 1} /> / {count}
       </span>
       <IconButton
         label={isLast && canWriteNew ? "Write another version" : "Next version"}
-        className={cx("size-9 md:size-8")}
+        size="xs"
         disabled={isDisabled || (isLast && !canWriteNew)}
         onClick={() => onPick(index + 1)}
       >

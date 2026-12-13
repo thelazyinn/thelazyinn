@@ -1,4 +1,3 @@
-import { LoaderCircle } from "lucide-react";
 import { ask } from "../../lib/engine";
 import { Button } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
@@ -10,21 +9,21 @@ function words(turn: TurnInfo, speaker: string | undefined): string {
     case "choosingSpeaker":
       return "Choosing who speaks…";
     case "preparing":
-      return `${name} is getting ready…`;
+      return `${name} is gathering thoughts…`;
     case "waiting":
-      return `Waiting for ${name}…`;
+      return `${name} is thinking…`;
     case "writing":
       return `${name} is writing…`;
     case "saving":
       return "Saving…";
     case "addons":
-      return "Addons are finishing up…";
+      return "Finishing up…";
     default:
       return "";
   }
 }
 
-/** Where the reply is right now, with a way to stop it or skip the addons. */
+/** Calm shimmering status line while a reply is underway. */
 export function TurnLine({
   chatId,
   turn,
@@ -36,15 +35,21 @@ export function TurnLine({
 }) {
   const { attempt } = useFeedback();
   return (
-    <div role="status" className="flex items-center gap-3 px-3 py-2 font-sans text-sm text-muted">
-      <LoaderCircle className="size-4 animate-spin" aria-hidden />
-      <span className="flex-1">{words(turn, speaker)}</span>
+    <div
+      role="status"
+      className="flex items-center gap-2.5 px-2 py-2 font-sans text-[13px] text-muted"
+    >
+      <span className="size-1.5 shrink-0 rounded-full bg-primary/80" aria-hidden />
+      <span className="inn-shimmer flex-1 font-medium">{words(turn, speaker)}</span>
       {turn.stage === "addons" && (
-        <Button onClick={() => void attempt(() => ask("turn.skipAddons", { chatId }))}>Skip</Button>
+        <Button
+          size="xs"
+          look="quiet"
+          onClick={() => void attempt(() => ask("turn.skipAddons", { chatId }))}
+        >
+          Skip
+        </Button>
       )}
-      <Button look="quiet" onClick={() => void attempt(() => ask("turn.stop", { chatId }))}>
-        Stop
-      </Button>
     </div>
   );
 }

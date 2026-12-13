@@ -1,17 +1,27 @@
 import type { CastMember } from "@thelazyinn/core";
-import { ArrowDown, ArrowUp, ChevronRight, Plus, UserMinus, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  UserMinus,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { Button, Choice, IconButton } from "../../ui/controls";
-import { Avatar } from "../../ui/layout";
-import { useFeedback } from "../../ui/overlays";
+import { Portrait } from "../../ui/layout";
+import { Menu, useFeedback } from "../../ui/overlays";
 import { ModelPicker } from "../settings/ModelPicker";
 import { CharacterPicker } from "./CharacterPicker";
 import type { StoryMeta } from "./useStory";
 
 const NONE = "__none";
 
-/** Who is in the story: add, remove, mute, reorder, replace and give each their own model. */
+/** Who is in the story: compact cast cards with clean overflow menus (no mobile truncation). */
 export function CastSection({
   chatId,
   meta,
@@ -22,7 +32,6 @@ export function CastSection({
   chatId: string;
   meta: StoryMeta;
   isBusy: boolean;
-  /** The member whose replacement is being chosen. */
   replacing: string | undefined;
   onReplacing: (id: string | undefined) => void;
 }) {
@@ -50,66 +59,85 @@ export function CastSection({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-2">
         {people.map((member, index) => (
-          <li key={member.id} className="rounded-xl border border-line p-2">
-            <div className="flex items-center gap-2">
-              <Avatar name={member.name} hash={member.avatarHash} />
+          <li key={member.id} className="rounded-xl border border-hairline bg-card/70 p-2.5">
+            <div className="flex items-center gap-2.5">
+              <Portrait
+                name={member.name}
+                hash={member.avatarHash}
+                className="w-7.5 rounded-md"
+                letterClassName="text-xs"
+              />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{member.name}</p>
+                <p className="truncate text-[13.5px] font-medium text-text">{member.name}</p>
                 {member.isMissing && (
                   <p className="text-xs text-danger">Deleted from your library</p>
                 )}
                 {member.isMuted && <p className="text-xs text-muted">Muted</p>}
               </div>
-              {member.isMissing && <Button onClick={() => onReplacing(member.id)}>Replace</Button>}
-              <IconButton
-                label={member.isMuted ? `Let ${member.name} speak again` : `Mute ${member.name}`}
-                onClick={() =>
-                  void attempt(() =>
-                    ask("cast.update", { chatId, id: member.id, isMuted: !member.isMuted }),
-                  )
-                }
+              {member.isMissing && (
+                <Button size="xs" onClick={() => onReplacing(member.id)}>
+                  Replace
+                </Button>
+              )}
+              <Menu
+                items={[
+                  {
+                    label: member.isMuted ? "Let speak again" : "Mute character",
+                    icon: member.isMuted ? <Volume2 /> : <VolumeX />,
+                    onSelect: () =>
+                      void attempt(() =>
+                        ask("cast.update", { chatId, id: member.id, isMuted: !member.isMuted }),
+                      ),
+                  },
+                  people.length > 1 && {
+                    label: "Move up",
+                    icon: <ArrowUp />,
+                    isDisabled: index === 0,
+                    onSelect: () => move(index, -1),
+                  },
+                  people.length > 1 && {
+                    label: "Move down",
+                    icon: <ArrowDown />,
+                    isDisabled: index === people.length - 1,
+                    onSelect: () => move(index, 1),
+                  },
+                  member.isMissing && {
+                    label: "Replace character…",
+                    icon: <RefreshCw />,
+                    onSelect: () => onReplacing(member.id),
+                  },
+                  "line",
+                  {
+                    label: "Remove from story",
+                    icon: <UserMinus />,
+                    isDanger: true,
+                    isDisabled: isBusy,
+                    onSelect: () => void remove(member),
+                  },
+                ]}
               >
-                {member.isMuted ? <VolumeX /> : <Volume2 />}
-              </IconButton>
-              <IconButton
-                label={`Move ${member.name} up`}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-              >
-                <ArrowUp />
-              </IconButton>
-              <IconButton
-                label={`Move ${member.name} down`}
-                disabled={index === people.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                <ArrowDown />
-              </IconButton>
-              <IconButton
-                label={`Take ${member.name} out`}
-                disabled={isBusy}
-                onClick={() => void remove(member)}
-              >
-                <UserMinus />
-              </IconButton>
+                <IconButton label={`Actions for ${member.name}`} size="sm">
+                  <MoreHorizontal />
+                </IconButton>
+              </Menu>
             </div>
             <button
               type="button"
               aria-expanded={opened === member.id}
               onClick={() => setOpened(opened === member.id ? undefined : member.id)}
-              className="mt-1 flex min-h-11 items-center gap-1 px-1 text-sm md:min-h-9 text-muted hover:text-text"
+              className="mt-1.5 flex min-h-7 items-center gap-1 px-0.5 text-xs font-medium text-muted transition-colors hover:text-text"
             >
               <ChevronRight
-                className={`size-4 transition ${opened === member.id ? "rotate-90" : ""}`}
+                className={`size-3.5 transition-transform duration-150 ${opened === member.id ? "rotate-90" : ""}`}
                 aria-hidden
               />
-              Model for {member.name}
+              Model override
             </button>
             {opened === member.id && (
-              <div className="px-1 pb-1">
+              <div className="mt-1.5">
                 <ModelPicker
                   id={`model-${member.id}`}
                   value={member.model}
@@ -122,13 +150,15 @@ export function CastSection({
             )}
           </li>
         ))}
-        {people.length === 0 && <li className="text-sm text-muted">Nobody is in this story.</li>}
+        {people.length === 0 && (
+          <li className="text-[13px] text-muted">Nobody is in this story.</li>
+        )}
       </ul>
-      <Button onClick={() => setAdding(true)}>
-        <Plus className="size-4" aria-hidden /> Add a character
+      <Button size="sm" onClick={() => setAdding(true)}>
+        <Plus aria-hidden /> Add a character
       </Button>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">You are</span>
+      <div className="flex flex-col gap-1.5 pt-1">
+        <span className="text-xs font-medium text-muted">You are</span>
         <Choice
           label="Your persona in this story"
           value={me?.personaId ?? NONE}

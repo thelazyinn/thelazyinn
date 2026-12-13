@@ -1,6 +1,9 @@
+import { Compass, Search } from "lucide-react";
+import * as m from "motion/react-m";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ask } from "../../lib/engine";
-import { Button, Choice, Segments, TextInput } from "../../ui/controls";
+import { go } from "../../lib/nav";
+import { Button, Choice, cx, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { useAddonList } from "../addons/addonStore";
@@ -23,7 +26,7 @@ import { useAddToLibrary } from "./useAdd";
 
 const SECTIONS = [
   { value: "characters", label: "Characters" },
-  { value: "more", label: "Looks and more" },
+  { value: "more", label: "Looks & presets" },
   { value: "addons", label: "Addons" },
 ];
 const KINDS: Record<string, readonly string[]> = {
@@ -51,13 +54,13 @@ function Policy() {
     <>
       <button
         type="button"
-        className="text-sm text-muted underline"
+        className="text-xs text-muted underline decoration-muted/50 underline-offset-2 transition-colors hover:text-text"
         onClick={() => setIsOpen(true)}
       >
         What can be shared here
       </button>
       <Sheet isOpen={isOpen} onClose={() => setIsOpen(false)} title="What can be shared here">
-        <div className="flex flex-col gap-3 text-sm">
+        <div className="flex flex-col gap-3 text-sm leading-relaxed">
           {POLICY_TEXT.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -106,7 +109,7 @@ function RegistryList({ section, query }: { section: string; query: string }) {
           author: item.author,
           summary: item.summary,
           tags: item.tags,
-          meta: `${KIND_WORD[item.kind]} · version ${item.version}${item.license ? ` · ${item.license}` : ""}`,
+          meta: `${KIND_WORD[item.kind]} · v${item.version}${item.license ? ` · ${item.license}` : ""}`,
           mark:
             have === undefined ? undefined : isNewer(have, item.version) ? "update" : "installed",
           thumbnail: () => thumbnailUrl(address, item),
@@ -140,9 +143,19 @@ function RegistryList({ section, query }: { section: string; query: string }) {
   if (state.error) {
     return (
       <EmptyState
+        icon={<Compass />}
         title="Discover isn't available right now"
-        text="The list of shared things couldn't be loaded. Check your internet, or try again later."
-        action={<Button onClick={load}>Try again</Button>}
+        text="The tavern board couldn't be reached. You can still import any character card or addon from your Library."
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" onClick={load}>
+              Try again
+            </Button>
+            <Button look="quiet" size="sm" onClick={() => go("library", "characters")}>
+              Open Library
+            </Button>
+          </div>
+        }
       />
     );
   }
@@ -240,6 +253,7 @@ function CatalogList({ addonId, query }: { addonId: string; query: string }) {
       )}
       {state.hasMore && (
         <Button
+          size="sm"
           className="mx-auto mt-4"
           isBusy={state.isLoading}
           onClick={() => {
@@ -267,35 +281,67 @@ export function DiscoverScreen(_: { path: string[] }) {
   const [query, setQuery] = useState("");
   const source = section.startsWith("source:") ? section.slice(7) : undefined;
   const active = options.some((o) => o.value === section) ? section : "characters";
+
   return (
     <Page title="Discover" isWide>
       <form
-        className="mb-4 flex flex-col gap-3"
+        className="mb-5 flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           setQuery(typed);
         }}
       >
         {options.length <= 4 ? (
-          <Segments
-            label="What to look at"
-            value={active}
-            onChange={setSection}
-            options={options}
-          />
+          <nav
+            aria-label="Discover sections"
+            className="inn-scroll-x -mx-4 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
+          >
+            {options.map((option) => {
+              const isCurrent = option.value === active;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isCurrent}
+                  onClick={() => setSection(option.value)}
+                  className={cx(
+                    "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
+                    isCurrent ? "text-text" : "text-muted hover:text-text",
+                  )}
+                >
+                  {option.label}
+                  {isCurrent && (
+                    <m.span
+                      layoutId="discover-tab-underline"
+                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                      className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                      aria-hidden
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         ) : (
           <Choice label="What to look at" value={active} onChange={setSection} options={options} />
         )}
-        <TextInput
-          type="search"
-          aria-label="Search"
-          placeholder="Search by name, tag or author"
-          value={typed}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            if (!source) setQuery(e.target.value);
-          }}
-        />
+        <div className="relative max-w-md">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
+          <TextInput
+            type="search"
+            aria-label="Search"
+            placeholder="Search by name, tag or author…"
+            className="pl-9"
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              if (!source) setQuery(e.target.value);
+            }}
+          />
+        </div>
       </form>
       {source ? (
         <CatalogList key={source} addonId={source} query={query} />

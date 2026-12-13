@@ -24,31 +24,37 @@ export function ConnectionsSection() {
 
   if (error) return <ErrorState error={error} onRetry={() => void reload()} />;
   if (!connections) return <Loading />;
+
+  const addButton = (
+    <Button look="primary" size="sm" onClick={() => setEditing("new")}>
+      <Plus aria-hidden />
+      Add a connection
+    </Button>
+  );
+
   return (
     <>
       <KeysCard />
-      <Section
-        title="Connections"
-        help="A connection is an AI service you have an account with. The inn sends your story only to the one you choose."
-      >
-        {connections.length === 0 && (
+      <Section title="AI services" help="Your story is sent only to the provider you choose.">
+        {connections.length === 0 ? (
           <EmptyState
             icon={<KeyRound />}
             title="No connection yet"
-            text="Add a service to let the characters talk back."
+            text="Add an AI service with your API key or local server to bring characters to life."
+            action={addButton}
           />
+        ) : (
+          <>
+            {connections.map((connection) => (
+              <ConnectionRow
+                key={connection.id}
+                connection={connection}
+                onEdit={() => setEditing(connection)}
+              />
+            ))}
+            <div className="pt-1">{addButton}</div>
+          </>
         )}
-        {connections.map((connection) => (
-          <ConnectionRow
-            key={connection.id}
-            connection={connection}
-            onEdit={() => setEditing(connection)}
-          />
-        ))}
-        <Button look="primary" className="self-start" onClick={() => setEditing("new")}>
-          <Plus className="size-4" aria-hidden />
-          Add a connection
-        </Button>
       </Section>
       <Sheet
         isOpen={editing !== undefined}
@@ -125,26 +131,26 @@ function ConnectionRow({
   };
 
   return (
-    <div className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
+    <div className="flex flex-col gap-2 border-b border-hairline pb-4 last:border-0 last:pb-0">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{connection.name}</p>
-          <p className="truncate text-sm text-muted">{connection.baseUrl}</p>
+          <p className="truncate text-sm font-medium text-text">{connection.name}</p>
+          <p className="truncate text-xs text-muted">{connection.baseUrl}</p>
         </div>
-        <Button look="quiet" onClick={onEdit} aria-label={`Edit ${connection.name}`}>
+        <Button look="quiet" size="xs" onClick={onEdit} aria-label={`Edit ${connection.name}`}>
           Edit
         </Button>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <li>
           {!connection.usesKey ? "No key needed" : connection.hasKey ? "Key saved" : "Key missing"}
         </li>
-        <li>{models ? `${models.length} models` : "Models unknown"}</li>
+        <li className="tabular-nums">{models ? `${models.length} models` : "Models unknown"}</li>
       </ul>
       {test && (
         <p
           role="status"
-          className={`flex items-start gap-1.5 text-sm ${"models" in test.result ? "text-primary" : "text-danger"}`}
+          className={`flex items-start gap-1.5 text-[13px] ${"models" in test.result ? "text-primary" : "text-danger"}`}
         >
           {"models" in test.result ? (
             <Check className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -167,13 +173,13 @@ function ConnectionRow({
           </span>
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button isBusy={isBusy} onClick={() => void runTest()}>
-          <RefreshCw className="size-4" aria-hidden />
-          Test and refresh models
+      <div className="flex flex-wrap gap-2 pt-0.5">
+        <Button size="sm" isBusy={isBusy} onClick={() => void runTest()}>
+          <RefreshCw aria-hidden />
+          Test & refresh models
         </Button>
-        <Button look="danger" onClick={() => void remove()}>
-          <Trash2 className="size-4" aria-hidden />
+        <Button size="sm" look="danger" onClick={() => void remove()}>
+          <Trash2 aria-hidden />
           Delete
         </Button>
       </div>

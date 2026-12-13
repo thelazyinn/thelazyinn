@@ -1,8 +1,9 @@
-import type { CastMember, StoredMessage } from "@thelazyinn/core";
+import type { CastMember, ChatStyle, StoredMessage } from "@thelazyinn/core";
 import type { View } from "@thelazyinn/sdk";
 import { memo, useRef, useState } from "react";
+import { useSettings } from "../../lib/settings";
 import { Button, cx, TextArea } from "../../ui/controls";
-import { Avatar } from "../../ui/layout";
+import { Avatar, Portrait } from "../../ui/layout";
 import { AddonPlace } from "../addons/AddonPlace";
 import { AddonView } from "../addons/AddonView";
 import { AddonButtons } from "./AddonBits";
@@ -35,6 +36,7 @@ export const MessageItem = memo(function MessageItem({
   others,
 }: MessageProps) {
   const actions = useActions();
+  const chatStyle: ChatStyle = useSettings()?.chatStyle ?? "bubbles";
   const [isEditing, setEditing] = useState(false);
   const isUser = message.role === "user";
   const isLatestReply = isLast && message.role === "assistant" && message.parentMessageId !== null;
@@ -57,71 +59,217 @@ export const MessageItem = memo(function MessageItem({
     pick(next);
   };
 
+  const body = isEditing ? (
+    <Editor
+      message={message}
+      onClose={() => setEditing(false)}
+      onSave={(text, resend) => actions.edit(message, text, resend)}
+    />
+  ) : (
+    <Parts message={message} isStreaming={isStreaming} />
+  );
+
+  const footer = !isEditing && (
+    <div
+      className={cx(
+        "mt-1 flex min-h-7 items-center gap-2 font-sans",
+        chatStyle === "bubbles" && isUser ? "justify-end" : "justify-between",
+      )}
+    >
+      {canSwipe && !isStreaming ? (
+        <Versions
+          index={message.versionIndex}
+          count={message.versionCount}
+          canWriteNew={isLatestReply}
+          isDisabled={isBusy}
+          onPick={pick}
+        />
+      ) : chatStyle !== "bubbles" || !isUser ? (
+        <span />
+      ) : null}
+      <MessageActions
+        message={message}
+        actions={actions}
+        isBusy={isBusy}
+        isLatest={isLast}
+        isStart={isStart}
+        others={others}
+        onEdit={() => setEditing(true)}
+      />
+    </div>
+  );
+
+  const extras = (
+    <>
+      {!isStreaming && (
+        <div className="font-sans">
+          <AddonPlace place="message.footer" chatId={actions.chatId} messageId={message.id} />
+          <AddonButtons place="message.footer" chatId={actions.chatId} messageId={message.id} />
+        </div>
+      )}
+      {message.status === "failed" && message.error !== null && (
+        <ReplyProblem error={message.error} message={message} isLatest={isLast} />
+      )}
+      {message.status === "stopped" && isLast && !isBusy && (
+        <div className="mt-2 flex gap-2 font-sans">
+          <Button size="sm" onClick={() => actions.continueReply(message)}>
+            Continue
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  const touchHandlers = {
+    style: canSwipe ? { touchAction: "pan-y" as const } : undefined,
+    onTouchStart: (event: React.TouchEvent) => {
+      const touch = event.touches[0];
+      swipe.current =
+        touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+    },
+    onTouchEnd,
+  };
+
+  /* ── Style 1: Bubbles (Default Cozy Messenger Sanctuary) ── */
+  if (chatStyle === "bubbles") {
+    if (isUser) {
+      return (
+        <article
+          aria-label={`${name}, message`}
+          className="group flex flex-col items-end py-1.5"
+          {...touchHandlers}
+        >
+          <div className="flex max-w-[min(86%,54ch)] items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center justify-end gap-1.5 px-1 font-sans">
+                <span className="text-xs font-medium text-muted">{name}</span>
+                {message.status === "stopped" && (
+                  <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
+                    Stopped
+                  </span>
+                )}
+              </div>
+              <div
+                className={cx(
+                  "rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
+                  isEditing && "w-[min(86vw,54ch)]",
+                )}
+              >
+                {body}
+              </div>
+              {footer}
+              {extras}
+            </div>
+            <Avatar
+              name={name}
+              hash={member?.avatarHash}
+              className="mb-8 hidden size-7 text-xs sm:flex"
+            />
+          </div>
+        </article>
+      );
+    }
+
+    return (
+      <article
+        aria-label={`${name}, message`}
+        className="group flex items-start gap-2.5 py-1.5 md:gap-3"
+        {...touchHandlers}
+      >
+        <Portrait
+          name={name}
+          hash={member?.avatarHash}
+          className="mt-5 w-8 rounded-lg md:w-9"
+          letterClassName="text-xs md:text-sm"
+        />
+        <div className="min-w-0 max-w-[min(90%,62ch)] flex-1">
+          <div className="mb-1 flex items-center gap-2 px-0.5 font-sans">
+            <span className="text-xs font-semibold text-muted">{name}</span>
+            {message.status === "stopped" && (
+              <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
+                Stopped
+              </span>
+            )}
+          </div>
+          <div className="rounded-2xl rounded-tl-sm border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]">
+            {body}
+          </div>
+          {footer}
+          {extras}
+        </div>
+      </article>
+    );
+  }
+
+  /* ── Style 2: Novel (Editorial Book Flow) ── */
+  if (chatStyle === "novel") {
+    return (
+      <article
+        aria-label={`${name}, message`}
+        className={cx(
+          "group py-2.5",
+          isUser && "my-1 rounded-r-xl border-l-2 border-primary/55 bg-surface/55 py-2.5 pr-3 pl-4",
+        )}
+        {...touchHandlers}
+      >
+        <div className="mb-1.5 flex items-center gap-2 font-sans">
+          {isUser ? (
+            <Avatar name={name} hash={member?.avatarHash} className="size-5.5 text-[11px]" />
+          ) : (
+            <Portrait
+              name={name}
+              hash={member?.avatarHash}
+              className="w-5 rounded"
+              letterClassName="text-[10px]"
+            />
+          )}
+          <span className="text-xs font-semibold tracking-wide text-muted">{name}</span>
+          {message.status === "stopped" && (
+            <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">Stopped</span>
+          )}
+        </div>
+        {body}
+        {footer}
+        {extras}
+      </article>
+    );
+  }
+
+  /* ── Style 3: Tavern Script (Compact Group RP) ── */
   return (
     <article
       aria-label={`${name}, message`}
       className={cx(
-        "group relative flex gap-3 rounded-2xl px-2 py-3 md:px-3",
-        isUser && "bg-card/50",
+        "group flex items-start gap-2.5 rounded-xl px-2.5 py-2 md:px-3",
+        isUser ? "bg-surface/65" : "border-b border-hairline/60 last:border-b-0",
       )}
-      style={canSwipe ? { touchAction: "pan-y" } : undefined}
-      onTouchStart={(event) => {
-        const touch = event.touches[0];
-        swipe.current =
-          touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-      }}
-      onTouchEnd={onTouchEnd}
+      {...touchHandlers}
     >
-      <Avatar name={name} hash={member?.avatarHash} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1">
-        <p className="pr-24 font-sans text-sm font-semibold text-muted md:pr-20">
-          {name}
-          {message.status === "stopped" && <span className="ml-2 font-normal">Stopped</span>}
-        </p>
-        {isEditing ? (
-          <Editor
-            message={message}
-            onClose={() => setEditing(false)}
-            onSave={(text, resend) => actions.edit(message, text, resend)}
-          />
-        ) : (
-          <Parts message={message} isStreaming={isStreaming} />
-        )}
-        {canSwipe && !isEditing && !isStreaming && (
-          <Versions
-            index={message.versionIndex}
-            count={message.versionCount}
-            canWriteNew={isLatestReply}
-            isDisabled={isBusy}
-            onPick={pick}
-          />
-        )}
-        {!isStreaming && (
-          <div className="font-sans">
-            <AddonPlace place="message.footer" chatId={actions.chatId} messageId={message.id} />
-            <AddonButtons place="message.footer" chatId={actions.chatId} messageId={message.id} />
-          </div>
-        )}
-        {message.status === "failed" && message.error !== null && (
-          <ReplyProblem error={message.error} message={message} isLatest={isLast} />
-        )}
-        {message.status === "stopped" && isLast && !isBusy && (
-          <div className="mt-2 flex gap-2 font-sans">
-            <Button onClick={() => actions.continueReply(message)}>Continue</Button>
-          </div>
-        )}
-      </div>
-      {!isEditing && (
-        <MessageActions
-          message={message}
-          actions={actions}
-          isBusy={isBusy}
-          isLatest={isLast}
-          isStart={isStart}
-          others={others}
-          onEdit={() => setEditing(true)}
+      {isUser ? (
+        <Avatar name={name} hash={member?.avatarHash} className="mt-0.5 size-7.5 text-xs" />
+      ) : (
+        <Portrait
+          name={name}
+          hash={member?.avatarHash}
+          className="mt-0.5 w-7 rounded-md"
+          letterClassName="text-xs"
         />
       )}
+      <div className="min-w-0 flex-1">
+        <div className="mb-0.5 flex items-center gap-2 font-sans">
+          <span
+            className={cx("text-xs font-semibold", isUser ? "text-primary/90" : "text-text/85")}
+          >
+            {name}
+          </span>
+          {message.status === "stopped" && (
+            <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">Stopped</span>
+          )}
+        </div>
+        {body}
+        {footer}
+        {extras}
+      </div>
     </article>
   );
 });
@@ -131,17 +279,16 @@ function Parts({ message, isStreaming }: { message: StoredMessage; isStreaming: 
   const isDrawn = message.parts.some((part) => part.type === "addon" && part.view);
   const hasWords = message.parts.some((part) => part.type === "text" && part.text.trim());
   return (
-    <div
-      className="mt-1 min-w-0 break-words"
-      style={{ fontSize: "var(--inn-text-size)", lineHeight: 1.7 }}
-    >
+    <div className="min-w-0 break-words">
       {message.parts.map((part, index) => {
-        // Parts only grow at the end, so their place is their identity.
         const key = `${message.id}-${index}`;
         const isLastPart = index === message.parts.length - 1;
-        // Where an addon draws its message, the words are only for the AI and for exports.
         if (part.type === "text" && isDrawn) return null;
-        if (part.type === "text") return part.text ? <Prose key={key} text={part.text} /> : null;
+        if (part.type === "text") {
+          return part.text ? (
+            <Prose key={key} text={part.text} isStreaming={isStreaming && isLastPart} />
+          ) : null;
+        }
         if (part.type === "thinking") {
           return <Thinking key={key} text={part.text} isLive={isStreaming && isLastPart} />;
         }
@@ -187,27 +334,28 @@ function Editor({
     if (done) onClose();
   };
   return (
-    <div className="mt-2 flex flex-col gap-2 font-sans">
+    <div className="flex flex-col gap-2 font-sans">
       <TextArea
         aria-label="Edit message"
         value={text}
-        rows={6}
+        rows={5}
         autoFocus
-        className="font-reading"
+        className="font-reading text-[15px]"
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && onClose()}
       />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button look="quiet" onClick={onClose}>
+      <div className="flex flex-wrap justify-end gap-1.5">
+        <Button look="quiet" size="sm" onClick={onClose}>
           Cancel
         </Button>
         {message.role === "user" && (
-          <Button isBusy={isBusy} disabled={!text.trim()} onClick={() => void save(true)}>
-            Save and send again
+          <Button size="sm" isBusy={isBusy} disabled={!text.trim()} onClick={() => void save(true)}>
+            Save & send again
           </Button>
         )}
         <Button
           look="primary"
+          size="sm"
           isBusy={isBusy}
           disabled={!text.trim()}
           onClick={() => void save(false)}

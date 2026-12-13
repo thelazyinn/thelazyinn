@@ -9,14 +9,17 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import { IconButton } from "../../ui/controls";
+import { cx, IconButton } from "../../ui/controls";
 import { Menu, type MenuItem } from "../../ui/overlays";
 import { useAddonItems } from "./AddonBits";
 import { type StoryActions, textOf } from "./actions";
 
 export type Other = { id: string; name: string };
 
-/** Quick buttons on wide windows when hovering, and one "…" menu with everything everywhere. */
+/**
+ * Clean inline footer action bar (never overlaps prose on mobile or desktop).
+ * Quietly tucked beneath each bubble/turn; revealed on hover/focus on desktop and softly visible on touch.
+ */
 export function MessageActions({
   message,
   actions,
@@ -25,6 +28,7 @@ export function MessageActions({
   isStart,
   others,
   onEdit,
+  className,
 }: {
   message: StoredMessage;
   actions: StoryActions;
@@ -33,6 +37,7 @@ export function MessageActions({
   isStart: boolean;
   others: Other[];
   onEdit: () => void;
+  className?: string;
 }) {
   const isReply = message.role === "assistant";
   const isStreaming = message.status === "streaming";
@@ -94,14 +99,25 @@ export function MessageActions({
     },
   ];
   return (
-    <div className="absolute top-1 right-1 flex items-center rounded-xl bg-bg/80 backdrop-blur-sm md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-state=open]]:opacity-100">
+    <div
+      className={cx(
+        "inline-flex items-center gap-0.5 opacity-75 transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100",
+        className,
+      )}
+    >
       {hasText && (
-        <IconButton label="Copy" className="max-md:hidden" onClick={() => actions.copy(message)}>
+        <IconButton
+          label="Copy"
+          size="xs"
+          className="max-md:hidden"
+          onClick={() => actions.copy(message)}
+        >
           <Copy />
         </IconButton>
       )}
       <IconButton
         label="Edit"
+        size="xs"
         className="max-md:hidden"
         disabled={isBusy || isStreaming}
         onClick={onEdit}
@@ -109,7 +125,7 @@ export function MessageActions({
         <Pencil />
       </IconButton>
       <Menu items={items}>
-        <IconButton label="More for this message">
+        <IconButton label="More for this message" size="xs">
           <MoreHorizontal />
         </IconButton>
       </Menu>

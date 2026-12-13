@@ -1,12 +1,16 @@
 import type { Generation, ModelRef } from "@thelazyinn/core";
+import { RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { Button, Field, Range, Segments, TextInput, Toggle } from "../../ui/controls";
+import { Button, Field, Range, Segments, TextInput } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { ModelPicker } from "./ModelPicker";
 import { formatCount } from "./models";
+
+const DEFAULT_TEMP = 1;
+const DEFAULT_TOKENS = 1000;
 
 export function ModelsSection() {
   const settings = useSettings();
@@ -43,7 +47,7 @@ export function ModelsSection() {
       </Section>
       <Section
         title="Settings for one model"
-        help="Each model keeps its own settings. Anything left on default uses what the service recommends."
+        help="Each model keeps its own settings. Adjust any control directly, or reset it back to the provider default."
       >
         <Field label="Model">
           {(id) => (
@@ -58,32 +62,53 @@ export function ModelsSection() {
         {target ? (
           <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
         ) : (
-          <p className="text-sm text-muted">Choose a model to change its settings.</p>
+          <p className="text-[13.5px] text-muted">Choose a model to change its settings.</p>
         )}
       </Section>
     </>
   );
 }
 
+/** Always-visible setting block with an inline Default badge or one-click Reset button. */
 function Setting({
   label,
   help,
+  valueText,
   isDefault,
-  onDefault,
+  onReset,
   children,
 }: {
   label: string;
   help: string;
+  valueText?: string;
   isDefault: boolean;
-  onDefault: (on: boolean) => void;
+  onReset: () => void;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-t border-line pt-3 first:border-0 first:pt-0">
-      <p className="text-sm font-medium">{label}</p>
-      <p className="text-sm text-muted">{help}</p>
-      <Toggle label="Use default" checked={isDefault} onChange={onDefault} />
-      {!isDefault && children}
+    <div className="flex flex-col gap-2 border-t border-hairline pt-4 first:border-0 first:pt-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-text">{label}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-muted">{help}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {valueText && (
+            <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
+          )}
+          {isDefault ? (
+            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+              Default
+            </span>
+          ) : (
+            <Button look="quiet" size="xs" onClick={onReset} title={`Reset ${label} to default`}>
+              <RotateCcw aria-hidden />
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
+      {children}
     </div>
   );
 }
@@ -115,7 +140,6 @@ function ModelForm({
   const [limit, setLimit] = useState(
     data.memoryLimit === null ? "" : String(Math.round(data.memoryLimit / 1000)),
   );
-  const [hasLimit, setHasLimit] = useState(data.memoryLimit !== null);
   const [size, setSize] = useState(
     info.contextWindow === undefined ? "" : String(Math.round(info.contextWindow / 1000)),
   );
@@ -134,7 +158,7 @@ function ModelForm({
       await ask("models.saveSettings", {
         ...target,
         generation: next,
-        memoryLimit: hasLimit && kilo !== null ? kilo * 1000 : null,
+        memoryLimit: kilo !== null ? kilo * 1000 : null,
         ...(touched.size && {
           contextWindow: number(size) === null ? null : (number(size) ?? 0) * 1000,
         }),
@@ -147,51 +171,54 @@ function ModelForm({
     });
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <Setting
         label="Creativity"
         help="Low is steady and predictable. High is surprising and sometimes strange."
+        valueText={(temperature ?? DEFAULT_TEMP).toFixed(2)}
         isDefault={temperature === undefined}
-        onDefault={(on) => setTemperature(on ? undefined : 1)}
+        onReset={() => setTemperature(undefined)}
       >
         <Range
           label="Creativity"
           min={0}
           max={2}
           step={0.05}
-          value={temperature ?? 1}
+          value={temperature ?? DEFAULT_TEMP}
           onChange={setTemperature}
         />
-        <p className="text-sm text-muted">{(temperature ?? 1).toFixed(2)}</p>
       </Setting>
       <Setting
         label="Reply length"
         help="The longest a single reply may be."
+        valueText={`~${formatCount((maxTokens ?? DEFAULT_TOKENS) * 0.75)} words`}
         isDefault={maxTokens === undefined}
-        onDefault={(on) => setMaxTokens(on ? undefined : 1000)}
+        onReset={() => setMaxTokens(undefined)}
       >
         <Range
           label="Reply length"
           min={100}
           max={8000}
           step={100}
-          value={maxTokens ?? 1000}
+          value={maxTokens ?? DEFAULT_TOKENS}
           onChange={setMaxTokens}
         />
-        <p className="text-sm text-muted">About {formatCount((maxTokens ?? 1000) * 0.75)} words</p>
       </Setting>
       {info.thinking && (
         <Setting
           label="Thinking"
           help="Lets the model think before it writes. Better plots, slower and costlier replies."
           isDefault={thinking === undefined}
-          onDefault={(on) => setThinking(on ? undefined : "off")}
+          onReset={() => setThinking(undefined)}
         >
           <Segments
             label="Thinking"
-            value={thinking ?? "off"}
-            onChange={(value) => setThinking(value as Generation["thinking"])}
+            value={thinking ?? "default"}
+            onChange={(value) =>
+              setThinking(value === "default" ? undefined : (value as Generation["thinking"]))
+            }
             options={[
+              { value: "default", label: "Default" },
               { value: "off", label: "Off" },
               { value: "low", label: "Low" },
               { value: "medium", label: "Medium" },
@@ -202,31 +229,25 @@ function ModelForm({
       )}
       <Setting
         label="Memory limit"
-        help="How much of a story the AI is shown. A long story leaves out its oldest messages once it passes this. Lower means cheaper."
-        isDefault={!hasLimit}
-        onDefault={(on) => {
-          setHasLimit(!on);
-          if (!on && limit === "") setLimit("100");
-        }}
+        help="Thousands of tokens shown to the AI before older messages are trimmed. Leave blank for model default."
+        isDefault={limit.trim() === ""}
+        onReset={() => setLimit("")}
       >
-        <Field label="Memory limit in thousands">
-          {(id) => (
-            <TextInput
-              id={id}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-            />
-          )}
-        </Field>
+        <TextInput
+          aria-label="Memory limit in thousands"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          placeholder="Model default (e.g. 100)"
+          value={limit}
+          onChange={(event) => setLimit(event.target.value)}
+        />
       </Setting>
-      <details open={!data.knowsSize || !data.knowsPrice} className="border-t border-line pt-3">
-        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
+      <details open={!data.knowsSize || !data.knowsPrice} className="border-t border-hairline pt-3">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">
           Memory size and price
         </summary>
-        <p className="mb-3 text-sm text-muted">
+        <p className="mb-3 text-[13px] text-muted">
           {data.knowsSize && data.knowsPrice
             ? "The app knows this model. Change these only if they are wrong."
             : "The app doesn't know everything about this model. Fill in what you know so memory and costs are shown correctly."}
@@ -285,7 +306,7 @@ function ModelForm({
         </div>
       </details>
       <div className="flex justify-end">
-        <Button look="primary" onClick={() => void save()}>
+        <Button look="primary" size="sm" onClick={() => void save()}>
           Save settings
         </Button>
       </div>

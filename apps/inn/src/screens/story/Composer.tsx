@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowUp, ImagePlus, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUp, ChevronDown, ImagePlus, PenLine, Square, Undo2, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -13,7 +13,7 @@ import {
 } from "react";
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
 import { cx, IconButton } from "../../ui/controls";
-import { Avatar } from "../../ui/layout";
+import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { AddonPlace } from "../addons/AddonPlace";
 import { AddonButtons, AddonMenu, useCommandsFromAddons } from "./AddonBits";
@@ -72,7 +72,7 @@ export function Composer({
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 224)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [text]);
 
   const trigger = useMemo(() => findTrigger(text, caret, { hasGroup }), [text, caret, hasGroup]);
@@ -274,11 +274,11 @@ export function Composer({
   return (
     <section
       aria-label="Write a message"
-      className="relative shrink-0 border-t border-line bg-bg px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="pointer-events-none px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
       onDrop={onDrop}
       onDragOver={(event) => event.preventDefault()}
     >
-      <div className="mx-auto w-full max-w-[calc(70ch+4rem)]">
+      <div className="pointer-events-auto mx-auto w-full max-w-[min(100%,46rem)]">
         {isMenuOpen && trigger && (
           <TriggerMenu
             id={listId}
@@ -299,10 +299,10 @@ export function Composer({
           <AddonButtons place="composer.above" chatId={chatId} />
         </div>
         {hasGroup && (
-          <fieldset className="mb-2 flex items-center gap-1 overflow-x-auto">
+          <fieldset className="inn-scroll-x mb-2 flex items-center gap-1.5">
             <legend className="sr-only">Let someone speak now</legend>
-            <span className="shrink-0 pr-1 text-xs text-muted" aria-hidden>
-              Speak now
+            <span className="shrink-0 pr-0.5 text-xs font-medium text-muted" aria-hidden>
+              Speak next
             </span>
             {speakers.map((member) => (
               <SpeakerButton
@@ -314,42 +314,42 @@ export function Composer({
             ))}
           </fieldset>
         )}
-        {(files.length > 0 || uploading > 0) && (
-          <div className="mb-2 flex flex-wrap gap-2">
-            {files.map((file) => (
-              <Thumb
-                key={file.hash}
-                hash={file.hash}
-                onRemove={() => setFiles((all) => all.filter((one) => one.hash !== file.hash))}
-              />
-            ))}
-            {uploading > 0 && (
-              <div
-                className="size-16 animate-pulse rounded-xl bg-accent"
-                role="status"
-                aria-label="Adding picture"
-              />
-            )}
-          </div>
-        )}
         {files.length > 0 && seesPictures === false && (
-          <p role="alert" className="mb-2 text-sm text-danger">
-            The AI model in this story can't see pictures. Choose another model, or take the
-            pictures out.
+          <p role="alert" className="mb-2 px-1 text-[13px] text-danger">
+            The AI model in this story can't see pictures. Choose another model, or remove them.
           </p>
         )}
-        <div className="flex items-end gap-2 rounded-2xl border border-line bg-card p-2 focus-within:border-primary">
+        {/* Unified Floating Hearth Composer */}
+        <div className="rounded-2xl border border-line-soft bg-card shadow-[var(--shadow-composer)] transition-[border-color] duration-150 focus-within:border-primary/75">
+          {(files.length > 0 || uploading > 0) && (
+            <div className="flex flex-wrap gap-2 px-3 pt-3">
+              {files.map((file) => (
+                <Thumb
+                  key={file.hash}
+                  hash={file.hash}
+                  onRemove={() => setFiles((all) => all.filter((one) => one.hash !== file.hash))}
+                />
+              ))}
+              {uploading > 0 && (
+                <div
+                  className="size-14 animate-pulse rounded-xl bg-accent"
+                  role="status"
+                  aria-label="Adding picture"
+                />
+              )}
+            </div>
+          )}
           <textarea
             ref={box}
             rows={1}
             value={text}
             aria-label="Your message"
-            placeholder="Write your message…"
+            placeholder="Write your move…"
             aria-autocomplete="list"
             aria-controls={isMenuOpen ? listId : undefined}
             aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
             enterKeyHint={isWide ? "send" : "enter"}
-            className="max-h-56 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 font-reading text-base leading-relaxed outline-none placeholder:text-muted/70"
+            className="block max-h-52 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 font-reading text-base leading-relaxed text-text outline-none placeholder:text-muted/60 md:text-[15px]"
             onChange={(event) => {
               setText(event.target.value);
               setCaret(event.target.selectionStart);
@@ -360,73 +360,84 @@ export function Composer({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
           />
-          {isBusy ? (
-            <button
-              type="button"
-              aria-label="Stop"
-              title="Stop"
-              onClick={() => void attempt(() => ask("turn.stop", { chatId }))}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-text hover:brightness-110"
+          <div className="flex items-center gap-0.5 px-2 pb-2">
+            <IconButton label="Attach pictures" size="sm" onClick={attach}>
+              <ImagePlus />
+            </IconButton>
+            <IconButton
+              label="Write as me"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => void writeAsMe()}
             >
-              <Square className="size-4 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label="Send"
-              title="Send"
-              disabled={!canSend}
-              onClick={() => void send()}
-              className={cx(
-                "inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary transition",
-                !canSend && "opacity-40",
-              )}
+              <PenLine />
+            </IconButton>
+            <IconButton
+              label="Undo my last message"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => void undoLast()}
             >
-              <ArrowUp className="size-5" />
-            </button>
-          )}
-        </div>
-        <div className="mt-1 flex items-center gap-0.5">
-          <IconButton label="Attach pictures" onClick={attach}>
-            <ImagePlus />
-          </IconButton>
-          <IconButton label="Write as me" disabled={isBusy} onClick={() => void writeAsMe()}>
-            <PenLine />
-          </IconButton>
-          <IconButton
-            label="Undo my last message"
-            disabled={isBusy}
-            onClick={() => void undoLast()}
-          >
-            <Undo2 />
-          </IconButton>
-          <Menu
-            items={[
-              {
-                label: "No persona",
-                onSelect: () =>
-                  void attempt(() => ask("cast.setPersona", { chatId, personaId: null })),
-              },
-              ...(personas.data ?? []).map((persona) => ({
-                label: persona.name,
-                onSelect: () =>
-                  void attempt(() => ask("cast.setPersona", { chatId, personaId: persona.id })),
-              })),
-            ]}
-          >
-            <button
-              type="button"
-              aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
-              title="Change persona"
-              className="ml-1 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm text-muted hover:bg-accent hover:text-text md:min-h-9"
+              <Undo2 />
+            </IconButton>
+            <Menu
+              items={[
+                {
+                  label: "No persona",
+                  onSelect: () =>
+                    void attempt(() => ask("cast.setPersona", { chatId, personaId: null })),
+                },
+                ...(personas.data ?? []).map((persona) => ({
+                  label: persona.name,
+                  onSelect: () =>
+                    void attempt(() => ask("cast.setPersona", { chatId, personaId: persona.id })),
+                })),
+              ]}
             >
-              <Avatar name={me?.name ?? "You"} hash={me?.avatarHash} className="size-6 text-xs" />
-              <span className="max-w-28 truncate">{me?.name ?? "You"}</span>
-            </button>
-          </Menu>
-          <AddonMenu place="composer.menu" chatId={chatId} />
-          <div className="flex-1" />
-          {gauge}
+              <button
+                type="button"
+                aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
+                title="Change persona"
+                className="ml-0.5 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-accent/80 hover:text-text"
+              >
+                <Avatar
+                  name={me?.name ?? "You"}
+                  hash={me?.avatarHash}
+                  className="size-5 text-[10px]"
+                />
+                <span className="max-w-24 truncate">{me?.name ?? "You"}</span>
+                <ChevronDown className="size-3 opacity-70" aria-hidden />
+              </button>
+            </Menu>
+            <AddonMenu place="composer.menu" chatId={chatId} />
+            <div className="flex-1" />
+            {gauge}
+            {isBusy ? (
+              <button
+                type="button"
+                aria-label="Stop"
+                title="Stop"
+                onClick={() => void attempt(() => ask("turn.stop", { chatId }))}
+                className="ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-text transition-[background-color,transform] duration-150 hover:brightness-110 active:scale-95 md:size-8"
+              >
+                <Square className="size-3.5 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Send"
+                title="Send"
+                disabled={!canSend}
+                onClick={() => void send()}
+                className={cx(
+                  "ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)] transition-[opacity,transform] duration-150 active:scale-95 md:size-8",
+                  !canSend && "opacity-35 active:scale-100",
+                )}
+              >
+                <ArrowUp className="size-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </section>
@@ -449,9 +460,15 @@ function SpeakerButton({
       onClick={onPick}
       title={`Let ${member.name} speak now`}
       aria-label={`Let ${member.name} speak now`}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-accent disabled:opacity-40 md:size-9"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card/80 pr-2.5 pl-1 text-xs font-medium text-text/90 transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-40"
     >
-      <Avatar name={member.name} hash={member.avatarHash} className="size-8" />
+      <Portrait
+        name={member.name}
+        hash={member.avatarHash}
+        className="w-4.5 rounded-full aspect-square"
+        letterClassName="text-[10px]"
+      />
+      <span className="max-w-24 truncate">{member.name}</span>
     </button>
   );
 }
@@ -459,15 +476,15 @@ function SpeakerButton({
 function Thumb({ hash, onRemove }: { hash: string; onRemove: () => void }) {
   const url = usePicture(hash);
   return (
-    <div className="relative size-16 overflow-hidden rounded-xl bg-accent">
+    <div className="relative size-14 overflow-hidden rounded-xl border border-hairline bg-accent">
       {url && <img src={url} alt="Attachment" className="size-full object-cover" />}
       <button
         type="button"
         aria-label="Remove picture"
         onClick={onRemove}
-        className="absolute top-0.5 right-0.5 inline-flex size-6 items-center justify-center rounded-full bg-bg/80 text-text before:absolute before:-inset-3 before:content-['']"
+        className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-full bg-bg/85 text-text before:absolute before:-inset-2 before:content-['']"
       >
-        <X className="size-3.5" />
+        <X className="size-3" />
       </button>
     </div>
   );

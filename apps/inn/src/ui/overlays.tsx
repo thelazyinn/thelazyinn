@@ -1,20 +1,25 @@
+import { Dialog as BDialog } from "@base-ui/react/dialog";
+import { Drawer as BDrawer } from "@base-ui/react/drawer";
+import { Menu as BMenu } from "@base-ui/react/menu";
+import { Toast as BToast } from "@base-ui/react/toast";
 import { X } from "lucide-react";
-import { Dialog, DropdownMenu } from "radix-ui";
 import {
   createContext,
+  isValidElement,
+  type ReactElement,
   type ReactNode,
-  useCallback,
   useContext,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import { Button, cx, IconButton } from "./controls";
 
 /**
- * One surface for everything that opens over the page: it slides up from the bottom on phones. On
- * wide windows it is a centred window, or a drawer at the side with `side`.
+ * Responsive surface: swipe-to-dismiss bottom drawer on phones (with Android virtual keyboard
+ * awareness via Base UI Drawer), centered modal or right drawer on wide windows.
  */
 export function Sheet({
   isOpen,
@@ -22,7 +27,7 @@ export function Sheet({
   title,
   description,
   side = false,
-  isWide = false,
+  isWide: wideModal = false,
   footer,
   children,
 }: {
@@ -35,48 +40,95 @@ export function Sheet({
   footer?: ReactNode;
   children?: ReactNode;
 }) {
+  const isDesktop = useIsWide();
+
+  if (!isDesktop) {
+    return (
+      <BDrawer.Root open={isOpen} onOpenChange={(open) => !open && onClose()} swipeDirection="down">
+        <BDrawer.VirtualKeyboardProvider>
+          <BDrawer.Portal>
+            <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/55" />
+            <BDrawer.Viewport className="fixed inset-0 z-40 flex items-end">
+              <BDrawer.Popup className="inn-drawer-popup flex max-h-[90dvh] w-full flex-col rounded-t-2xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none">
+                <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
+                  <span className="h-1 w-9 rounded-full bg-line" />
+                </div>
+                <header className="flex items-center gap-2 py-1 pr-2 pl-5">
+                  <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
+                    {title}
+                  </BDrawer.Title>
+                  <BDrawer.Close
+                    render={
+                      <IconButton label="Close" size="sm">
+                        <X />
+                      </IconButton>
+                    }
+                  />
+                </header>
+                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+                  {description && (
+                    <BDrawer.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
+                      {description}
+                    </BDrawer.Description>
+                  )}
+                  {children}
+                </BDrawer.Content>
+                {footer && (
+                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
+                    {footer}
+                  </footer>
+                )}
+              </BDrawer.Popup>
+            </BDrawer.Viewport>
+          </BDrawer.Portal>
+        </BDrawer.VirtualKeyboardProvider>
+      </BDrawer.Root>
+    );
+  }
+
   return (
-    <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="inn-fade fixed inset-0 z-40 bg-black/50" />
-        <Dialog.Content
-          {...(!description && { "aria-describedby": undefined })}
+    <BDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <BDialog.Portal>
+        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/50" />
+        <BDialog.Popup
           className={cx(
-            "inn-sheet fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] flex-col rounded-t-2xl border border-line bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl outline-none",
+            "inn-dialog fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
             side
-              ? "inn-side md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-104 md:rounded-none md:border-y-0 md:border-r-0"
+              ? "inset-y-0 right-0 w-96 rounded-none border-y-0 border-r-0"
               : cx(
-                  "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[85dvh] md:w-[calc(100vw-3rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl",
-                  isWide ? "md:max-w-3xl" : "md:max-w-lg",
+                  "top-1/2 left-1/2 max-h-[85dvh] w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl",
+                  wideModal ? "max-w-3xl" : "max-w-lg",
                 ),
           )}
         >
-          <header className="flex items-center gap-2 py-2 pr-2 pl-5">
-            <Dialog.Title className="min-w-0 flex-1 truncate text-base font-semibold">
+          <header className="flex items-center gap-2 border-b border-hairline py-2.5 pr-2.5 pl-5">
+            <BDialog.Title className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
               {title}
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton label="Close">
-                <X />
-              </IconButton>
-            </Dialog.Close>
+            </BDialog.Title>
+            <BDialog.Close
+              render={
+                <IconButton label="Close" size="sm">
+                  <X />
+                </IconButton>
+              }
+            />
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
             {description && (
-              <Dialog.Description className="mb-4 text-sm text-muted">
+              <BDialog.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
                 {description}
-              </Dialog.Description>
+              </BDialog.Description>
             )}
             {children}
           </div>
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
               {footer}
             </footer>
           )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </BDialog.Popup>
+      </BDialog.Portal>
+    </BDialog.Root>
   );
 }
 
@@ -94,52 +146,51 @@ export type MenuItem =
   | null
   | undefined;
 
-/** A small menu under a button. `children` is the button. */
+/** A popover menu anchored to a trigger element. `children` must be a single interactive element. */
 export function Menu({ children, items }: { children: ReactNode; items: readonly MenuItem[] }) {
+  const trigger = isValidElement(children) ? (children as ReactElement) : undefined;
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          collisionPadding={8}
-          className="inn-fade z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-xl border border-line bg-card p-1 shadow-xl"
-        >
-          {items.map((item, index) => {
-            if (!item) return null;
-            if (item === "line") {
+    <BMenu.Root>
+      <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
+      <BMenu.Portal>
+        <BMenu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
+          <BMenu.Popup className="inn-popover max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
+            {items.map((item, index) => {
+              if (!item) return null;
+              if (item === "line") {
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: separators have no identity
+                  <BMenu.Separator key={`line-${index}`} className="my-1 h-px bg-hairline" />
+                );
+              }
               return (
-                // biome-ignore lint/suspicious/noArrayIndexKey: lines have nothing else to go by
-                <DropdownMenu.Separator key={`line-${index}`} className="my-1 h-px bg-line" />
+                <BMenu.Item
+                  key={item.label}
+                  disabled={item.isDisabled}
+                  onClick={item.onSelect}
+                  className={cx(
+                    "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-accent md:min-h-8.5 [&_svg]:size-4 [&_svg]:shrink-0",
+                    item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+                  )}
+                >
+                  {item.icon}
+                  <span className="min-w-0 flex-1">
+                    {item.label}
+                    {item.hint && (
+                      <span className="block text-xs leading-snug text-muted">{item.hint}</span>
+                    )}
+                  </span>
+                </BMenu.Item>
               );
-            }
-            return (
-              <DropdownMenu.Item
-                key={item.label}
-                disabled={item.isDisabled}
-                onSelect={item.onSelect}
-                className={cx(
-                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-40 data-highlighted:bg-accent md:min-h-9 [&_svg]:size-4",
-                  item.isDanger && "text-danger",
-                )}
-              >
-                {item.icon}
-                <span className="flex-1">
-                  {item.label}
-                  {item.hint && <span className="block text-xs text-muted">{item.hint}</span>}
-                </span>
-              </DropdownMenu.Item>
-            );
-          })}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+            })}
+          </BMenu.Popup>
+        </BMenu.Positioner>
+      </BMenu.Portal>
+    </BMenu.Root>
   );
 }
 
 type Question = { title: string; text: string; yes: string; isDanger?: boolean };
-type Toast = { id: number; text: string; detail?: string; isError: boolean };
 type Feedback = {
   /** Asks a yes-or-no question. Always use it before deleting. */
   confirm: (question: Question) => Promise<boolean>;
@@ -156,26 +207,61 @@ export function useFeedback(): Feedback {
   return feedback;
 }
 
+const toastManager = BToast.createToastManager();
+
+function ToastList() {
+  const { toasts } = BToast.useToastManager();
+  return (
+    <BToast.Portal>
+      <BToast.Viewport className="pointer-events-none fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md flex-col gap-2 outline-none">
+        {toasts.map((toast) => {
+          const isError = toast.type === "error";
+          return (
+            <BToast.Root
+              key={toast.id}
+              toast={toast}
+              swipeDirection="up"
+              className={cx(
+                "inn-toast pointer-events-auto flex items-start gap-2 rounded-xl border bg-card py-2 pr-1.5 pl-3.5 text-sm shadow-[var(--shadow-float)]",
+                isError ? "border-danger/45" : "border-hairline",
+              )}
+            >
+              <BToast.Content className="min-w-0 flex-1 py-1">
+                {toast.title && <BToast.Title className="font-medium text-text" />}
+                {toast.description && (
+                  <BToast.Description className="mt-0.5 break-words text-[13px] text-muted" />
+                )}
+              </BToast.Content>
+              <BToast.Close
+                render={
+                  <IconButton label="Dismiss" size="xs" className="mt-0.5">
+                    <X />
+                  </IconButton>
+                }
+              />
+            </BToast.Root>
+          );
+        })}
+      </BToast.Viewport>
+    </BToast.Portal>
+  );
+}
+
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<Question>();
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const answer = useRef<(yes: boolean) => void>(undefined);
-  const count = useRef(0);
-
-  const add = useCallback((toast: Omit<Toast, "id">) => {
-    count.current += 1;
-    const id = count.current;
-    setToasts((all) => [...all.slice(-2), { ...toast, id }]);
-    setTimeout(
-      () => setToasts((all) => all.filter((t) => t.id !== id)),
-      toast.isError ? 10_000 : 4_000,
-    );
-  }, []);
 
   const feedback = useMemo<Feedback>(() => {
     const showError = (error: unknown) => {
       const { title, help, service } = describeError(error);
-      add({ text: title, detail: [help, service].filter(Boolean).join(" "), isError: true });
+      const detail = [help, service].filter(Boolean).join(" ");
+      toastManager.add({
+        title,
+        description: detail || undefined,
+        type: "error",
+        priority: "high",
+        timeout: 9000,
+      });
     };
     return {
       confirm: (next) =>
@@ -183,7 +269,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           answer.current = resolve;
           setQuestion(next);
         }),
-      toast: (text) => add({ text, isError: false }),
+      toast: (text) => {
+        toastManager.add({ title: text, type: "info", timeout: 3600 });
+      },
       showError,
       attempt: async (work) => {
         try {
@@ -195,7 +283,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [add]);
+  }, []);
 
   const reply = (yes: boolean) => {
     answer.current?.(yes);
@@ -204,50 +292,31 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <FeedbackContext value={feedback}>
-      {children}
-      <Sheet
-        isOpen={question !== undefined}
-        onClose={() => reply(false)}
-        title={question?.title ?? ""}
-        description={question?.text}
-        footer={
-          <>
-            <Button look="quiet" onClick={() => reply(false)}>
-              Cancel
-            </Button>
-            <Button look={question?.isDanger ? "danger" : "primary"} onClick={() => reply(true)}>
-              {question?.yes}
-            </Button>
-          </>
-        }
-      />
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 top-[calc(4rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md flex-col gap-2"
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            role={toast.isError ? "alert" : "status"}
-            className={cx(
-              "pointer-events-auto flex items-start gap-2 rounded-xl border bg-card py-2 pr-1 pl-4 text-sm shadow-xl",
-              toast.isError ? "border-danger/50" : "border-line",
-            )}
-          >
-            <div className="min-w-0 flex-1 py-1.5">
-              <p className="font-medium">{toast.text}</p>
-              {toast.detail && <p className="mt-0.5 break-words text-muted">{toast.detail}</p>}
-            </div>
-            <IconButton
-              label="Dismiss"
-              onClick={() => setToasts((all) => all.filter((t) => t.id !== toast.id))}
-            >
-              <X />
-            </IconButton>
-          </div>
-        ))}
-      </div>
-    </FeedbackContext>
+    <BToast.Provider toastManager={toastManager} limit={3}>
+      <FeedbackContext value={feedback}>
+        {children}
+        <Sheet
+          isOpen={question !== undefined}
+          onClose={() => reply(false)}
+          title={question?.title ?? ""}
+          description={question?.text}
+          footer={
+            <>
+              <Button look="quiet" size="sm" onClick={() => reply(false)}>
+                Cancel
+              </Button>
+              <Button
+                look={question?.isDanger ? "danger" : "primary"}
+                size="sm"
+                onClick={() => reply(true)}
+              >
+                {question?.yes}
+              </Button>
+            </>
+          }
+        />
+        <ToastList />
+      </FeedbackContext>
+    </BToast.Provider>
   );
 }

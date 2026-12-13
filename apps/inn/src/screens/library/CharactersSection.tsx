@@ -1,9 +1,9 @@
 import { Plus, User } from "lucide-react";
 import { useMemo, useState } from "react";
-import { usePicture, useQuery } from "../../lib/engine";
+import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { Button, cx } from "../../ui/controls";
-import { EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { CharacterEditor } from "./CharacterEditor";
 import { CharacterView } from "./CharacterView";
 import { SearchBox } from "./common";
@@ -30,8 +30,8 @@ function CharacterList() {
   );
 
   const create = (
-    <Button look="primary" onClick={() => go("library", "characters", "new")}>
-      <Plus className="size-4" aria-hidden />
+    <Button look="primary" size="sm" onClick={() => go("library", "characters", "new")}>
+      <Plus aria-hidden />
       New
     </Button>
   );
@@ -44,11 +44,13 @@ function CharacterList() {
       <EmptyState
         icon={<User />}
         title="No characters yet"
-        text="Make one, or import a character card you have. You can also drop files here."
+        text="Create one from scratch, or drop a character card PNG or JSON file here."
         action={
           <div className="flex gap-2">
             {create}
-            <Button onClick={pick}>Import</Button>
+            <Button size="sm" onClick={pick}>
+              Import
+            </Button>
           </div>
         }
       />
@@ -57,7 +59,7 @@ function CharacterList() {
     body = (
       <>
         {tags.length > 0 && (
-          <fieldset className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <fieldset className="inn-scroll-x -mx-4 mb-4 flex gap-1.5 px-4 md:mx-0 md:px-0">
             <legend className="sr-only">Filter by tag</legend>
             {[null, ...tags].map((name) => (
               <button
@@ -66,10 +68,10 @@ function CharacterList() {
                 aria-pressed={tag === name}
                 onClick={() => setTag(name)}
                 className={cx(
-                  "min-h-11 shrink-0 rounded-full border px-3 text-sm transition md:min-h-8",
+                  "min-h-7.5 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors",
                   tag === name
-                    ? "border-primary bg-accent"
-                    : "border-line text-muted hover:text-text",
+                    ? "border-primary/50 bg-primary/12 text-text"
+                    : "border-hairline text-muted hover:text-text",
                 )}
               >
                 {name ?? "All"}
@@ -83,6 +85,7 @@ function CharacterList() {
             text="Try another word or tag."
             action={
               <Button
+                size="sm"
                 onClick={() => {
                   setQuery("");
                   setTag(null);
@@ -93,7 +96,7 @@ function CharacterList() {
             }
           />
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {shown.map((card) => (
               <li key={card.id}>
                 <CharacterCard {...card} />
@@ -108,8 +111,8 @@ function CharacterList() {
   return (
     <Frame section="characters" actions={data && data.length > 0 ? create : undefined}>
       {data && data.length > 0 && (
-        <div className="mb-3 flex">
-          <SearchBox value={query} onChange={setQuery} label="Search characters" />
+        <div className="mb-3 flex max-w-md">
+          <SearchBox value={query} onChange={setQuery} label="Search characters…" />
         </div>
       )}
       {body}
@@ -128,22 +131,24 @@ function CharacterCard({
   summary: string;
   avatarHash: string | null;
 }) {
-  const url = usePicture(avatarHash);
   return (
     <a
       href={href("library", "characters", id)}
       className="group flex flex-col gap-2 rounded-2xl outline-offset-4"
     >
-      <span className="flex aspect-2/3 w-full items-center justify-center overflow-hidden rounded-2xl border border-line bg-accent text-4xl font-semibold text-primary uppercase transition group-hover:border-primary">
-        {url ? (
-          <img src={url} alt="" className="size-full object-cover object-top" />
-        ) : (
-          <span aria-hidden>{[...name.trim()][0] ?? "?"}</span>
+      <Portrait
+        name={name}
+        hash={avatarHash}
+        className="w-full rounded-2xl transition-[border-color,transform] duration-150 group-hover:border-primary/60 group-hover:-translate-y-0.5"
+        letterClassName="text-4xl"
+      />
+      <span className="min-w-0 px-0.5">
+        <span className="block truncate text-[14px] font-medium text-text">{name}</span>
+        {summary && (
+          <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-muted">
+            {summary}
+          </span>
         )}
-      </span>
-      <span className="min-w-0">
-        <span className="block truncate font-medium">{name}</span>
-        {summary && <span className="line-clamp-2 text-sm text-muted">{summary}</span>}
       </span>
     </a>
   );

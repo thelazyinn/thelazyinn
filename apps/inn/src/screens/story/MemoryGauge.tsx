@@ -2,13 +2,13 @@ import type { EngineError } from "@thelazyinn/core";
 import { cx } from "../../ui/controls";
 import type { Memory } from "./useMemory";
 
-const RADIUS = 9;
+const RADIUS = 8;
 const ROUND = 2 * Math.PI * RADIUS;
 
 export const fillOf = (memory: Memory): number =>
   Math.min(1, Math.max(0, memory.total / Math.max(1, memory.limit - memory.reserve)));
 
-/** A small ring that shows how much of the AI's memory the story uses. Tap it for details. */
+/** Quiet context-memory ring with subtle percentage readout on desktop. Tap for breakdown. */
 export function MemoryGauge({
   memory,
   error,
@@ -19,6 +19,7 @@ export function MemoryGauge({
   onOpen: () => void;
 }) {
   const fill = memory ? fillOf(memory) : 0;
+  const pct = Math.round(fill * 100);
   const tone = !memory
     ? "text-muted"
     : memory.isOverLimit
@@ -27,7 +28,7 @@ export function MemoryGauge({
         ? "text-primary"
         : "text-muted";
   const label = memory
-    ? `The AI's memory is ${Math.round(fill * 100)}% full${memory.isNearLimit ? ". Nearly full" : ""}`
+    ? `The AI's memory is ${pct}% full${memory.isNearLimit ? ". Nearly full" : ""}`
     : error
       ? "The AI's memory: no information yet"
       : "Measuring the AI's memory";
@@ -37,32 +38,36 @@ export function MemoryGauge({
       onClick={onOpen}
       title={label}
       aria-label={label}
-      className="inline-flex size-11 items-center justify-center rounded-xl hover:bg-accent md:size-9"
+      className={cx(
+        "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-accent/80",
+        tone,
+      )}
     >
-      <svg viewBox="0 0 24 24" className={cx("size-6", tone)} aria-hidden>
+      <svg viewBox="0 0 22 22" className="size-4.5 shrink-0" aria-hidden>
         <circle
-          cx="12"
-          cy="12"
+          cx="11"
+          cy="11"
           r={RADIUS}
           fill="none"
           stroke="currentColor"
-          strokeOpacity="0.25"
-          strokeWidth="3"
+          strokeOpacity="0.24"
+          strokeWidth="2.4"
         />
         {memory && (
           <circle
-            cx="12"
-            cy="12"
+            cx="11"
+            cy="11"
             r={RADIUS}
             fill="none"
             stroke="currentColor"
-            strokeWidth="3"
+            strokeWidth="2.4"
             strokeLinecap="round"
             strokeDasharray={`${ROUND * fill} ${ROUND}`}
-            transform="rotate(-90 12 12)"
+            transform="rotate(-90 11 11)"
           />
         )}
       </svg>
+      {memory && <span className="hidden font-medium tabular-nums sm:inline">{pct}%</span>}
     </button>
   );
 }

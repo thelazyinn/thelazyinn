@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ask, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
 import { swap } from "../../lib/nav";
-import { Button, IconButton } from "../../ui/controls";
-import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { Button, cx, IconButton } from "../../ui/controls";
+import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { AddonMenu } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
@@ -38,6 +38,23 @@ export function StoryView({
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
   const [scrollToEnd, setScrollToEnd] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const composerWrapRef = useRef<HTMLDivElement>(null);
+  const isReady = meta !== undefined;
+
+  useEffect(() => {
+    if (!isReady) return;
+    const wrap = composerWrapRef.current;
+    const stage = stageRef.current;
+    if (!wrap || !stage) return;
+    const sync = () => {
+      stage.style.setProperty("--composer-h", `${wrap.offsetHeight}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [isReady]);
 
   const measureKey = JSON.stringify([
     messages.at(-1)?.id,
@@ -153,7 +170,9 @@ export function StoryView({
       <div className="flex h-full flex-col">
         <ErrorState error={story.error} />
         <div className="flex justify-center">
-          <Button onClick={goBack}>Back to stories</Button>
+          <Button size="sm" onClick={goBack}>
+            Back to stories
+          </Button>
         </div>
       </div>
     );
@@ -171,71 +190,94 @@ export function StoryView({
 
   return (
     <ActionsContext value={actions}>
-      <div className="flex h-full min-h-0 flex-col">
-        <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-line px-2 pt-[env(safe-area-inset-top)]">
-          {!isWide && (
-            <IconButton label="Back to stories" onClick={goBack}>
-              <ArrowLeft />
-            </IconButton>
-          )}
-          {isWide && (
-            <IconButton
-              label={isListOpen ? "Hide the story list" : "Show the story list"}
-              onClick={onToggleList}
-            >
-              {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-            </IconButton>
-          )}
-          <div className="flex shrink-0 -space-x-3 pl-1">
-            {people.slice(0, 3).map((member) => (
-              <Avatar
-                key={member.id}
-                name={member.name}
-                hash={member.avatarHash}
-                className="size-8 ring-2 ring-bg"
-              />
-            ))}
-          </div>
-          <h1 className="min-w-0 flex-1 truncate px-2 text-base font-semibold">{meta.title}</h1>
-          <AddonMenu place="story.menu" chatId={chatId} />
-          <IconButton label="About this story" onClick={() => setDetails(true)}>
-            <PanelRight />
-          </IconButton>
-        </header>
-        <MessageList
-          messages={messages}
-          cast={meta.cast}
-          hasOlder={story.hasOlder}
-          contextStartId={story.contextStartId}
-          isBusy={isBusy}
-          scrollToEnd={scrollToEnd}
-          onLoadOlder={async () => {
-            await attempt(() => story.loadOlder());
-          }}
-        >
-          {messages.length === 0 && !turn && (
-            <EmptyState title="A blank page" text="Write the first message below to begin." />
-          )}
-          {turn && <TurnLine chatId={chatId} turn={turn} speaker={speaker?.name} />}
-          {!turn && outcome?.error && !failedInMessage && last?.role === "user" && (
-            <ReplyProblem error={outcome.error} isLatest />
-          )}
-          {!turn && last?.role === "user" && !outcome?.error && (
-            <div className="flex justify-center py-3 font-sans">
-              <Button onClick={() => actions.fix("retry")}>Get a reply</Button>
+      <div className="flex h-full min-h-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="flex min-h-13 shrink-0 items-center gap-1.5 border-b border-hairline px-2.5 pt-[env(safe-area-inset-top)] md:px-3.5">
+            {!isWide && (
+              <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                <ArrowLeft />
+              </IconButton>
+            )}
+            {isWide && (
+              <IconButton
+                label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                size="sm"
+                onClick={onToggleList}
+              >
+                {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+              </IconButton>
+            )}
+            <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
+              {people.slice(0, 3).map((member) => (
+                <Portrait
+                  key={member.id}
+                  name={member.name}
+                  hash={member.avatarHash}
+                  className="w-6 rounded-md ring-2 ring-bg"
+                  letterClassName="text-[11px]"
+                />
+              ))}
             </div>
-          )}
-        </MessageList>
-        <Composer
-          key={chatId}
-          chatId={chatId}
-          meta={meta}
-          turn={turn}
-          lastReply={lastReply}
-          seesPictures={memory?.seesPictures ?? null}
-          gauge={<MemoryGauge memory={memory} error={memoryError} onOpen={() => setMemory(true)} />}
-          onSent={() => setScrollToEnd((n) => n + 1)}
-        />
+            <h1 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">
+              {meta.title}
+            </h1>
+            <AddonMenu place="story.menu" chatId={chatId} />
+            <IconButton
+              label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
+              size="sm"
+              aria-pressed={isDetails}
+              className={cx(isDetails && "bg-accent text-text")}
+              onClick={() => setDetails((open) => !open)}
+            >
+              <PanelRight />
+            </IconButton>
+          </header>
+          <div ref={stageRef} className="relative flex min-h-0 flex-1 flex-col">
+            <MessageList
+              messages={messages}
+              cast={meta.cast}
+              hasOlder={story.hasOlder}
+              contextStartId={story.contextStartId}
+              isBusy={isBusy}
+              scrollToEnd={scrollToEnd}
+              onLoadOlder={async () => {
+                await attempt(() => story.loadOlder());
+              }}
+            >
+              {messages.length === 0 && !turn && (
+                <EmptyState title="A blank page" text="Write the first move below to begin." />
+              )}
+              {turn && <TurnLine chatId={chatId} turn={turn} speaker={speaker?.name} />}
+              {!turn && outcome?.error && !failedInMessage && last?.role === "user" && (
+                <ReplyProblem error={outcome.error} isLatest />
+              )}
+              {!turn && last?.role === "user" && !outcome?.error && (
+                <div className="flex justify-center py-3 font-sans">
+                  <Button size="sm" onClick={() => actions.fix("retry")}>
+                    Get a reply
+                  </Button>
+                </div>
+              )}
+            </MessageList>
+            <div
+              ref={composerWrapRef}
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+            >
+              <Composer
+                key={chatId}
+                chatId={chatId}
+                meta={meta}
+                turn={turn}
+                lastReply={lastReply}
+                seesPictures={memory?.seesPictures ?? null}
+                gauge={
+                  <MemoryGauge memory={memory} error={memoryError} onOpen={() => setMemory(true)} />
+                }
+                onSent={() => setScrollToEnd((n) => n + 1)}
+              />
+            </div>
+          </div>
+        </div>
         <DetailsDrawer
           isOpen={isDetails}
           onClose={() => setDetails(false)}

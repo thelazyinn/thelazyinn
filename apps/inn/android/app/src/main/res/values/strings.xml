@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">THE LAZY INN</string>
-    <string name="title_activity_main">THE LAZY INN</string>
+    <string name="app_name">The LazyInn</string>
+    <string name="title_activity_main">The LazyInn</string>
     <string name="package_name">app.thelazyinn</string>
     <string name="custom_url_scheme">app.thelazyinn</string>
 </resources>

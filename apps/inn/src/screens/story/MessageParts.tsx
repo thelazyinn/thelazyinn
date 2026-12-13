@@ -1,30 +1,46 @@
-import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { usePicture } from "../../lib/engine";
 import { cx } from "../../ui/controls";
+import { RichMarkdown } from "../../ui/RichMarkdown";
 
-/** The AI's thinking, kept out of the way until asked for. */
+/** The AI's thinking, kept quiet until tapped, with shimmer while live and Markdown when expanded. */
 export function Thinking({ text, isLive }: { text: string; isLive: boolean }) {
   const [isOpen, setOpen] = useState(false);
+  const startedAt = useRef<number | null>(isLive ? Date.now() : null);
+  const [seconds, setSeconds] = useState<number>();
+
+  useEffect(() => {
+    if (isLive) {
+      startedAt.current ??= Date.now();
+      return;
+    }
+    if (startedAt.current !== null) {
+      setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
+      startedAt.current = null;
+    }
+  }, [isLive]);
+
+  const label = isLive ? "Thinking…" : seconds ? `Thought for ${seconds}s` : "Thinking";
+
   return (
-    <div className="my-1 font-sans text-sm">
+    <div className="mb-2 font-sans text-[13px]">
       <button
         type="button"
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-muted hover:text-text md:min-h-8"
+        className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-accent/60 hover:text-text"
       >
-        {isLive ? (
-          <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
-        ) : (
-          <ChevronRight className={cx("size-3.5 transition", isOpen && "rotate-90")} aria-hidden />
-        )}
-        Thinking
+        <ChevronRight
+          className={cx("size-3.5 transition-transform duration-150", isOpen && "rotate-90")}
+          aria-hidden
+        />
+        <span className={cx(isLive && "inn-shimmer")}>{label}</span>
       </button>
       {isOpen && (
-        <p className="mt-1 whitespace-pre-wrap border-l-2 border-line pl-3 text-muted italic">
-          {text}
-        </p>
+        <div className="mt-1.5 rounded-r-xl border-l-2 border-line-soft bg-surface/50 px-3 py-2 text-[13px] text-muted">
+          <RichMarkdown text={text} mode="notes" isStreaming={isLive} />
+        </div>
       )}
     </div>
   );
@@ -39,7 +55,7 @@ export function Picture({ hash, alt }: { hash: string; alt?: string }) {
       type="button"
       onClick={() => setBig(!isBig)}
       aria-label={isBig ? "Make the picture smaller" : "Show the picture larger"}
-      className="max-w-full overflow-hidden rounded-xl"
+      className="max-w-full overflow-hidden rounded-xl border border-hairline"
     >
       <img
         src={url}

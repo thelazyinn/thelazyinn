@@ -1,6 +1,6 @@
 const config = {
   appId: "app.thelazyinn",
-  appName: "THE LAZY INN",
+  appName: "The LazyInn",
   webDir: "dist",
   server: {
     androidScheme: "https",

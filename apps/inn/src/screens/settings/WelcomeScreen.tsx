@@ -1,10 +1,11 @@
-import { BookOpen } from "lucide-react";
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
+import { BrandLockup } from "../../ui/brand";
 import { Button, cx, Field, TextInput, Toggle } from "../../ui/controls";
-import { Loading } from "../../ui/layout";
+import { Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { ConnectionForm } from "./ConnectionForm";
 import { ModelPicker } from "./ModelPicker";
@@ -30,6 +31,7 @@ export function WelcomeScreen() {
     hasModel: settings.mainModel !== null,
     skippedConnect: skipped,
   });
+  const stepIndex = STEPS.indexOf(step);
   const skip = () => {
     try {
       localStorage.setItem(SKIP_KEY, "yes");
@@ -39,13 +41,29 @@ export function WelcomeScreen() {
     setSkipped(true);
   };
   return (
-    <main className="flex h-full flex-col items-center overflow-y-auto px-4 py-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
-      <div className="flex w-full max-w-lg flex-col gap-6">
-        <header className="flex flex-col items-center gap-2 text-center">
-          <BookOpen className="size-10 text-primary" aria-hidden />
-          <p className="text-sm text-muted">
-            Step {STEPS.indexOf(step) + 1} of {STEPS.length}
-          </p>
+    <main className="flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="my-auto flex w-full max-w-md flex-col gap-6">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <BrandLockup iconSize={34} wordmarkClass="h-5" />
+          <div
+            role="img"
+            className="flex items-center gap-1.5"
+            aria-label={`Step ${stepIndex + 1} of ${STEPS.length}`}
+          >
+            {STEPS.map((id, index) => (
+              <span
+                key={id}
+                className={cx(
+                  "h-1.5 rounded-full transition-[width,background-color] duration-200",
+                  index === stepIndex
+                    ? "w-6 bg-primary"
+                    : index < stepIndex
+                      ? "w-2 bg-primary/50"
+                      : "w-2 bg-line",
+                )}
+              />
+            ))}
+          </div>
         </header>
         {step === "notice" && <Notice />}
         {step === "connect" && <Connect onSkip={skip} />}
@@ -61,27 +79,33 @@ function Notice() {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold">Welcome to the Lazy Inn</h1>
-        <p className="mt-2 text-muted">
-          A quiet place to tell stories with AI characters. Everything stays on this device.
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">Step out of the rain</h1>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+          A quiet, local-first sanctuary for stories with AI characters. Everything stays on this
+          device.
         </p>
       </div>
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
-        <h2 className="font-semibold">Before you come in</h2>
-        <ul className="list-disc space-y-1.5 pl-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4 text-[13.5px] shadow-[var(--shadow-card)]">
+        <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">
+          Before you come in
+        </h2>
+        <ul className="list-disc space-y-1.5 pl-4 text-text/90">
           <li>The inn is for people aged 18 and over.</li>
           <li>Sexual content involving minors is never allowed.</li>
           <li>Your own stories are private and your own responsibility.</li>
           <li>You bring your own AI service. The inn sends it only what it needs to write.</li>
         </ul>
-        <Toggle label="I am 18 or older and I agree" checked={agreed} onChange={setAgreed} />
+        <div className="border-t border-hairline pt-2.5">
+          <Toggle label="I am 18 or older and I agree" checked={agreed} onChange={setAgreed} />
+        </div>
       </div>
       <Button
         look="primary"
+        size="lg"
         disabled={!agreed}
         onClick={() => void attempt(() => saveSettings({ acceptedNotice: true }))}
       >
-        Continue
+        Enter the Inn
       </Button>
     </>
   );
@@ -90,20 +114,18 @@ function Notice() {
 function Connect({ onSkip }: { onSkip: () => void }) {
   const { attempt } = useFeedback();
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
-  // Stays on the form after saving until the test has worked, so a failed test can be read.
   const [isAdding, setIsAdding] = useState<boolean>();
   if (!connections) return <Loading />;
   if (isAdding === undefined) setIsAdding(connections.length === 0);
   return (
     <>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold">Connect an AI</h1>
-        <p className="mt-2 text-muted">
-          The characters are written by an AI service you have an account with. Pick one, paste your
-          key, and we'll check that it works.
+        <h1 className="text-2xl font-semibold tracking-tight">Connect an AI</h1>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+          Pick an AI service you use, paste your key, and we'll test it locally.
         </p>
       </div>
-      <div className="rounded-2xl border border-line bg-card p-4">
+      <div className="rounded-2xl border border-hairline bg-card p-4 shadow-[var(--shadow-card)]">
         {isAdding ? (
           <ConnectionForm
             onDone={() => setIsAdding(false)}
@@ -126,11 +148,13 @@ function Connect({ onSkip }: { onSkip: () => void }) {
                 />
               )}
             </Field>
-            <Button onClick={() => setIsAdding(true)}>Connect another service</Button>
+            <Button size="sm" onClick={() => setIsAdding(true)}>
+              Connect another service
+            </Button>
           </div>
         )}
       </div>
-      <Button look="quiet" onClick={onSkip}>
+      <Button look="quiet" size="sm" onClick={onSkip}>
         I'll do this later
       </Button>
     </>
@@ -179,50 +203,72 @@ function Starter() {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold">Meet someone</h1>
-        <p className="mt-2 text-muted">
-          Pick a character to start with. You can change anything about them later, or make your
-          own.
+        <h1 className="text-2xl font-semibold tracking-tight">Meet someone</h1>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+          Pick a companion to start with. You can edit them or bring your own cards anytime.
         </p>
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Starter character</legend>
-        {STARTERS.map(({ key, character, tagline }) => (
-          <label
-            key={key}
-            className={cx(
-              "flex min-h-14 cursor-pointer flex-col rounded-2xl border-2 bg-card p-3 has-focus-visible:outline-2 has-focus-visible:outline-primary",
-              chosen === key ? "border-primary" : "border-line",
-            )}
-          >
-            <input
-              type="radio"
-              name="starter"
-              value={key}
-              checked={chosen === key}
-              onChange={() => setChosen(key)}
-              className="sr-only"
-            />
-            <span className="font-medium">{character.name}</span>
-            <span className="text-sm text-muted">{tagline}</span>
-          </label>
-        ))}
+        {STARTERS.map(({ key, character, tagline }) => {
+          const isSelected = chosen === key;
+          return (
+            <label
+              key={key}
+              className={cx(
+                "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
+                isSelected ? "border-primary bg-primary/8" : "border-hairline hover:border-line",
+              )}
+            >
+              <input
+                type="radio"
+                name="starter"
+                value={key}
+                checked={isSelected}
+                onChange={() => setChosen(key)}
+                className="sr-only"
+              />
+              <Portrait
+                name={character.name}
+                className="w-9 rounded-lg"
+                letterClassName="text-sm"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold text-text">{character.name}</span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">
+                  {tagline}
+                </span>
+              </span>
+              <span
+                className={cx(
+                  "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                  isSelected
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-line bg-transparent",
+                )}
+              >
+                {isSelected && <Check className="size-3" aria-hidden />}
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
       <Field label="What should they call you?" help="Optional. You can change it in the Library.">
         {(id) => (
           <TextInput
             id={id}
             value={name}
+            placeholder="Your name or persona…"
             maxLength={60}
             autoComplete="off"
             onChange={(event) => setName(event.target.value)}
           />
         )}
       </Field>
-      <Button look="primary" isBusy={isBusy} onClick={() => void finish(true)}>
+      <Button look="primary" size="lg" isBusy={isBusy} onClick={() => void finish(true)}>
         Start the story
       </Button>
-      <Button look="quiet" disabled={isBusy} onClick={() => void finish(false)}>
+      <Button look="quiet" size="sm" disabled={isBusy} onClick={() => void finish(false)}>
         Skip, I'll look around first
       </Button>
     </>

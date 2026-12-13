@@ -1,4 +1,5 @@
 import { Upload } from "lucide-react";
+import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 import { href } from "../../lib/nav";
 import { Button, cx } from "../../ui/controls";
@@ -15,7 +16,7 @@ export const SECTIONS = [
 export type Route = { id: string | undefined; sub: string | undefined };
 export type SectionId = (typeof SECTIONS)[number]["id"];
 
-/** The Library page: title, switcher between shelves, Import, and whatever the shelf adds. */
+/** The Library page: aligned header, calm underline shelf tabs with mobile scroll fade, and actions. */
 export function Frame({
   section,
   actions,
@@ -32,8 +33,8 @@ export function Frame({
       isWide
       actions={
         <>
-          <Button look="quiet" onClick={pick} isBusy={isBusy}>
-            <Upload className="size-4" aria-hidden />
+          <Button look="quiet" size="sm" onClick={pick} isBusy={isBusy}>
+            <Upload aria-hidden />
             Import
           </Button>
           {actions}
@@ -42,23 +43,32 @@ export function Frame({
     >
       <nav
         aria-label="Library shelves"
-        className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
+        className="inn-scroll-x -mx-4 mb-5 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
       >
-        {SECTIONS.map(({ id, label }) => (
-          <a
-            key={id}
-            href={href("library", id)}
-            aria-current={id === section ? "page" : undefined}
-            className={cx(
-              "flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition md:min-h-9",
-              id === section
-                ? "bg-primary text-on-primary"
-                : "bg-accent text-text hover:brightness-110",
-            )}
-          >
-            {label}
-          </a>
-        ))}
+        {SECTIONS.map(({ id, label }) => {
+          const isCurrent = id === section;
+          return (
+            <a
+              key={id}
+              href={href("library", id)}
+              aria-current={isCurrent ? "page" : undefined}
+              className={cx(
+                "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
+                isCurrent ? "text-text" : "text-muted hover:text-text",
+              )}
+            >
+              {label}
+              {isCurrent && (
+                <m.span
+                  layoutId="library-tab-underline"
+                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                  aria-hidden
+                />
+              )}
+            </a>
+          );
+        })}
       </nav>
       {children}
     </Page>
