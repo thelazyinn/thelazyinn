@@ -15,7 +15,10 @@
       "!**/dist-electron",
       "!apps/inn/release",
       "!apps/inn/android",
-      "!**/*.md"
+      "!**/*.md",
+      // Written by registry/build.mjs; its checksums cover the exact bytes.
+      "!registry/files",
+      "!registry/index.json"
     ]
   },
   "formatter": {
