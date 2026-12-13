@@ -6,7 +6,7 @@ The THE LAZY INN app (bundle id `app.thelazyinn`). One React 19 + Vite + Tailwin
 
 - **Web:** `pnpm --filter @thelazyinn/inn build` writes a static site with an offline service worker to `dist/`.
 - **Desktop:** Electron. `electron/main.ts` is the main process, `electron/preload.ts` gives the window its one narrow API, and `electron/db-helper.ts` runs SQLite in a helper process. `pnpm build` also writes these to `dist-electron/`; `pnpm desktop` runs the built app and `pnpm build:desktop` packs it with electron-builder.
-- **Android:** Capacitor (`capacitor.config.ts`, `android/`).
+- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app; `android/app/src/main/java/app/thelazyinn/` is the device layer (database over SQLCipher's SQLite, files, key vault in the Android Keystore, AI requests over OkHttp, and the service that keeps a reply running).
 
 ## Development
 
@@ -14,6 +14,19 @@ The THE LAZY INN app (bundle id `app.thelazyinn`). One React 19 + Vite + Tailwin
 pnpm dev            # web, at http://localhost:1420
 pnpm dev:desktop    # desktop window on the dev server (run pnpm dev and pnpm build first)
 ```
+
+## Android
+
+Capacitor's command-line tool needs Node 24 or newer. On a computer with the Android SDK:
+
+```bash
+pnpm --filter @thelazyinn/inn build
+cd apps/inn && npx cap sync android   # copies dist/ into the Android project
+cd android && ./gradlew test          # rule and request tests for the native code
+./gradlew installDebug                # onto a connected phone
+```
+
+`gradlew test` runs `app/src/test` on the computer, without a phone.
 
 ## End-to-end check
 

@@ -27,6 +27,11 @@
       "@thelazyinn/source": "./src/electron/index.ts",
       "types": "./dist/electron/index.d.ts",
       "import": "./dist/electron/index.js"
+    },
+    "./capacitor": {
+      "@thelazyinn/source": "./src/capacitor/index.ts",
+      "types": "./dist/capacitor/index.d.ts",
+      "import": "./dist/capacitor/index.js"
     }
   },
   "scripts": {

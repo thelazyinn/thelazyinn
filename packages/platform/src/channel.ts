@@ -1,0 +1,181 @@
+import type { DesktopApi, DesktopChannel, DesktopFetchEvent } from "./electron/api.js";
+import { toPlatformError } from "./errors.js";
+import type {
+  AddonFetchRequest,
+  DatabaseBridge,
+  PlatformBridge,
+  RuntimeTarget,
+  StreamFetchRequest,
+} from "./types.js";
+import { pickFilesWithInput } from "./web/dom.js";
+
+function caller(api: DesktopApi) {
+  return async <T>(channel: DesktopChannel, ...args: unknown[]): Promise<T> => {
+    try {
+      return (await api.invoke(channel, ...args)) as T;
+    } catch (error) {
+      throw toPlatformError(error);
+    }
+  };
+}
+
+type Pending = {
+  head: (response: Response) => void;
+  fail: (error: unknown) => void;
+  controller?: ReadableStreamDefaultController<Uint8Array>;
+};
+
+function fetcher(api: DesktopApi, call: ReturnType<typeof caller>) {
+  const pending = new Map<string, Pending>();
+  api.onFetchEvent((event: DesktopFetchEvent) => {
+    const entry = pending.get(event.id);
+    if (!entry) return;
+    switch (event.type) {
+      case "head": {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            entry.controller = controller;
+          },
+          cancel() {
+            pending.delete(event.id);
+            void call("fetch:abort", event.id);
+          },
+        });
+        const noBody = [101, 204, 205, 304].includes(event.status);
+        entry.head(
+          new Response(noBody ? null : body, {
+            status: event.status,
+            statusText: event.statusText,
+            headers: event.headers,
+          }),
+        );
+        break;
+      }
+      case "chunk":
+        entry.controller?.enqueue(event.bytes);
+        break;
+      case "end":
+        pending.delete(event.id);
+        entry.controller?.close();
+        break;
+      case "error": {
+        pending.delete(event.id);
+        const error = toPlatformError(event.error);
+        if (entry.controller) entry.controller.error(error);
+        else entry.fail(error);
+        break;
+      }
+    }
+  });
+
+  return (kind: "stream" | "addon", request: StreamFetchRequest | AddonFetchRequest) =>
+    new Promise<Response>((resolve, reject) => {
+      const { signal, ...rest } = request;
+      if (signal?.aborted) {
+        reject(new DOMException("The request was cancelled", "AbortError"));
+        return;
+      }
+      const id = crypto.randomUUID();
+      pending.set(id, { head: resolve, fail: reject });
+      signal?.addEventListener("abort", () => {
+        const entry = pending.get(id);
+        pending.delete(id);
+        void call("fetch:abort", id);
+        const error = new DOMException("The request was cancelled", "AbortError");
+        if (entry?.controller) entry.controller.error(error);
+        else entry?.fail(error);
+      });
+      call("fetch:start", { ...rest, id, kind }).catch((error: unknown) => {
+        pending.delete(id);
+        reject(error);
+      });
+    });
+}
+
+export type ChannelOptions = {
+  target: Exclude<RuntimeTarget, "web">;
+  localNetwork?: PlatformBridge["localNetwork"];
+};
+
+/**
+ * The bridge for apps whose device layer lives outside the page (Electron's main process,
+ * Android's native code). Every call goes by channel name; keys and files never reach the page.
+ */
+export function createChannelPlatform(api: DesktopApi, options: ChannelOptions): PlatformBridge {
+  const call = caller(api);
+  const fetchVia = fetcher(api, call);
+  const closed = new Set<() => void>();
+  api.onDbClosed(() => {
+    for (const listener of closed) listener();
+  });
+  const db =
+    (op: string) =>
+    (...args: unknown[]) =>
+      call("db", op, ...args);
+  const database = {
+    open: db("open"),
+    onReleaseRequested: () => () => {},
+    onClosed(listener: () => void) {
+      closed.add(listener);
+      return () => closed.delete(listener);
+    },
+    query: db("query"),
+    batch: db("batch"),
+    createWork: db("createWork"),
+    promoteWork: db("promoteWork"),
+    discardWork: db("discardWork"),
+    listSafetyCopies: db("listSafetyCopies"),
+    restoreSafetyCopy: db("restoreSafetyCopy"),
+    deleteSafetyCopy: db("deleteSafetyCopy"),
+  } as DatabaseBridge;
+
+  const vault =
+    (op: string) =>
+    (...args: unknown[]) =>
+      call("vault", op, ...args);
+  return {
+    target: options.target,
+    db: database,
+    files: {
+      async put(blob) {
+        return call<string>("files", "put", new Uint8Array(await blob.arrayBuffer()));
+      },
+      async get(hash) {
+        const bytes = await call<Uint8Array | undefined>("files", "get", hash);
+        return bytes ? new Blob([bytes as Uint8Array<ArrayBuffer>]) : undefined;
+      },
+      delete: (hash) => call("files", "delete", hash),
+      list: () => call("files", "list"),
+    },
+    vault: {
+      saveSecret: vault("saveSecret"),
+      hasSecret: vault("hasSecret"),
+      deleteSecret: vault("deleteSecret"),
+      status: vault("status"),
+      unlock: vault("unlock"),
+      setPassphrase: vault("setPassphrase"),
+      reset: vault("reset"),
+    } as PlatformBridge["vault"],
+    streamFetch: (request) => fetchVia("stream", request),
+    addonFetch: (request) => fetchVia("addon", request),
+    addonSecrets: {
+      set: (...args) => call("addonSecrets", "set", ...args),
+      list: (addonId) => call("addonSecrets", "list", addonId),
+      delete: (...args) => call("addonSecrets", "delete", ...args),
+    },
+    localNetwork: options.localNetwork ?? (async () => "not-needed"),
+    async keepRunning() {
+      const id = await call<number>("keepRunning", "start");
+      return async () => {
+        await call("keepRunning", "stop", id);
+      };
+    },
+    notify: (note) => call("notify", note),
+    notifications: () => call("notifications"),
+    pickFiles: (options) => pickFilesWithInput(options),
+    async saveFile({ name, content }) {
+      return call("saveFile", name, new Uint8Array(await content.arrayBuffer()));
+    },
+    freeSpace: () => call("freeSpace"),
+  };
+}
