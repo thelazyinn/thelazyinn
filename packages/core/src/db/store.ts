@@ -1,0 +1,258 @@
+import type {
+  DatabaseBridge,
+  FileStore,
+  SafetyCopy,
+  SqlRow,
+  SqlStatement,
+  SqlValue,
+} from "@thelazyinn/platform";
+import { newId } from "../ids.js";
+import { SCHEMA_V1 } from "./schema.js";
+
+export const SCHEMA_VERSION = 1;
+
+/** Statements that take a database from the version in the key to the next one. */
+export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {};
+
+const DAY = 24 * 60 * 60 * 1000;
+export const SAFETY_COPY_DAYS = 7;
+
+export type Clock = { now(): number };
+export const systemClock: Clock = { now: () => Date.now() };
+
+/** The engine's one way to the database. Reads go to `main`, every change is one batch. */
+export class Store {
+  constructor(
+    readonly bridge: DatabaseBridge,
+    readonly clock: Clock = systemClock,
+  ) {}
+
+  now(): number {
+    return this.clock.now();
+  }
+
+  id(): string {
+    return newId(this.clock.now());
+  }
+
+  all<T = SqlRow>(sql: string, params: readonly SqlValue[] = []): Promise<T[]> {
+    return this.bridge.query("main", sql, params) as Promise<T[]>;
+  }
+
+  async one<T = SqlRow>(sql: string, params: readonly SqlValue[] = []): Promise<T | undefined> {
+    return (await this.all<T>(sql, params))[0];
+  }
+
+  batch(statements: readonly SqlStatement[], options?: { erase?: boolean }): Promise<void> {
+    return this.bridge.batch("main", statements, options);
+  }
+}
+
+export type OpenResult =
+  | { status: "ready"; persistent: boolean; createdNew: boolean; migratedFrom?: number }
+  | { status: "inUse" }
+  | { status: "tooNew"; version: number }
+  | { status: "failed"; reason: "unknownDatabase" | "error"; message: string };
+
+async function userVersion(bridge: DatabaseBridge, db: "main" | "work"): Promise<number> {
+  const row = (await bridge.query(db, "PRAGMA user_version"))[0];
+  return Number(row?.user_version ?? 0);
+}
+
+/**
+ * Opens the database, sets it up the first time and runs migrations on a work copy. The old
+ * database becomes a safety copy only after the new one passes every check.
+ */
+export type SchemaPlan = {
+  version: number;
+  build: () => SqlStatement[];
+  migrations: Readonly<Record<number, readonly string[]>>;
+};
+
+export const CURRENT_SCHEMA: SchemaPlan = {
+  version: SCHEMA_VERSION,
+  build: () => schemaStatements(),
+  migrations: MIGRATIONS,
+};
+
+export async function openStore(
+  bridge: DatabaseBridge,
+  options: { takeOver?: boolean; schema?: SchemaPlan } = {},
+): Promise<OpenResult> {
+  const schema = options.schema ?? CURRENT_SCHEMA;
+  let persistent: boolean;
+  try {
+    ({ persistent } = await bridge.open({ takeOver: options.takeOver }));
+  } catch (error) {
+    if ((error as { code?: string }).code === "DB_IN_USE") return { status: "inUse" };
+    throw error;
+  }
+  const version = await userVersion(bridge, "main");
+  if (version > schema.version) return { status: "tooNew", version };
+  if (version === 0) {
+    const tables = await bridge.query(
+      "main",
+      "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    );
+    if (Number(tables[0]?.n ?? 0) > 0) {
+      return {
+        status: "failed",
+        reason: "unknownDatabase",
+        message: "The database has tables but no version",
+      };
+    }
+    await runOnWork(bridge, "empty", schema.build(), "setup");
+    return { status: "ready", persistent, createdNew: true };
+  }
+  if (version < schema.version) {
+    await runOnWork(bridge, "main", migrationStatements(schema, version), "migration");
+    return { status: "ready", persistent, createdNew: false, migratedFrom: version };
+  }
+  return { status: "ready", persistent, createdNew: false };
+}
+
+export function schemaStatements(): SqlStatement[] {
+  return [...SCHEMA_V1.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+}
+
+export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
+  const statements: SqlStatement[] = [];
+  for (let v = from; v < schema.version; v += 1) {
+    const step = schema.migrations[v];
+    if (!step) throw new Error(`No migration from version ${v}`);
+    statements.push(...step.map((sql) => ({ sql })));
+  }
+  statements.push({ sql: `PRAGMA user_version = ${schema.version}` });
+  return statements;
+}
+
+async function runOnWork(
+  bridge: DatabaseBridge,
+  from: "empty" | "main",
+  statements: SqlStatement[],
+  reason: "setup" | "migration",
+): Promise<void> {
+  await bridge.createWork(from);
+  try {
+    await bridge.batch("work", statements);
+    await bridge.promoteWork(reason);
+  } catch (error) {
+    await bridge.discardWork();
+    throw error;
+  }
+}
+
+export type MessagePart =
+  | { type: "text"; text: string; signature?: Signature }
+  | { type: "image"; hash: string; mimeType: string; alt?: string }
+  | { type: "thinking"; text: string; hidden?: boolean; signature?: Signature }
+  | {
+      type: "tool_call";
+      id: string;
+      tool: string;
+      addonId?: string;
+      arguments: unknown;
+      result?: unknown;
+      status: "pending" | "done" | "failed";
+      signature?: Signature;
+    };
+
+export type Signature = { value: string; protocol: string; baseUrl: string; modelId: string };
+
+/** Only the text parts are searchable. */
+export function searchTextOf(parts: readonly MessagePart[]): string {
+  return parts
+    .filter((p): p is Extract<MessagePart, { type: "text" }> => p.type === "text")
+    .map((p) => p.text)
+    .join("\n");
+}
+
+export type StartupReport = {
+  stoppedReplies: number;
+  removedSafetyCopies: number;
+  removedFiles: number;
+  safetyCopies: SafetyCopy[];
+};
+
+/** Startup work: cut-off replies become `stopped`, old safety copies go, unused files go. */
+export async function startupCleanup(store: Store, files: FileStore): Promise<StartupReport> {
+  const stoppedReplies = await stopCutOffReplies(store);
+  const now = store.now();
+  let removedSafetyCopies = 0;
+  for (const copy of await store.bridge.listSafetyCopies()) {
+    if (now - copy.createdAt > SAFETY_COPY_DAYS * DAY) {
+      await store.bridge.deleteSafetyCopy(copy.id);
+      removedSafetyCopies += 1;
+    }
+  }
+  const safetyCopies = await store.bridge.listSafetyCopies();
+  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files) : 0;
+  return { stoppedReplies, removedSafetyCopies, removedFiles, safetyCopies };
+}
+
+async function stopCutOffReplies(store: Store): Promise<number> {
+  const rows = await store.all<{
+    id: string;
+    chatId: string;
+    partsJson: string;
+    modelId: string | null;
+    connectionName: string | null;
+  }>(
+    `SELECT m.id, m.chatId, m.partsJson, m.modelId, c.name AS connectionName
+     FROM messages m LEFT JOIN connections c ON c.id = m.connectionId
+     WHERE m.status = 'streaming'`,
+  );
+  if (rows.length === 0) return 0;
+  const now = store.now();
+  const statements: SqlStatement[] = [];
+  for (const row of rows) {
+    const parts = JSON.parse(row.partsJson) as MessagePart[];
+    statements.push({
+      sql: "UPDATE messages SET status = 'stopped', searchText = ?, updatedAt = ? WHERE id = ?",
+      params: [searchTextOf(parts), now, row.id],
+    });
+    statements.push({
+      sql: `INSERT INTO usage_log (id, purpose, chatId, messageId, connectionName, modelId, outcome, costSource, createdAt)
+            VALUES (?, 'reply', ?, ?, ?, ?, 'stopped', 'unknown', ?)`,
+      params: [store.id(), row.chatId, row.id, row.connectionName ?? "", row.modelId ?? "", now],
+    });
+  }
+  await store.batch(statements);
+  return rows.length;
+}
+
+/** Every file hash some row still uses. Keep in step with the tables that hold hashes. */
+export const USED_FILE_HASHES = `
+  SELECT avatarHash AS hash FROM characters WHERE avatarHash IS NOT NULL
+  UNION SELECT avatarHash FROM personas WHERE avatarHash IS NOT NULL
+  UNION SELECT backgroundHash FROM themes WHERE backgroundHash IS NOT NULL
+  UNION SELECT avatarHash FROM chat_participants WHERE avatarHash IS NOT NULL
+  UNION SELECT hash FROM message_files
+  UNION SELECT j.value FROM drafts, json_each(drafts.fileHashesJson) j
+  UNION SELECT packageHash FROM addons WHERE packageHash IS NOT NULL
+  UNION SELECT pendingPackageHash FROM addons WHERE pendingPackageHash IS NOT NULL
+  UNION SELECT j.value FROM sent_prompts, json_each(sent_prompts.promptJson, '$.fileHashes') j`;
+
+/** Removes `files` rows nothing uses, then stored files without a row. Leaves new files alone. */
+export async function cleanUpFiles(store: Store, files: FileStore): Promise<number> {
+  const cutoff = store.now() - DAY;
+  const unused = await store.all<{ hash: string }>(
+    `SELECT hash FROM files WHERE createdAt < ? AND hash NOT IN (${USED_FILE_HASHES})`,
+    [cutoff],
+  );
+  if (unused.length > 0) {
+    await store.batch(
+      unused.map((row) => ({ sql: "DELETE FROM files WHERE hash = ?", params: [row.hash] })),
+    );
+  }
+  const known = new Set(
+    (await store.all<{ hash: string }>("SELECT hash FROM files")).map((r) => r.hash),
+  );
+  let removed = 0;
+  for (const stored of await files.list()) {
+    if (known.has(stored.hash) || stored.modifiedAt >= cutoff) continue;
+    await files.delete(stored.hash);
+    removed += 1;
+  }
+  return removed;
+}

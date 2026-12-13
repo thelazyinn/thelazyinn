@@ -9,3 +9,17 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 - **`pi-agent-core` 3-Phase Turn Runner** (`preTurn` → `mainTurn` inline tool calls → async `postTurn`) powered by `@earendil-works/pi-agent-core` and `@earendil-works/pi-ai`.
 - Extension Host lifecycle, slot registry, error isolation, and scoped addon KV storage.
 - CCv2/CCv3 PNG/JSON character card codec, chat exporters, and full-tavern backup/restore (`.lazyinn.zip`).
+
+## What's built so far
+
+| Module | What it does |
+| --- | --- |
+| `db/store.ts` | Opens the database through the platform bridge, builds it on a work copy, runs migrations with a safety copy, startup clean-up (stopped replies, old safety copies, unused files). |
+| `stories/tree.ts` | Branching story tree: add, versions (swipes), select, undo, edit, delete (erased, row kept), context start, paged branch reads, `node_state` per branch. |
+| `stories/chats.ts` | Create a story with participants and greetings; delete a story. |
+| `stories/export.ts` | Export the open branch as Markdown or SillyTavern JSONL. |
+| `cards/*` | PNG text chunks (tEXt/zTXt/iTXt), character cards v1/v2/v3 in and out, lorebook mapping. |
+| `library/characters.ts` | Import a card with its picture and lorebook (ask, keep both or replace), export as PNG or JSON. |
+| `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |
+
+Tests run against the real SQLite engine through `@thelazyinn/node-host`.

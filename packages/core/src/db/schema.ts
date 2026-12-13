@@ -1,0 +1,328 @@
+// Version 1 of the database, from .lazyinn-dev/docs/database-schema.sql. Times are Unix
+// milliseconds, booleans are 0 or 1, ids are UUIDv7 text. secure_delete is set per connection.
+export const SCHEMA_V1: readonly string[] = [
+  `CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  valueJson TEXT NOT NULL CHECK (json_valid(valueJson)),
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE device_settings (
+  key TEXT PRIMARY KEY,
+  valueJson TEXT NOT NULL CHECK (json_valid(valueJson)),
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE files (
+  hash TEXT PRIMARY KEY,
+  mimeType TEXT NOT NULL,
+  byteSize INTEGER NOT NULL,
+  width INTEGER,
+  height INTEGER,
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE characters (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  nickname TEXT,
+  cardJson TEXT NOT NULL CHECK (json_valid(cardJson)),
+  tagsJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(tagsJson)),
+  avatarHash TEXT REFERENCES files(hash),
+  importHash TEXT,
+  originJson TEXT CHECK (originJson IS NULL OR json_valid(originJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE INDEX characters_importHash ON characters(importHash)`,
+  `CREATE TABLE personas (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  nickname TEXT,
+  description TEXT NOT NULL DEFAULT '',
+  avatarHash TEXT REFERENCES files(hash),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE presets (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  presetJson TEXT NOT NULL CHECK (json_valid(presetJson)),
+  contentHash TEXT NOT NULL,
+  userDefaultsJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(userDefaultsJson)),
+  isBuiltIn INTEGER NOT NULL DEFAULT 0 CHECK (isBuiltIn IN (0, 1)),
+  originJson TEXT CHECK (originJson IS NULL OR json_valid(originJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE prompt_overrides (
+  promptKey TEXT PRIMARY KEY,
+  text TEXT NOT NULL,
+  basedOnVersion INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE themes (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  themeJson TEXT NOT NULL CHECK (json_valid(themeJson)),
+  backgroundHash TEXT REFERENCES files(hash),
+  isBuiltIn INTEGER NOT NULL DEFAULT 0 CHECK (isBuiltIn IN (0, 1)),
+  originJson TEXT CHECK (originJson IS NULL OR json_valid(originJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE saved_texts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE connections (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  protocol TEXT NOT NULL,
+  baseUrl TEXT NOT NULL,
+  usesKey INTEGER NOT NULL DEFAULT 1 CHECK (usesKey IN (0, 1)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE model_catalog (
+  connectionId TEXT NOT NULL REFERENCES connections(id),
+  modelId TEXT NOT NULL,
+  infoJson TEXT NOT NULL CHECK (json_valid(infoJson)),
+  fetchedAt INTEGER NOT NULL,
+  PRIMARY KEY (connectionId, modelId)
+) STRICT`,
+  `CREATE TABLE model_settings (
+  connectionId TEXT NOT NULL REFERENCES connections(id),
+  modelId TEXT NOT NULL,
+  contextWindow INTEGER,
+  memoryLimit INTEGER,
+  inputPrice REAL,
+  outputPrice REAL,
+  generationJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(generationJson)),
+  sizeCorrection REAL NOT NULL DEFAULT 1.0,
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (connectionId, modelId)
+) STRICT`,
+  `CREATE TABLE folders (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  sortOrder INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE chats (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  titleSource TEXT NOT NULL DEFAULT 'auto' CHECK (titleSource IN ('auto', 'user')),
+  folderId TEXT REFERENCES folders(id),
+  pinnedAt INTEGER,
+  archivedAt INTEGER,
+  currentLeafId TEXT,
+  lastRootId TEXT,
+  activeParticipantId TEXT,
+  presetId TEXT REFERENCES presets(id),
+  presetValuesJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(presetValuesJson)),
+  connectionId TEXT REFERENCES connections(id),
+  modelId TEXT,
+  generationJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(generationJson)),
+  memoryLimit INTEGER,
+  autoMoveStart INTEGER NOT NULL DEFAULT 0 CHECK (autoMoveStart IN (0, 1)),
+  lastActivityAt INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  CHECK ((connectionId IS NULL) = (modelId IS NULL))
+) STRICT`,
+  `CREATE INDEX chats_list ON chats(lastActivityAt DESC) WHERE archivedAt IS NULL`,
+  `CREATE INDEX chats_folder ON chats(folderId)`,
+  `CREATE TABLE chat_participants (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  kind TEXT NOT NULL CHECK (kind IN ('human', 'ai')),
+  role TEXT NOT NULL CHECK (role IN ('player', 'npc', 'gm')),
+  characterId TEXT REFERENCES characters(id),
+  personaId TEXT REFERENCES personas(id),
+  name TEXT NOT NULL,
+  avatarHash TEXT REFERENCES files(hash),
+  turnOrder INTEGER NOT NULL,
+  isMuted INTEGER NOT NULL DEFAULT 0 CHECK (isMuted IN (0, 1)),
+  connectionId TEXT REFERENCES connections(id),
+  modelId TEXT,
+  generationJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(generationJson)),
+  leftAt INTEGER,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  UNIQUE (chatId, id),
+  CHECK (characterId IS NULL OR personaId IS NULL),
+  CHECK ((connectionId IS NULL) = (modelId IS NULL))
+) STRICT`,
+  `CREATE INDEX participants_character ON chat_participants(characterId)`,
+  `CREATE INDEX participants_persona ON chat_participants(personaId)`,
+  `CREATE TABLE messages (
+  seq INTEGER PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  parentMessageId TEXT,
+  lastChildId TEXT,
+  participantId TEXT,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+  status TEXT NOT NULL CHECK (status IN ('streaming', 'complete', 'stopped', 'failed')),
+  partsJson TEXT NOT NULL CHECK (json_valid(partsJson)),
+  searchText TEXT NOT NULL DEFAULT '',
+  errorJson TEXT CHECK (errorJson IS NULL OR json_valid(errorJson)),
+  contextStartId TEXT,
+  connectionId TEXT,
+  modelId TEXT,
+  presetId TEXT,
+  presetHash TEXT,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  isDeleted INTEGER NOT NULL DEFAULT 0 CHECK (isDeleted IN (0, 1)),
+  UNIQUE (chatId, id),
+  FOREIGN KEY (chatId, parentMessageId) REFERENCES messages(chatId, id),
+  FOREIGN KEY (chatId, participantId) REFERENCES chat_participants(chatId, id)
+) STRICT`,
+  `CREATE INDEX messages_children ON messages(chatId, parentMessageId)`,
+  `CREATE UNIQUE INDEX messages_one_streaming ON messages(chatId) WHERE status = 'streaming'`,
+  `CREATE TABLE message_files (
+  messageId TEXT NOT NULL REFERENCES messages(id),
+  hash TEXT NOT NULL REFERENCES files(hash),
+  PRIMARY KEY (messageId, hash)
+) STRICT, WITHOUT ROWID`,
+  `CREATE INDEX message_files_hash ON message_files(hash)`,
+  `CREATE VIRTUAL TABLE message_search USING fts5(
+  searchText, content='messages', content_rowid='seq', tokenize='trigram'
+)`,
+  `INSERT INTO message_search(message_search, rank) VALUES ('secure-delete', 1)`,
+  `CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN
+  INSERT INTO message_search(rowid, searchText) VALUES (new.seq, new.searchText);
+END`,
+  `CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN
+  INSERT INTO message_search(message_search, rowid, searchText) VALUES ('delete', old.seq, old.searchText);
+END`,
+  `CREATE TRIGGER messages_search_update AFTER UPDATE OF searchText ON messages
+WHEN old.searchText <> new.searchText BEGIN
+  INSERT INTO message_search(message_search, rowid, searchText) VALUES ('delete', old.seq, old.searchText);
+  INSERT INTO message_search(rowid, searchText) VALUES (new.seq, new.searchText);
+END`,
+  `CREATE TABLE node_state (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  messageId TEXT,
+  addonId TEXT NOT NULL,
+  stateJson TEXT CHECK (stateJson IS NULL OR json_valid(stateJson)),
+  dataVersion INTEGER NOT NULL DEFAULT 1,
+  updatedAt INTEGER NOT NULL,
+  FOREIGN KEY (chatId, messageId) REFERENCES messages(chatId, id)
+) STRICT`,
+  `CREATE UNIQUE INDEX node_state_message ON node_state(messageId, addonId) WHERE messageId IS NOT NULL`,
+  `CREATE UNIQUE INDEX node_state_start ON node_state(chatId, addonId) WHERE messageId IS NULL`,
+  `CREATE INDEX node_state_chat ON node_state(chatId, messageId)`,
+  `CREATE TABLE chat_notes (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  text TEXT NOT NULL,
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  sortOrder INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE INDEX chat_notes_chat ON chat_notes(chatId)`,
+  `CREATE TABLE drafts (
+  chatId TEXT PRIMARY KEY REFERENCES chats(id),
+  text TEXT NOT NULL DEFAULT '',
+  fileHashesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(fileHashesJson)),
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE sent_prompts (
+  chatId TEXT PRIMARY KEY REFERENCES chats(id),
+  messageId TEXT NOT NULL,
+  promptJson TEXT NOT NULL CHECK (json_valid(promptJson)),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE lorebooks (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  isGlobal INTEGER NOT NULL DEFAULT 0 CHECK (isGlobal IN (0, 1)),
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  scanDepth INTEGER,
+  tokenBudget INTEGER,
+  recursiveScanning INTEGER NOT NULL DEFAULT 0 CHECK (recursiveScanning IN (0, 1)),
+  extrasJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(extrasJson)),
+  originJson TEXT CHECK (originJson IS NULL OR json_valid(originJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE TABLE lorebook_links (
+  id TEXT PRIMARY KEY,
+  lorebookId TEXT NOT NULL REFERENCES lorebooks(id),
+  chatId TEXT REFERENCES chats(id),
+  characterId TEXT REFERENCES characters(id),
+  isFromCard INTEGER NOT NULL DEFAULT 0 CHECK (isFromCard IN (0, 1)),
+  createdAt INTEGER NOT NULL,
+  CHECK ((chatId IS NULL) <> (characterId IS NULL))
+) STRICT`,
+  `CREATE UNIQUE INDEX lorebook_links_chat ON lorebook_links(chatId, lorebookId) WHERE chatId IS NOT NULL`,
+  `CREATE UNIQUE INDEX lorebook_links_character ON lorebook_links(characterId, lorebookId) WHERE characterId IS NOT NULL`,
+  `CREATE INDEX lorebook_links_book ON lorebook_links(lorebookId)`,
+  `CREATE TABLE lorebook_entries (
+  id TEXT PRIMARY KEY,
+  lorebookId TEXT NOT NULL REFERENCES lorebooks(id),
+  name TEXT NOT NULL,
+  content TEXT NOT NULL,
+  keysJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(keysJson)),
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  rulesJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(rulesJson)),
+  priority INTEGER NOT NULL DEFAULT 0,
+  sortOrder INTEGER NOT NULL,
+  extrasJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(extrasJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE INDEX lorebook_entries_book ON lorebook_entries(lorebookId)`,
+  `CREATE TABLE addons (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  version TEXT NOT NULL,
+  manifestJson TEXT NOT NULL CHECK (json_valid(manifestJson)),
+  approvedJson TEXT NOT NULL CHECK (json_valid(approvedJson)),
+  packageHash TEXT REFERENCES files(hash),
+  pendingPackageHash TEXT REFERENCES files(hash),
+  isBundled INTEGER NOT NULL DEFAULT 0 CHECK (isBundled IN (0, 1)),
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  originJson TEXT CHECK (originJson IS NULL OR json_valid(originJson)),
+  lastErrorJson TEXT CHECK (lastErrorJson IS NULL OR json_valid(lastErrorJson)),
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  CHECK (isBundled = 1 OR packageHash IS NOT NULL)
+) STRICT`,
+  `CREATE TABLE addon_storage (
+  addonId TEXT NOT NULL,
+  scope TEXT NOT NULL CHECK (scope IN ('kv', 'local')),
+  key TEXT NOT NULL,
+  valueJson TEXT NOT NULL CHECK (json_valid(valueJson)),
+  dataVersion INTEGER NOT NULL DEFAULT 1,
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (addonId, scope, key)
+) STRICT`,
+  `CREATE TABLE usage_log (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL CHECK (purpose IN ('reply', 'continue', 'title', 'speaker', 'writeAsMe', 'addon', 'test')),
+  chatId TEXT,
+  messageId TEXT,
+  addonId TEXT,
+  connectionName TEXT NOT NULL,
+  modelId TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('complete', 'stopped', 'failed')),
+  inputTokens INTEGER,
+  outputTokens INTEGER,
+  cacheReadTokens INTEGER,
+  cacheWriteTokens INTEGER,
+  costUsd REAL,
+  costSource TEXT NOT NULL CHECK (costSource IN ('provider', 'estimate', 'unknown')),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE INDEX usage_log_time ON usage_log(createdAt)`,
+  `CREATE INDEX usage_log_chat ON usage_log(chatId)`,
+  `CREATE INDEX usage_log_message ON usage_log(messageId)`,
+];

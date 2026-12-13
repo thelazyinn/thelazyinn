@@ -8,9 +8,19 @@ import {
 } from "@thelazyinn/sdk";
 import { validatePresetV1 } from "./presets/schema.js";
 
+export * from "./backup/backup.js";
+export * from "./cards/base64.js";
+export * from "./cards/card.js";
+export * from "./cards/png.js";
+export * from "./db/store.js";
+export * from "./ids.js";
+export * from "./library/characters.js";
 export * from "./presets/assembler.js";
 export * from "./presets/defaults.js";
 export * from "./presets/schema.js";
+export * from "./stories/chats.js";
+export * from "./stories/export.js";
+export * from "./stories/tree.js";
 
 export type InnEngineOptions = {
   platform: PlatformBridge;
