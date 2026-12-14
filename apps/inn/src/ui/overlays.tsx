@@ -1,0 +1,322 @@
+import { Dialog as BDialog } from "@base-ui/react/dialog";
+import { Drawer as BDrawer } from "@base-ui/react/drawer";
+import { Menu as BMenu } from "@base-ui/react/menu";
+import { Toast as BToast } from "@base-ui/react/toast";
+import { X } from "lucide-react";
+import {
+  createContext,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useIsWide } from "../lib/engine";
+import { describeError } from "../lib/errors";
+import { Button, cx, IconButton } from "./controls";
+
+/**
+ * Responsive surface: swipe-to-dismiss bottom drawer on phones (with Android virtual keyboard
+ * awareness via Base UI Drawer), centered modal or right drawer on wide windows.
+ */
+export function Sheet({
+  isOpen,
+  onClose,
+  title,
+  description,
+  side = false,
+  isWide: wideModal = false,
+  footer,
+  children,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  side?: boolean;
+  isWide?: boolean;
+  footer?: ReactNode;
+  children?: ReactNode;
+}) {
+  const isDesktop = useIsWide();
+
+  if (!isDesktop) {
+    return (
+      <BDrawer.Root open={isOpen} onOpenChange={(open) => !open && onClose()} swipeDirection="down">
+        <BDrawer.VirtualKeyboardProvider>
+          <BDrawer.Portal>
+            <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/55" />
+            <BDrawer.Viewport className="fixed inset-0 z-40 flex items-end">
+              <BDrawer.Popup className="inn-drawer-popup flex max-h-[90dvh] w-full flex-col rounded-t-2xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none">
+                <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
+                  <span className="h-1 w-9 rounded-full bg-line" />
+                </div>
+                <header className="flex items-center gap-2 py-1 pr-2 pl-5">
+                  <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
+                    {title}
+                  </BDrawer.Title>
+                  <BDrawer.Close
+                    render={
+                      <IconButton label="Close" size="sm">
+                        <X />
+                      </IconButton>
+                    }
+                  />
+                </header>
+                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+                  {description && (
+                    <BDrawer.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
+                      {description}
+                    </BDrawer.Description>
+                  )}
+                  {children}
+                </BDrawer.Content>
+                {footer && (
+                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
+                    {footer}
+                  </footer>
+                )}
+              </BDrawer.Popup>
+            </BDrawer.Viewport>
+          </BDrawer.Portal>
+        </BDrawer.VirtualKeyboardProvider>
+      </BDrawer.Root>
+    );
+  }
+
+  return (
+    <BDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <BDialog.Portal>
+        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/50" />
+        <BDialog.Popup
+          className={cx(
+            "inn-dialog fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
+            side
+              ? "inset-y-0 right-0 w-96 rounded-none border-y-0 border-r-0"
+              : cx(
+                  "top-1/2 left-1/2 max-h-[85dvh] w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl",
+                  wideModal ? "max-w-3xl" : "max-w-lg",
+                ),
+          )}
+        >
+          <header className="flex items-center gap-2 border-b border-hairline py-2.5 pr-2.5 pl-5">
+            <BDialog.Title className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
+              {title}
+            </BDialog.Title>
+            <BDialog.Close
+              render={
+                <IconButton label="Close" size="sm">
+                  <X />
+                </IconButton>
+              }
+            />
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+            {description && (
+              <BDialog.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
+                {description}
+              </BDialog.Description>
+            )}
+            {children}
+          </div>
+          {footer && (
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
+              {footer}
+            </footer>
+          )}
+        </BDialog.Popup>
+      </BDialog.Portal>
+    </BDialog.Root>
+  );
+}
+
+export type MenuItem =
+  | {
+      label: string;
+      icon?: ReactNode;
+      onSelect: () => void;
+      isDanger?: boolean;
+      isDisabled?: boolean;
+      hint?: string;
+    }
+  | "line"
+  | false
+  | null
+  | undefined;
+
+/** A popover menu anchored to a trigger element. `children` must be a single interactive element. */
+export function Menu({ children, items }: { children: ReactNode; items: readonly MenuItem[] }) {
+  const trigger = isValidElement(children) ? (children as ReactElement) : undefined;
+  return (
+    <BMenu.Root>
+      <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
+      <BMenu.Portal>
+        <BMenu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
+          <BMenu.Popup className="inn-popover max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
+            {items.map((item, index) => {
+              if (!item) return null;
+              if (item === "line") {
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: separators have no identity
+                  <BMenu.Separator key={`line-${index}`} className="my-1 h-px bg-hairline" />
+                );
+              }
+              return (
+                <BMenu.Item
+                  key={item.label}
+                  disabled={item.isDisabled}
+                  onClick={item.onSelect}
+                  className={cx(
+                    "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-accent md:min-h-8.5 [&_svg]:size-4 [&_svg]:shrink-0",
+                    item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+                  )}
+                >
+                  {item.icon}
+                  <span className="min-w-0 flex-1">
+                    {item.label}
+                    {item.hint && (
+                      <span className="block text-xs leading-snug text-muted">{item.hint}</span>
+                    )}
+                  </span>
+                </BMenu.Item>
+              );
+            })}
+          </BMenu.Popup>
+        </BMenu.Positioner>
+      </BMenu.Portal>
+    </BMenu.Root>
+  );
+}
+
+type Question = { title: string; text: string; yes: string; isDanger?: boolean };
+type Feedback = {
+  /** Asks a yes-or-no question. Always use it before deleting. */
+  confirm: (question: Question) => Promise<boolean>;
+  toast: (text: string) => void;
+  showError: (error: unknown) => void;
+  /** Runs something the user pressed, and shows the error when it fails. */
+  attempt: (work: () => Promise<unknown>) => Promise<boolean>;
+};
+const FeedbackContext = createContext<Feedback | undefined>(undefined);
+
+export function useFeedback(): Feedback {
+  const feedback = useContext(FeedbackContext);
+  if (!feedback) throw new Error("useFeedback needs a FeedbackProvider");
+  return feedback;
+}
+
+const toastManager = BToast.createToastManager();
+
+function ToastList() {
+  const { toasts } = BToast.useToastManager();
+  return (
+    <BToast.Portal>
+      <BToast.Viewport className="pointer-events-none fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md flex-col gap-2 outline-none">
+        {toasts.map((toast) => {
+          const isError = toast.type === "error";
+          return (
+            <BToast.Root
+              key={toast.id}
+              toast={toast}
+              swipeDirection="up"
+              className={cx(
+                "inn-toast pointer-events-auto flex items-start gap-2 rounded-xl border bg-card py-2 pr-1.5 pl-3.5 text-sm shadow-[var(--shadow-float)]",
+                isError ? "border-danger/45" : "border-hairline",
+              )}
+            >
+              <BToast.Content className="min-w-0 flex-1 py-1">
+                {toast.title && <BToast.Title className="font-medium text-text" />}
+                {toast.description && (
+                  <BToast.Description className="mt-0.5 break-words text-[13px] text-muted" />
+                )}
+              </BToast.Content>
+              <BToast.Close
+                render={
+                  <IconButton label="Dismiss" size="xs" className="mt-0.5">
+                    <X />
+                  </IconButton>
+                }
+              />
+            </BToast.Root>
+          );
+        })}
+      </BToast.Viewport>
+    </BToast.Portal>
+  );
+}
+
+export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const [question, setQuestion] = useState<Question>();
+  const answer = useRef<(yes: boolean) => void>(undefined);
+
+  const feedback = useMemo<Feedback>(() => {
+    const showError = (error: unknown) => {
+      const { title, help, service } = describeError(error);
+      const detail = [help, service].filter(Boolean).join(" ");
+      toastManager.add({
+        title,
+        description: detail || undefined,
+        type: "error",
+        priority: "high",
+        timeout: 9000,
+      });
+    };
+    return {
+      confirm: (next) =>
+        new Promise((resolve) => {
+          answer.current = resolve;
+          setQuestion(next);
+        }),
+      toast: (text) => {
+        toastManager.add({ title: text, type: "info", timeout: 3600 });
+      },
+      showError,
+      attempt: async (work) => {
+        try {
+          await work();
+          return true;
+        } catch (error) {
+          showError(error);
+          return false;
+        }
+      },
+    };
+  }, []);
+
+  const reply = (yes: boolean) => {
+    answer.current?.(yes);
+    answer.current = undefined;
+    setQuestion(undefined);
+  };
+
+  return (
+    <BToast.Provider toastManager={toastManager} limit={3}>
+      <FeedbackContext value={feedback}>
+        {children}
+        <Sheet
+          isOpen={question !== undefined}
+          onClose={() => reply(false)}
+          title={question?.title ?? ""}
+          description={question?.text}
+          footer={
+            <>
+              <Button look="quiet" size="sm" onClick={() => reply(false)}>
+                Cancel
+              </Button>
+              <Button
+                look={question?.isDanger ? "danger" : "primary"}
+                size="sm"
+                onClick={() => reply(true)}
+              >
+                {question?.yes}
+              </Button>
+            </>
+          }
+        />
+        <ToastList />
+      </FeedbackContext>
+    </BToast.Provider>
+  );
+}

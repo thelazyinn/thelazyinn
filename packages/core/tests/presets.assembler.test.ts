@@ -20,7 +20,6 @@ function msg(
     parentMessageId: null,
     senderParticipantId,
     role,
-    parts: text ? [{ type: "text", text }] : [],
     text,
     createdAt: 1,
   };

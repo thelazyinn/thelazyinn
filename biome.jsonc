@@ -12,9 +12,13 @@
       "!**/dist",
       "!**/node_modules",
       "!**/.lazyinn-dev",
-      "!apps/inn/src-tauri/target",
-      "!apps/inn/src-tauri/gen",
-      "!**/*.md"
+      "!**/dist-electron",
+      "!apps/inn/release",
+      "!apps/inn/android",
+      "!**/*.md",
+      // Written by registry/build.mjs; its checksums cover the exact bytes.
+      "!registry/files",
+      "!registry/index.json"
     ]
   },
   "formatter": {
@@ -22,6 +26,11 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "linter": {
     "enabled": true,

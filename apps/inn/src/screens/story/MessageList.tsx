@@ -1,0 +1,138 @@
+import type { CastMember, StoredMessage } from "@thelazyinn/core";
+import { ArrowDown, Flag } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useStickToBottom } from "use-stick-to-bottom";
+import { Button, cx } from "../../ui/controls";
+import type { Other } from "./MessageActions";
+import { MessageItem } from "./MessageItem";
+
+const NO_OTHERS: Other[] = [];
+
+/** Smooth streaming reading column backed by `use-stick-to-bottom`. */
+export function MessageList({
+  messages,
+  cast,
+  hasOlder,
+  contextStartId,
+  isBusy,
+  scrollToEnd,
+  onLoadOlder,
+  children,
+}: {
+  messages: StoredMessage[];
+  cast: CastMember[];
+  hasOlder: boolean;
+  contextStartId: string | null;
+  isBusy: boolean;
+  /** Changes when the reader sent something and wants to see the end. */
+  scrollToEnd: number;
+  onLoadOlder: () => Promise<void>;
+  children?: ReactNode;
+}) {
+  const { scrollRef, contentRef, isAtBottom, scrollToBottom } = useStickToBottom({
+    resize: "smooth",
+    initial: "instant",
+  });
+  const anchor = useRef<{ height: number; top: number } | null>(null);
+  const [isLoading, setLoading] = useState(false);
+
+  const members = useMemo(() => new Map(cast.map((member) => [member.id, member])), [cast]);
+  const others = useMemo<Other[]>(
+    () =>
+      cast
+        .filter((member) => member.kind === "ai" && !member.hasLeft && !member.isMuted)
+        .map((member) => ({ id: member.id, name: member.name })),
+    [cast],
+  );
+  const writers = others.length > 1 ? others : NO_OTHERS;
+
+  useEffect(() => {
+    if (scrollToEnd > 0) void scrollToBottom("smooth");
+  }, [scrollToEnd, scrollToBottom]);
+
+  const first = messages[0]?.id;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const kept = anchor.current;
+    if (!el || !kept || !first) return;
+    anchor.current = null;
+    el.scrollTop = kept.top + (el.scrollHeight - kept.height);
+  }, [first, scrollRef]);
+
+  const loadOlder = async () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setLoading(true);
+    anchor.current = { height: el.scrollHeight, top: el.scrollTop };
+    try {
+      await onLoadOlder();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const lastId = messages.at(-1)?.id;
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain px-3 md:px-6">
+        <div
+          ref={contentRef}
+          role="log"
+          aria-label="The story"
+          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-1.5 pt-4"
+          style={{ paddingBottom: "calc(var(--composer-h, 8.5rem) + 1rem)" }}
+        >
+          {hasOlder && (
+            <div className="flex justify-center pb-3 font-sans">
+              <Button look="quiet" size="sm" isBusy={isLoading} onClick={() => void loadOlder()}>
+                Load earlier messages
+              </Button>
+            </div>
+          )}
+          {messages.map((message) => (
+            <div key={message.id}>
+              {message.id === contextStartId && (
+                <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
+                  <span className="h-px flex-1 bg-hairline" />
+                  <Flag className="size-3.5" aria-hidden />
+                  The AI starts reading here
+                  <span className="h-px flex-1 bg-hairline" />
+                </p>
+              )}
+              <MessageItem
+                message={message}
+                member={message.participantId ? members.get(message.participantId) : undefined}
+                isLast={message.id === lastId}
+                isBusy={isBusy}
+                isStart={message.id === contextStartId}
+                others={writers}
+              />
+            </div>
+          ))}
+          {children}
+        </div>
+      </div>
+      <div
+        className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
+        style={{ bottom: "calc(var(--composer-h, 8.5rem) + 0.25rem)" }}
+      >
+        <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-end">
+          <button
+            type="button"
+            onClick={() => void scrollToBottom("smooth")}
+            aria-hidden={isAtBottom}
+            tabIndex={isAtBottom ? -1 : 0}
+            className={cx(
+              "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-hairline bg-card/95 px-3 text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[opacity,transform] duration-150 active:scale-95",
+              !isAtBottom
+                ? "pointer-events-auto opacity-100"
+                : "pointer-events-none translate-y-1 opacity-0",
+            )}
+          >
+            <ArrowDown className="size-3.5 text-primary" aria-hidden /> Latest
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

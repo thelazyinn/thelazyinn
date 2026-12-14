@@ -1,0 +1,44 @@
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { IconButton } from "../../ui/controls";
+import { SlidingNumber } from "../../ui/motion";
+
+/** ‹ 1 / 3 ›, for choosing among versions. On the newest reply, › past the last writes a new one. */
+export function Versions({
+  index,
+  count,
+  canWriteNew,
+  isDisabled,
+  onPick,
+}: {
+  index: number;
+  count: number;
+  canWriteNew: boolean;
+  isDisabled: boolean;
+  onPick: (index: number) => void;
+}) {
+  const isLast = index >= count - 1;
+  return (
+    <fieldset className="inline-flex items-center gap-0.5 font-sans text-xs text-muted">
+      <legend className="sr-only">Versions</legend>
+      <IconButton
+        label="Previous version"
+        size="xs"
+        disabled={isDisabled || index <= 0}
+        onClick={() => onPick(index - 1)}
+      >
+        <ChevronLeft />
+      </IconButton>
+      <span className="min-w-9 text-center font-medium tabular-nums" aria-live="polite">
+        <SlidingNumber value={index + 1} /> / {count}
+      </span>
+      <IconButton
+        label={isLast && canWriteNew ? "Write another version" : "Next version"}
+        size="xs"
+        disabled={isDisabled || (isLast && !canWriteNew)}
+        onClick={() => onPick(index + 1)}
+      >
+        {isLast && canWriteNew ? <RefreshCw /> : <ChevronRight />}
+      </IconButton>
+    </fieldset>
+  );
+}

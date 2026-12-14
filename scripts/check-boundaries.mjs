@@ -3,8 +3,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 
 const ROOT = process.cwd();
-const ADDON_IMPORTS = new Set(["@thelazyinn/sdk", "react", "react/jsx-runtime", "react-dom"]);
-const ADDON_PEERS = new Set(["@thelazyinn/sdk", "react", "react-dom"]);
+const ADDON_IMPORTS = new Set(["@thelazyinn/sdk"]);
+const REACT = /^react(-dom)?(\/|$)/;
 const errors = [];
 
 function walkSourceFiles(dir, out = []) {
@@ -106,35 +106,55 @@ if (existsSync(sdkPkgPath)) {
       errors.push(`packages/sdk: forbidden "${dep}" in ${field} (the SDK has no runtime deps).`);
     }
   }
+  for (const dep of Object.keys(sdkPkg.devDependencies ?? {})) {
+    if (REACT.test(dep))
+      errors.push(`packages/sdk: React is not allowed ("${dep}" in devDependencies).`);
+  }
   for (const dep of Object.keys(sdkPkg.peerDependencies ?? {})) {
-    if (dep !== "react") {
-      errors.push(`packages/sdk: forbidden peer dependency "${dep}" (only react is allowed).`);
-    } else if (!sdkPkg.peerDependenciesMeta?.react?.optional) {
-      errors.push("packages/sdk: the react peer dependency must be marked optional.");
-    }
+    errors.push(`packages/sdk: forbidden peer dependency "${dep}" (the SDK has no peers).`);
+  }
+  for (const dep of Object.keys(sdkPkg.peerDependenciesMeta ?? {})) {
+    errors.push(`packages/sdk: forbidden peerDependenciesMeta entry "${dep}".`);
   }
 }
 
 for (const file of walkSourceFiles(join(sdkDir, "src"))) {
   const rel = relative(ROOT, file);
-  for (const { specifier, typeOnly } of extractImports(file)) {
+  for (const { specifier } of extractImports(file)) {
     if (specifier.startsWith(".")) {
       if (escapesPackage(file, specifier, sdkDir)) {
         errors.push(`${rel}: relative import "${specifier}" escapes packages/sdk.`);
       }
-    } else if (specifier !== "react") {
+    } else {
       errors.push(`${rel}: forbidden import "${specifier}" in @thelazyinn/sdk.`);
-    } else if (!typeOnly) {
-      errors.push(`${rel}: "react" may only be imported with "import type" in @thelazyinn/sdk.`);
+    }
+  }
+}
+
+// The SDK's examples read like an addon author's code: they may import the SDK by name.
+for (const file of walkSourceFiles(join(sdkDir, "examples"))) {
+  const rel = relative(ROOT, file);
+  for (const { specifier } of extractImports(file)) {
+    if (specifier.startsWith(".")) {
+      if (escapesPackage(file, specifier, sdkDir)) {
+        errors.push(`${rel}: relative import "${specifier}" escapes packages/sdk.`);
+      }
+    } else if (specifier !== "@thelazyinn/sdk") {
+      errors.push(
+        `${rel}: forbidden import "${specifier}" (examples may only import @thelazyinn/sdk).`,
+      );
     }
   }
 }
 
 // 3. Verify browser/WebView purity (zero node:* imports) in core, addons, and app src
-for (const dir of ["packages/core/src", "apps/inn/src"]) {
+for (const dir of ["packages/core/src", "packages/platform/src", "apps/inn/src"]) {
   for (const file of walkSourceFiles(join(ROOT, dir))) {
     const rel = relative(ROOT, file);
     for (const { specifier } of extractImports(file)) {
+      if (specifier === "@thelazyinn/node-host" || specifier === "electron") {
+        errors.push(`${rel}: "${specifier}" runs only in Node and may not be imported here.`);
+      }
       if (specifier.startsWith("node:")) {
         errors.push(
           `${rel}: forbidden Node built-in import "${specifier}" in browser/WebView code.`,
@@ -144,7 +164,7 @@ for (const dir of ["packages/core/src", "apps/inn/src"]) {
   }
 }
 
-// 4. Verify packages/addons/* ONLY use @thelazyinn/sdk and host-provided React, no relative escapes
+// 4. Verify packages/addons/* ONLY use @thelazyinn/sdk, with no React and no relative escapes
 const addonsRoot = join(ROOT, "packages/addons");
 if (existsSync(addonsRoot)) {
   for (const addonName of readdirSync(addonsRoot)) {
@@ -156,13 +176,18 @@ if (existsSync(addonsRoot)) {
       const pkg = readJson(pkgPath);
       for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
         for (const dep of Object.keys(pkg[field] ?? {})) {
-          const allowed =
-            field === "peerDependencies" ? ADDON_PEERS.has(dep) : dep === "@thelazyinn/sdk";
-          if (!allowed) {
+          if (dep !== "@thelazyinn/sdk") {
             errors.push(
-              `packages/addons/${addonName}: forbidden "${dep}" in ${field} (addons may only depend on @thelazyinn/sdk, with react and react-dom as peers).`,
+              `packages/addons/${addonName}: forbidden "${dep}" in ${field} (addons may only depend on @thelazyinn/sdk).`,
             );
           }
+        }
+      }
+      for (const dep of Object.keys(pkg.devDependencies ?? {})) {
+        if (REACT.test(dep)) {
+          errors.push(
+            `packages/addons/${addonName}: React is not allowed ("${dep}" in devDependencies).`,
+          );
         }
       }
     }
@@ -178,7 +203,7 @@ if (existsSync(addonsRoot)) {
           }
         } else if (!ADDON_IMPORTS.has(specifier)) {
           errors.push(
-            `${rel}: forbidden import "${specifier}" (addons may only import @thelazyinn/sdk and host-provided react).`,
+            `${rel}: forbidden import "${specifier}" (addons may only import @thelazyinn/sdk).`,
           );
         }
       }

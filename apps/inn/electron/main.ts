@@ -1,0 +1,468 @@
+import { writeFile } from "node:fs/promises";
+import { dirname, join, normalize, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  freeSpaceAt,
+  nodeAddonFetch,
+  nodeFileStore,
+  nodeStreamFetch,
+  nodeVault,
+} from "@thelazyinn/node-host";
+import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
+import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  Menu,
+  Notification,
+  nativeImage,
+  net,
+  powerSaveBlocker,
+  protocol,
+  session,
+  shell,
+  Tray,
+  type UtilityProcess,
+  utilityProcess,
+} from "electron";
+import rootPackage from "../../../package.json";
+import { closeAction, trayWanted } from "./tray.js";
+import { checkForUpdate, checkReleaseUrl, checkWebUrl } from "./update.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const APP_ORIGIN = "app://inn";
+const devUrl = process.env.LAZYINN_DEV_URL;
+const appOrigin = devUrl ? originOf(devUrl) : APP_ORIGIN;
+
+/** Node gives "null" as the origin of custom schemes like app://, so build it by hand. */
+function originOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return "";
+  }
+}
+
+if (process.env.LAZYINN_USER_DATA) app.setPath("userData", process.env.LAZYINN_USER_DATA);
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+  },
+]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+const dataDir = join(app.getPath("userData"), "data");
+const files = nodeFileStore(join(dataDir, "files"));
+const vault = nodeVault(join(dataDir, "vault"));
+let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
+let closeToTray = false;
+let stopping = false;
+
+/** The database lives in its own helper process so a long write never freezes the window. */
+class DbHelper {
+  private child: UtilityProcess | undefined;
+  private next = 1;
+  private pending = new Map<
+    number,
+    { resolve: (v: unknown) => void; reject: (e: Error) => void }
+  >();
+
+  private start(): UtilityProcess {
+    if (this.child) return this.child;
+    const child = utilityProcess.fork(join(here, "db-helper.js"), [join(dataDir, "db")], {
+      serviceName: "Lazy Inn database",
+      stdio: "inherit",
+    });
+    child.on("message", (reply: { id: number; ok: boolean; value?: unknown; message?: string }) => {
+      const waiter = this.pending.get(reply.id);
+      if (!waiter) return;
+      this.pending.delete(reply.id);
+      if (reply.ok) waiter.resolve(reply.value);
+      else waiter.reject(new Error(reply.message));
+    });
+    child.on("exit", () => {
+      this.child = undefined;
+      for (const waiter of this.pending.values()) {
+        waiter.reject(new Error("[DB_CLOSED] The database helper stopped"));
+      }
+      this.pending.clear();
+      mainWindow?.webContents.send("db:closed");
+    });
+    this.child = child;
+    return child;
+  }
+
+  call(op: string, args: unknown[]): Promise<unknown> {
+    const child = op === "open" ? this.start() : this.child;
+    if (!child) return Promise.reject(new Error("[DB_CLOSED] The database is not open"));
+    return new Promise((resolve, reject) => {
+      const id = this.next;
+      this.next += 1;
+      this.pending.set(id, { resolve, reject });
+      child.postMessage({ id, op, args });
+    });
+  }
+
+  async stop(): Promise<void> {
+    if (!this.child) return;
+    try {
+      await this.call("close", []);
+    } finally {
+      this.child?.kill();
+    }
+  }
+}
+
+const db = new DbHelper();
+const DB_OPS = new Set([
+  "open",
+  "query",
+  "batch",
+  "createWork",
+  "promoteWork",
+  "discardWork",
+  "listSafetyCopies",
+  "restoreSafetyCopy",
+  "deleteSafetyCopy",
+]);
+
+type Handler = (event: IpcMainInvokeEvent, ...args: never[]) => unknown;
+
+/** Every request must come from the app's own page, and its errors keep their code. */
+function handle(channel: string, handler: Handler): void {
+  ipcMain.handle(channel, async (event, ...args) => {
+    const from = event.senderFrame?.url;
+    if (!from || originOf(from) !== appOrigin) {
+      throw new Error("[STORAGE_UNAVAILABLE] Requests are only taken from the app itself");
+    }
+    try {
+      return await handler(event, ...(args as never[]));
+    } catch (error) {
+      throw new Error(errorText(error, "STORAGE_UNAVAILABLE"));
+    }
+  });
+}
+
+function pick<T extends object>(target: T, allowed: readonly string[], op: string) {
+  if (!allowed.includes(op)) throw new Error(`Unknown request: ${op}`);
+  const fn = (target as Record<string, unknown>)[op] as (...args: unknown[]) => unknown;
+  return fn.bind(target);
+}
+
+const VAULT_OPS = [
+  "saveSecret",
+  "hasSecret",
+  "deleteSecret",
+  "status",
+  "unlock",
+  "setPassphrase",
+  "reset",
+];
+/** Requests and keep-awake blocks, each with the page that asked, so they end with that page. */
+const fetches = new Map<string, { controller: AbortController; owner: number }>();
+const blockers = new Map<number, number>();
+
+/** When a page crashes, reloads or closes, nobody can save its replies any more: stop them. */
+function releasePage(owner: number): void {
+  for (const [id, entry] of fetches) {
+    if (entry.owner !== owner) continue;
+    entry.controller.abort();
+    fetches.delete(id);
+  }
+  for (const [blocker, by] of blockers) {
+    if (by !== owner) continue;
+    powerSaveBlocker.stop(blocker);
+    blockers.delete(blocker);
+  }
+}
+
+function registerHandlers(): void {
+  handle("db", (_e, op: string, ...args: unknown[]) => {
+    if (!DB_OPS.has(op)) throw new Error(`Unknown request: ${op}`);
+    return db.call(op, args);
+  });
+  handle("files", async (_e, op: string, arg: unknown) => {
+    switch (op) {
+      case "put":
+        return files.put(new Blob([arg as Uint8Array<ArrayBuffer>]));
+      case "get": {
+        const blob = await files.get(arg as string);
+        return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined;
+      }
+      case "delete":
+        return files.delete(arg as string);
+      case "list":
+        return files.list();
+      default:
+        throw new Error(`Unknown request: ${op}`);
+    }
+  });
+  handle("vault", (_e, op: string, ...args: unknown[]) => pick(vault, VAULT_OPS, op)(...args));
+  handle("addonSecrets", (_e, op: string, ...args: unknown[]) => {
+    const map: Record<string, string> = {
+      set: "setAddonSecret",
+      list: "listAddonSecrets",
+      delete: "deleteAddonSecret",
+    };
+    const name = map[op];
+    if (!name) throw new Error(`Unknown request: ${op}`);
+    return pick(vault, Object.values(map), name)(...args);
+  });
+  handle("fetch:start", (event, request: DesktopFetchRequest) => {
+    const controller = new AbortController();
+    fetches.set(request.id, { controller, owner: event.sender.id });
+    const send = (data: DesktopFetchEvent) => {
+      if (event.sender.isDestroyed()) controller.abort();
+      else event.sender.send("fetch:event", data);
+    };
+    const { id, kind, ...rest } = request;
+    const withSignal = { ...rest, signal: controller.signal };
+    const run =
+      kind === "addon"
+        ? nodeAddonFetch(withSignal as unknown as AddonFetchRequest, vault)
+        : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
+    void (async () => {
+      try {
+        const response = await run;
+        send({
+          id,
+          type: "head",
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers.entries()],
+        });
+        const reader = response.body?.getReader();
+        for (;;) {
+          if (controller.signal.aborted) {
+            await reader?.cancel();
+            break;
+          }
+          const next = await reader?.read();
+          if (!next || next.done) break;
+          send({ id, type: "chunk", bytes: next.value });
+        }
+        send({ id, type: "end" });
+      } catch (error) {
+        const name = (error as Error).name === "AbortError" ? "AbortError" : "Error";
+        send({ id, type: "error", error: { name, message: errorText(error, "NETWORK_ERROR") } });
+      } finally {
+        fetches.delete(id);
+      }
+    })();
+    return true;
+  });
+  handle("fetch:abort", (event, id: string) => {
+    const entry = fetches.get(id);
+    if (entry?.owner !== event.sender.id) return;
+    entry.controller.abort();
+    fetches.delete(id);
+  });
+  handle("keepRunning", (event, op: string, id?: number) => {
+    if (op === "start") {
+      const blocker = powerSaveBlocker.start("prevent-app-suspension");
+      blockers.set(blocker, event.sender.id);
+      return blocker;
+    }
+    if (op === "stop" && id !== undefined && blockers.has(id)) {
+      powerSaveBlocker.stop(id);
+      blockers.delete(id);
+    }
+    return undefined;
+  });
+  handle("notify", (_e, note: { title: string; body?: string; chatId?: string }) => {
+    if (!Notification.isSupported()) return;
+    const shown = new Notification({ title: note.title, body: note.body ?? "" });
+    shown.on("click", () => openChat(note.chatId));
+    shown.show();
+  });
+  handle("desktop:setCloseToTray", (_e, on: boolean) => {
+    closeToTray = on === true;
+    syncTray();
+  });
+  handle("desktop:checkForUpdate", () =>
+    checkForUpdate(rootPackage.repository.url, app.getVersion()),
+  );
+  handle("desktop:openExternal", (_e, url: string) => shell.openExternal(checkReleaseUrl(url)));
+  handle("notifications", () => (Notification.isSupported() ? "granted" : "unsupported"));
+  handle("saveFile", async (_e, name: string, bytes: Uint8Array) => {
+    const options = { defaultPath: name };
+    const answer = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    if (answer.canceled || !answer.filePath) return "cancelled";
+    await writeFile(answer.filePath, bytes);
+    return "saved";
+  });
+  handle("freeSpace", () => freeSpaceAt(dataDir));
+}
+
+function serveApp(): void {
+  const root = join(here, "..", "dist");
+  protocol.handle("app", (request) => {
+    const url = new URL(request.url);
+    if (url.host !== "inn") return new Response("Not found", { status: 404 });
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    const inside = relative(root, path);
+    if (inside.startsWith("..") || inside.includes(`..${sep}`)) {
+      return new Response("Not found", { status: 404 });
+    }
+    const target = inside === "" || !/\.[a-z0-9]+$/i.test(inside) ? join(root, "index.html") : path;
+    return net.fetch(pathToFileURL(target).href);
+  });
+}
+
+function lockDown(): void {
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false),
+  );
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  app.on("web-contents-created", (_event, contents) => {
+    const owner = contents.id;
+    contents.on("render-process-gone", () => releasePage(owner));
+    contents.on("destroyed", () => releasePage(owner));
+    contents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) releasePage(owner);
+    });
+    contents.on("will-navigate", (event, url) => {
+      if (originOf(url) !== appOrigin) event.preventDefault();
+    });
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    contents.setWindowOpenHandler(({ url }) => {
+      try {
+        void shell.openExternal(checkWebUrl(url).href);
+      } catch {
+        // Not a web address: nothing is opened.
+      }
+      return { action: "deny" };
+    });
+  });
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 360,
+    minHeight: 500,
+    title: "The LazyInn",
+    backgroundColor: "#1c1917",
+    show: false,
+    webPreferences: {
+      preload: join(here, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      backgroundThrottling: false,
+    },
+  });
+  mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("close", (event) => {
+    const action = closeAction({
+      quitting: stopping,
+      replyRunning: blockers.size > 0,
+      closeToTray,
+    });
+    if (action === "close") return;
+    event.preventDefault();
+    mainWindow?.hide();
+    addTray();
+  });
+  mainWindow.on("closed", () => {
+    mainWindow = undefined;
+    if (process.platform === "darwin" && !stopping) void db.stop();
+  });
+  void mainWindow.loadURL(devUrl ?? `${APP_ORIGIN}/`);
+}
+
+function showWindow(): void {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  syncTray();
+}
+
+function syncTray(): void {
+  const wanted = trayWanted({
+    replyRunning: blockers.size > 0,
+    closeToTray,
+    windowVisible: mainWindow?.isVisible() === true,
+  });
+  if (!wanted) removeTray();
+}
+
+/** Shows the window and tells the page which story to open, after a new window has loaded. */
+function openChat(chatId: string | undefined): void {
+  const fresh = !mainWindow;
+  showWindow();
+  if (!chatId || !mainWindow) return;
+  const contents = mainWindow.webContents;
+  const send = () => contents.send("notification:opened", chatId);
+  if (fresh || contents.isLoading()) contents.once("did-finish-load", send);
+  else send();
+}
+
+function trayIcon() {
+  const file = app.isPackaged
+    ? join(process.resourcesPath, "tray.png")
+    : join(here, "..", "build-resources", "tray.png");
+  const image = nativeImage.createFromPath(file);
+  return process.platform === "darwin" ? image.resize({ width: 16, height: 16 }) : image;
+}
+
+function addTray(): void {
+  if (tray) return;
+  tray = new Tray(trayIcon());
+  tray.setToolTip("The LazyInn");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open", click: showWindow },
+      { label: "Quit", click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", showWindow);
+}
+
+function removeTray(): void {
+  tray?.destroy();
+  tray = undefined;
+}
+
+app.on("second-instance", showWindow);
+
+app.on("activate", () => {
+  if (app.isReady()) showWindow();
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", (event) => {
+  if (stopping) return;
+  stopping = true;
+  event.preventDefault();
+  for (const entry of fetches.values()) entry.controller.abort();
+  void db.stop().finally(() => app.quit());
+});
+
+void app.whenReady().then(() => {
+  lockDown();
+  serveApp();
+  registerHandlers();
+  createWindow();
+});

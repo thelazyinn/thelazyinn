@@ -1,0 +1,240 @@
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import http from "node:http";
+import https from "node:https";
+import type { LookupFunction } from "node:net";
+import {
+  ADDON_RESPONSE_LIMIT,
+  type AddonFetchRequest,
+  addonHeaders,
+  applySavedKey,
+  checkAddonResolvedAddress,
+  checkAddonUrl,
+  checkPlainHttp,
+  classifyIp,
+  limitBody,
+  ParallelLimit,
+  PlatformError,
+  type StreamFetchRequest,
+  type VaultCore,
+} from "@thelazyinn/platform";
+
+type Checker = (address: string) => void;
+
+/** Looks the name up, checks every address it gave, and answers in the form Node asked for. */
+function checkedLookup(check: Checker): LookupFunction {
+  return (hostname, options, callback) => {
+    dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
+      if (error) {
+        callback(error, "", 0);
+        return;
+      }
+      const list = addresses as unknown as LookupAddress[];
+      try {
+        if (list.length === 0)
+          throw new PlatformError("NETWORK_ERROR", `${hostname} has no address`);
+        for (const entry of list) check(entry.address);
+      } catch (refused) {
+        callback(refused as NodeJS.ErrnoException, "", 0);
+        return;
+      }
+      if (options.all) {
+        (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
+        return;
+      }
+      const first = list[0] as LookupAddress;
+      callback(null, first.address, first.family);
+    });
+  };
+}
+
+type RawResponse = {
+  status: number;
+  statusText: string;
+  headers: Headers;
+  body: ReadableStream<Uint8Array>;
+};
+
+/** One HTTP request without following redirects, with the connected address checked first. */
+function requestOnce(
+  url: URL,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body?: string | Uint8Array;
+    signal?: AbortSignal;
+    check: Checker;
+    /** Never shares a connection with other requests. */
+    isAlone?: boolean;
+  },
+): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    if (init.signal?.aborted) {
+      reject(new DOMException("The request was cancelled", "AbortError"));
+      return;
+    }
+    const client = url.protocol === "https:" ? https : http;
+    const req = client.request(url, {
+      method: init.method,
+      headers: init.headers,
+      lookup: checkedLookup(init.check),
+      signal: init.signal,
+      ...(init.isAlone && { agent: false }),
+    });
+    const literal = url.hostname.replace(/^\[|\]$/g, "");
+    if (classifyIp(literal)) {
+      try {
+        init.check(literal);
+      } catch (refused) {
+        req.destroy();
+        reject(refused);
+        return;
+      }
+    }
+    req.on("error", (error) => {
+      if (error instanceof PlatformError) reject(error);
+      else if ((error as Error).name === "AbortError" || init.signal?.aborted) {
+        reject(new DOMException("The request was cancelled", "AbortError"));
+      } else reject(new PlatformError("NETWORK_ERROR", (error as Error).message, { cause: error }));
+    });
+    req.on("response", (res) => {
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (Array.isArray(v)) for (const item of v) headers.append(k, item);
+        else if (v !== undefined) headers.set(k, v);
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          res.on("data", (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)));
+          res.on("end", () => controller.close());
+          res.on("error", (error) => {
+            controller.error(
+              init.signal?.aborted
+                ? new DOMException("The request was cancelled", "AbortError")
+                : new PlatformError("NETWORK_ERROR", error.message, { cause: error }),
+            );
+          });
+          res.on("aborted", () => {
+            controller.error(
+              init.signal?.aborted
+                ? new DOMException("The request was cancelled", "AbortError")
+                : new PlatformError("NETWORK_ERROR", "The connection closed during the reply"),
+            );
+          });
+        },
+        cancel() {
+          res.destroy();
+        },
+      });
+      resolve({ status: res.statusCode ?? 0, statusText: res.statusMessage ?? "", headers, body });
+    });
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
+}
+
+function toResponse(raw: RawResponse): Response {
+  const noBody =
+    raw.status === 204 || raw.status === 304 || (raw.status >= 100 && raw.status < 200);
+  return new Response(noBody ? null : raw.body, {
+    status: Math.max(raw.status, 200),
+    statusText: raw.statusText,
+    headers: raw.headers,
+  });
+}
+
+const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
+
+export async function nodeStreamFetch(
+  request: StreamFetchRequest,
+  vault: VaultCore,
+): Promise<Response> {
+  let headers = request.headers ?? {};
+  if (request.connectionId) {
+    const key = await vault.readKey(request.connectionId);
+    headers = applySavedKey(request.url, headers, key);
+  }
+  checkPlainHttp(request.url);
+  const url = new URL(request.url);
+  const raw = await requestOnce(url, {
+    method: request.method ?? "GET",
+    headers,
+    body: request.body,
+    signal: request.signal,
+    check: (address) => checkPlainHttp(request.url, address),
+  });
+  if (request.connectionId && isRedirect(raw.status)) {
+    await raw.body.cancel();
+    throw new PlatformError(
+      "REDIRECT_BLOCKED",
+      "A request carrying a key was redirected, so it stopped",
+    );
+  }
+  return toResponse(raw);
+}
+
+const addonLimit = new ParallelLimit();
+
+export async function nodeAddonFetch(
+  request: AddonFetchRequest,
+  vault: VaultCore,
+): Promise<Response> {
+  return addonLimit.run(request.addonId, async () => {
+    let url = new URL(request.url);
+    let method: string = request.method ?? "GET";
+    let body = request.body;
+    const hasSecret = Object.keys(request.secretHeaders ?? {}).length > 0;
+    for (let hop = 0; hop < 6; hop += 1) {
+      const { isUserServer } = checkAddonUrl(url.href, request.allowed);
+      if (isUserServer) checkPlainHttp(url.href);
+      const headers = addonHeaders(request.headers);
+      for (const [header, name] of Object.entries(addonHeaders(request.secretHeaders))) {
+        const secret = await vault.readAddonSecret(request.addonId, name);
+        if (
+          secret.host.toLowerCase() !== url.host.toLowerCase() &&
+          secret.host.toLowerCase() !== url.hostname.toLowerCase()
+        ) {
+          throw new PlatformError(
+            "ORIGIN_MISMATCH",
+            `The secret ${name} belongs to ${secret.host}`,
+          );
+        }
+        headers[header] = secret.value;
+      }
+      const raw = await requestOnce(url, {
+        method,
+        headers,
+        body,
+        signal: request.signal,
+        isAlone: true,
+        check: (address) => {
+          checkAddonResolvedAddress(address, isUserServer);
+          if (isUserServer) checkPlainHttp(url.href, address);
+        },
+      });
+      const location = raw.headers.get("location");
+      if (isRedirect(raw.status) && location) {
+        await raw.body.cancel();
+        if (hasSecret) {
+          throw new PlatformError("REDIRECT_BLOCKED", "A request carrying a secret was redirected");
+        }
+        url = new URL(location, url);
+        if (
+          raw.status === 303 ||
+          ((raw.status === 301 || raw.status === 302) && method === "POST")
+        ) {
+          method = "GET";
+          body = undefined;
+        }
+        continue;
+      }
+      const response = toResponse(raw);
+      const limited = limitBody(response.body, ADDON_RESPONSE_LIMIT);
+      return new Response(limited, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    }
+    throw new PlatformError("REDIRECT_BLOCKED", "Too many redirects");
+  });
+}

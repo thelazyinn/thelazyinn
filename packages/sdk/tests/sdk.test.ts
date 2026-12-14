@@ -1,151 +1,160 @@
 import { describe, expect, it } from "vitest";
+import { createFakeInn, createStory } from "../../addons/test-inn.js";
+import dice from "../examples/dice/main.js";
+import diceManifest from "../examples/dice/manifest.json" with { type: "json" };
+import moodCard from "../examples/mood-card/main.js";
 import {
-  type AddonToolDefinition,
+  ADDON_PERMISSIONS,
+  ADDON_SLOTS,
+  type AddonManifest,
   BUILTIN_TEMPLATE_VARS,
   defineAddon,
   InnSdkError,
-  type JsonSchemaObject,
   PRESET_CONDITION_FLAGS,
   PRESET_SCHEMA_VERSION,
-  type PresetV1,
+  PROMPT_ONLY_TEMPLATE_VARS,
   SDK_API_VERSION,
-  type SlotComponentRegistration,
-  type TTSProvider,
+  type View,
 } from "../src/index.js";
 
-describe("@thelazyinn/sdk contracts", () => {
-  it("defines a typed addon descriptor with capabilities and cleanup return", () => {
-    const addon = defineAddon({
-      manifest: {
-        id: "test.sample",
-        name: "Sample Addon",
-        version: "0.1.0",
-        sdkVersion: SDK_API_VERSION,
-        icon: "lucide:sparkles",
-        capabilities: {
-          permissions: ["ai:utility", "chat:read", "network"],
-          slots: ["tts"],
-          uiMounts: ["chat.message.actions"],
-          providesTools: true,
-          providesHooks: true,
-        },
-      },
-      register: () => () => {},
-    });
-
-    expect(addon.manifest.id).toBe("test.sample");
-    expect(addon.manifest.capabilities?.slots).toEqual(["tts"]);
-    expect(SDK_API_VERSION).toBe("0.1.0");
+describe("constants", () => {
+  it("names the version and the permissions an addon can ask for", () => {
+    expect(SDK_API_VERSION).toBe("0.2.0");
+    expect(ADDON_PERMISSIONS).toEqual([
+      "chat:read",
+      "chat:write",
+      "prompt",
+      "ai:helper",
+      "ai:main",
+      "lorebooks:read",
+      "lorebooks:write",
+      "presets:read",
+      "presets:write",
+      "network",
+    ]);
+    expect(ADDON_SLOTS).toEqual(["memory", "catalog"]);
   });
 
-  it("supports sync and async entrypoints returning cleanup or void", () => {
-    const asyncNoCleanup = defineAddon({
-      manifest: { id: "test.async-void", name: "A", version: "0.1.0", sdkVersion: SDK_API_VERSION },
-      register: async (inn) => {
-        inn.registerPreTurnHook(async (ctx) => {
-          if (ctx.latestUserText === "stop") return { cancel: { reason: "Stopped" } };
-          return undefined;
-        });
-        inn.registerPromptInjector(async () => undefined);
-      },
-    });
-    const asyncWithCleanup = defineAddon({
-      manifest: {
-        id: "test.async-clean",
-        name: "B",
-        version: "0.1.0",
-        sdkVersion: SDK_API_VERSION,
-      },
-      register: async () => () => {},
-    });
-
-    expect(asyncNoCleanup.manifest.id).toBe("test.async-void");
-    expect(asyncWithCleanup.manifest.id).toBe("test.async-clean");
-  });
-
-  it("exposes immutable preset schema constants", () => {
+  it("describes the preset format", () => {
     expect(PRESET_SCHEMA_VERSION).toBe("lazyinn-preset/v1");
     expect(PRESET_CONDITION_FLAGS).toEqual(["isGroupChat", "hasTools"]);
     expect(BUILTIN_TEMPLATE_VARS).toContain("char.name");
     expect(BUILTIN_TEMPLATE_VARS).toContain("user.name");
+    expect(PROMPT_ONLY_TEMPLATE_VARS).toContain("tools.active");
+  });
+});
+
+describe("InnSdkError", () => {
+  it("carries a code and details, and is still an Error", () => {
+    const error = new InnSdkError("PERMISSION_DENIED", "Missing permission", { needs: "prompt" });
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe("InnSdkError");
+    expect(error.code).toBe("PERMISSION_DENIED");
+    expect(error.details).toEqual({ needs: "prompt" });
+    expect(error.message).toBe("Missing permission");
   });
 
-  it("constructs typed InnSdkError instances preserving name, code, and details", () => {
-    const err = new InnSdkError("PERMISSION_DENIED", "Missing network permission", {
-      required: "network",
-    });
+  it("works without details", () => {
+    expect(new InnSdkError("LIMIT", "Too big").details).toBeUndefined();
+  });
+});
 
-    expect(err).toBeInstanceOf(Error);
-    expect(err.name).toBe("InnSdkError");
-    expect(err.code).toBe("PERMISSION_DENIED");
-    expect(err.message).toBe("Missing network permission");
-    expect(err.details).toEqual({ required: "network" });
+describe("defineAddon", () => {
+  it("returns the definition it was given, so the app can run its register", async () => {
+    const calls: string[] = [];
+    const definition = { register: () => void calls.push("ran") };
+    expect(defineAddon(definition)).toBe(definition);
+    await defineAddon(definition).register(createFakeInn().inn);
+    expect(calls).toEqual(["ran"]);
   });
 
-  it("accepts readonly as-const schemas, preset definitions, slots, and React components", () => {
-    const rollSchema = {
-      type: "object",
-      properties: {
-        sides: { type: "number", enum: [4, 6, 8, 10, 12, 20] },
+  it("accepts an async register", async () => {
+    const fake = createFakeInn();
+    await defineAddon({
+      register: async (inn) => {
+        inn.ui.toast("hello");
       },
-      required: ["sides"],
-      additionalProperties: false,
-    } as const satisfies JsonSchemaObject;
+    }).register(fake.inn);
+    expect(fake.toasts).toEqual(["hello"]);
+  });
+});
 
-    const tool: AddonToolDefinition = {
-      name: "roll_dice",
-      label: "Roll Dice",
-      description: "Roll a polyhedral die.",
-      parameters: rollSchema,
-      async execute() {
-        return { content: [{ type: "text", text: "Rolled 17" }], details: { roll: 17 } };
-      },
-    };
+describe("the contract types", () => {
+  it("accepts a full manifest", () => {
+    const manifest = {
+      id: "com.example.full",
+      name: "Full",
+      version: "1.0.0",
+      sdkVersion: "^0.2.0",
+      stateVersion: 2,
+      icon: "lucide:sparkles",
+      permissions: ["chat:read", "prompt", "network"],
+      hosts: ["api.example.com"],
+      tools: [{ name: "look_up", label: "Look something up", description: "Searches the notes." }],
+      slots: ["memory"],
+      panel: { title: "Map", fitsPhone: true },
+    } satisfies AddonManifest;
+    expect(manifest.tools[0]?.name).toBe("look_up");
+  });
 
-    const tts: TTSProvider = {
-      id: "multi-voice",
-      name: "Multi-Voice Director",
-      async listVoices() {
-        return [{ id: "narrator", name: "Narrator" }];
-      },
-      async synthesize(request) {
-        request.onProgress?.("Synthesizing...");
-        return { audio: new Uint8Array([1, 2, 3]), mimeType: "audio/mpeg" };
-      },
-    };
-
-    const slotComp: SlotComponentRegistration = {
-      id: "play-btn",
-      slot: "chat.message.actions",
-      component: () => null,
-    };
-
-    const preset: PresetV1 = {
-      schemaVersion: PRESET_SCHEMA_VERSION,
-      id: "sample.preset",
-      name: "Sample Preset",
-      sections: [
+  it("describes nested views as data that survives JSON", () => {
+    const view: View = {
+      type: "column",
+      children: [
+        { type: "text", text: "Hello", style: "heading" },
+        { type: "meter", label: "HP", value: 3, max: 10, tone: "danger" },
         {
-          id: "general",
-          title: "General",
-          controls: [
+          type: "row",
+          children: [
+            { type: "button", label: "Heal", action: "heal", value: { amount: 2 } },
             {
-              id: "pov",
-              type: "radio",
-              label: "POV",
-              defaultValue: "third",
-              options: [{ value: "third", label: "Third", prompt: "Write in third person." }],
+              type: "input",
+              name: "who",
+              label: "Who",
+              kind: "choice",
+              choices: [{ value: "a", label: "A" }],
             },
           ],
         },
       ],
-      blocks: [],
-      order: ["pov", "@history"],
     };
+    expect(JSON.parse(JSON.stringify(view))).toEqual(view);
+  });
+});
 
-    expect(tool.name).toBe("roll_dice");
-    expect(tts.id).toBe("multi-voice");
-    expect(slotComp.slot).toBe("chat.message.actions");
-    expect(preset.order).toEqual(["pov", "@history"]);
+describe("examples", () => {
+  it("keep the example manifests honest", () => {
+    expect(diceManifest.sdkVersion).toBe(`^${SDK_API_VERSION}`);
+    expect(diceManifest).not.toHaveProperty("permissions");
+  });
+
+  it("dice rolls within range and refuses nonsense", async () => {
+    const fake = createFakeInn();
+    await dice.register(fake.inn);
+    const roll = fake.command("d");
+    const story = createStory();
+    for (const args of ["0", "1", "x", "2.5", "5000", "-3"]) {
+      expect((await roll.execute(args, story))?.view).toBeUndefined();
+    }
+    for (let i = 0; i < 50; i++) {
+      const result = await roll.execute("4", story);
+      expect(result?.text).toMatch(/^d4: [1-4]$/);
+    }
+    expect((await roll.execute("", story))?.text).toMatch(/^d6: [1-6]$/);
+  });
+
+  it("mood card shows the mood and changes it only to a known one", async () => {
+    const fake = createFakeInn();
+    await moodCard.register(fake.inn);
+    const card = fake.card("mood");
+    const story = createStory();
+    expect(JSON.stringify(await card.render(story))).toContain("calm");
+    await card.onAction?.({ action: "set", value: "tense", inputs: {} }, story);
+    expect(story.state.get()).toBe("tense");
+    await card.onAction?.({ action: "set", value: "angry", inputs: {} }, story);
+    await card.onAction?.({ action: "set", value: 3, inputs: {} }, story);
+    await card.onAction?.({ action: "other", value: "calm", inputs: {} }, story);
+    expect(story.state.get()).toBe("tense");
+    expect(JSON.stringify(await card.render(story))).toContain("tense");
   });
 });

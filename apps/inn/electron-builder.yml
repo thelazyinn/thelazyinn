@@ -1,0 +1,43 @@
+appId: app.thelazyinn
+productName: The LazyInn
+copyright: The Lazy Inn contributors
+asar: true
+directories:
+  buildResources: build-resources
+  output: release
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - "!**/*.map"
+  - "!node_modules"
+  - "!dist-electron/*.png"
+extraResources:
+  - from: build-resources/tray.png
+    to: tray.png
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+mac:
+  category: public.app-category.entertainment
+  icon: build-resources/icon.png
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+win:
+  icon: build-resources/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+artifactName: "TheLazyInn-${version}-${os}-${arch}.${ext}"

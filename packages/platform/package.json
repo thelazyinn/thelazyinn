@@ -2,7 +2,7 @@
   "name": "@thelazyinn/platform",
   "version": "0.1.0",
   "private": true,
-  "description": "PlatformBridge contracts and Web/Tauri/Capacitor adapters for THE LAZY INN",
+  "description": "PlatformBridge contracts and the web, desktop (Electron) and Android (Capacitor) device layers for THE LAZY INN",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",
@@ -12,10 +12,39 @@
       "@thelazyinn/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./web": {
+      "@thelazyinn/source": "./src/web/index.ts",
+      "types": "./dist/web/index.d.ts",
+      "import": "./dist/web/index.js"
+    },
+    "./web/db-worker": {
+      "@thelazyinn/source": "./src/web/db-worker.ts",
+      "types": "./dist/web/db-worker.d.ts",
+      "import": "./dist/web/db-worker.js"
+    },
+    "./electron": {
+      "@thelazyinn/source": "./src/electron/index.ts",
+      "types": "./dist/electron/index.d.ts",
+      "import": "./dist/electron/index.js"
+    },
+    "./capacitor": {
+      "@thelazyinn/source": "./src/capacitor/index.ts",
+      "types": "./dist/capacitor/index.d.ts",
+      "import": "./dist/capacitor/index.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "8.1.1",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capawesome-team/capacitor-android-foreground-service": "8.1.0",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "capacitor-stream-http": "0.2.2"
   }
 }

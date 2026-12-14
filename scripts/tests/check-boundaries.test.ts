@@ -6,12 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT = fileURLToPath(new URL("../check-boundaries.mjs", import.meta.url));
-const SDK_PKG = {
-  name: "@thelazyinn/sdk",
-  license: "MIT",
-  peerDependencies: { react: "^19.0.0" },
-  peerDependenciesMeta: { react: { optional: true } },
-};
+const SDK_PKG = { name: "@thelazyinn/sdk", license: "MIT" };
 const ADDON_PKG = {
   name: "@thelazyinn/addon-demo",
   dependencies: { "@thelazyinn/sdk": "workspace:*" },
@@ -45,11 +40,11 @@ beforeEach(() => {
   }
   write("packages/sdk/LICENSE", "MIT License");
   write("packages/sdk/package.json", SDK_PKG);
-  write("packages/sdk/src/index.ts", 'import type { ComponentType } from "react";\n');
+  write("packages/sdk/src/index.ts", "export const version = 1;\n");
   write("packages/addons/demo/package.json", ADDON_PKG);
   write(
     "packages/addons/demo/src/index.ts",
-    'import { defineAddon } from "@thelazyinn/sdk";\nimport { useState } from "react";\nimport "./local.js";\n',
+    'import { defineAddon } from "@thelazyinn/sdk";\nimport "./local.js";\n',
   );
 });
 
@@ -73,30 +68,44 @@ describe("check-boundaries", () => {
       expectRejected("packages/sdk", '"zod"');
     });
 
-    it("rejects peer dependencies other than react", () => {
-      write("packages/sdk/package.json", {
-        ...SDK_PKG,
-        peerDependencies: { react: "^19.0.0", zod: "^4.0.0" },
-      });
-      expectRejected("packages/sdk", '"zod"');
+    it.each(["react", "zod"])("rejects the peer dependency %s", (dep) => {
+      write("packages/sdk/package.json", { ...SDK_PKG, peerDependencies: { [dep]: "^1.0.0" } });
+      expectRejected("packages/sdk", `"${dep}"`);
     });
 
-    it("rejects a non-optional react peer dependency", () => {
-      write("packages/sdk/package.json", { ...SDK_PKG, peerDependenciesMeta: {} });
-      expectRejected("packages/sdk", "optional");
+    it("rejects React as a development dependency", () => {
+      write("packages/sdk/package.json", { ...SDK_PKG, devDependencies: { react: "^19.0.0" } });
+      expectRejected("packages/sdk", "React is not allowed");
     });
 
     it.each([
       ["an outside package", 'import { z } from "zod";', '"zod"'],
       ["an outside type", 'import type { z } from "zod";', '"zod"'],
       ["an inline import type", 'export type Z = import("zod").ZodType;', '"zod"'],
-      ["a runtime react import", 'import { useState } from "react";', '"react"'],
-      ["a runtime react re-export", 'export { useState } from "react";', '"react"'],
+      ["a react import", 'import { useState } from "react";', '"react"'],
+      ["a react type import", 'import type { ComponentType } from "react";', '"react"'],
+      ["a react re-export", 'export { useState } from "react";', '"react"'],
       ["a Node built-in", 'import fs from "node:fs";', '"node:fs"'],
       ["a relative escape", 'export * from "../../core/src/index.js";', "escapes"],
     ])("rejects %s", (_label, source, fragment) => {
       write("packages/sdk/src/bad.ts", source);
       expectRejected("packages/sdk/src/bad.ts", fragment);
+    });
+  });
+
+  describe("SDK examples", () => {
+    it("may import the SDK by name", () => {
+      write("packages/sdk/examples/ok/main.ts", 'import { defineAddon } from "@thelazyinn/sdk";\n');
+      expect(check()).toMatchObject({ status: 0 });
+    });
+
+    it.each([
+      ["another package", 'import "lodash";', '"lodash"'],
+      ["react", 'import { useState } from "react";', '"react"'],
+      ["a relative escape", 'import "../../../core/src/index.js";', "escapes"],
+    ])("rejects %s", (_label, source, fragment) => {
+      write("packages/sdk/examples/bad/main.ts", source);
+      expectRejected("packages/sdk/examples/bad/main.ts", fragment);
     });
   });
 
@@ -109,13 +118,16 @@ describe("check-boundaries", () => {
       },
     );
 
-    it("rejects bundling react instead of using the host copy", () => {
-      write("packages/addons/demo/package.json", {
-        ...ADDON_PKG,
-        dependencies: { ...ADDON_PKG.dependencies, react: "^19.0.0" },
-      });
-      expectRejected("packages/addons/demo", '"react"');
-    });
+    it.each(["dependencies", "peerDependencies", "devDependencies"])(
+      "rejects react in %s",
+      (field) => {
+        write("packages/addons/demo/package.json", {
+          ...ADDON_PKG,
+          [field]: { react: "^19.0.0" },
+        });
+        expectRejected("packages/addons/demo", '"react"');
+      },
+    );
 
     it.each([
       ["a static import", 'import _ from "lodash";', '"lodash"'],
@@ -123,6 +135,7 @@ describe("check-boundaries", () => {
       ["a re-export", 'export * from "lodash";', '"lodash"'],
       ["a dynamic import", 'const load = () => import("lodash");', '"lodash"'],
       ["a require call", 'const _ = require("lodash");', '"lodash"'],
+      ["a react import", 'import { useState } from "react";', '"react"'],
       ["a Core import", 'import { x } from "@thelazyinn/core";', '"@thelazyinn/core"'],
       ["a Node built-in without the prefix", 'import fs from "fs";', '"fs"'],
       ["a relative escape", 'import "../../../core/src/index.js";', "escapes"],

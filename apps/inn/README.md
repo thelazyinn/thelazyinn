@@ -1,14 +1,47 @@
 # `@thelazyinn/inn`
 
-Cross-platform React 19 + Vite + Tailwind CSS v4 application shell for **THE LAZY INN** (bundle ID `app.thelazyinn`).
+The THE LAZY INN app (bundle id `app.thelazyinn`). One React 19 + Vite + Tailwind v4 app runs on all three targets.
 
 ## Targets
-- **Web:** Static Vite SPA (`pnpm --filter @thelazyinn/inn build` → `dist/`).
-- **Desktop:** Tauri v2 (`src-tauri/`).
-- **Mobile:** Capacitor iOS & Android (`capacitor.config.ts`).
+
+- **Web:** `pnpm --filter @thelazyinn/inn build` writes a static site with an offline service worker to `dist/`.
+- **Desktop:** Electron. `electron/main.ts` is the main process, `electron/preload.ts` gives the window its one narrow API, and `electron/db-helper.ts` runs SQLite in a helper process. `pnpm build` also writes these to `dist-electron/`; `pnpm desktop` runs the built app and `pnpm build:desktop` packs it with electron-builder.
+- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app, and Capacitor plugins do the native work. There is no Java of our own beyond `MainActivity`.
 
 ## Development
 
 ```bash
-pnpm dev
+pnpm dev            # web, at http://localhost:1420
+pnpm dev:desktop    # desktop window on the dev server (run pnpm dev and pnpm build first)
 ```
+
+## Android
+
+Capacitor's command-line tool needs Node 24 or newer. On a computer with the Android SDK:
+
+```bash
+pnpm --filter @thelazyinn/inn build
+cd apps/inn && npx cap sync android   # copies dist/ into the Android project
+cd android && ./gradlew installDebug  # onto a connected phone
+```
+
+`patches/` holds a one-line fix that lets `capacitor-stream-http` build with the current Android tools. The bridge is tested on a computer by `packages/node-host/tests/capacitor-bridge.test.ts`, against stand-ins for the plugins.
+
+## End-to-end check
+
+`pnpm --filter @thelazyinn/inn e2e` (after `pnpm build`) drives the built web app in Electron's Chromium and the real desktop app through the Chrome DevTools Protocol, with no extra packages. It goes through the first start, connects a pretend AI on this computer, and writes a story. It then checks that stories survive killing the app, that a second browser window waits and can take over, that backups restore in both directions, that the desktop page can't see the AI key, and that a hostile addon (`e2e/attack.js`) gets nowhere. It needs Node 22.18 or newer. On Linux without a screen it runs under `xvfb-run`. `e2e/desktop-host.mjs` only answers the save dialog with a fixed path; `e2e/web-host.mjs` serves `dist/` on `127.0.0.1`.
+
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `src/App.tsx` | Opening states, the tabs, and work that goes on behind every screen. |
+| `src/lib/` | The engine and its React hooks, places (`#/story/<id>`), themes, settings, error texts, the bundled addons. |
+| `src/ui/` | Shared controls, windows, menus and layouts. |
+| `src/screens/story/` | Story list, chat, message box, details. |
+| `src/screens/library/` | Characters, personas, presets, lorebooks, saved texts. |
+| `src/screens/addons/` | Installing and running addons, and drawing what they send. |
+| `src/screens/discover/` | The registry of shared things (`registry/` in this repository). |
+| `src/screens/settings/` | First start, connections, models, appearance, backups. |
+
+In development, `await ask("chats.list")` reaches the engine from the page console.

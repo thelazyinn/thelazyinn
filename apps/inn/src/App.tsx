@@ -1,62 +1,237 @@
-import { lorebooksAddon } from "@thelazyinn/addon-lorebooks";
-import { presetSmithAddon } from "@thelazyinn/addon-preset-smith";
-import { rpgToolsAddon } from "@thelazyinn/addon-rpg-tools";
-import { createInnEngine } from "@thelazyinn/core";
-import type { PlatformBridge } from "@thelazyinn/platform";
-import { useEffect, useState } from "react";
+import type { StartResult } from "@thelazyinn/core";
+import { Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ask, engine, platform, toError, useQuery } from "./lib/engine";
+import { go, href, type Place, usePlace } from "./lib/nav";
+import { SettingsContext, useSettings } from "./lib/settings";
+import { useTheme } from "./lib/theme";
+import { AddonPanelHost } from "./screens/addons/AddonPanels";
+import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
+import { LibraryScreen } from "./screens/library/LibraryScreen";
+import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
+import { SettingsScreen } from "./screens/settings/SettingsScreen";
+import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
+import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { LazyInnIcon } from "./ui/brand";
+import { CommandPalette } from "./ui/CommandPalette";
+import { Button, cx } from "./ui/controls";
+import { EmptyState, Loading } from "./ui/layout";
+import { MotionRoot } from "./ui/motion";
+import { FeedbackProvider } from "./ui/overlays";
 
-const bootstrapWebPlatform: PlatformBridge = {
-  target: "web",
-  vault: {
-    saveSecret: async () => {},
-    deleteSecret: async () => {},
-    hasSecret: async () => false,
-  },
-  streamFetch: (request) =>
-    fetch(request.url, {
-      method: request.method ?? "POST",
-      headers: request.headers,
-      body: request.body,
-      signal: request.signal,
-    }),
-};
+type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
 
 export function App() {
-  const [loadedAddons, setLoadedAddons] = useState<readonly string[]>([]);
+  const [state, setState] = useState<State>({ status: "opening" });
+  const [opened, setOpened] = useState(0);
 
-  useEffect(() => {
-    const engine = createInnEngine({
-      platform: bootstrapWebPlatform,
-      addons: [lorebooksAddon, rpgToolsAddon, presetSmithAddon],
-    });
-    void engine.init().then(() => {
-      setLoadedAddons([...engine.loadedAddonIds]);
-    });
+  const start = useCallback(async (takeOver = false) => {
+    setState({ status: "opening" });
+    try {
+      let result = await ask(takeOver ? "app.takeOver" : "app.start");
+      // Brief grace retry on normal startup avoids flashing "inUse" while a previous tab reloads.
+      if (!takeOver && result.status === "inUse") {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        result = await ask("app.start");
+      }
+      setState(result);
+    } catch (error) {
+      setState({ status: "failed", message: toError(error).message });
+    }
   }, []);
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-6 px-6 py-16">
-      <div className="space-y-2">
-        <p className="text-xs tracking-[0.2em] text-amber-400/80 uppercase">
-          Local-First Roleplay Sanctuary
-        </p>
-        <h1 className="text-4xl font-semibold tracking-tight text-amber-50">THE LAZY INN</h1>
-        <p className="text-sm leading-relaxed text-stone-300">
-          Monorepo bootstrap active (Phase 1.0). Core, SDK, PlatformBridge, and bundled M1 addon
-          boundaries are wired and ready for Phase 1.1 design.
-        </p>
-      </div>
+  useEffect(() => {
+    void start();
+    return engine.on("released", ({ reason }) =>
+      setState({ status: reason === "takenOver" ? "moved" : "closed" }),
+    );
+  }, [start]);
 
-      <section className="rounded-xl border border-amber-500/20 bg-stone-900/70 p-5">
-        <h2 className="text-xs font-medium tracking-wider text-amber-300/90 uppercase">
-          Loaded Bundled Addons ({loadedAddons.length})
-        </h2>
-        <ul className="mt-3 space-y-1.5 font-mono text-xs text-stone-300">
-          {loadedAddons.map((id) => (
-            <li key={id}>• {id}</li>
-          ))}
-        </ul>
-      </section>
-    </main>
+  return (
+    <MotionRoot>
+      {state.status === "ready" ? (
+        <Ready
+          key={opened}
+          onReplaced={(result) => {
+            setState(result);
+            setOpened((count) => count + 1);
+          }}
+        />
+      ) : (
+        <main className="flex h-dvh items-center justify-center bg-bg">
+          <Closed state={state} onStart={start} />
+        </main>
+      )}
+    </MotionRoot>
   );
+}
+
+function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean) => void }) {
+  const here = (
+    <Button look="primary" onClick={() => onStart(true)}>
+      Use here instead
+    </Button>
+  );
+  const again = <Button onClick={() => onStart()}>Try again</Button>;
+  const mark = <LazyInnIcon size={28} />;
+  switch (state.status) {
+    case "opening":
+      return <Loading label="Opening the inn" />;
+    case "inUse":
+      return (
+        <EmptyState
+          icon={mark}
+          title="The inn is open in another window"
+          text="Only one window can use it at a time, so your stories stay safe."
+          action={here}
+        />
+      );
+    case "moved":
+      return <EmptyState icon={mark} title="Your inn moved to another window" action={here} />;
+    case "closed":
+      return (
+        <EmptyState
+          icon={mark}
+          title="The inn closed"
+          text="Everything up to now is saved."
+          action={again}
+        />
+      );
+    case "tooNew":
+      return (
+        <EmptyState
+          icon={mark}
+          title="These stories were made with a newer version"
+          text="Update the app to open them. Nothing was changed."
+        />
+      );
+    case "failed":
+      return (
+        <EmptyState icon={mark} title="The inn couldn't open" text={state.message} action={again} />
+      );
+    default:
+      return null;
+  }
+}
+
+/** `onReplaced` takes the result of restoring a backup, which opens the app again. */
+function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
+  const { data: settings } = useQuery("settings.get", undefined, ["settings"]);
+  if (!settings) return <Loading />;
+  return (
+    <SettingsContext value={settings}>
+      <FeedbackProvider>
+        <Themed />
+        <Background />
+        {settings.finishedSetup && <AddonPanelHost />}
+        {settings.finishedSetup && <CommandPalette />}
+        {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
+      </FeedbackProvider>
+    </SettingsContext>
+  );
+}
+
+function Themed() {
+  useTheme();
+  return null;
+}
+
+/** Work that goes on whichever screen is open. */
+function Background() {
+  useReplyNotices();
+  useStartupUpdateCheck();
+  const closeToTray = useSettings()?.closeToTray === true;
+  useEffect(() => {
+    platform.desktop
+      ?.setCloseToTray(closeToTray)
+      .catch((error) => console.error("Couldn't set what closing the window does", error));
+  }, [closeToTray]);
+  useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+        event.preventDefault();
+        go("settings");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return null;
+}
+
+const PRIMARY_TABS = [
+  { tab: "stories", label: "Stories", icon: MessageCircle },
+  { tab: "library", label: "Library", icon: Library },
+  { tab: "discover", label: "Discover", icon: Compass },
+] as const;
+
+const SETTINGS_TAB = { tab: "settings", label: "Settings", icon: SettingsIcon } as const;
+
+function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
+  const place = usePlace();
+  const current = place.tab === "story" ? "stories" : place.tab;
+  const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
+  return (
+    <div className="flex h-dvh flex-col-reverse bg-bg md:flex-row">
+      <nav
+        aria-label="Main"
+        className={cx(
+          "flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[env(safe-area-inset-bottom)] md:w-16 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:py-3",
+          place.tab === "story" && "hidden md:flex",
+        )}
+      >
+        <a
+          href={href("stories")}
+          title="The LazyInn"
+          aria-label="The LazyInn home"
+          className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+        >
+          <LazyInnIcon size={30} />
+        </a>
+        {allTabs.map(({ tab, label, icon: Icon }) => {
+          const isActive = tab === current;
+          return (
+            <a
+              key={tab}
+              href={href(tab)}
+              aria-current={isActive ? "page" : undefined}
+              className={cx(
+                "flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                tab === "settings" && "md:mt-auto",
+                isActive
+                  ? "text-primary md:bg-accent/80"
+                  : "text-muted hover:text-text md:hover:bg-accent/45",
+              )}
+            >
+              <Icon className="size-[19px]" aria-hidden />
+              <span>{label}</span>
+            </a>
+          );
+        })}
+      </nav>
+      <main className="min-h-0 min-w-0 flex-1">
+        <Screen place={place} onReplaced={onReplaced} />
+      </main>
+    </div>
+  );
+}
+
+function Screen({
+  place,
+  onReplaced,
+}: {
+  place: Place;
+  onReplaced: (result: StartResult) => void;
+}) {
+  switch (place.tab) {
+    case "library":
+      return <LibraryScreen path={place.rest} />;
+    case "discover":
+      return <DiscoverScreen path={place.rest} />;
+    case "settings":
+      return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
+    default:
+      return <StoriesScreen storyId={place.tab === "story" ? place.rest[0] : undefined} />;
+  }
 }

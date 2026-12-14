@@ -1,5 +1,5 @@
 node_modules/
 dist/
 .lazyinn-dev/logs/
-apps/inn/src-tauri/target/
-apps/inn/src-tauri/gen/
+apps/inn/dist-electron/
+apps/inn/release/

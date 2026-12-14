@@ -217,5 +217,4 @@ export interface PresetSummary {
   readonly name: string;
   readonly description?: string;
   readonly isBuiltIn: boolean;
-  readonly updatedAt: number;
 }

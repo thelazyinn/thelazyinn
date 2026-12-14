@@ -1,0 +1,356 @@
+import { Compass, Search } from "lucide-react";
+import * as m from "motion/react-m";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ask } from "../../lib/engine";
+import { go } from "../../lib/nav";
+import { Button, Choice, cx, TextInput } from "../../ui/controls";
+import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
+import { Sheet, useFeedback } from "../../ui/overlays";
+import { useAddonList } from "../addons/addonStore";
+import { useInstaller } from "../addons/Installer";
+import { type CardData, ItemCard } from "./ItemCard";
+import {
+  addedVersions,
+  fetchItemFile,
+  fetchRegistry,
+  isNewer,
+  markAdded,
+  matches,
+  POLICY_URL,
+  type Registry,
+  type RegistryItem,
+  registryAddress,
+  thumbnailUrl,
+} from "./registry";
+import { useAddToLibrary } from "./useAdd";
+
+const SECTIONS = [
+  { value: "characters", label: "Characters" },
+  { value: "more", label: "Looks & presets" },
+  { value: "addons", label: "Addons" },
+];
+const KINDS: Record<string, readonly string[]> = {
+  characters: ["character"],
+  more: ["theme", "preset", "lorebook"],
+  addons: ["addon"],
+};
+const KIND_WORD: Record<string, string> = {
+  character: "Character",
+  theme: "Theme",
+  preset: "Preset",
+  lorebook: "Lorebook",
+  addon: "Addon",
+};
+
+const POLICY_TEXT = [
+  "We list warm, playful or dramatic work that a general audience can read, that you made or have the right to share.",
+  "We don't list sexual or explicit content, anything that sexualises minors, real people, hate or harassment, other people's work posted without permission, or addons that hide what they do.",
+  "Everything here is read by a person first. You can still add any card or addon yourself from a file or link.",
+];
+
+function Policy() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="text-xs text-muted underline decoration-muted/50 underline-offset-2 transition-colors hover:text-text"
+        onClick={() => setIsOpen(true)}
+      >
+        What can be shared here
+      </button>
+      <Sheet isOpen={isOpen} onClose={() => setIsOpen(false)} title="What can be shared here">
+        <div className="flex flex-col gap-3 text-sm leading-relaxed">
+          {POLICY_TEXT.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <a
+            href={POLICY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-primary underline"
+          >
+            Read the full rules: {POLICY_URL}
+          </a>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+function RegistryList({ section, query }: { section: string; query: string }) {
+  const address = registryAddress();
+  const [state, setState] = useState<{ registry?: Registry; error?: unknown }>({});
+  const { list } = useAddonList();
+  const { attempt } = useFeedback();
+  const installer = useInstaller();
+  const library = useAddToLibrary();
+  const [, refresh] = useState(0);
+
+  const load = useCallback(() => {
+    setState({});
+    fetchRegistry(address).then(
+      (registry) => setState({ registry }),
+      (error) => setState({ error }),
+    );
+  }, [address]);
+  useEffect(load, [load]);
+
+  const cards = useMemo<CardData[]>(() => {
+    const added = addedVersions();
+    return (state.registry?.items ?? [])
+      .filter((item) => KINDS[section]?.includes(item.kind) && matches(item, query))
+      .map((item: RegistryItem) => {
+        const have =
+          item.kind === "addon" ? list?.find((a) => a.id === item.id)?.version : added[item.id];
+        return {
+          key: item.id,
+          name: item.name,
+          author: item.author,
+          summary: item.summary,
+          tags: item.tags,
+          meta: `${KIND_WORD[item.kind]} · v${item.version}${item.license ? ` · ${item.license}` : ""}`,
+          mark:
+            have === undefined ? undefined : isNewer(have, item.version) ? "update" : "installed",
+          thumbnail: () => thumbnailUrl(address, item),
+          onAdd: async () => {
+            await attempt(async () => {
+              const bytes = await fetchItemFile(address, item);
+              if (item.kind === "addon") {
+                await installer.fromBytes(
+                  bytes,
+                  { kind: "registry", address: `${address}#${item.id}` },
+                  item.sha256,
+                  item,
+                );
+                return;
+              }
+              if (
+                await library.add({
+                  name: item.file.split("/").pop() ?? item.name,
+                  content: new Blob([bytes]),
+                })
+              ) {
+                markAdded(item.id, item.version);
+                refresh((n) => n + 1);
+              }
+            });
+          },
+        };
+      });
+  }, [state.registry, section, query, list, address, attempt, installer, library]);
+
+  if (state.error) {
+    return (
+      <EmptyState
+        icon={<Compass />}
+        title="Discover isn't available right now"
+        text="The tavern board couldn't be reached. You can still import any character card or addon from your Library."
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" onClick={load}>
+              Try again
+            </Button>
+            <Button look="quiet" size="sm" onClick={() => go("library", "characters")}>
+              Open Library
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
+  if (!state.registry) return <Loading />;
+  return (
+    <>
+      {cards.length === 0 ? (
+        <EmptyState
+          title="Nothing here"
+          text={query ? "Nothing matches your search." : "This shelf is empty for now."}
+        />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {cards.map((card) => (
+            <ItemCard key={card.key} card={card} />
+          ))}
+        </ul>
+      )}
+      {installer.dialogs}
+      {library.dialogs}
+    </>
+  );
+}
+
+function CatalogList({ addonId, query }: { addonId: string; query: string }) {
+  const { attempt } = useFeedback();
+  const library = useAddToLibrary();
+  const [page, setPage] = useState(0);
+  const [state, setState] = useState<{
+    items: CardData[];
+    hasMore: boolean;
+    error?: unknown;
+    isLoading: boolean;
+  }>({ items: [], hasMore: false, isLoading: true });
+
+  const load = useCallback(
+    (at: number) => {
+      setState((s) => ({
+        ...s,
+        isLoading: true,
+        error: undefined,
+        ...(at === 0 && { items: [] }),
+      }));
+      ask("addons.browse", { addonId, text: query, page: at }).then(
+        (result) => {
+          const cards = result.items.map<CardData>((item) => ({
+            key: item.id,
+            name: item.name,
+            author: item.author ?? "",
+            summary: item.summary ?? "",
+            tags: [],
+            meta: KIND_WORD[item.kind] ?? item.kind,
+            thumbnail: async () => {
+              const t = item.thumbnail;
+              if (!t) return undefined;
+              const bytes = Uint8Array.from(atob(t.data), (c) => c.charCodeAt(0));
+              return URL.createObjectURL(new Blob([bytes], { type: t.mimeType }));
+            },
+            onAdd: async () => {
+              await attempt(async () => {
+                const file = await ask("addons.download", { addonId, itemId: item.id });
+                await library.add({ name: file.name, content: file.content });
+              });
+            },
+          }));
+          setState((s) => ({
+            items: at === 0 ? cards : [...s.items, ...cards],
+            hasMore: result.hasMore,
+            isLoading: false,
+          }));
+        },
+        (error) => setState((s) => ({ ...s, error, isLoading: false })),
+      );
+    },
+    [addonId, query, attempt, library],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new search starts again from page one
+  useEffect(() => {
+    setPage(0);
+    load(0);
+  }, [addonId, query]);
+
+  if (state.error) return <ErrorState error={state.error} onRetry={() => load(page)} />;
+  if (state.isLoading && state.items.length === 0) return <Loading />;
+  return (
+    <>
+      {state.items.length === 0 ? (
+        <EmptyState title="Nothing found" text="Try other words." />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {state.items.map((card) => (
+            <ItemCard key={card.key} card={card} />
+          ))}
+        </ul>
+      )}
+      {state.hasMore && (
+        <Button
+          size="sm"
+          className="mx-auto mt-4"
+          isBusy={state.isLoading}
+          onClick={() => {
+            setPage(page + 1);
+            load(page + 1);
+          }}
+        >
+          Show more
+        </Button>
+      )}
+      {library.dialogs}
+    </>
+  );
+}
+
+export function DiscoverScreen(_: { path: string[] }) {
+  const { list } = useAddonList();
+  const sources = (list ?? []).filter((a) => a.catalog && a.isEnabled && a.status === "running");
+  const options = [
+    ...SECTIONS,
+    ...sources.map((a) => ({ value: `source:${a.id}`, label: a.catalog ?? a.name })),
+  ];
+  const [section, setSection] = useState("characters");
+  const [typed, setTyped] = useState("");
+  const [query, setQuery] = useState("");
+  const source = section.startsWith("source:") ? section.slice(7) : undefined;
+  const active = options.some((o) => o.value === section) ? section : "characters";
+
+  return (
+    <Page title="Discover" isWide>
+      <form
+        className="mb-5 flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(typed);
+        }}
+      >
+        {options.length <= 4 ? (
+          <nav
+            aria-label="Discover sections"
+            className="inn-scroll-x -mx-4 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
+          >
+            {options.map((option) => {
+              const isCurrent = option.value === active;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isCurrent}
+                  onClick={() => setSection(option.value)}
+                  className={cx(
+                    "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
+                    isCurrent ? "text-text" : "text-muted hover:text-text",
+                  )}
+                >
+                  {option.label}
+                  {isCurrent && (
+                    <m.span
+                      layoutId="discover-tab-underline"
+                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                      className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                      aria-hidden
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <Choice label="What to look at" value={active} onChange={setSection} options={options} />
+        )}
+        <div className="relative max-w-md">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
+          <TextInput
+            type="search"
+            aria-label="Search"
+            placeholder="Search by name, tag or author…"
+            className="pl-9"
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              if (!source) setQuery(e.target.value);
+            }}
+          />
+        </div>
+      </form>
+      {source ? (
+        <CatalogList key={source} addonId={source} query={query} />
+      ) : (
+        <RegistryList section={active} query={query} />
+      )}
+      <div className="mt-8 flex justify-center">
+        <Policy />
+      </div>
+    </Page>
+  );
+}

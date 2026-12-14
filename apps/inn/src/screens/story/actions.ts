@@ -1,0 +1,29 @@
+import type { StoredMessage } from "@thelazyinn/core";
+import { createContext, useContext } from "react";
+import type { ErrorAction } from "../../lib/errors";
+
+/** What a message can ask the story to do. The object never changes, so messages needn't redraw. */
+export type StoryActions = {
+  chatId: string;
+  copy: (message: StoredMessage) => void;
+  edit: (message: StoredMessage, text: string, resend: boolean) => Promise<boolean>;
+  remove: (message: StoredMessage) => void;
+  regenerate: (message: StoredMessage, speakerId?: string) => void;
+  continueReply: (message: StoredMessage) => void;
+  setStart: (message: StoredMessage | null) => void;
+  pick: (message: StoredMessage, index: number) => void;
+  /** A button under an error that needs the screen to do something. */
+  fix: (action: ErrorAction) => void;
+  saveAgain: () => void;
+};
+
+export const ActionsContext = createContext<StoryActions | undefined>(undefined);
+
+export function useActions(): StoryActions {
+  const actions = useContext(ActionsContext);
+  if (!actions) throw new Error("Story actions are missing");
+  return actions;
+}
+
+export const textOf = (message: StoredMessage): string =>
+  message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");

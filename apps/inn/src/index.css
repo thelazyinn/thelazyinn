@@ -1,1 +1,313 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/lora/wght-italic.css";
+@import "@fontsource-variable/merriweather";
+@import "@fontsource-variable/merriweather/wght-italic.css";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/caveat";
+@import "@fontsource/patrick-hand";
+
+/* The --inn-* palette values come from the chosen theme (src/lib/theme.ts).
+   Derived surfaces use color-mix(in oklab, ...) to stay in gamut and avoid Chromium's
+   low-chroma oklch powerless-hue bug. */
+:root {
+  --inn-bg: oklch(0.18 0.015 50);
+  --inn-card: oklch(0.22 0.018 55);
+  --inn-border: oklch(0.28 0.02 55);
+  --inn-accent: oklch(0.26 0.02 55);
+  --inn-primary: oklch(0.76 0.16 70);
+  --inn-text: oklch(0.92 0.015 75);
+  --inn-dialogue: oklch(0.84 0.12 75);
+  --inn-narration: oklch(0.68 0.03 60);
+  --inn-danger: oklch(0.7 0.17 25);
+
+  /* Derived atmospheric surface ladder (dark default) */
+  --inn-sidebar: color-mix(in oklab, var(--inn-bg) 86%, black);
+  --inn-surface: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
+  --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 13%, var(--inn-card));
+  --inn-bubble-user-line: color-mix(in oklab, var(--inn-primary) 26%, var(--inn-border));
+  --inn-line-soft: color-mix(in oklab, var(--inn-border) 58%, transparent);
+  --inn-line-hairline: color-mix(in oklab, var(--inn-text) 9%, transparent);
+
+  /* Brand lockup colors */
+  --logo-bg: var(--inn-primary);
+  --logo-shape: var(--inn-bg);
+  --wordmark-color: var(--inn-text);
+
+  /* Dual-engine typography */
+  --inn-ui-font: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  --inn-ui-scale: 1;
+  --inn-reading: "Lora Variable", Georgia, serif;
+  --inn-text-size: 15px;
+  --inn-line-height: 1.7;
+  --inn-paragraph-gap: 0.75em;
+  --inn-chat-width: 46rem;
+
+  /* Warm tactile elevation & calibrated curves */
+  --shadow-card:
+    inset 0 1px 0 oklch(1 0 0 / 0.04), 0 1px 2px oklch(0 0 0 / 0.24),
+    0 0.5px 1px oklch(0 0 0 / 0.16);
+  --shadow-float:
+    0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),
+    0 16px 40px -8px oklch(0 0 0 / 0.45), 0 4px 12px -2px oklch(0 0 0 / 0.28);
+  --shadow-composer: 0 4px 16px -4px oklch(0 0 0 / 0.36), inset 0 1px 0 oklch(1 0 0 / 0.04);
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  color-scheme: dark;
+}
+
+:root[data-mode="light"] {
+  --inn-danger: oklch(0.5 0.19 27);
+  --inn-sidebar: color-mix(in oklab, var(--inn-bg) 96%, black);
+  --inn-surface: color-mix(in oklab, var(--inn-card) 65%, var(--inn-bg));
+  --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 11%, var(--inn-card));
+  --inn-bubble-user-line: color-mix(in oklab, var(--inn-primary) 24%, var(--inn-border));
+  --inn-line-soft: color-mix(in oklab, var(--inn-border) 68%, transparent);
+  --inn-line-hairline: color-mix(in oklab, var(--inn-text) 10%, transparent);
+  --shadow-card: 0 1px 3px oklch(0.2 0.02 50 / 0.06), 0 1px 1px oklch(0.2 0.02 50 / 0.03);
+  --shadow-float:
+    0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),
+    0 12px 32px -6px oklch(0.2 0.02 50 / 0.14), 0 4px 10px -2px oklch(0.2 0.02 50 / 0.06);
+  --shadow-composer: 0 4px 14px -4px oklch(0.2 0.02 50 / 0.12);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--inn-bg);
+  --color-sidebar: var(--inn-sidebar);
+  --color-surface: var(--inn-surface);
+  --color-card: var(--inn-card);
+  --color-line: var(--inn-border);
+  --color-line-soft: var(--inn-line-soft);
+  --color-hairline: var(--inn-line-hairline);
+  --color-accent: var(--inn-accent);
+  --color-primary: var(--inn-primary);
+  --color-on-primary: var(--inn-bg);
+  --color-text: var(--inn-text);
+  --color-muted: var(--inn-narration);
+  --color-dialogue: var(--inn-dialogue);
+  --color-narration: var(--inn-narration);
+  --color-danger: var(--inn-danger);
+  --color-bubble-user: var(--inn-bubble-user);
+  --color-bubble-user-line: var(--inn-bubble-user-line);
+  --font-sans: var(--inn-ui-font);
+  --font-reading: var(--inn-reading);
+}
+
+@layer base {
+  html {
+    height: 100%;
+    font-size: calc(16px * var(--inn-ui-scale, 1));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--inn-bg);
+    color: var(--inn-text);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+  :focus-visible:not(input, textarea) {
+    outline: 2px solid var(--inn-primary);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-color: var(--inn-line-soft) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+/* Horizontal scroll edge fades (modern scroll-driven mask with clean fallback) */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.inn-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 1.5rem;
+}
+.inn-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .inn-scroll-x {
+    --fade-size: 1.75rem;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation:
+      inn-fade-start linear both,
+      inn-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--fade-size),
+      calc(100% - var(--fade-size)) 100%;
+  }
+}
+@keyframes inn-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+@keyframes inn-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
+/* Warm text shimmer for live AI status ("Maren is writing...", "Thinking...") */
+.inn-shimmer {
+  color: var(--inn-narration);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inn-shimmer {
+    background: linear-gradient(
+      110deg,
+      var(--inn-narration) 35%,
+      var(--inn-text) 50%,
+      var(--inn-narration) 65%
+    );
+    background-size: 220% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: inn-shimmer 2.1s linear infinite;
+  }
+}
+@keyframes inn-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Base UI overlay & popup animations (compositor-only transform + opacity) */
+.inn-backdrop {
+  transition: opacity 180ms var(--ease-out-quint);
+}
+.inn-backdrop[data-starting-style],
+.inn-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.inn-popover {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity 150ms var(--ease-out-quint),
+    transform 150ms var(--ease-out-quint);
+}
+.inn-popover[data-starting-style],
+.inn-popover[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.inn-dialog {
+  transition:
+    opacity 200ms var(--ease-out-quint),
+    transform 200ms var(--ease-out-quint);
+}
+.inn-dialog[data-starting-style],
+.inn-dialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97) translateY(6px);
+}
+
+.inn-drawer-popup {
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 280ms var(--ease-drawer);
+}
+.inn-drawer-popup[data-swiping] {
+  transition: none;
+}
+.inn-drawer-popup[data-starting-style],
+.inn-drawer-popup[data-ending-style] {
+  transform: translateY(100%);
+}
+
+.inn-toast {
+  transition:
+    opacity 200ms var(--ease-out-quint),
+    transform 220ms var(--ease-out-quint);
+}
+.inn-toast[data-starting-style] {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+}
+.inn-toast[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+}
+
+/* Roleplay prose & rich markdown typography */
+.inn-prose {
+  font-family: var(--inn-reading);
+  font-size: var(--inn-text-size);
+  line-height: var(--inn-line-height);
+  text-wrap: pretty;
+}
+.inn-prose q em {
+  color: inherit;
+}
+.inn-prose pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+.inn-notes {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.inn-notes pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inn-backdrop,
+  .inn-popover,
+  .inn-dialog,
+  .inn-drawer-popup,
+  .inn-toast {
+    transition-duration: 1ms;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --inn-line-soft: CanvasText;
+    --inn-line-hairline: CanvasText;
+  }
+}

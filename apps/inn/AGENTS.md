@@ -4,8 +4,12 @@ Package-specific rules for `apps/inn`.
 
 ## Hard Rules
 - **Calm Chat-First Responsive Shell:**
-  - Mobile (`< 768px`): 4 bottom tabs outside chat (**Chats**, **Library**, **Tavern Hub**, **Settings**); active chat is 100% full-bleed with Bottom Sheets for controls & addons.
-  - Desktop (`>= 1024px`): Collapsible left rail/chat list + centered 65–75ch story canvas + **closed-by-default** pinnable right drawer (`Cmd+\`), `Cmd+B` Zen mode, `Cmd+,` Settings.
-- **Visual Consistency:** Preserve the 8 OKLCH palettes, dual-engine typography, Streamdown `<q>` semantic dialogue styling, 2:3 character portraits, and 1:1 circular persona avatars.
-- **Named UI Mount Slots:** Render addon components cleanly through Core's named slots (`chat.overlay`, `chat.background`, `chat.composer.above`, `chat.drawer`, `chat.header.actions`, `chat.message.actions`, `chat.message.footer`, `settings.section`) wrapped in React Error Boundaries so a buggy addon never breaks the chat shell.
+  - Mobile (`< 768px`): 4 bottom tabs outside chat (**Stories**, **Library**, **Discover**, **Settings**); an open story has the whole screen, with swipe-to-dismiss bottom sheets (`@base-ui/react/drawer`) for controls and addons.
+  - Desktop (`>= 1024px`): Left nav rail (`LazyInnIcon` at top, Settings pinned to bottom) + collapsible story list (`Cmd+B`) + centered story canvas + **closed-by-default** docked right drawer (`Cmd+\`), `Cmd+K` quick switcher, `Cmd+,` Settings.
+- **Visual Identity & Craft Guardrails (Anti-AI-Slop):**
+  - Preserve the brand lockup (`LazyInnIcon` + `LazyInnWordmark`), 8 OKLCH palettes with OKLAB-derived tonal surfaces (`color-mix(in oklab, ...)` — never `in oklch` with neutrals), dual-engine typography (independent UI font/density + Story reading font/size), 3 selectable chat styles (**Bubbles**, **Novel**, **Tavern Script**), GFM `RichMarkdown` prose with coloured dialogue, 2:3 `Portrait` thumbnails for characters, and 1:1 circular `Avatar` tokens for personas.
+  - **Sizing discipline:** Always use explicit `Button` (`xs`/`sm`/`md`/`lg`) and `IconButton` (`xs`/`sm`/`md`) size tiers; keep Lucide stroke width at `1.75`; pair `tabular-nums` on every dynamic counter/timestamp and `min-w-0` on truncated flex children.
+  - **Surface & motion restraint:** Prefer tonal surfaces and hairline dividers over card-in-card nesting or pill-soup; no purple/neon gradients, no `transition-all`, no `h-screen` (use `h-dvh`), no transparent glass over scrolling prose; respect `prefers-reduced-motion` and Forced Colors Mode.
+- **Addons never run in the page:** Their code runs in closed-off frames. Draw only the plain data they send, through `AddonView`, in the places listed in `AddonPlace`. Never render addon text as HTML, and never load a picture from an address an addon gives.
+- **One way to the engine:** Screens use `ask`, `useQuery` and `useEngineEvent` from `src/lib/engine.ts`, and show failures through `attempt` or `describeError`. No direct database calls.
 - **Zero Node imports in `src/`:** Everything under `apps/inn/src` runs inside a browser/WebView. Native capabilities route exclusively through `@thelazyinn/platform`.
