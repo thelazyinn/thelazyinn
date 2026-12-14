@@ -7,7 +7,7 @@ import type {
 } from "@thelazyinn/platform";
 import { strFromU8, strToU8, type Unzipped, unzipSync, type Zippable, zipSync } from "fflate";
 import { BUNDLED_ADDON_IDS } from "../addons/bundled.js";
-import { SCHEMA_V1 } from "../db/schema.js";
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from "../db/schema.js";
 import {
   type Clock,
   CURRENT_SCHEMA,
@@ -28,10 +28,15 @@ export const DEVICE_ONLY_TABLES = [
   "model_catalog",
   "drafts",
   "sent_prompts",
+  "addon_windows",
 ] as const;
 
 /** The full schema of each version a backup can come from. */
-const SCHEMAS: Readonly<Record<number, readonly string[]>> = { 1: SCHEMA_V1 };
+const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
+  1: SCHEMA_V1,
+  2: SCHEMA_V2,
+  3: SCHEMA_V3,
+};
 
 export type BackupManifest = {
   format: typeof BACKUP_FORMAT;
@@ -100,6 +105,7 @@ export async function createBackup(
     statements.push(...DEVICE_ONLY_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })));
     statements.push({ sql: "DELETE FROM addon_storage WHERE scope = 'local'" });
     // The backup carries only files that something uses.
+    statements.push({ sql: `DELETE FROM addon_files WHERE hash NOT IN (${USED_FILE_HASHES})` });
     statements.push({ sql: `DELETE FROM files WHERE hash NOT IN (${USED_FILE_HASHES})` });
     await bridge.batch("work", statements);
     const broken = await bridge.query("work", "PRAGMA foreign_key_check");
@@ -300,6 +306,12 @@ export async function restoreBackup(
     // Addons from a backup never run by themselves: only the app's own count as bundled, and
     // every other one waits for the user to approve it again on this device.
     const bundled = BUNDLED_ADDON_IDS.map(() => "?").join(", ");
+    if (manifest.schemaVersion >= 2) {
+      statements.push({
+        sql: `DELETE FROM addon_requires WHERE addonId IN (SELECT id FROM addons WHERE id NOT IN (${bundled}) AND packageHash IS NULL)`,
+        params: BUNDLED_ADDON_IDS,
+      });
+    }
     statements.push(
       {
         sql: `DELETE FROM addons WHERE id NOT IN (${bundled}) AND packageHash IS NULL`,

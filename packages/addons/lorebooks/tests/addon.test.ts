@@ -67,11 +67,11 @@ describe("lorebooks addon", () => {
     const story = createStory({ messages: ["dragon"] });
     await fake.inject(story);
     await fake.inject(story);
-    await fake.panel("lore").render(story);
+    await fake.panel("lore").render(story, null);
     expect(fake.forStoryCalls).toEqual(["chat-1"]);
     await fake.inject(createStory({ chatId: "chat-2" }));
     expect(fake.forStoryCalls).toEqual(["chat-1", "chat-2"]);
-    fake.emit("lorebooks:changed", {});
+    fake.emit("library.changed", { what: "lorebooks" });
     await fake.inject(story);
     expect(fake.forStoryCalls).toEqual(["chat-1", "chat-2", "chat-1"]);
     expect(fake.refreshes).toBe(1);
@@ -80,8 +80,8 @@ describe("lorebooks addon", () => {
   it("shows which entries are in use and why", async () => {
     const fake = await start();
     const panel = fake.panel("lore");
-    expect(await panel.render(null)).toMatchObject({ type: "text" });
-    const view = await panel.render(createStory({ messages: ["a dragon"] }));
+    expect(await panel.render(null, null)).toMatchObject({ type: "text" });
+    const view = await panel.render(createStory({ messages: ["a dragon"] }), null);
     expect(JSON.stringify(view)).toContain('Matched \\"dragon\\"');
     expect(JSON.stringify(view)).toContain("Always on");
     expect(JSON.stringify(view)).toContain("2 notes are in use");
@@ -89,15 +89,18 @@ describe("lorebooks addon", () => {
 
   it("says so when there is nothing to show", async () => {
     const none = await start([]);
-    expect(JSON.stringify(await none.panel("lore").render(createStory()))).toContain(
+    expect(JSON.stringify(await none.panel("lore").render(createStory(), null))).toContain(
       "No lorebooks",
     );
     const off = await start([{ ...world, isEnabled: false }]);
-    expect(JSON.stringify(await off.panel("lore").render(createStory()))).toContain("turned off");
+    expect(JSON.stringify(await off.panel("lore").render(createStory(), null))).toContain(
+      "turned off",
+    );
   });
 
-  it("offers the two settings", async () => {
+  it("offers the two settings and a tray button", async () => {
     const fake = await start();
     expect(fake.settingsFields.map((field) => field.name)).toEqual(["scanDepth", "wholeWord"]);
+    expect(fake.buttons.map((b) => [b.id, b.place])).toEqual([["lore", "tray"]]);
   });
 });

@@ -1,4 +1,5 @@
 import type { PlatformBridge } from "@thelazyinn/platform";
+import type { JsonValue } from "@thelazyinn/sdk";
 import { Addons, type BundledAddon } from "../addons/host.js";
 import type { Sandbox } from "../addons/protocol.js";
 import {
@@ -84,10 +85,14 @@ export function createEngine(options: EngineOptions) {
     old?.addons.stopAll();
     parts = undefined;
   };
-  events.on("changed", ({ what, ids }) => {
-    if (what === "lorebooks") parts?.addons.tell("lorebooks:changed", {});
-    if (what === "messages" || what === "cast")
-      for (const id of ids) parts?.addons.storyChanged(id);
+  events.on("changed", ({ what, by }) => {
+    const actor = by ?? { kind: "user" as const };
+    if (what === "lorebooks") {
+      parts?.addons.emitFeed("library.changed", { what: "lorebooks" }, actor);
+    }
+    if (what === "presets") {
+      parts?.addons.emitFeed("library.changed", { what: "presets" }, actor);
+    }
   });
 
   platform.db.onReleaseRequested(async () => {
@@ -126,13 +131,15 @@ export function createEngine(options: EngineOptions) {
       options.sandbox,
     );
     turns.addons = addons;
+    chats.addons = addons;
+    addons.chats = chats;
     try {
       const startup = await startupCleanup(store, platform.files);
       await library.seed();
       await addons.seed();
       const settings = await readSettings(store);
       parts = { store, ai, turns, library, chats, addons };
-      void addons.startAll();
+      void addons.startAll().catch(() => undefined);
       return { status: "ready", persistent: opened.persistent, startup, settings };
     } catch (error) {
       return { status: "failed", message: toEngineError(error).message };
@@ -169,6 +176,8 @@ export function createEngine(options: EngineOptions) {
     "messages.edit": (input: Parameters<Chats["editMessage"]>[0]) => on().chats.editMessage(input),
     "messages.delete": (input: Parameters<Chats["deleteMessage"]>[0]) =>
       on().chats.deleteMessage(input),
+    "messages.restore": (input: Parameters<Chats["restoreMessage"]>[0]) =>
+      on().chats.restoreMessage(input),
     "messages.select": (input: Parameters<Chats["selectMessage"]>[0]) =>
       on().chats.selectMessage(input),
 
@@ -219,6 +228,10 @@ export function createEngine(options: EngineOptions) {
     "personas.delete": (input: { id: string }) => on().library.deletePersona(input.id),
     "presets.list": (_: undefined) => on().library.presets(),
     "presets.get": (input: { id: string }) => on().library.preset(input.id),
+    "presets.layered": (input: { presetId?: string; chatId?: string }) =>
+      on().addons.layeredPresetForScreen(input),
+    "presets.setAddonEnabled": (input: { presetId: string; addonId: string; enabled: boolean }) =>
+      on().addons.setPresetAddonEnabled(input),
     "presets.save": (input: { id?: string; preset: unknown }) => on().library.savePreset(input),
     "presets.saveDefaults": (input: {
       id: string;
@@ -397,20 +410,40 @@ export function createEngine(options: EngineOptions) {
     "addons.list": (_: undefined) => on().addons.list(),
     "addons.inspect": (input: Parameters<Addons["inspect"]>[0]) => on().addons.inspect(input),
     "addons.install": (input: Parameters<Addons["install"]>[0]) => on().addons.install(input),
+    "addons.dependents": (input: { id: string }) => on().addons.dependents(input.id),
     "addons.setEnabled": (input: Parameters<Addons["setEnabled"]>[0]) =>
       on().addons.setEnabled(input),
     "addons.setLimits": (input: Parameters<Addons["setLimits"]>[0]) => on().addons.setLimits(input),
     "addons.remove": (input: Parameters<Addons["remove"]>[0]) => on().addons.remove(input),
     "addons.press": (input: Parameters<Addons["press"]>[0]) => on().addons.press(input),
-    "addons.card": (input: Parameters<Addons["card"]>[0]) => on().addons.card(input),
-    "addons.cardAction": (input: Parameters<Addons["cardAction"]>[0]) =>
-      on().addons.cardAction(input),
+    "addons.part": (input: Parameters<Addons["part"]>[0]) => on().addons.part(input),
+    "addons.partAction": (input: Parameters<Addons["partAction"]>[0]) =>
+      on().addons.partAction(input),
+    "addons.marks": (input: Parameters<Addons["marks"]>[0]) => on().addons.marks(input),
+    "addons.markAction": (input: Parameters<Addons["markAction"]>[0]) =>
+      on().addons.markAction(input),
+    "addons.storyDraw": (input: { chatId: string }) => on().addons.storyDraw(input.chatId),
+    "addons.setStoryEnabled": (input: Parameters<Addons["setStoryEnabled"]>[0]) =>
+      on().addons.setStoryEnabled(input),
     "addons.panel": (input: Parameters<Addons["panel"]>[0]) => on().addons.panel(input),
     "addons.panelAction": (input: Parameters<Addons["panelAction"]>[0]) =>
       on().addons.panelAction(input),
+    "addons.page": (input: Parameters<Addons["page"]>[0]) => on().addons.page(input),
+    "addons.pageAction": (input: Parameters<Addons["pageAction"]>[0]) =>
+      on().addons.pageAction(input),
+    "addons.storyAddons": (input: { chatId: string }) => on().addons.storyAddons(input.chatId),
+    "addons.saveStorySettings": (input: Parameters<Addons["saveStorySettings"]>[0]) =>
+      on().addons.saveStorySettings(input),
     "addons.command": (input: Parameters<Addons["command"]>[0]) => on().addons.command(input),
     "addons.asset": (input: Parameters<Addons["asset"]>[0]) => on().addons.asset(input),
-    "addons.ownPanel": (input: Parameters<Addons["ownPanel"]>[0]) => on().addons.ownPanel(input),
+    "addons.frame": (input: Parameters<Addons["frame"]>[0]) => on().addons.frame(input),
+    "addons.frameCall": (input: Parameters<Addons["frameCall"]>[0]) => on().addons.frameCall(input),
+    "addons.frameMessage": async (input: Parameters<Addons["frameMessage"]>[0]) =>
+      on().addons.frameMessage(input),
+    "addons.notifyScreen": async (input: Parameters<Addons["notifyScreen"]>[0]) =>
+      on().addons.notifyScreen(input),
+    "addons.notifyTheme": async (input: Parameters<Addons["notifyTheme"]>[0]) =>
+      on().addons.notifyTheme(input),
     "addons.saveSettings": (input: Parameters<Addons["saveSettings"]>[0]) =>
       on().addons.saveSettings(input),
     "addons.browse": (input: Parameters<Addons["browse"]>[0]) => on().addons.browse(input),
@@ -418,8 +451,24 @@ export function createEngine(options: EngineOptions) {
     "addons.approve": (input: { id: string }) => on().addons.approve(input.id),
     "addons.settings": (input: { addonId: string }) => on().addons.settings(input.addonId),
     "addons.answer": async (input: { askId: string; yes: boolean }) => on().addons.answer(input),
-    "addons.panelMessage": async (input: Parameters<Addons["panelMessage"]>[0]) =>
-      on().addons.panelMessage(input),
+    "addons.windows": async (_: undefined) => on().addons.listWindows(),
+    "addons.closeWindow": async (input: { addonId: string; id: string; answer?: JsonValue }) =>
+      on().addons.closeWindow(input.addonId, input.id, input.answer),
+    "addons.acceptWindowNotice": async (input: { addonId: string; id: string }) =>
+      on().addons.acceptWindowNotice(input.addonId, input.id),
+    "addons.saveWindowRect": (input: {
+      addonId: string;
+      id: string;
+      rect: { x: number; y: number; width: number; height: number };
+    }) => on().addons.saveWindowRect(input.addonId, input.id, input.rect),
+    "addons.setAllowAutoOpen": (input: { addonId: string; allow: boolean }) =>
+      on().addons.setAllowAutoOpen(input.addonId, input.allow),
+    "addons.toolDisplay": (input: Parameters<Addons["toolDisplay"]>[0]) =>
+      on().addons.toolDisplay(input),
+    "addons.toolAction": (input: Parameters<Addons["toolAction"]>[0]) =>
+      on().addons.toolAction(input),
+    "addons.messageAction": (input: Parameters<Addons["messageAction"]>[0]) =>
+      on().addons.messageAction(input),
 
     "files.add": async (input: { file: Blob }) => {
       if (input.file.size > MAX_FILE) {

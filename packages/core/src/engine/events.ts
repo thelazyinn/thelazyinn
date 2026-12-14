@@ -1,3 +1,4 @@
+import type { By, Part } from "@thelazyinn/sdk";
 import type { EngineErrorData } from "./errors.js";
 
 export type TurnStage =
@@ -38,6 +39,7 @@ export type EngineEvents = {
     status?: "complete" | "stopped" | "failed";
     error?: EngineErrorData;
     costUsd?: number | null;
+    by?: By;
   };
   /** A new piece of an arriving reply. Text pieces say where they start; tools come whole. */
   reply: {
@@ -47,17 +49,39 @@ export type EngineEvents = {
     kind: "text" | "thinking" | "tool";
     start: number;
     piece: string;
+    replace?: boolean;
   };
   /** "Write as me", on its way to the message box. */
   draft: { chatId: string; turnId: string; start: number; piece: string };
-  changed: { what: Changed; ids: string[] };
+  /** A user message waiting on `change.message` before being saved. */
+  sending: {
+    chatId: string;
+    turnId: string;
+    status: "started" | "done";
+    text: string;
+    files: { hash: string; mimeType: string }[];
+    participantId: string | null;
+  };
+  /** Changes to the message box requested by an addon or undo. */
+  composer: {
+    chatId: string;
+    kind: "set" | "insert" | "focus";
+    text?: string;
+    files?: { hash: string; mimeType: string }[];
+  };
+  /** Screen actions requested by an addon (`scrollTo`, `openDrawer`). */
+  ui:
+    | { chatId: string; kind: "scrollTo"; messageId: string }
+    | { chatId: string; kind: "openDrawer"; tab: "story" | "addons" };
+  changed: { what: Changed; ids: string[]; by?: By };
   notice: { chatId?: string; addonId?: string; code: string; details?: Record<string, string> };
   /** Something an addon asks of the screen. Always show its name with it. */
   addon: { addonId: string; name: string } & (
-    | { kind: "refresh" }
+    | { kind: "refresh"; part?: Part }
     | { kind: "toast"; text: string }
-    | { kind: "openPanel"; panelId: string }
-    | { kind: "panelMessage"; data: unknown }
+    | { kind: "windows" }
+    | { kind: "frameMessage"; frameId: string; copy?: string; data: unknown }
+    | { kind: "frameEvent"; event: string; data: unknown }
     /** Answer with `addons.answer`. */
     | { kind: "keep"; askId: string; what: "preset" | "lorebook"; itemName: string }
   );
@@ -87,5 +111,9 @@ export class Events {
 
   changed(what: Changed, ...ids: string[]): void {
     this.emit("changed", { what, ids });
+  }
+
+  changedBy(what: Changed, by: By, ...ids: string[]): void {
+    this.emit("changed", { what, ids, by });
   }
 }

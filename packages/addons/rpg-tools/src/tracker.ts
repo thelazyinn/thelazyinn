@@ -1,8 +1,11 @@
+export const STATE_VERSION = 2;
+
 export type Meter = { name: string; value: number; max: number | null };
 export type Fact = { label: string; text: string };
 export type Item = { name: string; count: number };
 export type Character = { name: string; meters: Meter[]; facts: Fact[]; items: Item[] };
-export type Trackers = { characters: Character[] };
+export type Trackers = { version: 2; characters: Character[] };
+export type SharedHp = { [character: string]: { value: number; max: number | null } };
 
 export type Change =
   | {
@@ -19,7 +22,7 @@ const MAX_NAME = 40;
 const MAX_TEXT = 200;
 const MAX_NUMBER = 1_000_000_000;
 
-export const emptyTrackers = (): Trackers => ({ characters: [] });
+export const emptyTrackers = (): Trackers => ({ version: STATE_VERSION, characters: [] });
 
 export function isEmpty(trackers: Trackers): boolean {
   return trackers.characters.length === 0;
@@ -70,7 +73,91 @@ export function parseTrackers(raw: unknown): Trackers {
     }
     characters.push({ name, meters, facts, items });
   }
-  return { characters };
+  return { version: STATE_VERSION, characters };
+}
+
+/** Migrates v1 saved tracker state to v2, normalizing fields safely. */
+export function upgradeTrackers(raw: unknown, _oldVersion: number): Trackers {
+  return parseTrackers(raw);
+}
+
+/** Summarizes each tracked character's HP meter for sharing across add-ons. */
+export function sharedHp(trackers: Trackers): SharedHp {
+  const out: SharedHp = {};
+  for (const character of trackers.characters) {
+    const hp = character.meters.find((m) => same(m.name, "HP"));
+    if (hp) out[character.name] = { value: hp.value, max: hp.max };
+  }
+  return out;
+}
+
+/** Validates and applies an external change request to shared HP state. */
+export function applySharedHpChange(
+  trackers: Trackers,
+  wanted: unknown,
+  names: readonly string[],
+): Change | null {
+  const defaultTarget = (): string =>
+    trackers.characters.find((c) => c.meters.some((m) => same(m.name, "HP")))?.name ??
+    trackers.characters[0]?.name ??
+    names[0] ??
+    "";
+
+  if (typeof wanted === "number") {
+    const who = defaultTarget();
+    if (!who || !isAmount(wanted)) return null;
+    const change = setMeter(trackers, who, "HP", { value: wanted });
+    return change.ok ? change : null;
+  }
+  if (!isRecord(wanted)) return null;
+
+  if ("character" in wanted || "delta" in wanted || "value" in wanted || "max" in wanted) {
+    const who =
+      typeof wanted.character === "string" && cleanText(wanted.character, MAX_NAME)
+        ? cleanText(wanted.character, MAX_NAME)
+        : defaultTarget();
+    if (!who) return null;
+    const delta = wanted.delta;
+    const value = wanted.value;
+    const max = wanted.max;
+    if (value !== undefined && !isAmount(value)) return null;
+    if (max !== undefined && (!isAmount(max) || max < 0)) return null;
+    if (delta !== undefined && !isAmount(delta)) return null;
+    if (value === undefined && max === undefined && delta === undefined) return null;
+
+    let change: Change | null = null;
+    if (value !== undefined || max !== undefined) {
+      change = setMeter(trackers, who, "HP", {
+        ...(value === undefined ? {} : { value }),
+        ...(max === undefined ? {} : { max }),
+      });
+    }
+    if (delta !== undefined && (change === null || change.ok)) {
+      change = addToMeter(change?.ok ? change.trackers : trackers, who, "HP", delta);
+    }
+    return change?.ok ? change : null;
+  }
+
+  let current = trackers;
+  let last: Change | null = null;
+  for (const [rawWho, spec] of Object.entries(wanted)) {
+    const who = cleanText(rawWho, MAX_NAME);
+    if (!who) return null;
+    if (typeof spec === "number") {
+      if (!isAmount(spec)) return null;
+      const change = setMeter(current, who, "HP", { value: spec });
+      if (!change.ok) return null;
+      current = change.trackers;
+      last = change;
+      continue;
+    }
+    if (!isRecord(spec)) return null;
+    const change = applySharedHpChange(current, { character: who, ...spec }, names);
+    if (!change?.ok) return null;
+    current = change.trackers;
+    last = change;
+  }
+  return last;
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -211,7 +298,10 @@ export function changeItem(
 }
 
 export function removeCharacter(trackers: Trackers, who: string): Trackers {
-  return { characters: trackers.characters.filter((c) => !same(c.name, who)) };
+  return {
+    version: STATE_VERSION,
+    characters: trackers.characters.filter((c) => !same(c.name, who)),
+  };
 }
 
 /** One short line per character, for the AI. */

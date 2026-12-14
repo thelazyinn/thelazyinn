@@ -2,7 +2,9 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodePlatform } from "@thelazyinn/node-host";
+import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
+import { SCHEMA_V1, SCHEMA_V2 } from "../src/db/schema.js";
 import {
   CURRENT_SCHEMA,
   cleanUpFiles,
@@ -11,6 +13,7 @@ import {
   Store,
   startupCleanup,
 } from "../src/db/store.js";
+import { createEngine } from "../src/engine/engine.js";
 import { createChat, deleteChat } from "../src/stories/chats.js";
 import {
   addMessage,
@@ -24,6 +27,7 @@ import {
   setContextStart,
   undo,
 } from "../src/stories/tree.js";
+import { testSandbox } from "./test-sandbox.js";
 
 const opened: { close(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -88,7 +92,199 @@ describe("opening the database", () => {
     await p.db.promoteWork("migration");
     await p.close();
     opened.pop();
-    expect(await openStore(platform(dir).p.db)).toEqual({ status: "tooNew", version: 2 });
+    expect(await openStore(platform(dir).p.db)).toEqual({
+      status: "tooNew",
+      version: SCHEMA_VERSION + 1,
+    });
+  });
+
+  it("migrates a version 1 database to today's version, keeping data and marking 0.2 addons as needsUpdate", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-v1-"));
+    const { p: v1Platform } = platform(dir);
+    const v1Open = await openStore(v1Platform.db, {
+      schema: {
+        version: 1,
+        build: () => [...SCHEMA_V1.map((sql) => ({ sql })), { sql: "PRAGMA user_version = 1" }],
+        migrations: {},
+      },
+    });
+    expect(v1Open).toMatchObject({ status: "ready", createdNew: true });
+    const v1Store = new Store(v1Platform.db);
+    const chatId = await story(v1Store);
+    const msgId = await addMessage(v1Store, chatId, {
+      role: "user",
+      participantId: null,
+      parts: [{ type: "text", text: "Kept across upgrade" }],
+    });
+    const oldManifest = {
+      id: "old.addon",
+      name: "Old Addon",
+      version: "0.9.0",
+      sdkVersion: "^0.2.0",
+      permissions: ["chat:read"],
+      hosts: [],
+      tools: [],
+      slots: [],
+    };
+    const pkgHash = "a".repeat(64);
+    await v1Store.batch([
+      {
+        sql: "INSERT INTO files (hash, mimeType, byteSize, createdAt) VALUES (?, 'application/zip', 4, 1)",
+        params: [pkgHash],
+      },
+      {
+        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, packageHash, isBundled, isEnabled, createdAt, updatedAt)
+              VALUES (?, ?, ?, ?, ?, ?, 0, 1, 1, 1)`,
+        params: [
+          "old.addon",
+          "Old Addon",
+          "0.9.0",
+          JSON.stringify(oldManifest),
+          JSON.stringify({ permissions: ["chat:read"] }),
+          pkgHash,
+        ],
+      },
+      {
+        sql: `INSERT INTO addon_storage (addonId, scope, key, valueJson, dataVersion, updatedAt)
+              VALUES ('old.addon', 'kv', 'saved', '"treasure"', 1, 1)`,
+      },
+      nodeStateStatement(v1Store, chatId, msgId, "old.addon", { hp: 10 }, 1),
+    ]);
+    await v1Platform.close();
+    opened.pop();
+
+    const { p: v2Platform } = platform(dir);
+    const engine = createEngine({
+      platform: v2Platform,
+      appVersion: "0.3.0",
+      sandbox: testSandbox(),
+    });
+    const started = await engine.request("app.start");
+    expect(started.status).toBe("ready");
+
+    const ver = await v2Platform.db.query("main", "PRAGMA user_version");
+    expect(Number(ver[0]?.user_version)).toBe(SCHEMA_VERSION);
+
+    const openedChat = await engine.request("chats.open", { id: chatId });
+    expect(openedChat.title).toBe("Tavern");
+    expect(openedChat.messages.some((m) => m.id === msgId)).toBe(true);
+
+    const addons = await engine.request("addons.list");
+    const oldAddon = addons.find((a) => a.id === "old.addon");
+    expect(oldAddon).toMatchObject({
+      id: "old.addon",
+      isEnabled: false,
+      status: "needsUpdate",
+      isLegacy: true,
+    });
+    await expect(
+      engine.request("addons.setEnabled", { id: "old.addon", isEnabled: true }),
+    ).rejects.toMatchObject({ code: "ADDON_FAILED" });
+
+    const kv = await v2Platform.db.query(
+      "main",
+      "SELECT valueJson FROM addon_storage WHERE addonId = 'old.addon' AND key = 'saved'",
+    );
+    expect(kv).toEqual([{ valueJson: '"treasure"' }]);
+    const ns = await readNodeState(new Store(v2Platform.db), chatId, "old.addon", msgId);
+    expect(ns?.state).toEqual({ hp: 10 });
+
+    for (const table of [
+      "message_originals",
+      "chat_addons",
+      "preset_addons",
+      "addon_windows",
+      "addon_requires",
+      "addon_files",
+    ]) {
+      expect(await v2Platform.db.query("main", `SELECT count(*) AS n FROM ${table}`)).toEqual([
+        { n: 0 },
+      ]);
+    }
+  });
+
+  it("migrates a version 2 database, keeping where addon windows were", async () => {
+    const { p } = platform();
+    await openStore(p.db, {
+      schema: {
+        version: 2,
+        build: () => [...SCHEMA_V2.map((sql) => ({ sql })), { sql: "PRAGMA user_version = 2" }],
+        migrations: {},
+      },
+    });
+    await p.db.batch("main", [
+      {
+        sql: "INSERT INTO addon_windows (addonId, windowId, x, isOpen, updatedAt) VALUES ('a', 'w', 5, 1, 1)",
+      },
+    ]);
+    await p.close();
+    expect(await openStore(p.db)).toMatchObject({ status: "ready", migratedFrom: 2 });
+    expect(await p.db.query("main", "SELECT x, isOpen, optionsJson FROM addon_windows")).toEqual([
+      { x: 5, isOpen: 1, optionsJson: null },
+    ]);
+  });
+
+  it("restores a version 1 backup into today's database and migrates it", async () => {
+    const { p: v1Platform } = platform();
+    await openStore(v1Platform.db, {
+      schema: {
+        version: 1,
+        build: () => [...SCHEMA_V1.map((sql) => ({ sql })), { sql: "PRAGMA user_version = 1" }],
+        migrations: {},
+      },
+    });
+    const v1Store = new Store(v1Platform.db);
+    const chatId = await story(v1Store);
+    const msgId = await addMessage(v1Store, chatId, {
+      role: "user",
+      participantId: null,
+      parts: [{ type: "text", text: "From v1 backup" }],
+    });
+    const tables = (
+      await v1Platform.db.query(
+        "main",
+        `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+         AND name <> 'message_search' AND name NOT LIKE 'message_search_%' ORDER BY name`,
+      )
+    ).map((r) => String(r.name));
+    const entries: Record<string, Uint8Array> = {};
+    const counts: Record<string, number> = {};
+    for (const table of tables) {
+      const rows = await v1Platform.db.query("main", `SELECT * FROM "${table}"`);
+      counts[table] = rows.length;
+      entries[`tables/${table}.json`] = strToU8(JSON.stringify(rows));
+    }
+    entries["manifest.json"] = strToU8(
+      JSON.stringify({
+        format: "lazyinn-backup/1",
+        schemaVersion: 1,
+        appVersion: "0.1.0",
+        createdAt: 1,
+        counts,
+        files: [],
+      }),
+    );
+    const v1Zip = new Blob([zipSync(entries) as Uint8Array<ArrayBuffer>], {
+      type: "application/zip",
+    });
+
+    const { p: v2Platform } = platform();
+    const engine = createEngine({
+      platform: v2Platform,
+      appVersion: "0.3.0",
+      sandbox: testSandbox(),
+    });
+    expect((await engine.request("app.start")).status).toBe("ready");
+    const seen = await engine.request("backup.inspect", { file: v1Zip });
+    const restored = await engine.request("backup.restore", { id: seen.id });
+    expect(restored.status).toBe("ready");
+    const ver = await v2Platform.db.query("main", "PRAGMA user_version");
+    expect(Number(ver[0]?.user_version)).toBe(SCHEMA_VERSION);
+    const openedChat = await engine.request("chats.open", { id: chatId });
+    expect(openedChat.messages.some((m) => m.id === msgId)).toBe(true);
+    expect(
+      await v2Platform.db.query("main", "SELECT count(*) AS n FROM message_originals"),
+    ).toEqual([{ n: 0 }]);
   });
 
   it("runs migrations on a copy and keeps the old database as a safety copy", async () => {

@@ -48,26 +48,55 @@ const MAX_CARD_METERS = 4;
 
 export function cardView(trackers: Trackers): View | null {
   if (isEmpty(trackers)) return null;
-  const rows = trackers.characters
-    .filter((character) => character.meters.length > 0)
-    .slice(0, MAX_CARD_CHARACTERS)
-    .map(
-      (character): View => ({
-        type: "row",
-        children: [
-          { type: "text", text: character.name, style: "heading" },
-          ...character.meters.slice(0, MAX_CARD_METERS).map((meter) => meterView(meter)),
-        ],
-      }),
-    );
-  return rows.length > 0 ? { type: "column", children: rows } : null;
+  const chips: View[] = [];
+  for (const character of trackers.characters
+    .filter((c) => c.meters.length > 0)
+    .slice(0, MAX_CARD_CHARACTERS)) {
+    const firstMeter = character.meters[0];
+    const tone = firstMeter ? meterTone(firstMeter) : undefined;
+    chips.push({
+      type: "badge",
+      text: `${character.name}: ${character.meters
+        .slice(0, MAX_CARD_METERS)
+        .map((m) => `${m.name} ${m.value}${m.max === null ? "" : `/${m.max}`}`)
+        .join(" · ")}`,
+      ...(tone ? { tone } : {}),
+    });
+  }
+  if (chips.length === 0) return null;
+  return {
+    type: "row",
+    children: [...chips, button("Edit", "openTrackers", {})],
+  };
+}
+
+export function diceView(input: { notation: string; mode: string; reason: string }): View {
+  const modeLabel = input.mode && input.mode !== "normal" ? ` (${input.mode})` : "";
+  const value = { notation: input.notation, mode: input.mode, reason: input.reason };
+  const children: View[] = [];
+  if (input.reason) children.push({ type: "text", text: input.reason, style: "heading" });
+  children.push(
+    { type: "badge", text: `${input.notation}${modeLabel}`, tone: "accent" },
+    {
+      type: "row",
+      children: [button("Roll dice", "roll", value, "good"), button("Auto-roll", "auto", value)],
+    },
+    {
+      type: "card",
+      title: "Or enter your own table roll",
+      children: [
+        { type: "input", name: "manual", label: "Total rolled", kind: "number" },
+        button("Use this number", "manual", value),
+      ],
+    },
+  );
+  return { type: "column", children };
 }
 
 const button = (label: string, action: string, value: JsonObject, tone?: Tone): View => ({
   type: "button",
   label,
-  action,
-  value,
+  onPress: { action, value },
   ...(tone ? { tone } : {}),
 });
 
@@ -104,7 +133,7 @@ function characterSection(character: Character): View {
   children.push(
     button(`Stop tracking ${character.name}`, "forget", { who: character.name }, "danger"),
   );
-  return { type: "section", title: character.name, children };
+  return { type: "card", title: character.name, children };
 }
 
 export function panelView(trackers: Trackers, names: readonly string[]): View {
@@ -118,7 +147,7 @@ export function panelView(trackers: Trackers, names: readonly string[]): View {
   }
   children.push(...trackers.characters.map(characterSection));
   children.push({
-    type: "section",
+    type: "card",
     title: "Change by hand",
     children: [
       { type: "input", name: "who", label: "Character", kind: "text", value: names[0] ?? "" },

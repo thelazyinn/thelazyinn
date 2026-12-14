@@ -1,18 +1,30 @@
-import type { SDK_API_VERSION } from "./manifest.js";
-import type { PresetSummary, PresetV1, PresetValidationResult } from "./preset.js";
 import type {
+  PresetControl,
+  PresetControlValue,
+  PresetPromptBlock,
+  PresetSection,
+  PresetSummary,
+  PresetV1,
+  PresetValidationResult,
+} from "./preset.js";
+import type {
+  By,
   CharacterSummary,
   ChatMessage,
-  ChatParticipant,
-  ChatSnapshot,
+  FrameCopy,
   JsonObject,
   JsonSchemaObject,
   JsonValue,
+  Person,
+  Picture,
+  Progress,
+  Screen,
+  ToolCall,
 } from "./types.js";
-import type { ButtonPlace, CardPlace, SettingsField, View } from "./view.js";
+import type { Action, Look, Mark, Part, Setting, View, When, WindowOptions } from "./view.js";
 
 export type Disposable = () => void;
-type MaybePromise<T> = T | Promise<T>;
+type Maybe<T> = T | Promise<T>;
 
 export type PromptAnchor =
   | { readonly zone: "staticPrefix" }
@@ -43,89 +55,374 @@ export interface StateHandle {
   clear(): void;
 }
 
-/** Where in which story something happens. */
-export interface StoryContext {
-  readonly chatId: string;
-  /** The message a card, button or finished reply belongs to. */
-  readonly messageId: string | null;
-  readonly participants: readonly ChatParticipant[];
-  readonly speaker: ChatParticipant | null;
-  /** The open branch, oldest first. Empty without `chat:read`. */
-  readonly messages: readonly ChatMessage[];
-  /** What the user just wrote. Empty without `chat:read`. */
-  readonly userText: string;
-  readonly state: StateHandle;
-  readonly signal: AbortSignal;
+/** A message with everything in it, for addons that draw messages themselves. */
+export interface Message extends ChatMessage {
+  status: "streaming" | "complete" | "stopped" | "failed";
+  versionIndex: number;
+  versionCount: number;
+  /** True when an addon edited it and the original can be put back. */
+  hasOriginal: boolean;
+  parts: readonly (
+    | { type: "text"; text: string }
+    | { type: "thinking"; text: string }
+    | { type: "picture"; picture: Picture }
+    | { type: "tool"; call: ToolCall }
+    | { type: "addon"; addonId: string; view: View | null }
+  )[];
 }
 
-export interface PreTurnResult {
-  readonly speakerId?: string;
-  /** Stops the turn before anything is sent, and shows this reason. */
-  readonly cancel?: string;
+/**
+ * The story as it is for one handler. `state` can be changed only where `design.md` section 15
+ * says so; elsewhere `set` and `clear` throw.
+ */
+export interface Story {
+  chatId: string;
+  /** The message this is about, if any. */
+  messageId: string | null;
+  participants: readonly Person[];
+  speaker: Person | null;
+  /** The open branch, oldest first. Empty without `story.read`. */
+  messages: readonly ChatMessage[];
+  /** Follows undo, swipes and branches, as in 0.2. */
+  state: StateHandle;
+  /** This addon's settings here: the story's own choice, or the general one. */
+  settings: { readonly [name: string]: JsonValue };
+  signal: AbortSignal;
+}
+
+export interface Events {
+  "story.opened": { chatId: string };
+  "story.closed": { chatId: string };
+  "message.added": { chatId: string; messageId: string };
+  "message.changed": { chatId: string; messageId: string };
+  "message.deleted": { chatId: string; messageId: string };
+  "message.versionChosen": { chatId: string; messageId: string; index: number; count: number };
+  "reply.stage": {
+    chatId: string;
+    stage: "choosingSpeaker" | "preparing" | "waiting" | "writing" | "saving" | "addons" | "ended";
+  };
+  /** At most 20 a second. `text` is everything so far. */
+  "reply.text": { chatId: string; messageId: string; text: string };
+  "reply.thinking": { chatId: string; messageId: string; text: string };
+  "reply.ended": { chatId: string; messageId: string; status: "complete" | "stopped" | "failed" };
+  "tool.changed": { chatId: string; messageId: string; call: ToolCall };
+  "composer.changed": { chatId: string; text: string };
+  "cast.changed": { chatId: string };
+  "options.changed": { chatId: string };
+  "window.opened": { addonId: string; id: string };
+  "window.closed": { addonId: string; id: string };
+  "shared.changed": { addonId: string; name: string };
+  "screen.changed": Screen;
+  "theme.changed": Record<string, never>;
+  "settings.changed": Record<string, never>;
+  "library.changed": { what: "lorebooks" | "presets" };
+}
+
+export interface StoryOptions {
+  title: string;
+  model: string | null;
+  presetId: string | null;
+  presetValues: { readonly [controlId: string]: PresetControlValue };
+  creativity: number | null;
+  replyLength: number | null;
+  thinking: string | null;
+}
+
+export interface ChatControls {
+  current(): Promise<{ chatId: string; title: string; participants: Person[] } | null>;
+
+  // Replies (chat.control)
+  send(message: { text: string; pictures?: Picture[] }): Promise<{ messageId: string }>;
+  reply(options?: { speakerId?: string }): Promise<void>;
+  regenerate(messageId: string, options?: { speakerId?: string }): Promise<void>;
+  continue(messageId: string): Promise<void>;
+  stop(): Promise<void>;
+  undo(): Promise<void>;
+  writeAsMe(): Promise<void>;
+  skipAddons(): Promise<void>;
+
+  // Messages (reading needs story.read, changing needs story.write)
+  page(options?: { before?: string; count?: number }): Promise<{
+    messages: Message[];
+    hasMore: boolean;
+  }>;
+  message(messageId: string): Promise<Message>;
+  versions(messageId: string): Promise<{ index: number; texts: string[] }>;
+  add(message: { text?: string; view?: View; pictures?: Picture[] }): Promise<{
+    messageId: string;
+  }>;
+  edit(messageId: string, text: string): Promise<void>;
+  delete(messageId: string): Promise<void>;
+  chooseVersion(messageId: string, index: number): Promise<void>;
+  /** Puts back what an addon edited or deleted. */
+  restore(messageId: string): Promise<void>;
+
+  // Message box (chat.control; `get` also needs story.read)
+  composer: {
+    get(): Promise<{ text: string; pictures: Picture[] }>;
+    set(draft: { text?: string; pictures?: Picture[] }): Promise<void>;
+    insert(text: string): Promise<void>;
+    focus(): Promise<void>;
+  };
+
+  // People (story.write)
+  cast: {
+    add(characterId: string): Promise<void>;
+    remove(participantId: string): Promise<void>;
+    replace(participantId: string, characterId: string): Promise<void>;
+    reorder(participantIds: string[]): Promise<void>;
+    update(
+      participantId: string,
+      changes: { isMuted?: boolean; model?: string | null },
+    ): Promise<void>;
+    /** `null`: no persona. */
+    setPersona(personaId: string | null): Promise<void>;
+  };
+
+  // Story options and notes (story.write)
+  options: {
+    get(): Promise<StoryOptions>;
+    set(changes: Partial<StoryOptions>): Promise<void>;
+    /** Names only, never keys or addresses. */
+    models(): Promise<{ id: string; name: string; seesPictures: boolean }[]>;
+  };
+  notes: {
+    list(): Promise<{ id: string; text: string; isOn: boolean }[]>;
+    save(note: { id?: string; text: string; isOn: boolean }): Promise<{ id: string }>;
+    delete(id: string): Promise<void>;
+  };
+
+  // Memory and prompt (prompt)
+  memory: {
+    measure(): Promise<{ used: number; limit: number }>;
+    setStart(messageId: string | null): Promise<void>;
+  };
+  lastPrompt(): Promise<readonly PromptPart[]>;
+
+  // The screen (chat.control)
+  scrollTo(messageId: string | "latest"): Promise<void>;
+  openDrawer(tab: "story" | "addons"): Promise<void>;
+}
+
+export interface PromptPart {
+  id: string;
+  /** Where it came from, such as `preset:pov`, `history:<id>` or `addon:<id>:<part>`. */
+  source: string;
+  role: "system" | "user" | "assistant";
+  text: string;
+}
+
+export interface PromptEdits {
+  replace?: { [id: string]: string };
+  remove?: string[];
+  add?: { before?: string; after?: string; role?: PromptPart["role"]; text: string }[];
+}
+
+/** Each returns what to change, or nothing to leave it. Addons run in the user's order. */
+export interface Changes {
+  /** What the user wrote, before it is saved. */
+  message(
+    handler: (
+      message: { text: string },
+      story: Story,
+    ) => Maybe<{ text?: string; cancel?: string } | void>,
+  ): Disposable;
+  /** What the user just wrote is already the last of `story.messages`. */
+  speaker(handler: (speakerId: string | null, story: Story) => Maybe<string | void>): Disposable;
+  /** The finished prompt, in order. Parts another addon added can be read, not changed. */
+  prompt(
+    handler: (
+      parts: readonly PromptPart[],
+      story: Story,
+      info: { isPreview: boolean },
+    ) => Maybe<PromptEdits | void>,
+  ): Disposable;
+  /**
+   * Which tools the AI gets for this reply. `name` is the one the AI sees, different for every
+   * tool; use it in the answer. Others' tools can be changed only with `othersMayChange`.
+   */
+  tools(
+    handler: (
+      tools: readonly { addonId: string; name: string; description: string }[],
+      story: Story,
+    ) => Maybe<{ remove?: string[]; describe?: { [name: string]: string } } | void>,
+  ): Disposable;
+  /** This and `toolResult`: its own tools, and others' that set `othersMayChange`. */
+  toolCall(
+    handler: (call: ToolCall, story: Story) => Maybe<{ args?: JsonObject; cancel?: string } | void>,
+  ): Disposable;
+  toolResult(
+    handler: (call: ToolCall, story: Story) => Maybe<{ text?: string; data?: JsonValue } | void>,
+  ): Disposable;
+  /** Only on screen, while the reply arrives. Must be quick. */
+  liveText(handler: (text: string) => Maybe<string>): Disposable;
+  /**
+   * The finished reply, just before its last save. A reply that used tools has a piece of text
+   * before and after each call, so this runs once per piece. The original is kept.
+   */
+  reply(
+    handler: (
+      text: string,
+      story: Story,
+      piece: { index: number; count: number },
+    ) => Maybe<string | void>,
+  ): Disposable;
+  /** After the reply is saved. For trackers, summaries and the like. */
+  afterReply(handler: (story: Story) => Maybe<void>): Disposable;
+}
+
+/** Left out without `story.read`, except for the addon's own tool calls. */
+export interface PartInfo {
+  message?: Message;
+  call?: ToolCall;
+}
+
+interface Drawing {
+  when?: When;
+  render(story: Story, info: PartInfo): Maybe<View | null>;
+  onAction?(action: Action, story: Story, info: PartInfo): Maybe<void>;
+}
+
+export type PartRule =
+  | ({ how: "before" | "after" | "wrap" | "replace" } & Drawing)
+  | { how: "hide"; when?: When };
+
+export interface Draw {
+  part(part: Part, rule: PartRule): Disposable;
+  /** Colours, fonts and shapes. The cheapest way to change every message. */
+  look(rules: readonly { when?: When; look: Look }[]): Disposable;
+  /** Colours, hides or makes pressable a piece of the text, without changing it. */
+  marks(marker: {
+    when?: When;
+    find(text: string): Maybe<Mark[]>;
+    onAction?(action: Action, story: Story, info: PartInfo): Maybe<void>;
+  }): Disposable;
+  /**
+   * One of its frames draws the message list. The user picks which addon does. The app's header
+   * stays, and its message box too unless `keepBox` is false.
+   */
+  takeover(options: { frame: string; title: string; keepBox?: boolean }): Disposable;
+  refresh(part?: Part): void;
+}
+
+export interface Ui {
+  panel(panel: {
+    id: string;
+    title: string;
+    icon?: string;
+    render(story: Story | null, data: JsonValue): Maybe<View>;
+    onAction?(action: Action, story: Story | null): Maybe<void>;
+  }): Disposable;
+  /**
+   * Opens a panel or frame and waits. Gives its answer, or `undefined` if it was closed, the
+   * reply was stopped, or the app can't show it now.
+   */
+  open(id: string, data?: JsonValue, options?: WindowOptions): Promise<JsonValue | undefined>;
+  close(id: string, answer?: JsonValue): void;
+  /** A button in the tray by the message box, or in a menu. */
+  button(button: {
+    id: string;
+    place: "tray" | "message.menu";
+    label: string;
+    icon?: string;
+    badge?: string;
+    onPress(story: Story): Maybe<void>;
+  }): Disposable;
+  /** Presses inside views saved in the story by `chat.add` or a command. */
+  onMessageAction(handler: (action: Action, story: Story) => Maybe<void>): Disposable;
+  toast(message: string): void;
+  saveFile(file: { name: string; text?: string; picture?: Picture }): Promise<void>;
+}
+
+/** What `defineFrame` hands to the code inside one of the addon's frames. */
+export interface FrameApi {
+  data: JsonValue;
+  /** The app's colours by name, and `mode`: `dark` or `light`. */
+  theme: { readonly [name: string]: string };
+  screen: Screen;
+  asset(path: string): string | undefined;
+  /** Shows a picture kept by the app. */
+  picture(picture: Picture): Promise<string>;
+  answer(value: JsonValue): void;
+  close(): void;
+  /** To and from the addon's main code, see `inn.frames`. */
+  post(data: JsonValue): void;
+  onMessage(handler: (data: JsonValue) => void): Disposable;
+  /** The same controls and events as the addon's main code, with the same checks. */
+  chat: ChatControls;
+  on<K extends keyof Events>(name: K, handler: (event: Events[K] & { by: By }) => void): Disposable;
+  /** In a takeover: the app shows other addons' parts over this area. */
+  spot(
+    id: "belowHeader" | "aboveBox" | "latestFooter",
+    area: { x: number; y: number; width: number; height: number } | null,
+  ): void;
+}
+
+export interface ToolRun extends ToolCall {
+  /** Shows how far it is, and resets the time limit. */
+  report(progress: Progress): void;
 }
 
 export interface ToolResult {
   /** What the AI reads. */
-  readonly text: string;
-  /** What the user sees instead of the text. */
-  readonly view?: View;
-  readonly isError?: boolean;
+  text: string;
+  /** Saved with the call, for `render`. */
+  data?: JsonValue;
+  pictures?: Picture[];
+  isError?: boolean;
+  /** Work that goes on after the reply moves on. Its result replaces this one. */
+  later?: Promise<{ text?: string; data?: JsonValue; pictures?: Picture[] }>;
 }
 
-export interface AddonTool {
-  /** One of the names in the manifest's `tools`, with the same label and description. */
-  readonly name: string;
-  readonly parameters: JsonSchemaObject;
-  readonly isEnabled?: (story: StoryContext) => MaybePromise<boolean>;
-  execute(args: JsonObject, story: StoryContext): MaybePromise<ToolResult>;
+export interface Tool {
+  name: string;
+  parameters: JsonSchemaObject;
+  isEnabled?(story: Story): Maybe<boolean>;
+  /** Lets other addons leave it out, describe it differently, and change its input and result. */
+  othersMayChange?: boolean;
+  /** Left out: the app's own pill. "hidden": nothing in the chat. */
+  display?:
+    | "hidden"
+    | {
+        render(call: ToolCall): Maybe<View | null>;
+        onAction?(action: Action, story: Story, call: ToolCall): Maybe<void>;
+      };
+  execute(args: JsonObject, story: Story, run: ToolRun): Maybe<ToolResult>;
 }
 
-export interface CommandResult {
-  readonly text?: string;
-  readonly view?: View;
-}
-export interface AddonCommand {
-  /** Without the slash. Matches `^[a-z0-9][a-z0-9_-]{0,31}$`. */
-  readonly name: string;
-  readonly description: string;
-  readonly usage?: string;
-  execute(args: string, story: StoryContext): MaybePromise<CommandResult | undefined>;
-}
+export type PresetPlace =
+  | { before: string }
+  | { after: string }
+  | { at: "start" | "beforeStory" | "afterStory" }
+  | { depth: number };
 
-export interface AddonAction {
-  readonly action: string;
-  readonly value?: JsonValue;
-  /** What the inputs in the same view hold, by name. */
-  readonly inputs: JsonObject;
-}
-
-export interface AddonButton {
-  readonly id: string;
-  readonly place: ButtonPlace;
-  readonly label: string;
-  readonly icon?: string;
-  onAction(story: StoryContext): MaybePromise<void>;
-}
-export interface AddonCard {
-  readonly id: string;
-  readonly place: CardPlace;
-  render(story: StoryContext): MaybePromise<View | null>;
-  onAction?(action: AddonAction, story: StoryContext): MaybePromise<void>;
-}
-export interface AddonPanel {
-  readonly id: string;
-  readonly title: string;
-  readonly icon?: string;
-  /** `null` when no story is open. */
-  render(story: StoryContext | null): MaybePromise<View>;
-  onAction?(action: AddonAction, story: StoryContext | null): MaybePromise<void>;
+export interface PresetAddition {
+  /** Unique in this addon. */
+  id: string;
+  /** Left out: every preset. */
+  presets?: string[];
+  /** Whole new sections with their own controls, shown in the preset screen. */
+  sections?: PresetSection[];
+  /** Controls added to a section the preset already has. */
+  controls?: { section: string; controls: PresetControl[] }[];
+  blocks?: PresetPromptBlock[];
+  /** Where each new control or block goes in the prompt, by its id. */
+  places?: { [id: string]: PresetPlace };
+  /** Changes to the preset's own lines: a block, a control, or one choice as `pov:third`. */
+  lines?: { target: string; how: "append" | "prepend" | "replace" | "hide"; text?: string }[];
+  /** Text worked out for each reply, by block id. */
+  fill?(
+    story: Story,
+    values: { readonly [controlId: string]: PresetControlValue },
+  ): Maybe<{ [blockId: string]: string }>;
 }
 
 /** Takes the place of the built-in way of remembering a long story. */
 export interface MemoryProvider {
-  recall(story: StoryContext): MaybePromise<readonly PromptInjection[]>;
-  learn?(story: StoryContext): MaybePromise<void>;
+  recall(story: Story): Maybe<readonly PromptInjection[]>;
+  learn?(story: Story): Maybe<void>;
 }
+
 export interface CatalogItem {
   readonly id: string;
   readonly kind: "character" | "preset" | "theme" | "lorebook";
@@ -135,15 +432,16 @@ export interface CatalogItem {
   /** A small picture as base64, at most 200 KB. */
   readonly thumbnail?: { readonly mimeType: string; readonly data: string };
 }
+
 /** Adds a source to Discover. */
 export interface CatalogProvider {
   readonly name: string;
   list(query: {
     readonly text: string;
     readonly page: number;
-  }): MaybePromise<{ readonly items: readonly CatalogItem[]; readonly hasMore: boolean }>;
+  }): Maybe<{ readonly items: readonly CatalogItem[]; readonly hasMore: boolean }>;
   /** The whole file, as base64. */
-  download(id: string): MaybePromise<{ readonly name: string; readonly data: string }>;
+  download(id: string): Maybe<{ readonly name: string; readonly data: string }>;
 }
 
 export interface KeyValueStore {
@@ -154,7 +452,6 @@ export interface KeyValueStore {
 }
 
 export interface AskRequest {
-  /** `helper` needs `ai:helper`, `main` needs `ai:main`. */
   readonly model?: "helper" | "main";
   readonly system?: string;
   readonly prompt: string;
@@ -168,6 +465,7 @@ export interface HttpRequest {
   readonly secretHeaders?: { readonly [name: string]: string };
   readonly body?: string;
 }
+
 export interface HttpResponse {
   readonly ok: boolean;
   readonly status: number;
@@ -188,6 +486,7 @@ export interface LorebookEntry {
   /** Fields from the original file that the app doesn't use. Give them back when saving. */
   readonly extras?: JsonObject;
 }
+
 export interface Lorebook {
   readonly id: string;
   readonly name: string;
@@ -202,18 +501,10 @@ export interface Lorebook {
   readonly chatIds: readonly string[];
   readonly characterIds: readonly string[];
 }
+
 export type LorebookInput = Omit<Lorebook, "id" | "chatIds" | "characterIds"> & {
   readonly id?: string;
 };
-
-export interface InnEvents {
-  /** The user opened a story, or left one. */
-  "story:opened": { readonly chatId: string | null };
-  /** Messages, branch or people changed in the open story. */
-  "story:changed": { readonly chatId: string };
-  "lorebooks:changed": Record<string, never>;
-  "settings:changed": Record<string, never>;
-}
 
 export type InnSdkErrorCode =
   | "PERMISSION_DENIED"
@@ -241,112 +532,151 @@ export class InnSdkError extends Error {
   }
 }
 
-/** Everything an addon can do. Functions stay in the addon; only data crosses to the app. */
 export interface Inn {
-  readonly sdkVersion: typeof SDK_API_VERSION;
   readonly addonId: string;
+  readonly sdkVersion: string;
 
-  readonly tools: { add(tool: AddonTool): Disposable };
-  readonly hooks: {
-    /** Runs before a reply. Needs `prompt`. At most 30 seconds. */
-    preTurn(
-      handler:
-        | ((story: StoryContext) => MaybePromise<PreTurnResult | undefined>)
-        | ((story: StoryContext) => MaybePromise<void>),
-    ): Disposable;
-    /** Runs after a reply is saved. Needs `chat:read`. At most 2 minutes. */
-    postTurn(handler: (story: StoryContext) => MaybePromise<void>): Disposable;
+  on<K extends keyof Events>(name: K, handler: (event: Events[K] & { by: By }) => void): Disposable;
+  readonly chat: ChatControls;
+  readonly story: {
+    /**
+     * Reads or changes this addon's state in the open story outside any other handler, such as
+     * after an event. Changes are saved when `work` ends. `BUSY` while a reply is written.
+     */
+    run<T>(work: (story: Story) => Maybe<T>): Promise<T>;
+  };
+  readonly change: Changes;
+  readonly draw: Draw;
+  readonly ui: Ui;
+
+  readonly frames: {
+    /** To one open copy, or to all open copies of this frame. */
+    post(frame: string, data: JsonValue, copy?: string): void;
+    onMessage(frame: string, handler: (data: JsonValue, from: FrameCopy) => void): Disposable;
+  };
+  readonly tools: { add(tool: Tool): Disposable };
+  readonly commands: {
+    add(command: {
+      name: string;
+      description: string;
+      usage?: string;
+      execute(args: string, story: Story): Maybe<{ text?: string; view?: View } | void>;
+    }): Disposable;
   };
   readonly prompt: {
-    /** Adds text to what the AI is told. Needs `prompt`. At most 2 seconds, and no `ai` or `net`. */
     inject(
-      handler: (
-        story: StoryContext,
-        info: { readonly isPreview: boolean },
-      ) => MaybePromise<readonly PromptInjection[]>,
+      handler: (story: Story, info: { isPreview: boolean }) => Maybe<readonly PromptInjection[]>,
     ): Disposable;
   };
-  readonly commands: { add(command: AddonCommand): Disposable };
-  readonly ui: {
-    button(button: AddonButton): Disposable;
-    card(card: AddonCard): Disposable;
-    panel(panel: AddonPanel): Disposable;
-    settings(settings: { readonly fields: readonly SettingsField[] }): Disposable;
-    /** Asks the app to draw this addon's cards and panels again. */
-    refresh(): void;
-    toast(message: string): void;
-    openPanel(id: string): void;
-    /** Offers the user a file to keep. */
-    saveFile(file: { readonly name: string; readonly text: string }): Promise<void>;
+  readonly preset: {
+    /** The open story's preset, with every addon's additions. Needs `prompt`. */
+    current(): Promise<{
+      preset: PresetV1;
+      values: { readonly [controlId: string]: PresetControlValue };
+    } | null>;
+    extend(addition: PresetAddition): Disposable;
   };
+  readonly pages: {
+    add(page: {
+      id: string;
+      title: string;
+      icon?: string;
+      frame?: string;
+      render?(): Maybe<View>;
+      onAction?(action: Action): Maybe<void>;
+    }): Disposable;
+  };
+
+  readonly settings: {
+    define(fields: readonly Setting[]): Disposable;
+    get(chatId?: string): Promise<{ readonly [name: string]: JsonValue }>;
+  };
+  readonly shared: {
+    /** With a story, the value follows undo and swipes like `story.state`. */
+    set(name: string, value: JsonValue, story?: Story): void;
+    get(addonId: string, name: string, story?: Story): Promise<JsonValue | undefined>;
+    /**
+     * Lets other addons change one of this addon's values. The handler gets what they want and
+     * returns what to keep, or `undefined` to refuse. Without it, only this addon can change it.
+     */
+    allowChanges(
+      name: string,
+      handler: (
+        wanted: JsonValue,
+        from: { addonId: string },
+        story: Story | null,
+      ) => Maybe<JsonValue | undefined>,
+    ): Disposable;
+    /** Asks another addon to change its value. Fails with `PERMISSION_DENIED` if it refuses. */
+    change(addonId: string, name: string, value: JsonValue, story?: Story): Promise<JsonValue>;
+    offer(
+      name: string,
+      handler: (input: JsonValue, from: { addonId: string }) => Maybe<JsonValue>,
+    ): Disposable;
+    call(addonId: string, name: string, input?: JsonValue): Promise<JsonValue>;
+  };
+  readonly pictures: {
+    add(
+      bytes: Uint8Array,
+      mimeType: "image/png" | "image/jpeg" | "image/webp",
+      alt?: string,
+    ): Promise<Picture>;
+    bytes(picture: Picture): Promise<Uint8Array>;
+  };
+
   readonly slots: {
     memory(provider: MemoryProvider): Disposable;
     catalog(provider: CatalogProvider): Disposable;
   };
-  readonly events: {
-    on<K extends keyof InnEvents>(name: K, listener: (data: InnEvents[K]) => void): Disposable;
-  };
-
   readonly state: {
-    /** In backups. */
     readonly kv: KeyValueStore;
-    /** Only on this device. */
     readonly local: KeyValueStore;
-    /** Turns a value saved by an older `stateVersion` into today's shape. */
     onUpgrade(handler: (value: JsonValue, oldVersion: number) => JsonValue): void;
   };
-  /** The values of the fields from `ui.settings`. Secrets are left out. */
-  readonly settings: { get(): Promise<{ readonly [name: string]: JsonValue }> };
-  readonly ai: {
-    ask(request: AskRequest): Promise<string>;
-    /** Makes a character reply. Only right after the user presses a button or runs a command. */
-    reply(request?: { readonly speakerId?: string }): Promise<void>;
-    countTokens(text: string): number;
-  };
+  readonly ai: { ask(request: AskRequest): Promise<string>; countTokens(text: string): number };
   readonly secrets: {
-    /** Kept for one approved host, and never readable again. Users normally type secrets in settings. */
     set(name: string, value: string, host: string): Promise<void>;
     has(name: string): Promise<boolean>;
     delete(name: string): Promise<void>;
     listKeys(): Promise<readonly string[]>;
   };
   readonly net: { fetch(url: string, request?: HttpRequest): Promise<HttpResponse> };
-  readonly presets: {
-    validate(raw: unknown): Promise<PresetValidationResult>;
-    list(): Promise<readonly PresetSummary[]>;
-    get(id: string): Promise<PresetV1>;
-    /** Without `presets:write`, the app asks the user to keep one new preset. */
-    save(preset: PresetV1, options?: { readonly id?: string }): Promise<{ readonly id: string }>;
-    delete(id: string): Promise<void>;
-  };
-  readonly lorebooks: {
-    list(): Promise<readonly Lorebook[]>;
-    /** Every book that counts in this story: global, linked to it, or to someone in it. */
-    forStory(chatId: string): Promise<readonly Lorebook[]>;
-    save(book: LorebookInput): Promise<{ readonly id: string }>;
-    delete(id: string): Promise<void>;
-  };
-  readonly chats: {
-    /** The open story, or null. Needs `chat:read`. */
-    current(): Promise<ChatSnapshot | null>;
-    character(id: string): Promise<CharacterSummary>;
-    /** Adds a message under the addon's name. Needs `chat:write`. */
-    addMessage(text: string): Promise<void>;
-  };
   readonly assets: { text(path: string): Promise<string> };
-  /** Messages to and from the addon's own drawn panel. */
-  readonly panel: {
-    post(data: JsonValue): void;
-    onMessage(handler: (data: JsonValue) => void): Disposable;
+  readonly library: {
+    character(id: string): Promise<CharacterSummary>;
+    characters(): Promise<
+      readonly { id: string; name: string; tags: readonly string[]; portrait: Picture | null }[]
+    >;
+    personas(): Promise<readonly { id: string; name: string; portrait: Picture | null }[]>;
+    presets: {
+      validate(raw: unknown): Promise<PresetValidationResult>;
+      list(): Promise<readonly PresetSummary[]>;
+      get(id: string): Promise<PresetV1>;
+      save(preset: PresetV1, options?: { id?: string }): Promise<{ id: string }>;
+      delete(id: string): Promise<void>;
+    };
+    lorebooks: {
+      list(): Promise<readonly Lorebook[]>;
+      forStory(chatId: string): Promise<readonly Lorebook[]>;
+      save(book: LorebookInput): Promise<{ id: string }>;
+      delete(id: string): Promise<void>;
+    };
   };
 }
 
 export interface AddonDefinition {
   /** Runs once when the addon starts. Must finish within 10 seconds. */
-  register(inn: Inn): MaybePromise<void>;
+  register(inn: Inn): Maybe<void>;
 }
 
+export type FrameHandler = (frame: FrameApi) => Maybe<void>;
+
 /** The default export of an addon's `main.js`. */
-export function defineAddon(definition: AddonDefinition): AddonDefinition {
-  return definition;
+export function defineAddon(addon: AddonDefinition): AddonDefinition {
+  return addon;
+}
+
+/** The default export of a frame's file. Runs once, when the frame opens. */
+export function defineFrame(run: FrameHandler): FrameHandler {
+  return run;
 }

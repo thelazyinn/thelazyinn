@@ -2,10 +2,12 @@
   "id": "thelazyinn.rpg-tools",
   "name": "RPG Dice & Trackers",
   "version": "0.1.0",
-  "sdkVersion": "^0.2.0",
+  "sdkVersion": "^0.3.0",
+  "stateVersion": 2,
   "description": "Roll dice and keep track of health, items and notes for the characters in your story.",
   "license": "AGPL-3.0-or-later",
   "icon": "lucide:dices",
+  "worksIn": ["story"],
   "permissions": ["prompt"],
   "tools": [
     {

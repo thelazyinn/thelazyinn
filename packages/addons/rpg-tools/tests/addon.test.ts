@@ -1,8 +1,18 @@
-import type { JsonObject } from "@thelazyinn/sdk";
+import type { JsonObject, ToolRun } from "@thelazyinn/sdk";
 import { describe, expect, it } from "vitest";
 import { createFakeInn, createStory } from "../../test-inn.js";
 import manifest from "../manifest.json" with { type: "json" };
 import addon from "../src/index.js";
+
+const fakeRun: ToolRun = {
+  id: "call-1",
+  addonId: "thelazyinn.rpg-tools",
+  tool: "test",
+  args: {},
+  status: "running",
+  isHidden: false,
+  report: () => {},
+};
 
 async function start(settings = {}) {
   const fake = createFakeInn({ settings });
@@ -11,7 +21,7 @@ async function start(settings = {}) {
 }
 
 describe("rpg-tools registration", () => {
-  it("registers the three tools, two commands, a card and a panel", async () => {
+  it("registers the three tools, two commands, header bar, tray button and windows", async () => {
     const fake = await start();
     expect(fake.tools.map((tool) => tool.name)).toEqual([
       "roll_dice",
@@ -19,9 +29,11 @@ describe("rpg-tools registration", () => {
       "modify_inventory",
     ]);
     expect(fake.commands.map((command) => command.name)).toEqual(["roll", "track"]);
-    expect(fake.cards[0]?.place).toBe("composer.above");
-    expect(fake.panels).toHaveLength(1);
+    expect(fake.parts[0]?.part).toBe("chat.belowHeader");
+    expect(fake.buttons.map((b) => [b.id, b.place])).toEqual([["trackers", "tray"]]);
+    expect(fake.panels.map((p) => p.id)).toEqual(["trackers", "dice"]);
     expect(fake.settingsFields[0]?.name).toBe("aiTools");
+    expect(manifest.stateVersion).toBe(2);
   });
 
   it("lists every tool in the manifest", async () => {
@@ -52,19 +64,19 @@ describe("tools", () => {
       { notation: "2d6", mode: "advantage" },
     ];
     for (const args of badCalls) {
-      const result = await tool.execute(args, story);
+      const result = await tool.execute(args, story, fakeRun);
       expect(result.isError).toBe(true);
     }
   });
 
-  it("roll_dice returns text and a view", async () => {
+  it("roll_dice returns text and data", async () => {
     const fake = await start();
     const result = await fake
       .tool("roll_dice")
-      .execute({ notation: "2d6+3", reason: "Climb" }, createStory());
+      .execute({ notation: "2d6+3", reason: "Climb" }, createStory(), fakeRun);
     expect(result.isError).toBeUndefined();
     expect(result.text).toMatch(/^Climb: 2d6\+3: .* = \d+$/);
-    expect(result.view?.type).toBe("column");
+    expect(result.data).toMatchObject({ total: expect.any(Number) });
   });
 
   it("update_tracker refuses bad input and keeps state", async () => {
@@ -79,20 +91,28 @@ describe("tools", () => {
       { meter: "HP", set: 1 },
     ];
     for (const args of badCalls) {
-      expect((await tool.execute(args, story)).isError).toBe(true);
+      expect((await tool.execute(args, story, fakeRun)).isError).toBe(true);
     }
     expect(story.state.get()).toBeUndefined();
   });
 
-  it("update_tracker sets then adds, saves state and shows a meter", async () => {
+  it("update_tracker sets then adds, saves state and returns data", async () => {
     const fake = await start();
     const story = createStory();
     const tool = fake.tool("update_tracker");
-    const first = await tool.execute({ character: "Mira", meter: "HP", set: 12, max: 20 }, story);
-    expect(first.view).toMatchObject({ type: "meter", value: 12, max: 20 });
-    const second = await tool.execute({ character: "Mira", meter: "HP", add: -5 }, story);
+    const first = await tool.execute(
+      { character: "Mira", meter: "HP", set: 12, max: 20 },
+      story,
+      fakeRun,
+    );
+    expect(first.data).toMatchObject({ meter: { name: "HP", value: 12, max: 20 } });
+    const second = await tool.execute({ character: "Mira", meter: "HP", add: -5 }, story, fakeRun);
     expect(second.text).toBe("Mira: HP 7/20 (-5)");
-    const note = await tool.execute({ character: "Mira", note: "Mood", text: "wary" }, story);
+    const note = await tool.execute(
+      { character: "Mira", note: "Mood", text: "wary" },
+      story,
+      fakeRun,
+    );
     expect(note.isError).toBeUndefined();
     expect(story.state.get()).toMatchObject({
       characters: [{ name: "Mira", facts: [{ label: "Mood", text: "wary" }] }],
@@ -111,15 +131,16 @@ describe("tools", () => {
       { character: "Mira", item: "Rope", action: "remove" },
     ];
     for (const args of badCalls) {
-      expect((await tool.execute(args, story)).isError).toBe(true);
+      expect((await tool.execute(args, story, fakeRun)).isError).toBe(true);
     }
     const added = await tool.execute(
       { character: "Mira", item: "Rope", action: "add", count: 2 },
       story,
+      fakeRun,
     );
     expect(added.text).toBe("Mira: +2 Rope (now 2)");
-    expect(added.view?.type).toBe("badge");
-    await tool.execute({ character: "Mira", item: "Rope", action: "remove" }, story);
+    expect(added.data).toMatchObject({ text: "Mira: +2 Rope (now 2)" });
+    await tool.execute({ character: "Mira", item: "Rope", action: "remove" }, story, fakeRun);
     expect(story.state.get()).toMatchObject({
       characters: [{ items: [{ name: "Rope", count: 1 }] }],
     });
@@ -175,13 +196,13 @@ describe("what the story sees", () => {
   it("ignores state with the wrong shape", async () => {
     const fake = await start();
     expect(await fake.inject(createStory({ state: { characters: "oops" } }))).toEqual([]);
-    expect(await fake.card("trackers").render(createStory({ state: 5 }))).toBeNull();
+    expect(await fake.part("chat.belowHeader").render(createStory({ state: 5 }), {})).toBeNull();
   });
 
-  it("shows a card only when there are meters", async () => {
+  it("shows a header bar only when there are meters", async () => {
     const fake = await start();
-    const card = fake.card("trackers");
-    expect(await card.render(createStory())).toBeNull();
+    const part = fake.part("chat.belowHeader");
+    expect(await part.render(createStory(), {})).toBeNull();
     const withMeter = createStory({
       state: {
         characters: [
@@ -189,14 +210,72 @@ describe("what the story sees", () => {
         ],
       },
     });
-    expect(await card.render(withMeter)).toMatchObject({ type: "column" });
+    expect(await part.render(withMeter, {})).toMatchObject({ type: "row" });
+  });
+});
+
+describe("sdk 0.3 upgrades, shared hp and dice window", () => {
+  it("upgrades v1 tracker state to v2 via onUpgrade", async () => {
+    const fake = await start();
+    const v1 = {
+      characters: [
+        { name: "Mira", meters: [{ name: "HP", value: 9, max: 12 }], facts: [], items: [] },
+      ],
+    };
+    expect(fake.upgrade(v1, 1)).toEqual({ version: 2, ...v1 });
+  });
+
+  it("shares hp and allows external changes with clamping", async () => {
+    const fake = await start();
+    const story = createStory({ people: ["Mira"] });
+    await fake
+      .tool("update_tracker")
+      .execute({ character: "Mira", meter: "HP", set: 10, max: 12 }, story, fakeRun);
+    expect(fake.sharedFor("hp", story)).toEqual({ Mira: { value: 10, max: 12 } });
+
+    const next = await fake.simulateSharedChange("hp", { character: "Mira", delta: -4 }, story);
+    expect(next).toEqual({ Mira: { value: 6, max: 12 } });
+    expect(fake.sharedFor("hp", story)).toEqual({ Mira: { value: 6, max: 12 } });
+    expect(story.state.get()).toMatchObject({
+      version: 2,
+      characters: [{ name: "Mira", meters: [{ name: "HP", value: 6, max: 12 }] }],
+    });
+
+    const clamped = await fake.simulateSharedChange("hp", { character: "Mira", delta: 99 }, story);
+    expect(clamped).toEqual({ Mira: { value: 12, max: 12 } });
+    expect(await fake.simulateSharedChange("hp", { delta: "bad" }, story)).toBeUndefined();
+  });
+
+  it("opens the dice window and falls back to quiet roll when closed", async () => {
+    const fake = await start();
+    const story = createStory();
+    const fallback = await fake
+      .tool("roll_dice")
+      .execute({ notation: "d20", reason: "Perception" }, story, fakeRun);
+    expect(fake.openedWindows[0]).toMatchObject({
+      id: "dice",
+      options: { as: "floating" },
+    });
+    expect(fallback.text).toMatch(/^Perception: /);
+
+    const interactive = createFakeInn({
+      openWindow: () => ({ text: "Stealth: 1d20 = 17", data: { total: 17, manual: true } }),
+    });
+    await addon.register(interactive.inn);
+    const chosen = await interactive
+      .tool("roll_dice")
+      .execute({ notation: "d20", reason: "Stealth" }, story, fakeRun);
+    expect(chosen).toEqual({
+      text: "Stealth: 1d20 = 17",
+      data: { total: 17, manual: true },
+    });
   });
 });
 
 describe("panel", () => {
   it("asks for a story first", async () => {
     const fake = await start();
-    expect(await fake.panel("trackers").render(null)).toMatchObject({ type: "text" });
+    expect(await fake.panel("trackers").render(null, null)).toMatchObject({ type: "text" });
     await fake.panel("trackers").onAction?.({ action: "reset", inputs: {} }, null);
     expect(fake.refreshes).toBe(0);
   });

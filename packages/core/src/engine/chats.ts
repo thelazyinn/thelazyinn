@@ -1,4 +1,5 @@
 import type { SqlStatement } from "@thelazyinn/platform";
+import type { By } from "@thelazyinn/sdk";
 import { fillNames } from "../cards/card.js";
 import type { Store } from "../db/store.js";
 import { createChat, deleteChat } from "../stories/chats.js";
@@ -7,7 +8,9 @@ import {
   deleteMessage,
   editMessage,
   readBranch,
+  restoreOriginal,
   type StoredMessage,
+  StoryTree,
   selectMessage,
   setContextStart,
 } from "../stories/tree.js";
@@ -17,7 +20,7 @@ import type { Events } from "./events.js";
 import type { Library, SharedFile } from "./library.js";
 import { type CastRow, castRef, readCast, readChat } from "./prompt.js";
 import { readSettings } from "./settings.js";
-import type { Turns } from "./turns.js";
+import type { AddonPort, Turns } from "./turns.js";
 
 export type ChatSummary = {
   id: string;
@@ -65,12 +68,18 @@ export type Draft = { text: string; files: { hash: string; mimeType: string }[] 
 
 /** Stories: the list, one story, its people, notes and draft. */
 export class Chats {
+  addons: AddonPort | undefined;
+
   constructor(
     private readonly store: Store,
     private readonly events: Events,
     private readonly turns: Turns,
     private readonly library: Library,
   ) {}
+
+  private emitCastChanged(chatId: string, by: By = { kind: "user" }): void {
+    this.addons?.emitFeed("cast.changed", { chatId }, by);
+  }
 
   async list(
     input: { folderId?: string | null; archived?: boolean; offset?: number; limit?: number } = {},
@@ -192,6 +201,7 @@ export class Chats {
       generation: JSON.parse(chat.generationJson) as Generation,
       memoryLimit: chat.memoryLimit,
       autoMoveStart: chat.autoMoveStart === 1,
+      takeoverAddonId: chat.takeoverAddonId,
       cast: cast.map(member),
       notes: await this.notes(chatId),
       draft: await this.draft(chatId),
@@ -208,19 +218,23 @@ export class Chats {
     return readBranch(this.store, input.chatId, input);
   }
 
-  async update(input: {
-    id: string;
-    title?: string;
-    isPinned?: boolean;
-    isArchived?: boolean;
-    folderId?: string | null;
-    presetId?: string | null;
-    presetValues?: Record<string, unknown>;
-    model?: ModelRef | null;
-    generation?: Generation;
-    memoryLimit?: number | null;
-    autoMoveStart?: boolean;
-  }): Promise<void> {
+  async update(
+    input: {
+      id: string;
+      title?: string;
+      isPinned?: boolean;
+      isArchived?: boolean;
+      folderId?: string | null;
+      presetId?: string | null;
+      presetValues?: Record<string, unknown>;
+      model?: ModelRef | null;
+      generation?: Generation;
+      memoryLimit?: number | null;
+      autoMoveStart?: boolean;
+      takeoverAddonId?: string | null;
+    },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     const now = this.store.now();
     const sets: Record<string, string | number | null> = {};
     if (input.title !== undefined) {
@@ -244,8 +258,11 @@ export class Chats {
     if (input.generation) sets.generationJson = JSON.stringify(input.generation);
     if (input.memoryLimit !== undefined) sets.memoryLimit = input.memoryLimit;
     if (input.autoMoveStart !== undefined) sets.autoMoveStart = input.autoMoveStart ? 1 : 0;
+    if (input.takeoverAddonId !== undefined) sets.takeoverAddonId = input.takeoverAddonId;
     await this.store.batch([updateStatement("chats", input.id, sets, now)]);
     this.events.changed("chats", input.id);
+    if (input.takeoverAddonId !== undefined) this.events.changed("addons", input.id);
+    this.addons?.emitFeed("options.changed", { chatId: input.id }, by);
   }
 
   async delete(ids: string[]): Promise<void> {
@@ -355,7 +372,10 @@ export class Chats {
   }
 
   /** Changes the words and keeps the message's pictures and everything else. */
-  async editMessage(input: { chatId: string; messageId: string; text: string }): Promise<void> {
+  async editMessage(
+    input: { chatId: string; messageId: string; text: string },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     this.idle(input.chatId);
     const row = await this.store.one<{ partsJson: string }>(
       "SELECT partsJson FROM messages WHERE id = ? AND chatId = ?",
@@ -371,20 +391,73 @@ export class Chats {
       return [{ type: "text", text: input.text }];
     });
     if (!isPlaced) next.unshift({ type: "text", text: input.text });
-    await editMessage(this.store, input.messageId, next);
+    await editMessage(this.store, input.messageId, next, {
+      chatId: input.chatId,
+      keepOriginal: by.kind === "addon",
+    });
     this.events.changed("messages", input.chatId);
+    this.addons?.emitFeed(
+      "message.changed",
+      { chatId: input.chatId, messageId: input.messageId },
+      by,
+    );
   }
 
-  async deleteMessage(input: { chatId: string; messageId: string }): Promise<void> {
+  async deleteMessage(
+    input: { chatId: string; messageId: string },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     this.idle(input.chatId);
-    await deleteMessage(this.store, input.chatId, input.messageId);
+    await this.addons?.cancelLater({
+      chatId: input.chatId,
+      messageId: input.messageId,
+      // The user can put back what an addon deleted.
+      markFailed: by.kind === "addon",
+    });
+    await deleteMessage(this.store, input.chatId, input.messageId, {
+      keepOriginal: by.kind === "addon",
+    });
     this.events.changed("messages", input.chatId);
+    this.addons?.emitFeed(
+      "message.deleted",
+      { chatId: input.chatId, messageId: input.messageId },
+      by,
+    );
   }
 
-  async selectMessage(input: { chatId: string; messageId: string }): Promise<void> {
+  async restoreMessage(
+    input: { chatId: string; messageId: string },
+    by: By = { kind: "user" },
+  ): Promise<{ wasDeleted: boolean }> {
+    this.idle(input.chatId);
+    const result = await restoreOriginal(this.store, input.chatId, input.messageId);
+    this.events.changed("messages", input.chatId);
+    this.events.changed("chats", input.chatId);
+    this.addons?.emitFeed(
+      result.wasDeleted ? "message.added" : "message.changed",
+      { chatId: input.chatId, messageId: input.messageId },
+      by,
+    );
+    return result;
+  }
+
+  async selectMessage(
+    input: { chatId: string; messageId: string },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     this.idle(input.chatId);
     await selectMessage(this.store, input.chatId, input.messageId);
     this.events.changed("messages", input.chatId);
+    if (this.addons) {
+      const tree = await StoryTree.load(this.store, input.chatId);
+      const versions = tree.versions(input.messageId);
+      const index = versions.findIndex((v) => v.id === input.messageId);
+      this.addons.emitFeed(
+        "message.versionChosen",
+        { chatId: input.chatId, messageId: input.messageId, index, count: versions.length },
+        by,
+      );
+    }
   }
 
   async setStart(input: { chatId: string; messageId: string | null }): Promise<void> {
@@ -395,7 +468,10 @@ export class Chats {
 
   // Cast
 
-  async addCharacter(input: { chatId: string; characterId: string }): Promise<{ id: string }> {
+  async addCharacter(
+    input: { chatId: string; characterId: string },
+    by: By = { kind: "user" },
+  ): Promise<{ id: string }> {
     const character = await this.library.character(input.characterId);
     const cast = await readCast(this.store, input.chatId);
     const now = this.store.now();
@@ -424,16 +500,20 @@ export class Chats {
           },
     ]);
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
     return { id };
   }
 
-  async updateMember(input: {
-    chatId: string;
-    id: string;
-    isMuted?: boolean;
-    model?: ModelRef | null;
-    generation?: Generation;
-  }): Promise<void> {
+  async updateMember(
+    input: {
+      chatId: string;
+      id: string;
+      isMuted?: boolean;
+      model?: ModelRef | null;
+      generation?: Generation;
+    },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     const sets: Record<string, string | number | null> = {};
     if (input.isMuted !== undefined) sets.isMuted = input.isMuted ? 1 : 0;
     if (input.model !== undefined) {
@@ -445,9 +525,13 @@ export class Chats {
       updateStatement("chat_participants", input.id, sets, this.store.now()),
     ]);
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
   }
 
-  async reorderCast(input: { chatId: string; ids: string[] }): Promise<void> {
+  async reorderCast(
+    input: { chatId: string; ids: string[] },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     await this.store.batch(
       input.ids.map((id, index) => ({
         sql: "UPDATE chat_participants SET turnOrder = ? WHERE id = ? AND chatId = ?",
@@ -455,9 +539,13 @@ export class Chats {
       })),
     );
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
   }
 
-  async removeMember(input: { chatId: string; id: string }): Promise<void> {
+  async removeMember(
+    input: { chatId: string; id: string },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     this.idle(input.chatId);
     await this.store.batch([
       {
@@ -466,10 +554,14 @@ export class Chats {
       },
     ]);
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
   }
 
   /** Puts a character in the place of one that was deleted from the library. */
-  async replaceMember(input: { chatId: string; id: string; characterId: string }): Promise<void> {
+  async replaceMember(
+    input: { chatId: string; id: string; characterId: string },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     const character = await this.library.character(input.characterId);
     await this.store.batch([
       updateStatement(
@@ -480,10 +572,14 @@ export class Chats {
       ),
     ]);
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
   }
 
   /** Who the user plays from now on. Earlier messages keep the name they were written under. */
-  async setPersona(input: { chatId: string; personaId: string | null }): Promise<void> {
+  async setPersona(
+    input: { chatId: string; personaId: string | null },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     const { store } = this;
     const cast = await readCast(store, input.chatId);
     const chosen = await this.human(input.personaId);
@@ -510,6 +606,7 @@ export class Chats {
       },
     ]);
     this.events.changed("cast", input.chatId);
+    await this.emitCastChanged(input.chatId, by);
   }
 
   // Notes and drafts
@@ -565,7 +662,10 @@ export class Chats {
     return { text: row.text, files };
   }
 
-  async saveDraft(input: { chatId: string; text: string; files: string[] }): Promise<void> {
+  async saveDraft(
+    input: { chatId: string; text: string; files: string[] },
+    by: By = { kind: "user" },
+  ): Promise<void> {
     await this.store.batch([
       input.text || input.files.length > 0
         ? {
@@ -575,6 +675,7 @@ export class Chats {
           }
         : { sql: "DELETE FROM drafts WHERE chatId = ?", params: [input.chatId] },
     ]);
+    this.addons?.emitFeed("composer.changed", { chatId: input.chatId, text: input.text }, by);
   }
 
   /** The exact request behind the latest reply. */

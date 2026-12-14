@@ -3,8 +3,27 @@ import { runToolCall } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Message, Usage } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
+import type {
+  By,
+  Events as FeedEvents,
+  JsonObject,
+  JsonValue,
+  Picture,
+  PresetControlValues,
+  PresetV1,
+  Progress,
+  ToolCall,
+} from "@thelazyinn/sdk";
+import { toSdkToolCall } from "../addons/host.js";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
-import { addMessage, addVersion, type NewMessage, undo } from "../stories/tree.js";
+import type { LayeredPresetResult } from "../presets/layer.js";
+import {
+  addMessage,
+  addVersion,
+  type NewMessage,
+  originalInsertStatement,
+  undo,
+} from "../stories/tree.js";
 import type { Ai, Generation, ModelRef, ReadyModel } from "./ai.js";
 import { EngineError, errorData, toEngineError } from "./errors.js";
 import type { Events, TurnStage } from "./events.js";
@@ -17,37 +36,144 @@ import {
   type Injection,
   loadStory,
   modelFor,
+  type PromptPart,
+  type RemovedPromptPart,
   readChat,
   type Story,
   type ToolOutcome,
 } from "./prompt.js";
 import { readSettings, type Settings } from "./settings.js";
 
-export type TurnTool = { addonId: string; label: string; tool: AgentTool };
+export type TurnTool = {
+  addonId: string;
+  ownName: string;
+  label: string;
+  isHidden?: boolean;
+  othersMayChange?: boolean;
+  tool: AgentTool;
+};
 
 /** What addons do during one turn. Their state changes are saved in the same step as the reply. */
 export type AddonTurn = {
-  preTurn(input: {
+  changeMessage(input: {
     story: Story;
     userText: string;
-    speakerId?: string;
-  }): Promise<{ speakerId?: string; cancel?: string }>;
-  inject(input: { story: Story; speakerId: string; isPreview: boolean }): Promise<Injection[]>;
-  tools(input: { story: Story; speakerId: string }): Promise<TurnTool[]>;
+  }): Promise<{ text: string; cancel?: string }>;
+  changeSpeaker(input: { story: Story; speakerId?: string }): Promise<{ speakerId?: string }>;
+  layerPreset(input: {
+    story: Story;
+    speakerId: string;
+    preset: PresetV1;
+    values: PresetControlValues;
+    expandMacro: (text: string, isBeforeStory: boolean) => string;
+    isPreview: boolean;
+  }): Promise<LayeredPresetResult>;
+  inject(input: {
+    story: Story;
+    speakerId: string;
+    isPreview: boolean;
+    usedPresetTokens?: ReadonlyMap<string, number>;
+    totalPresetTokens?: number;
+  }): Promise<Injection[]>;
+  tools(input: {
+    story: Story;
+    speakerId: string;
+    onProgress?: (callId: string, progress: Progress) => void;
+  }): Promise<TurnTool[]>;
+  changePrompt(input: {
+    parts: PromptPart[];
+    story: Story;
+    isPreview: boolean;
+  }): Promise<{ parts: PromptPart[]; removedParts: RemovedPromptPart[] }>;
+  hasLiveText(): boolean;
+  liveText(text: string): Promise<string>;
+  changeToolCall(input: {
+    call: ToolCall;
+    ownerAddonId: string;
+    othersMayChange: boolean;
+    story: Story;
+  }): Promise<{ args?: JsonObject; cancel?: string }>;
+  changeToolResult(input: {
+    call: ToolCall;
+    ownerAddonId: string;
+    othersMayChange: boolean;
+    story: Story;
+  }): Promise<{ text?: string; data?: JsonValue }>;
+  reRenderToolDisplay(input: {
+    addonId: string;
+    toolName: string;
+    call: ToolCall;
+  }): Promise<unknown>;
+  changeReply(input: {
+    parts: MessagePart[];
+    story: Story;
+  }): Promise<{ parts: MessagePart[]; changed: boolean }>;
   stateStatements(messageId: string): SqlStatement[];
+  cleanup(): void;
   postTurn(input: { messageId: string; signal: AbortSignal }): Promise<void>;
 };
+/**
+ * A reply that isn't saved yet, for tools that finish later. While it's open, changes go into it.
+ * After that they wait until it's saved, then go into the message.
+ */
+export type OpenReply = {
+  isOpen: boolean;
+  saved: Promise<void>;
+  change(
+    callId: string,
+    from: ToolCallPart["status"],
+    change: (part: ToolCallPart) => ToolCallPart,
+  ): ToolCallPart | undefined;
+};
+
 export type AddonPort = {
   beginTurn(chatId: string, turnId: string, signal: AbortSignal): AddonTurn;
+  addonNames(): ReadonlyMap<string, string>;
+  adjustReplySpend(by: By, tokens: number): void;
+  emitFeed<K extends keyof FeedEvents>(name: K, data: FeedEvents[K], by: By): void;
+  attachLater(input: {
+    laterId: string;
+    addonId: string;
+    chatId: string;
+    messageId: string;
+    callId: string;
+    reply: OpenReply;
+  }): void;
+  reopenLater(messageId: string, reply: OpenReply): Promise<string[]>;
+  cancelLater(input: { chatId: string; messageId?: string; markFailed?: boolean }): Promise<void>;
 };
 
 const NO_ADDONS: AddonTurn = {
-  preTurn: async () => ({}),
+  changeMessage: async ({ userText }) => ({ text: userText }),
+  changeSpeaker: async () => ({}),
+  layerPreset: async ({ preset }) => ({
+    preset,
+    addedSectionAddons: {},
+    addedControlAddons: {},
+    addedBlockAddons: {},
+    hiddenControls: {},
+    hiddenOptions: {},
+    lineChanges: [],
+    editedPresetTargets: {},
+    notices: [],
+    usedTokensByAddon: new Map(),
+    totalUsedTokens: 0,
+  }),
   inject: async () => [],
   tools: async () => [],
+  changePrompt: async ({ parts }) => ({ parts, removedParts: [] }),
+  hasLiveText: () => false,
+  liveText: async (text) => text,
+  changeToolCall: async () => ({}),
+  changeToolResult: async () => ({}),
+  reRenderToolDisplay: async () => undefined,
+  changeReply: async ({ parts }) => ({ parts, changed: false }),
   stateStatements: () => [],
+  cleanup: () => {},
   postTurn: async () => {},
 };
+
+type ToolCallPart = Extract<MessagePart, { type: "tool_call" }>;
 
 export type Purpose = "reply" | "continue" | "title" | "speaker" | "writeAsMe" | "addon" | "test";
 
@@ -60,6 +186,7 @@ type Active = {
   chatId: string;
   turnId: string;
   stage: TurnStage;
+  by: By;
   stop: AbortController;
   skipAddons: AbortController;
   /** Settles when everything the turn does has ended. */
@@ -74,6 +201,7 @@ type Plan = {
   speakerId?: string;
   /** The reply to replace or add to. */
   messageId?: string;
+  addons?: AddonTurn;
 };
 
 export type Fit = { limit: number; reserve: number; window: number };
@@ -108,7 +236,7 @@ export class Turns {
   }
 
   /** Takes the story's one turn. While addons finish the last reply, the next turn waits. */
-  private async take(chatId: string): Promise<Active> {
+  private async take(chatId: string, by: By = { kind: "user" }): Promise<Active> {
     for (;;) {
       const current = this.active.get(chatId);
       if (!current) break;
@@ -122,6 +250,7 @@ export class Turns {
       chatId,
       turnId: this.store.id(),
       stage: "preparing",
+      by,
       stop: new AbortController(),
       skipAddons: new AbortController(),
       done: new Promise((resolve) => {
@@ -165,9 +294,11 @@ export class Turns {
       chatId: turn.chatId,
       turnId: turn.turnId,
       stage,
+      by: turn.by,
       ...(turn.messageId && { messageId: turn.messageId }),
       ...more,
     });
+    this.addons?.emitFeed("reply.stage", { chatId: turn.chatId, stage }, turn.by);
   }
 
   private end(
@@ -184,13 +315,19 @@ export class Turns {
       turnId: turn.turnId,
       stage: "ended",
       status,
+      by: turn.by,
       ...(turn.messageId && { messageId: turn.messageId }),
       ...(error && { error: errorData(error) }),
       ...(costUsd !== undefined && { costUsd }),
     });
+    this.addons?.emitFeed(
+      "reply.ended",
+      { chatId: turn.chatId, messageId: turn.messageId ?? "", status },
+      turn.by,
+    );
   }
 
-  /** Saves what the user wrote and clears the draft in one step, then asks for a reply. */
+  /** Runs `change.message`, then saves what the user wrote and clears the draft in one step, then asks for a reply. */
   async send(input: {
     chatId: string;
     text: string;
@@ -200,14 +337,69 @@ export class Turns {
     replaces?: string;
     /** Only save it. */
     noReply?: boolean;
+    by?: By;
   }): Promise<{ turnId: string; messageId: string }> {
     const { chatId, text } = input;
+    const by: By = input.by ?? { kind: "user" };
     if (!text.trim() && !input.files?.length) throw new EngineError("INVALID", "Nothing to send");
-    const turn = await this.take(chatId);
+    const turn = await this.take(chatId, by);
     let messageId: string;
+    let finalText = text;
+    let addons: AddonTurn = NO_ADDONS;
+    let sendingEmitted = false;
     try {
       const chat = await readChat(this.store, chatId);
+      if (input.replaces) {
+        const existing = await this.store.one(
+          "SELECT 1 FROM messages WHERE id = ? AND chatId = ?",
+          [input.replaces, chatId],
+        );
+        if (!existing) throw new EngineError("NOT_FOUND", "The message doesn't exist");
+      } else if (by.kind === "user") {
+        await this.store.batch([
+          {
+            sql: `INSERT INTO drafts (chatId, text, fileHashesJson, updatedAt) VALUES (?, ?, ?, ?)
+                  ON CONFLICT (chatId) DO UPDATE SET text = excluded.text, fileHashesJson = excluded.fileHashesJson, updatedAt = excluded.updatedAt`,
+            params: [
+              chatId,
+              text,
+              JSON.stringify((input.files ?? []).map((f) => f.hash)),
+              this.store.now(),
+            ],
+          },
+        ]);
+      }
+      const preLeafId = input.replaces
+        ? ((
+            await this.store.one<{ parentMessageId: string | null }>(
+              "SELECT parentMessageId FROM messages WHERE id = ?",
+              [input.replaces],
+            )
+          )?.parentMessageId ?? null)
+        : undefined;
+      const preStory = await loadStory(this.store, chatId, preLeafId);
+      addons = this.addons?.beginTurn(chatId, turn.turnId, turn.stop.signal) ?? NO_ADDONS;
+      this.events.emit("sending", {
+        chatId,
+        turnId: turn.turnId,
+        status: "started",
+        text,
+        files: input.files ?? [],
+        participantId: chat.activeParticipantId,
+      });
+      sendingEmitted = true;
+      if (text) {
+        const changed = await addons.changeMessage({ story: preStory, userText: text });
+        if (changed.cancel !== undefined) {
+          throw new EngineError("ADDON_CANCELLED", changed.cancel);
+        }
+        finalText = changed.text;
+      }
       const parts: MessagePart[] = [
+        ...(finalText.trim() ? [{ type: "text" as const, text: finalText }] : []),
+        ...(input.files ?? []).map((file) => ({ type: "image" as const, ...file })),
+      ];
+      const origParts: MessagePart[] = [
         ...(text.trim() ? [{ type: "text" as const, text }] : []),
         ...(input.files ?? []).map((file) => ({ type: "image" as const, ...file })),
       ];
@@ -216,28 +408,60 @@ export class Turns {
         participantId: chat.activeParticipantId,
         parts,
       };
-      const extra = [{ sql: "DELETE FROM drafts WHERE chatId = ?", params: [chatId] }];
-      messageId = input.replaces
-        ? await addVersion(this.store, input.replaces, chatId, message, { extra })
-        : await addMessage(this.store, chatId, message, { extra });
+      messageId = this.store.id();
+      const extra: SqlStatement[] = [
+        { sql: "DELETE FROM drafts WHERE chatId = ?", params: [chatId] },
+        ...addons.stateStatements(messageId),
+        ...(finalText !== text
+          ? [originalInsertStatement(chatId, messageId, origParts, this.store.now())]
+          : []),
+      ];
+      if (input.replaces) {
+        await addVersion(this.store, input.replaces, chatId, message, { id: messageId, extra });
+      } else {
+        await addMessage(this.store, chatId, message, { id: messageId, extra });
+      }
     } catch (error) {
+      if (sendingEmitted) {
+        this.events.emit("sending", {
+          chatId,
+          turnId: turn.turnId,
+          status: "done",
+          text,
+          files: input.files ?? [],
+          participantId: null,
+        });
+      }
+      addons.cleanup();
       this.abandon(turn);
       throw toEngineError(error);
     }
+    if (sendingEmitted) {
+      this.events.emit("sending", {
+        chatId,
+        turnId: turn.turnId,
+        status: "done",
+        text,
+        files: input.files ?? [],
+        participantId: null,
+      });
+    }
     this.events.changed("messages", chatId);
     this.events.changed("chats", chatId);
+    this.addons?.emitFeed("message.added", { chatId, messageId }, by);
     if (input.noReply) {
+      addons.cleanup();
       this.abandon(turn);
       return { turnId: turn.turnId, messageId };
     }
     const { turnId } = this.start(turn, () =>
-      this.run(turn, { kind: "reply", userText: text, speakerId: input.speakerId }),
+      this.run(turn, { kind: "reply", userText: finalText, speakerId: input.speakerId, addons }),
     );
     return { turnId, messageId };
   }
 
-  async reply(input: { chatId: string; speakerId?: string }): Promise<{ turnId: string }> {
-    const turn = await this.take(input.chatId);
+  async reply(input: { chatId: string; speakerId?: string; by?: By }): Promise<{ turnId: string }> {
+    const turn = await this.take(input.chatId, input.by ?? { kind: "user" });
     return this.start(turn, () =>
       this.run(turn, { kind: "reply", userText: "", speakerId: input.speakerId }),
     );
@@ -247,25 +471,38 @@ export class Turns {
     chatId: string;
     messageId: string;
     speakerId?: string;
+    by?: By;
   }): Promise<{ turnId: string }> {
-    return this.onReply(input.chatId, input.messageId, (turn, participantId) =>
-      this.run(turn, {
-        kind: "regenerate",
-        userText: "",
-        messageId: input.messageId,
-        speakerId: input.speakerId ?? participantId ?? undefined,
-      }),
+    return this.onReply(
+      input.chatId,
+      input.messageId,
+      (turn, participantId) =>
+        this.run(turn, {
+          kind: "regenerate",
+          userText: "",
+          messageId: input.messageId,
+          speakerId: input.speakerId ?? participantId ?? undefined,
+        }),
+      input.by,
     );
   }
 
-  async continue(input: { chatId: string; messageId: string }): Promise<{ turnId: string }> {
-    return this.onReply(input.chatId, input.messageId, (turn, participantId) =>
-      this.run(turn, {
-        kind: "continue",
-        userText: "",
-        messageId: input.messageId,
-        speakerId: participantId ?? undefined,
-      }),
+  async continue(input: {
+    chatId: string;
+    messageId: string;
+    by?: By;
+  }): Promise<{ turnId: string }> {
+    return this.onReply(
+      input.chatId,
+      input.messageId,
+      (turn, participantId) =>
+        this.run(turn, {
+          kind: "continue",
+          userText: "",
+          messageId: input.messageId,
+          speakerId: participantId ?? undefined,
+        }),
+      input.by,
     );
   }
 
@@ -273,8 +510,9 @@ export class Turns {
     chatId: string,
     messageId: string,
     work: (turn: Active, participantId: string | null) => Promise<void>,
+    by: By = { kind: "user" },
   ): Promise<{ turnId: string }> {
-    const turn = await this.take(chatId);
+    const turn = await this.take(chatId, by);
     const row = await this.store
       .one<{ role: string; participantId: string | null }>(
         "SELECT role, participantId FROM messages WHERE id = ? AND chatId = ? AND isDeleted = 0",
@@ -293,10 +531,12 @@ export class Turns {
 
   async stop(chatId: string): Promise<void> {
     const turn = this.active.get(chatId);
-    if (!turn) return;
-    turn.stop.abort();
-    turn.skipAddons.abort();
-    await turn.done;
+    if (turn) {
+      turn.stop.abort();
+      turn.skipAddons.abort();
+      await turn.done;
+    }
+    await this.addons?.cancelLater({ chatId, markFailed: true });
   }
 
   async stopAll(): Promise<void> {
@@ -307,10 +547,17 @@ export class Turns {
     this.active.get(chatId)?.skipAddons.abort();
   }
 
-  async undo(chatId: string) {
+  async undo(chatId: string, by: By = { kind: "user" }) {
     await this.stop(chatId);
     const result = await undo(this.store, chatId);
     this.events.changed("messages", chatId);
+    if (result) {
+      for (const messageId of result.undoneIds) {
+        await this.addons?.cancelLater({ chatId, messageId });
+        this.addons?.emitFeed("message.deleted", { chatId, messageId }, by);
+      }
+      this.addons?.emitFeed("composer.changed", { chatId, text: result.draftText }, by);
+    }
     return result;
   }
 
@@ -561,341 +808,674 @@ export class Turns {
           ? plan.messageId
           : undefined;
     let story = await loadStory(store, chatId, leafId);
-    const addons = this.addons?.beginTurn(chatId, turn.turnId, signal) ?? NO_ADDONS;
-
-    const before = await addons.preTurn({
-      story,
-      userText: plan.userText,
-      speakerId: plan.speakerId,
-    });
-    if (before.cancel !== undefined) {
-      throw new EngineError("ADDON_CANCELLED", before.cancel);
-    }
-    const wanted = plan.speakerId ?? before.speakerId;
-    let speaker = story.cast.find((m) => m.id === wanted && m.kind === "ai" && m.leftAt === null);
-    if (!speaker) {
-      if (this.candidates(story.cast).length > 1) this.stage(turn, "choosingSpeaker");
-      speaker = await this.pickSpeaker(turn, story, plan.userText, settings);
-    }
-    const who = speaker;
-    this.stage(turn, "preparing", { speakerId: who.id });
-
-    const ref = modelFor(story, who, settings);
-    const ready = await this.ai.ready(ref);
-    const generation = generationFor(ready, story, who);
-    if (ready.connection.usesKey && !(await this.platform.vault.hasSecret(ready.connection.id))) {
-      throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
-        details: { connectionId: ready.connection.id },
+    const addons = plan.addons ?? this.addons?.beginTurn(chatId, turn.turnId, signal) ?? NO_ADDONS;
+    let markSaved = () => {};
+    try {
+      const changedSpeaker = await addons.changeSpeaker({
+        story,
+        speakerId: plan.speakerId,
       });
-    }
-    const injections = await addons.inject({ story, speakerId: who.id, isPreview: false });
-    const tools = await addons.tools({ story, speakerId: who.id });
-    const instruction =
-      plan.kind === "continue"
-        ? await hiddenPrompt(store, "continue")
-        : story.messages.at(-1)?.role === "user" || story.messages.length === 0
-          ? undefined
-          : await hiddenPrompt(store, "nextReply");
-    const size = fitFor(ready, story, generation);
-    const fitted = await this.fit(
-      (from) =>
-        buildPrompt(store, this.platform, {
-          story: from,
-          speaker: who,
-          ready,
-          settings,
-          injections,
-          hasTools: tools.length > 0,
-          instruction,
-        }),
-      story,
-      size,
-    );
-    story = fitted.story;
-    const { built } = fitted;
-    signal.throwIfAborted();
-
-    const reply = new Reply(
-      plan.kind === "continue" ? (JSON.parse(replaced?.partsJson ?? "[]") as MessagePart[]) : [],
-      [who.name],
-      ready,
-      new Map(tools.map((t) => [t.tool.name, t])),
-    );
-    if (plan.kind === "continue") turn.messageId = plan.messageId;
-
-    // The row is made when the first words arrive, so a failed request leaves nothing behind.
-    let opening: Promise<void> | undefined;
-    const open = () => {
-      opening ??= (async () => {
-        const message: NewMessage = {
-          role: "assistant",
-          participantId: who.id,
-          parts: reply.parts,
-          status: "streaming",
-          connectionId: ref.connectionId,
-          modelId: ref.modelId,
-          presetId: built.presetId,
-          presetHash: built.presetHash,
-        };
-        if (plan.kind === "continue") {
-          await store.batch([
-            {
-              sql: "UPDATE messages SET status = 'streaming', errorJson = NULL, connectionId = ?, modelId = ?, updatedAt = ? WHERE id = ?",
-              params: [ref.connectionId, ref.modelId, store.now(), plan.messageId ?? ""],
-            },
-          ]);
-        } else {
-          turn.messageId =
-            plan.kind === "regenerate" && plan.messageId
-              ? await addVersion(store, plan.messageId, chatId, message)
-              : await addMessage(store, chatId, message, { parentId: story.leafId });
-        }
-        events.changed("messages", chatId);
-        this.stage(turn, "writing", { speakerId: who.id });
-      })();
-      return opening;
-    };
-
-    let storageError: unknown;
-    let saving: Promise<void> = Promise.resolve();
-    const sent = new Map<number, number>();
-    const flush = () => {
-      if (!turn.messageId) return;
-      reply.parts.forEach((part, index) => {
-        if (part.type === "image" || part.type === "addon") return;
-        const isTool = part.type === "tool_call";
-        const full = isTool ? JSON.stringify(part) : part.text;
-        const start = isTool ? 0 : (sent.get(index) ?? reply.startOf(index));
-        if (isTool ? sent.get(index) === full.length : full.length <= start) return;
-        sent.set(index, full.length);
-        events.emit("reply", {
-          chatId,
-          messageId: turn.messageId as string,
-          part: index,
-          kind: isTool ? "tool" : part.type === "text" ? "text" : "thinking",
-          start,
-          piece: full.slice(start),
-        });
-      });
-    };
-    const save = () => {
-      saving = saving.then(async () => {
-        if (!turn.messageId || storageError) return;
-        try {
-          await store.batch([
-            {
-              sql: "UPDATE messages SET partsJson = ?, updatedAt = ? WHERE id = ? AND status = 'streaming'",
-              params: [JSON.stringify(reply.parts), store.now(), turn.messageId],
-            },
-          ]);
-        } catch (error) {
-          storageError = error;
-          turn.stop.abort();
-        }
-      });
-      return saving;
-    };
-    let lastSend = 0;
-    let lastSave = store.now();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const update = () => {
-      if (!reply.hasStarted()) return;
-      if (!opening) {
-        void open().then(flush, (error) => {
-          storageError = error;
-          turn.stop.abort();
-        });
-        return;
+      const wanted = changedSpeaker.speakerId ?? plan.speakerId;
+      let speaker = story.cast.find((m) => m.id === wanted && m.kind === "ai" && m.leftAt === null);
+      if (!speaker) {
+        if (this.candidates(story.cast).length > 1) this.stage(turn, "choosingSpeaker");
+        speaker = await this.pickSpeaker(turn, story, plan.userText, settings);
       }
-      const wait = lastSend + SEND_EVERY - Date.now();
-      if (wait <= 0) {
-        lastSend = Date.now();
-        flush();
-      } else {
-        timer ??= setTimeout(() => {
-          timer = undefined;
+      const who = speaker;
+      this.stage(turn, "preparing", { speakerId: who.id });
+
+      const ref = modelFor(story, who, settings);
+      const ready = await this.ai.ready(ref);
+      const generation = generationFor(ready, story, who);
+      if (ready.connection.usesKey && !(await this.platform.vault.hasSecret(ready.connection.id))) {
+        throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
+          details: { connectionId: ready.connection.id },
+        });
+      }
+      let cachedInjections: Promise<Injection[]> | undefined;
+      const getInjections = (layered: LayeredPresetResult | undefined) => {
+        cachedInjections ??= addons.inject({
+          story,
+          speakerId: who.id,
+          isPreview: false,
+          usedPresetTokens: layered?.usedTokensByAddon,
+          totalPresetTokens: layered?.totalUsedTokens,
+        });
+        return cachedInjections;
+      };
+      let onToolProgress: ((callId: string, progress: Progress) => void) | undefined;
+      const tools = await addons.tools({
+        story,
+        speakerId: who.id,
+        onProgress: (callId, progress) => onToolProgress?.(callId, progress),
+      });
+      const instruction =
+        plan.kind === "continue"
+          ? await hiddenPrompt(store, "continue")
+          : story.messages.at(-1)?.role === "user" || story.messages.length === 0
+            ? undefined
+            : await hiddenPrompt(store, "nextReply");
+      const size = fitFor(ready, story, generation);
+      const fitted = await this.fit(
+        (from) =>
+          buildPrompt(store, this.platform, {
+            story: from,
+            speaker: who,
+            ready,
+            settings,
+            layerPreset: (args) => addons.layerPreset({ ...args, isPreview: false }),
+            getInjections,
+            hasTools: tools.length > 0,
+            instruction,
+            addonNames: this.addons?.addonNames(),
+            changePrompt: ({ parts, story: s, isPreview }) =>
+              addons.changePrompt({ parts, story: s, isPreview }),
+          }),
+        story,
+        size,
+      );
+      story = fitted.story;
+      const { built } = fitted;
+      signal.throwIfAborted();
+
+      const reply = new Reply(
+        plan.kind === "continue" ? (JSON.parse(replaced?.partsJson ?? "[]") as MessagePart[]) : [],
+        [who.name],
+        ready,
+        new Map(tools.map((t) => [t.tool.name, t])),
+      );
+      if (plan.kind === "continue") turn.messageId = plan.messageId;
+
+      const unsaved: OpenReply = {
+        isOpen: true,
+        saved: new Promise((resolve) => {
+          markSaved = () => {
+            unsaved.isOpen = false;
+            resolve();
+          };
+        }),
+        change: (callId, from, change) => {
+          const part = reply.changeTool(callId, from, change);
+          if (part) update();
+          return part;
+        },
+      };
+
+      // The row is made when the first words arrive, so a failed request leaves nothing behind.
+      let opening: Promise<void> | undefined;
+      const open = () => {
+        opening ??= (async () => {
+          const message: NewMessage = {
+            role: "assistant",
+            participantId: who.id,
+            parts: reply.parts,
+            status: "streaming",
+            connectionId: ref.connectionId,
+            modelId: ref.modelId,
+            presetId: built.presetId,
+            presetHash: built.presetHash,
+          };
+          if (plan.kind === "continue") {
+            const messageId = plan.messageId ?? "";
+            const running = (await this.addons?.reopenLater(messageId, unsaved)) ?? [];
+            const row = await store.one<{ partsJson: string }>(
+              "SELECT partsJson FROM messages WHERE id = ?",
+              [messageId],
+            );
+            reply.takeOver(JSON.parse(row?.partsJson ?? "[]") as MessagePart[], running);
+            await store.batch([
+              {
+                sql: "UPDATE messages SET status = 'streaming', errorJson = NULL, connectionId = ?, modelId = ?, updatedAt = ? WHERE id = ?",
+                params: [ref.connectionId, ref.modelId, store.now(), plan.messageId ?? ""],
+              },
+            ]);
+          } else {
+            turn.messageId =
+              plan.kind === "regenerate" && plan.messageId
+                ? await addVersion(store, plan.messageId, chatId, message)
+                : await addMessage(store, chatId, message, { parentId: story.leafId });
+          }
+          events.changed("messages", chatId);
+          this.stage(turn, "writing", { speakerId: who.id });
+        })();
+        return opening;
+      };
+
+      let storageError: unknown;
+      let saving: Promise<void> = Promise.resolve();
+      const sent = new Map<number, number>();
+      const sentTools = new Map<number, string>();
+      const sentDisplay = new Map<number, string>();
+      const announcedStarting = new Set<string>();
+      let lastFeedText = "";
+      let lastFeedThinking = "";
+      let liveRunning = false;
+      let livePending = false;
+      let liveClosed = false;
+      let liveDone: Promise<void> = Promise.resolve();
+
+      const runLiveText = () => {
+        if (liveClosed || !turn.messageId) return;
+        if (liveRunning) {
+          livePending = true;
+          return;
+        }
+        liveRunning = true;
+        liveDone = (async () => {
+          try {
+            do {
+              livePending = false;
+              if (liveClosed || !turn.messageId) break;
+              const snapshot = reply.parts.map((p, index) => ({ part: p, index }));
+              for (const { part, index } of snapshot) {
+                if (part.type !== "text" || !part.text) continue;
+                const transformed = await addons.liveText(part.text);
+                if (liveClosed || !turn.messageId) break;
+                const prev = sentDisplay.get(index) ?? "";
+                if (transformed === prev) continue;
+                sentDisplay.set(index, transformed);
+                if (transformed.startsWith(prev)) {
+                  events.emit("reply", {
+                    chatId,
+                    messageId: turn.messageId,
+                    part: index,
+                    kind: "text",
+                    start: prev.length,
+                    piece: transformed.slice(prev.length),
+                  });
+                } else {
+                  events.emit("reply", {
+                    chatId,
+                    messageId: turn.messageId,
+                    part: index,
+                    kind: "text",
+                    start: 0,
+                    piece: transformed,
+                    replace: true,
+                  });
+                }
+              }
+            } while (livePending && !liveClosed);
+          } finally {
+            liveRunning = false;
+          }
+        })();
+      };
+
+      const flush = () => {
+        if (!turn.messageId) return;
+        const usesLiveText = addons.hasLiveText();
+        reply.parts.forEach((part, index) => {
+          if (part.type === "image" || part.type === "addon") return;
+          if (part.type === "text" && usesLiveText) return;
+          const isTool = part.type === "tool_call";
+          const full = isTool ? JSON.stringify(part) : part.text;
+          const start = isTool ? 0 : (sent.get(index) ?? reply.startOf(index));
+          if (isTool ? sentTools.get(index) === full : full.length <= start) return;
+          if (isTool) sentTools.set(index, full);
+          else sent.set(index, full.length);
+          events.emit("reply", {
+            chatId,
+            messageId: turn.messageId as string,
+            part: index,
+            kind: isTool ? "tool" : part.type === "text" ? "text" : "thinking",
+            start,
+            piece: full.slice(start),
+          });
+          if (
+            isTool &&
+            part.status === "starting" &&
+            this.addons &&
+            !announcedStarting.has(part.id)
+          ) {
+            announcedStarting.add(part.id);
+            this.addons.emitFeed(
+              "tool.changed",
+              { chatId, messageId: turn.messageId as string, call: toSdkToolCall(part) },
+              { kind: "ai" },
+            );
+          }
+        });
+        if (usesLiveText) runLiveText();
+        if (this.addons) {
+          const text = searchTextOf(reply.parts);
+          if (text !== lastFeedText) {
+            lastFeedText = text;
+            this.addons.emitFeed(
+              "reply.text",
+              { chatId, messageId: turn.messageId, text },
+              { kind: "ai" },
+            );
+          }
+          const thinking = reply.parts
+            .filter((p): p is Extract<MessagePart, { type: "thinking" }> => p.type === "thinking")
+            .map((p) => p.text)
+            .join("\n");
+          if (thinking !== lastFeedThinking) {
+            lastFeedThinking = thinking;
+            this.addons.emitFeed(
+              "reply.thinking",
+              { chatId, messageId: turn.messageId, text: thinking },
+              { kind: "ai" },
+            );
+          }
+        }
+      };
+      const save = () => {
+        saving = saving.then(async () => {
+          if (!turn.messageId || storageError) return;
+          try {
+            await store.batch([
+              {
+                sql: "UPDATE messages SET partsJson = ?, updatedAt = ? WHERE id = ? AND status = 'streaming'",
+                params: [JSON.stringify(reply.parts), store.now(), turn.messageId],
+              },
+            ]);
+          } catch (error) {
+            storageError = error;
+            turn.stop.abort();
+          }
+        });
+        return saving;
+      };
+      let lastSend = 0;
+      let lastSave = store.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const update = () => {
+        if (!reply.hasStarted()) return;
+        if (!opening) {
+          void open().then(flush, (error) => {
+            storageError = error;
+            turn.stop.abort();
+          });
+          return;
+        }
+        const wait = lastSend + SEND_EVERY - Date.now();
+        if (wait <= 0) {
           lastSend = Date.now();
           flush();
-        }, wait);
-      }
-      if (store.now() - lastSave > SAVE_EVERY) {
-        lastSave = store.now();
-        void save();
-      }
-    };
-
-    this.stage(turn, "waiting", { speakerId: who.id });
-    const messages = [...built.messages];
-    const options: Generation = {
-      ...generation,
-      maxTokens: Math.max(256, Math.min(size.reserve, size.window - built.estimate)),
-    };
-    const usage = new UsageSum();
-    let failure: EngineError | undefined;
-    let cutOff = false;
-    for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round += 1) {
-      const { message, error } = await this.request(
-        ready,
-        options,
-        built.systemPrompt,
-        messages,
-        signal,
-        tools.map((t) => t.tool),
-        (partial) => {
-          reply.show(partial);
-          update();
-        },
-      );
-      usage.add(message.usage);
-      reply.keep(message);
-      update();
-      if (error) {
-        failure = error;
-        break;
-      }
-      cutOff = message.stopReason === "length";
-      const calls = message.content.filter((part) => part.type === "toolCall");
-      if (calls.length === 0 || cutOff) break;
-      messages.push(message);
-      for (const toolCall of calls) {
-        let outcome: ToolOutcome;
-        if (round >= MAX_TOOL_ROUNDS) {
-          outcome = {
-            text: "No more tool calls in this reply. Finish it in words.",
-            isError: true,
-          };
         } else {
-          const { result, isError } = await runToolCall(toolCall, {
-            tools: tools.map((t) => t.tool),
-            assistantMessage: message,
-            context: { messages },
-            signal,
-          });
-          outcome = {
-            text: result.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n"),
-            isError,
-            ...(result.details !== undefined && { view: result.details }),
-          };
+          timer ??= setTimeout(() => {
+            timer = undefined;
+            lastSend = Date.now();
+            flush();
+          }, wait);
         }
-        reply.finishTool(toolCall.id, outcome);
+        if (store.now() - lastSave > SAVE_EVERY) {
+          lastSave = store.now();
+          void save();
+        }
+      };
+
+      onToolProgress = (callId, progress) => {
+        reply.updateToolProgress(callId, progress);
+        flush();
+        if (this.addons && turn.messageId) {
+          const part = reply.parts.find(
+            (p): p is Extract<MessagePart, { type: "tool_call" }> =>
+              p.type === "tool_call" && p.id === callId,
+          );
+          if (part) {
+            this.addons.emitFeed(
+              "tool.changed",
+              { chatId, messageId: turn.messageId, call: toSdkToolCall(part) },
+              { kind: "addon", addonId: part.addonId ?? "" },
+            );
+          }
+        }
+      };
+
+      this.stage(turn, "waiting", { speakerId: who.id });
+      const messages = [...built.messages];
+      const options: Generation = {
+        ...generation,
+        maxTokens: Math.max(256, Math.min(size.reserve, size.window - built.estimate)),
+      };
+      this.addons?.adjustReplySpend(turn.by, built.estimate + (options.maxTokens ?? 2_048));
+      const usage = new UsageSum();
+      let failure: EngineError | undefined;
+      let cutOff = false;
+      /** Stop while an addon looks at a tool call still saves what was written. */
+      const ifStopped =
+        <T>(instead: T) =>
+        (error: unknown): T => {
+          if (signal.aborted) return instead;
+          throw error;
+        };
+      for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round += 1) {
+        const { message, error } = await this.request(
+          ready,
+          options,
+          built.systemPrompt,
+          messages,
+          signal,
+          tools.map((t) => t.tool),
+          (partial) => {
+            reply.show(partial);
+            update();
+          },
+        );
+        usage.add(message.usage);
+        reply.keep(message);
         update();
-        messages.push({
-          role: "toolResult",
-          toolCallId: toolCall.id,
-          toolName: toolCall.name,
-          content: [{ type: "text", text: outcome.text || "Done" }],
-          isError: outcome.isError ?? false,
-          timestamp: 0,
-        } as Message);
+        if (error) {
+          failure = error;
+          break;
+        }
+        cutOff = message.stopReason === "length";
+        const calls = message.content.filter((part) => part.type === "toolCall");
+        if (calls.length === 0 || cutOff) break;
+        messages.push(message);
+        for (const toolCall of calls) {
+          await opening?.catch(() => undefined);
+          const turnTool = tools.find((t) => t.tool.name === toolCall.name);
+          reply.startTool(toolCall.id);
+          update();
+          if (this.addons && turn.messageId) {
+            this.addons.emitFeed(
+              "tool.changed",
+              {
+                chatId,
+                messageId: turn.messageId,
+                call: {
+                  id: toolCall.id,
+                  addonId: turnTool?.addonId ?? "",
+                  tool: turnTool?.ownName ?? toolCall.name,
+                  args: (toolCall.arguments ?? {}) as JsonObject,
+                  status: "running",
+                  isHidden: Boolean(turnTool?.isHidden),
+                },
+              },
+              { kind: "ai" },
+            );
+          }
+          let outcome: ToolOutcome;
+          let laterId: string | undefined;
+          if (round >= MAX_TOOL_ROUNDS) {
+            outcome = {
+              text: "No more tool calls in this reply. Finish it in words.",
+              isError: true,
+            };
+          } else {
+            const changedCall = turnTool
+              ? await addons
+                  .changeToolCall({
+                    call: {
+                      id: toolCall.id,
+                      addonId: turnTool.addonId,
+                      tool: turnTool.ownName,
+                      args: (toolCall.arguments ?? {}) as JsonObject,
+                      status: "running",
+                      isHidden: Boolean(turnTool.isHidden),
+                    },
+                    ownerAddonId: turnTool.addonId,
+                    othersMayChange: Boolean(turnTool.othersMayChange),
+                    story,
+                  })
+                  .catch(ifStopped<{ args?: JsonObject; cancel?: string }>({ cancel: "Stopped" }))
+              : {};
+            if (changedCall.cancel !== undefined) {
+              outcome = { text: changedCall.cancel, isError: true };
+            } else {
+              if (changedCall.args) {
+                toolCall.arguments = changedCall.args;
+                reply.updateToolArgs(toolCall.id, changedCall.args);
+              }
+              const { result, isError } = await runToolCall(toolCall, {
+                tools: tools.map((t) => t.tool),
+                assistantMessage: message,
+                context: { messages },
+                signal,
+              });
+              const details =
+                result.details && typeof result.details === "object"
+                  ? (result.details as {
+                      data?: JsonValue;
+                      pictures?: Picture[];
+                      view?: unknown;
+                      laterId?: string;
+                    })
+                  : undefined;
+              laterId = details?.laterId;
+              outcome = {
+                text: result.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n"),
+                isError,
+                ...(details?.data !== undefined && { data: details.data }),
+                ...(details?.pictures && { pictures: details.pictures }),
+                ...(details?.view !== undefined && { view: details.view }),
+              };
+              if (turnTool) {
+                const changedResult = await addons
+                  .changeToolResult({
+                    call: {
+                      id: toolCall.id,
+                      addonId: turnTool.addonId,
+                      tool: turnTool.ownName,
+                      args: (toolCall.arguments ?? {}) as JsonObject,
+                      status:
+                        laterId && !outcome.isError
+                          ? "running"
+                          : outcome.isError
+                            ? "failed"
+                            : "done",
+                      result: {
+                        text: outcome.text,
+                        ...(outcome.data !== undefined && { data: outcome.data as JsonValue }),
+                        ...(outcome.pictures && { pictures: outcome.pictures }),
+                      },
+                      isHidden: Boolean(turnTool.isHidden),
+                    },
+                    ownerAddonId: turnTool.addonId,
+                    othersMayChange: Boolean(turnTool.othersMayChange),
+                    story,
+                  })
+                  .catch(ifStopped<{ text?: string; data?: JsonValue }>({}));
+                if (changedResult.text !== undefined) outcome.text = changedResult.text;
+                if (changedResult.data !== undefined) outcome.data = changedResult.data;
+                if (
+                  !laterId &&
+                  (changedResult.text !== undefined || changedResult.data !== undefined)
+                ) {
+                  const reRendered = await addons.reRenderToolDisplay({
+                    addonId: turnTool.addonId,
+                    toolName: turnTool.ownName,
+                    call: {
+                      id: toolCall.id,
+                      addonId: turnTool.addonId,
+                      tool: turnTool.ownName,
+                      args: (toolCall.arguments ?? {}) as JsonObject,
+                      status: outcome.isError ? "failed" : "done",
+                      result: {
+                        text: outcome.text,
+                        ...(outcome.data !== undefined && { data: outcome.data as JsonValue }),
+                        ...(outcome.pictures && { pictures: outcome.pictures }),
+                      },
+                      isHidden: Boolean(turnTool.isHidden),
+                    },
+                  });
+                  if (reRendered !== undefined) outcome.view = reRendered;
+                }
+              }
+            }
+          }
+          if (laterId && turnTool && turn.messageId && !outcome.isError) {
+            reply.finishTool(toolCall.id, outcome, true);
+            this.addons?.attachLater({
+              laterId,
+              addonId: turnTool.addonId,
+              chatId,
+              messageId: turn.messageId,
+              callId: toolCall.id,
+              reply: unsaved,
+            });
+          } else {
+            reply.finishTool(toolCall.id, outcome, false);
+          }
+          update();
+          if (this.addons && turn.messageId) {
+            const finishedPart = reply.parts.find(
+              (p): p is Extract<MessagePart, { type: "tool_call" }> =>
+                p.type === "tool_call" && p.id === toolCall.id,
+            );
+            if (finishedPart) {
+              this.addons.emitFeed(
+                "tool.changed",
+                { chatId, messageId: turn.messageId, call: toSdkToolCall(finishedPart) },
+                { kind: "ai" },
+              );
+            }
+          }
+          messages.push({
+            role: "toolResult",
+            toolCallId: toolCall.id,
+            toolName: toolCall.name,
+            content: [{ type: "text", text: outcome.text || "Done" }],
+            isError: outcome.isError ?? false,
+            timestamp: 0,
+          } as Message);
+        }
+        if (signal.aborted) break;
       }
-      if (signal.aborted) break;
-    }
-    clearTimeout(timer);
-    await opening?.catch(() => undefined);
-    await saving;
+      clearTimeout(timer);
+      await opening?.catch(() => undefined);
+      await saving;
+      if (turn.messageId && opening && addons.hasLiveText()) {
+        flush();
+        await liveDone;
+      }
+      liveClosed = true;
 
-    const stopped = signal.aborted && !storageError;
-    if (!stopped && !failure && !reply.hasWords()) {
-      failure = new EngineError("EMPTY_REPLY", "The model sent back nothing");
-    }
-    const purpose = plan.kind === "continue" ? "continue" : "reply";
-    const outcome = stopped ? "stopped" : failure || storageError ? "failed" : "complete";
-    const total = usage.total;
-    const log = this.usageStatement({
-      purpose,
-      ready,
-      usage: total,
-      outcome,
-      chatId,
-      messageId: turn.messageId,
-    });
-    const cost = log.params?.[12] as number | null;
-    if (!turn.messageId || !opening) {
-      if (storageError) throw storageError;
-      await store.batch([log]);
+      const stopped = signal.aborted && !storageError;
+      if (!stopped && !failure && !reply.hasWords()) {
+        failure = new EngineError("EMPTY_REPLY", "The model sent back nothing");
+      }
+      const purpose = plan.kind === "continue" ? "continue" : "reply";
+      const outcome = stopped ? "stopped" : failure || storageError ? "failed" : "complete";
+      const total = usage.total;
+      const log = this.usageStatement({
+        purpose,
+        ready,
+        usage: total,
+        outcome,
+        chatId,
+        messageId: turn.messageId,
+      });
+      const cost = log.params?.[12] as number | null;
+      if (!turn.messageId || !opening) {
+        if (storageError) throw storageError;
+        await store.batch([log]);
+        events.changed("usage");
+        this.end(turn, stopped ? "stopped" : "failed", stopped ? undefined : failure, cost);
+        return;
+      }
+
+      this.stage(turn, "saving");
+      clearTimeout(timer);
+      unsaved.isOpen = false;
+      reply.closeTools();
+      flush();
+      const cut = cutOff ? new EngineError("CUT_OFF", "The reply reached its length limit") : null;
+      const problem = stopped ? null : (failure ?? cut);
+      const status = outcome === "complete" ? (cut ? "stopped" : "complete") : outcome;
+      const messageId = turn.messageId;
+      const originalParts = reply.parts.map((p) => ({ ...p }));
+      const added = plan.kind === "continue" ? reply.added() : [];
+      let replyChanged = false;
+      if (status === "complete" || problem?.code === "CUT_OFF") {
+        const edited = await addons.changeReply({ parts: reply.parts, story });
+        if (edited.changed) {
+          reply.parts = edited.parts;
+          replyChanged = true;
+        }
+      }
+      const reported = total.input + total.cacheRead + total.cacheWrite;
+      const storedParts = built.parts.map(
+        ({ sourceMessageId: _m, wasEdited: _w, ownerAddonId: _o, ...p }) => p,
+      );
+      const statements: SqlStatement[] = [
+        ...(plan.kind === "continue"
+          ? await continueOriginal(store, messageId, added, originalParts)
+          : []),
+        ...(replyChanged
+          ? [originalInsertStatement(chatId, messageId, originalParts, store.now())]
+          : []),
+        {
+          sql: "UPDATE messages SET status = ?, partsJson = ?, searchText = ?, errorJson = ?, updatedAt = ? WHERE id = ?",
+          params: [
+            status,
+            JSON.stringify(reply.parts),
+            searchTextOf(reply.parts),
+            problem ? JSON.stringify(errorData(problem)) : null,
+            store.now(),
+            messageId,
+          ],
+        },
+        {
+          sql: `INSERT INTO sent_prompts (chatId, messageId, promptJson, createdAt) VALUES (?, ?, ?, ?)
+                ON CONFLICT (chatId) DO UPDATE SET messageId = excluded.messageId, promptJson = excluded.promptJson, createdAt = excluded.createdAt`,
+          params: [
+            chatId,
+            messageId,
+            JSON.stringify({
+              modelId: ref.modelId,
+              connectionName: ready.connection.name,
+              generation: options,
+              parts: storedParts,
+              ...(built.removedParts.length > 0 && { removedParts: built.removedParts }),
+              ...(built.presetNotices?.length && { presetNotices: built.presetNotices }),
+              tools: tools.map((t) => ({ name: t.tool.name, description: t.tool.description })),
+              fileHashes: [...new Set(built.parts.flatMap((part) => part.pictures))],
+            }),
+            store.now(),
+          ],
+        },
+        ...addons.stateStatements(messageId),
+        log,
+        { sql: "UPDATE chats SET lastActivityAt = ? WHERE id = ?", params: [store.now(), chatId] },
+      ];
+      if (fitted.movedTo) {
+        statements.push({
+          sql: "UPDATE messages SET contextStartId = ? WHERE id = ?",
+          params: [fitted.movedTo, messageId],
+        });
+      }
+      // Learn from the first request only: later rounds also count tool results.
+      if (reported > 200 && usage.count === 1 && !built.parts.some((p) => p.pictures.length)) {
+        const correction = (ready.sizeCorrection * reported) / built.estimate;
+        statements.push({
+          sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
+                ON CONFLICT (connectionId, modelId) DO UPDATE SET sizeCorrection = excluded.sizeCorrection, updatedAt = excluded.updatedAt`,
+          params: [
+            ref.connectionId,
+            ref.modelId,
+            Math.min(2.5, Math.max(0.4, correction)),
+            store.now(),
+          ],
+        });
+      }
+      try {
+        if (storageError) throw storageError;
+        await store.batch(statements);
+      } catch (error) {
+        this.unsaved.set(chatId, statements);
+        throw error;
+      }
+      markSaved();
+      events.changed("messages", chatId);
       events.changed("usage");
-      this.end(turn, stopped ? "stopped" : "failed", stopped ? undefined : failure, cost);
-      return;
-    }
+      this.addons?.emitFeed("message.added", { chatId, messageId }, { kind: "ai" });
 
-    this.stage(turn, "saving");
-    reply.closeTools();
-    flush();
-    const cut = cutOff ? new EngineError("CUT_OFF", "The reply reached its length limit") : null;
-    const problem = stopped ? null : (failure ?? cut);
-    const status = outcome === "complete" ? (cut ? "stopped" : "complete") : outcome;
-    const messageId = turn.messageId;
-    const reported = total.input + total.cacheRead + total.cacheWrite;
-    const statements: SqlStatement[] = [
-      {
-        sql: "UPDATE messages SET status = ?, partsJson = ?, searchText = ?, errorJson = ?, updatedAt = ? WHERE id = ?",
-        params: [
-          status,
-          JSON.stringify(reply.parts),
-          searchTextOf(reply.parts),
-          problem ? JSON.stringify(errorData(problem)) : null,
-          store.now(),
-          messageId,
-        ],
-      },
-      {
-        sql: `INSERT INTO sent_prompts (chatId, messageId, promptJson, createdAt) VALUES (?, ?, ?, ?)
-              ON CONFLICT (chatId) DO UPDATE SET messageId = excluded.messageId, promptJson = excluded.promptJson, createdAt = excluded.createdAt`,
-        params: [
-          chatId,
-          messageId,
-          JSON.stringify({
-            modelId: ref.modelId,
-            connectionName: ready.connection.name,
-            generation: options,
-            parts: built.parts,
-            tools: tools.map((t) => ({ name: t.tool.name, description: t.tool.description })),
-            fileHashes: [...new Set(built.parts.flatMap((part) => part.pictures))],
-          }),
-          store.now(),
-        ],
-      },
-      ...addons.stateStatements(messageId),
-      log,
-      { sql: "UPDATE chats SET lastActivityAt = ? WHERE id = ?", params: [store.now(), chatId] },
-    ];
-    if (fitted.movedTo) {
-      statements.push({
-        sql: "UPDATE messages SET contextStartId = ? WHERE id = ?",
-        params: [fitted.movedTo, messageId],
-      });
+      if (status === "complete" || problem?.code === "CUT_OFF") {
+        this.stage(turn, "addons");
+        await addons.postTurn({ messageId, signal: turn.skipAddons.signal });
+      }
+      this.end(turn, outcome, problem ?? undefined, cost);
+      events.changed("chats", chatId);
+      if (outcome === "complete") void this.nameStory(chatId, settings);
+    } finally {
+      markSaved();
+      addons.cleanup();
     }
-    // Learn from the first request only: later rounds also count tool results.
-    if (reported > 200 && usage.count === 1 && !built.parts.some((p) => p.pictures.length)) {
-      const correction = (ready.sizeCorrection * reported) / built.estimate;
-      statements.push({
-        sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
-              ON CONFLICT (connectionId, modelId) DO UPDATE SET sizeCorrection = excluded.sizeCorrection, updatedAt = excluded.updatedAt`,
-        params: [
-          ref.connectionId,
-          ref.modelId,
-          Math.min(2.5, Math.max(0.4, correction)),
-          store.now(),
-        ],
-      });
-    }
-    try {
-      if (storageError) throw storageError;
-      await store.batch(statements);
-    } catch (error) {
-      this.unsaved.set(chatId, statements);
-      throw error;
-    }
-    events.changed("messages", chatId);
-    events.changed("usage");
-
-    if (status === "complete" || problem?.code === "CUT_OFF") {
-      this.stage(turn, "addons");
-      await addons.postTurn({ messageId, signal: turn.skipAddons.signal });
-    }
-    this.end(turn, outcome, problem ?? undefined, cost);
-    events.changed("chats", chatId);
-    if (outcome === "complete") void this.nameStory(chatId, settings);
   }
 
   /** Names a story after its first reply. A story without a name is fine, so failing is quiet. */
@@ -938,8 +1518,9 @@ export class Turns {
   }
 
   /** Writes the user's next message into the message box. Nothing is saved in the story. */
-  async writeAsMe(input: { chatId: string }): Promise<{ turnId: string }> {
-    const turn = await this.take(input.chatId);
+  async writeAsMe(input: { chatId: string; by?: By }): Promise<{ turnId: string }> {
+    const by: By = input.by ?? { kind: "user" };
+    const turn = await this.take(input.chatId, by);
     return this.start(turn, async () => {
       try {
         const { store } = this;
@@ -966,6 +1547,7 @@ export class Turns {
           story,
           size,
         );
+        this.addons?.adjustReplySpend(by, built.estimate + size.reserve);
         this.stage(turn, "waiting");
         const reply = new Reply([], [me?.name ?? "User"], ready, new Map());
         let sent = 0;
@@ -1000,16 +1582,45 @@ export class Turns {
         push();
         const stopped = turn.stop.signal.aborted;
         const outcome = stopped ? "stopped" : error ? "failed" : "complete";
-        const log = this.usageStatement({
-          purpose: "writeAsMe",
-          ready,
-          usage: message.usage,
-          outcome,
-          chatId: turn.chatId,
-        });
-        await store.batch([log]);
+        const generated = searchTextOf(reply.parts);
+        const statements: SqlStatement[] = [
+          this.usageStatement({
+            purpose: "writeAsMe",
+            ready,
+            usage: message.usage,
+            outcome,
+            chatId: turn.chatId,
+            ...(by.kind === "addon" && { addonId: by.addonId }),
+          }),
+        ];
+        if (outcome === "complete" && generated.trim()) {
+          const existingDraft = await store.one<{ text: string; fileHashesJson: string }>(
+            "SELECT text, fileHashesJson FROM drafts WHERE chatId = ?",
+            [turn.chatId],
+          );
+          const base = existingDraft?.text ?? "";
+          const nextText = `${base}${base && !base.endsWith("\n") ? "\n\n" : ""}${generated}`;
+          statements.push({
+            sql: `INSERT INTO drafts (chatId, text, fileHashesJson, updatedAt) VALUES (?, ?, ?, ?)
+                  ON CONFLICT (chatId) DO UPDATE SET text = excluded.text, fileHashesJson = excluded.fileHashesJson, updatedAt = excluded.updatedAt`,
+            params: [turn.chatId, nextText, existingDraft?.fileHashesJson ?? "[]", store.now()],
+          });
+        }
+        await store.batch(statements);
         this.events.changed("usage");
-        this.end(turn, outcome, stopped ? undefined : error, log.params?.[12] as number | null);
+        if (outcome === "complete" && generated.trim()) {
+          const row = await store.one<{ text: string }>(
+            "SELECT text FROM drafts WHERE chatId = ?",
+            [turn.chatId],
+          );
+          this.addons?.emitFeed(
+            "composer.changed",
+            { chatId: turn.chatId, text: row?.text ?? generated },
+            by,
+          );
+        }
+        const cost = statements[0]?.params?.[12] as number | null;
+        this.end(turn, outcome, stopped ? undefined : error, cost);
       } catch (error) {
         if (turn.stop.signal.aborted) this.end(turn, "stopped");
         else this.end(turn, "failed", toEngineError(error));
@@ -1027,14 +1638,30 @@ export class Turns {
     const ready = await this.ai.ready(modelFor(story, speaker, settings));
     const addons =
       this.addons?.beginTurn(chatId, "preview", new AbortController().signal) ?? NO_ADDONS;
-    const built = await buildPrompt(this.store, this.platform, {
-      story,
-      speaker,
-      ready,
-      settings,
-      injections: await addons.inject({ story, speakerId: speaker.id, isPreview: true }),
-      isPreview: true,
-    });
+    let built: BuiltPrompt;
+    try {
+      built = await buildPrompt(this.store, this.platform, {
+        story,
+        speaker,
+        ready,
+        settings,
+        layerPreset: (args) => addons.layerPreset({ ...args, isPreview: true }),
+        getInjections: (layered) =>
+          addons.inject({
+            story,
+            speakerId: speaker.id,
+            isPreview: true,
+            usedPresetTokens: layered?.usedTokensByAddon,
+            totalPresetTokens: layered?.totalUsedTokens,
+          }),
+        isPreview: true,
+        addonNames: this.addons?.addonNames(),
+        changePrompt: ({ parts, story: s, isPreview }) =>
+          addons.changePrompt({ parts, story: s, isPreview }),
+      });
+    } finally {
+      addons.cleanup();
+    }
     const fit = fitFor(ready, story, generationFor(ready, story, speaker));
     const parts: Record<string, number> = {};
     for (const part of built.parts) parts[part.kind] = (parts[part.kind] ?? 0) + part.tokens;
@@ -1083,11 +1710,48 @@ class UsageSum {
   }
 }
 
+function joinParts(before: MessagePart[], now: MessagePart[]): MessagePart[] {
+  const last = before.at(-1);
+  const next = now[0];
+  if (last?.type !== "text" || next?.type !== "text") return [...before, ...now];
+  const gap = /[.!?…"”*,;:]$/.test(last.text) && /^\S/.test(next.text) ? " " : "";
+  const joined: MessagePart = { type: "text", text: last.text + gap + next.text };
+  return [...before.slice(0, -1), joined, ...now.slice(1)];
+}
+
+/** A reply that was changed by an addon and then continued: its original goes on as well. */
+async function continueOriginal(
+  store: Store,
+  messageId: string,
+  added: MessagePart[],
+  now: MessagePart[],
+): Promise<SqlStatement[]> {
+  const row = await store.one<{ partsJson: string }>(
+    "SELECT partsJson FROM message_originals WHERE messageId = ? AND wasDeleted = 0",
+    [messageId],
+  );
+  if (!row) return [];
+  // Calls that were still running may have finished while the reply went on.
+  const before = (JSON.parse(row.partsJson) as MessagePart[]).map((part) =>
+    part.type === "tool_call" && part.status === "running"
+      ? (now.find((other) => other.type === "tool_call" && other.id === part.id) ?? part)
+      : part,
+  );
+  const parts = joinParts(before, added);
+  return [
+    {
+      sql: "UPDATE message_originals SET partsJson = ? WHERE messageId = ?",
+      params: [JSON.stringify(parts), messageId],
+    },
+  ];
+}
+
 /** A reply as it grows: what was there, finished rounds, and the round arriving now. */
 class Reply {
   parts: MessagePart[];
   private done: MessagePart[];
   private readonly earlier: MessagePart[];
+  private readonly laterIds = new Set<string>();
 
   constructor(
     existing: MessagePart[],
@@ -1126,7 +1790,7 @@ class Reply {
   }
 
   show(message: AssistantMessage): void {
-    this.parts = this.join(this.done, this.read(message));
+    this.parts = joinParts(this.done, this.read(message));
   }
 
   keep(message: AssistantMessage): void {
@@ -1134,10 +1798,76 @@ class Reply {
     this.done = this.parts;
   }
 
-  finishTool(id: string, outcome: ToolOutcome): void {
+  startTool(id: string): void {
     const change = (part: MessagePart): MessagePart =>
-      part.type === "tool_call" && part.id === id && part.status === "pending"
-        ? { ...part, result: outcome, status: outcome.isError ? "failed" : "done" }
+      part.type === "tool_call" && part.id === id && part.status === "starting"
+        ? { ...part, status: "running" }
+        : part;
+    this.done = this.done.map(change);
+    this.parts = this.done;
+  }
+
+  updateToolArgs(id: string, args: unknown): void {
+    const change = (part: MessagePart): MessagePart =>
+      part.type === "tool_call" && part.id === id ? { ...part, arguments: args } : part;
+    this.done = this.done.map(change);
+    this.parts = this.parts.map(change);
+  }
+
+  updateToolProgress(id: string, progress: Progress): void {
+    const change = (part: MessagePart): MessagePart =>
+      part.type === "tool_call" && part.id === id ? { ...part, progress } : part;
+    this.done = this.done.map(change);
+    this.parts = this.parts.map(change);
+  }
+
+  changeTool(
+    id: string,
+    from: ToolCallPart["status"],
+    change: (part: ToolCallPart) => ToolCallPart,
+  ): ToolCallPart | undefined {
+    let changed: ToolCallPart | undefined;
+    const apply = (part: MessagePart): MessagePart => {
+      if (part.type !== "tool_call" || part.id !== id || part.status !== from) return part;
+      changed = change(part);
+      return changed;
+    };
+    this.done = this.done.map(apply);
+    this.parts = this.parts.map(apply);
+    return changed;
+  }
+
+  /** Continue: calls that finished since this reply was made, and those still running. */
+  takeOver(saved: MessagePart[], running: string[]): void {
+    for (const id of running) this.laterIds.add(id);
+    for (const part of saved) {
+      if (part.type === "tool_call") this.changeTool(part.id, "running", () => part);
+    }
+  }
+
+  /** What this turn wrote after the parts that were there before. */
+  added(): MessagePart[] {
+    const last = this.earlier.at(-1);
+    const now = this.parts[this.earlier.length - 1];
+    const more =
+      last?.type === "text" && now?.type === "text" ? now.text.slice(last.text.length) : "";
+    return [
+      ...(more ? [{ type: "text" as const, text: more }] : []),
+      ...this.parts.slice(this.earlier.length),
+    ];
+  }
+
+  finishTool(id: string, outcome: ToolOutcome, isLater = false): void {
+    if (isLater) this.laterIds.add(id);
+    const change = (part: MessagePart): MessagePart =>
+      part.type === "tool_call" &&
+      part.id === id &&
+      (part.status === "pending" || part.status === "running" || part.status === "starting")
+        ? {
+            ...part,
+            result: outcome,
+            status: isLater ? "running" : outcome.isError ? "failed" : "done",
+          }
         : part;
     this.done = this.done.map(change);
     this.parts = this.done;
@@ -1145,19 +1875,12 @@ class Reply {
 
   closeTools(): void {
     this.parts = this.parts.map((part) =>
-      part.type === "tool_call" && part.status === "pending"
+      part.type === "tool_call" &&
+      !this.laterIds.has(part.id) &&
+      (part.status === "pending" || part.status === "running" || part.status === "starting")
         ? { ...part, status: "failed", result: { text: "Stopped", isError: true } }
         : part,
     );
-  }
-
-  private join(before: MessagePart[], now: MessagePart[]): MessagePart[] {
-    const last = before.at(-1);
-    const next = now[0];
-    if (last?.type !== "text" || next?.type !== "text") return [...before, ...now];
-    const gap = /[.!?…"”*,;:]$/.test(last.text) && /^\S/.test(next.text) ? " " : "";
-    const joined: MessagePart = { type: "text", text: last.text + gap + next.text };
-    return [...before.slice(0, -1), joined, ...now.slice(1)];
   }
 
   private read(message: AssistantMessage): MessagePart[] {
@@ -1193,14 +1916,18 @@ class Reply {
         ];
       }
       if (part.type !== "toolCall") return [];
+      const turnTool = this.tools.get(part.name);
+      const ownName = turnTool?.ownName ?? part.name;
       return [
         {
           type: "tool_call",
           id: part.id,
-          tool: part.name,
-          addonId: this.tools.get(part.name)?.addonId,
+          tool: ownName,
+          ...(ownName !== part.name && { aiName: part.name }),
+          addonId: turnTool?.addonId,
           arguments: part.arguments,
-          status: "pending",
+          status: "starting",
+          ...(turnTool?.isHidden && { isHidden: true }),
           ...sign(part.thoughtSignature),
         },
       ];

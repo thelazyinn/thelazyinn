@@ -2,17 +2,21 @@ import { strFromU8, type Unzipped, unzipSync } from "fflate";
 import { EngineError } from "../engine/errors.js";
 import { type Manifest, readManifest } from "./manifest.js";
 
+export type FrameBundle = { js: string; css: string; wasm: boolean };
+
 export type AddonPackage = {
   manifest: Manifest;
   main: string;
-  panel?: { js: string; css: string };
+  chatCss?: string;
+  /** Declared frames by frame id. */
+  frames: ReadonlyMap<string, FrameBundle>;
   /** Paths as in the package, such as `assets/map.png`. */
   assets: ReadonlyMap<string, Uint8Array>;
 };
 
 const MB = 1024 ** 2;
-const ALLOWED =
-  /^(manifest\.json|main\.js|panel\.js|panel\.css|assets\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*)$/;
+const SAFE_FILE = /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/;
+const ASSET_PATH = /^assets\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/;
 const ASSET_TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -20,8 +24,13 @@ const ASSET_TYPES: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   woff2: "font/woff2",
+  woff: "font/woff",
+  ttf: "font/ttf",
+  otf: "font/otf",
   mp3: "audio/mpeg",
   ogg: "audio/ogg",
+  wav: "audio/wav",
+  wasm: "application/wasm",
   json: "application/json",
   txt: "text/plain",
 };
@@ -37,11 +46,14 @@ export function readPackage(bytes: Uint8Array): AddonPackage {
   try {
     files = unzipSync(bytes, {
       filter(file) {
-        if (file.name.endsWith("/") && ALLOWED.test(`${file.name}x`)) return false;
+        if (file.name.endsWith("/") && SAFE_FILE.test(`${file.name}x`)) return false;
         total += file.originalSize;
         count += 1;
-        if (!ALLOWED.test(file.name)) refused ??= `It has a file that isn't allowed: ${file.name}`;
-        else if (total > 20 * MB || count > 500) refused ??= "It holds too much";
+        if (!SAFE_FILE.test(file.name) || file.name.includes("..")) {
+          refused ??= `It has a file that isn't allowed: ${file.name}`;
+        } else if (total > 20 * MB || count > 500) {
+          refused ??= "It holds too much";
+        }
         return !refused;
       },
     });
@@ -51,8 +63,9 @@ export function readPackage(bytes: Uint8Array): AddonPackage {
   if (refused) throw bad(`The addon can't be used. ${refused}`);
   const manifestFile = files["manifest.json"];
   const main = files["main.js"];
-  if (!manifestFile || !main)
+  if (!manifestFile || !main) {
     throw bad("The file isn't an addon: manifest.json or main.js is missing");
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(strFromU8(manifestFile));
@@ -60,17 +73,58 @@ export function readPackage(bytes: Uint8Array): AddonPackage {
     throw bad("The addon's manifest can't be read");
   }
   const manifest = readManifest(raw);
-  const panel = files["panel.js"];
-  if (Boolean(manifest.panel) !== Boolean(panel)) {
-    throw bad("The addon's manifest and its panel don't match");
+
+  const declared = new Set<string>(["manifest.json", "main.js"]);
+  if (manifest.chatCss) declared.add(manifest.chatCss);
+  for (const font of manifest.fonts) declared.add(font.file);
+  for (const frame of manifest.frames) {
+    declared.add(frame.file);
+    if (frame.css) declared.add(frame.css);
   }
+
+  for (const path of Object.keys(files)) {
+    if (!declared.has(path) && !ASSET_PATH.test(path)) {
+      throw bad(`The addon can't be used. It has a file that isn't allowed: ${path}`);
+    }
+  }
+
+  let chatCss: string | undefined;
+  if (manifest.chatCss) {
+    const cssBytes = files[manifest.chatCss];
+    if (!cssBytes) throw bad(`The addon is missing its chatCss file: ${manifest.chatCss}`);
+    chatCss = strFromU8(cssBytes);
+  }
+
+  for (const font of manifest.fonts) {
+    if (!files[font.file]) throw bad(`The addon is missing its font file: ${font.file}`);
+  }
+
+  const frames = new Map<string, FrameBundle>();
+  for (const frame of manifest.frames) {
+    const jsBytes = files[frame.file];
+    if (!jsBytes) throw bad(`The addon is missing its frame file: ${frame.file}`);
+    let css = "";
+    if (frame.css) {
+      const cssBytes = files[frame.css];
+      if (!cssBytes) throw bad(`The addon is missing its frame css file: ${frame.css}`);
+      css = strFromU8(cssBytes);
+    }
+    frames.set(frame.id, { js: strFromU8(jsBytes), css, wasm: Boolean(frame.wasm) });
+  }
+
+  const assets = new Map<string, Uint8Array>();
+  for (const [path, data] of Object.entries(files)) {
+    if (ASSET_PATH.test(path) || manifest.fonts.some((font) => font.file === path)) {
+      assets.set(path, data);
+    }
+  }
+
   return {
     manifest,
     main: strFromU8(main),
-    ...(panel && {
-      panel: { js: strFromU8(panel), css: files["panel.css"] ? strFromU8(files["panel.css"]) : "" },
-    }),
-    assets: new Map(Object.entries(files).filter(([path]) => path.startsWith("assets/"))),
+    ...(chatCss !== undefined && { chatCss }),
+    frames,
+    assets,
   };
 }
 

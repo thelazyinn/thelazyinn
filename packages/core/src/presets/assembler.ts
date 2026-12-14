@@ -98,7 +98,7 @@ type DepthItem = {
 /** Which character the text talks about: one of them, or whoever speaks next. */
 type Voice = {
   readonly expand: (text: string | undefined) => string;
-  readonly interpolate: (template: string, valueOverride?: string) => string;
+  readonly interpolate: (template: string, valueOverride?: string, addonOnly?: boolean) => string;
   readonly nonEmpty: ReadonlyMap<string, boolean>;
 };
 
@@ -300,6 +300,18 @@ function resolveAllControlValues(
   return { valueMap, valueRecord };
 }
 
+/** Resolves effective control values for a preset + saved overrides (falling back to defaults). */
+export function resolvePresetControlValues(
+  preset: PresetV1,
+  overrides: PresetControlValues | undefined,
+): Record<string, PresetControlValue> {
+  const controlById = new Map<string, PresetControl>();
+  for (const section of preset.sections) {
+    for (const control of section.controls) controlById.set(control.id, control);
+  }
+  return resolveAllControlValues(preset, overrides, controlById, []).valueRecord;
+}
+
 function renderControlMessage(
   control: PresetControl,
   value: PresetControlValue,
@@ -486,9 +498,21 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     const nonEmpty = new Map([...vars].map(([key, value]) => [key, value.trim().length > 0]));
     nonEmpty.set("char.nickname", (character.nickname?.trim().length ?? 0) > 0);
     nonEmpty.set("user.nickname", (activeUser.nickname?.trim().length ?? 0) > 0);
-    const interpolate = (template: string, valueOverride?: string): string =>
-      template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, key: string) => {
+    const interpolate = (template: string, valueOverride?: string, addonOnly = false): string =>
+      template.replace(/\{\{\s*([a-zA-Z0-9_./-]+)\s*\}\}/g, (match, key: string) => {
         if (key === "value" && valueOverride !== undefined) return expand(valueOverride);
+        if (addonOnly) {
+          if (key === "char") return nickname;
+          if (key === "user") return activeUser.name;
+          if (key.startsWith("control.")) {
+            const controlId = key.slice("control.".length);
+            if (!controlById.has(controlId)) return match;
+            if (hiddenControlIds.has(controlId)) return "";
+            const val = valueMap.get(controlId);
+            return val !== undefined ? expand(formatControlValue(val)) : "";
+          }
+          return match;
+        }
         const builtin = vars.get(key);
         if (builtin !== undefined) return builtin;
         if (key.startsWith("control.")) {
@@ -567,7 +591,9 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
       if (value === undefined) continue;
       const voice =
         control.depth === undefined && beforeStory.has(control.id) ? sharedVoice : speakerVoice;
-      const msg = renderControlMessage(control, value, voice.interpolate);
+      const msg = renderControlMessage(control, value, (tpl, val) =>
+        voice.interpolate(tpl, val, control.id.includes("/")),
+      );
       if (!msg) continue;
       if (control.depth !== undefined) {
         depthItems.push({
@@ -592,7 +618,9 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
     if (block.showWhen && !evaluateCondition(block.showWhen, evalCtx)) continue;
     const voice =
       block.depth === undefined && beforeStory.has(block.id) ? sharedVoice : speakerVoice;
-    const msg = renderBlockMessage(block, voice.interpolate);
+    const msg = renderBlockMessage(block, (tpl, val) =>
+      voice.interpolate(tpl, val, block.id.includes("/")),
+    );
     if (!msg) continue;
     if (block.depth !== undefined) {
       depthItems.push({
@@ -728,7 +756,9 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
       everyVoice.forEach((voice, index) => {
         const said = run.flatMap((block) => {
           if (block.showWhen && !evaluateCondition(block.showWhen, contextFor(voice))) return [];
-          const msg = renderBlockMessage(block, voice.interpolate);
+          const msg = renderBlockMessage(block, (tpl, val) =>
+            voice.interpolate(tpl, val, block.id.includes("/")),
+          );
           return msg ? [msg] : [];
         });
         const first = said[0];

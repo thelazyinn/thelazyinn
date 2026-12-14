@@ -69,7 +69,7 @@ export async function tidyPreset(inn: Inn, draft: PresetV1): Promise<TidyResult>
       typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)
         ? { ...parsed.value, id: draft.id }
         : parsed.value;
-    const checked = await inn.presets.validate(candidate);
+    const checked = await inn.library.presets.validate(candidate);
     if (checked.ok) return { ok: true, preset: checked.preset };
     problem = listIssues(checked.issues);
     prompt = `${base}\n\nYour last answer:\n${answer}\n\nIt has these problems:\n${problem}\nFix them and answer with only the JSON.`;
