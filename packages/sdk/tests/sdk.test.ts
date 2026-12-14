@@ -4,35 +4,35 @@ import dice from "../examples/dice/main.js";
 import diceManifest from "../examples/dice/manifest.json" with { type: "json" };
 import moodCard from "../examples/mood-card/main.js";
 import {
-  ADDON_PERMISSIONS,
-  ADDON_SLOTS,
-  type AddonManifest,
   BUILTIN_TEMPLATE_VARS,
   defineAddon,
+  defineFrame,
   InnSdkError,
+  type Manifest,
+  PERMISSIONS,
   PRESET_CONDITION_FLAGS,
   PRESET_SCHEMA_VERSION,
   PROMPT_ONLY_TEMPLATE_VARS,
   SDK_API_VERSION,
+  SLOTS,
   type View,
 } from "../src/index.js";
 
 describe("constants", () => {
   it("names the version and the permissions an addon can ask for", () => {
-    expect(SDK_API_VERSION).toBe("0.2.0");
-    expect(ADDON_PERMISSIONS).toEqual([
-      "chat:read",
-      "chat:write",
+    expect(SDK_API_VERSION).toBe("0.3.0");
+    expect(PERMISSIONS).toEqual([
+      "story.read",
+      "story.write",
+      "chat.control",
+      "chat.look",
       "prompt",
-      "ai:helper",
-      "ai:main",
-      "lorebooks:read",
-      "lorebooks:write",
-      "presets:read",
-      "presets:write",
+      "ai",
+      "library.read",
+      "library.write",
       "network",
     ]);
-    expect(ADDON_SLOTS).toEqual(["memory", "catalog"]);
+    expect(SLOTS).toEqual(["memory", "catalog"]);
   });
 
   it("describes the preset format", () => {
@@ -59,7 +59,7 @@ describe("InnSdkError", () => {
   });
 });
 
-describe("defineAddon", () => {
+describe("defineAddon and defineFrame", () => {
   it("returns the definition it was given, so the app can run its register", async () => {
     const calls: string[] = [];
     const definition = { register: () => void calls.push("ran") };
@@ -77,6 +77,11 @@ describe("defineAddon", () => {
     }).register(fake.inn);
     expect(fake.toasts).toEqual(["hello"]);
   });
+
+  it("returns the frame handler it was given", () => {
+    const run = () => {};
+    expect(defineFrame(run)).toBe(run);
+  });
 });
 
 describe("the contract types", () => {
@@ -85,15 +90,19 @@ describe("the contract types", () => {
       id: "com.example.full",
       name: "Full",
       version: "1.0.0",
-      sdkVersion: "^0.2.0",
+      sdkVersion: "^0.3.0",
       stateVersion: 2,
       icon: "lucide:sparkles",
-      permissions: ["chat:read", "prompt", "network"],
+      worksIn: ["story", "page"],
+      permissions: ["story.read", "prompt", "network"],
       hosts: ["api.example.com"],
       tools: [{ name: "look_up", label: "Look something up", description: "Searches the notes." }],
+      chatCss: "chat.css",
+      fonts: [{ name: "Hand", file: "assets/hand.woff2" }],
+      frames: [{ id: "map", file: "map.js", css: "map.css", wasm: true }],
       slots: ["memory"],
-      panel: { title: "Map", fitsPhone: true },
-    } satisfies AddonManifest;
+      requires: [{ id: "com.example.base", version: "^1.0.0", optional: true }],
+    } satisfies Manifest;
     expect(manifest.tools[0]?.name).toBe("look_up");
   });
 
@@ -106,7 +115,7 @@ describe("the contract types", () => {
         {
           type: "row",
           children: [
-            { type: "button", label: "Heal", action: "heal", value: { amount: 2 } },
+            { type: "button", label: "Heal", onPress: { action: "heal", value: { amount: 2 } } },
             {
               type: "input",
               name: "who",
@@ -146,15 +155,15 @@ describe("examples", () => {
   it("mood card shows the mood and changes it only to a known one", async () => {
     const fake = createFakeInn();
     await moodCard.register(fake.inn);
-    const card = fake.card("mood");
+    const part = fake.part("chat.aboveBox");
     const story = createStory();
-    expect(JSON.stringify(await card.render(story))).toContain("calm");
-    await card.onAction?.({ action: "set", value: "tense", inputs: {} }, story);
+    expect(JSON.stringify(await part.render(story, {}))).toContain("calm");
+    await part.onAction?.({ action: "set", value: "tense", inputs: {} }, story, {});
     expect(story.state.get()).toBe("tense");
-    await card.onAction?.({ action: "set", value: "angry", inputs: {} }, story);
-    await card.onAction?.({ action: "set", value: 3, inputs: {} }, story);
-    await card.onAction?.({ action: "other", value: "calm", inputs: {} }, story);
+    await part.onAction?.({ action: "set", value: "angry", inputs: {} }, story, {});
+    await part.onAction?.({ action: "set", value: 3, inputs: {} }, story, {});
+    await part.onAction?.({ action: "other", value: "calm", inputs: {} }, story, {});
     expect(story.state.get()).toBe("tense");
-    expect(JSON.stringify(await card.render(story))).toContain("tense");
+    expect(JSON.stringify(await part.render(story, {}))).toContain("tense");
   });
 });

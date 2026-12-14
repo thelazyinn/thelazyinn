@@ -6,6 +6,7 @@ export type ReplyPiece = {
   kind: "text" | "thinking" | "tool";
   start: number;
   piece: string;
+  replace?: boolean;
 };
 
 /**
@@ -51,6 +52,9 @@ function nextPart(
       : "gap";
   }
   if (old.type !== piece.kind) return "gap";
+  if (piece.replace && piece.start === 0) {
+    return { ...old, text: piece.piece };
+  }
   const have = old.text.length;
   if (piece.start > have) return "gap";
   if (piece.start + piece.piece.length <= have) return "stale";

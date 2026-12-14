@@ -12,7 +12,7 @@ type ChatRequest = {
 export type Turn =
   | string[]
   | { status: number; body: string }
-  | { tool: { name: string; args: unknown } }
+  | { tool: { name: string; args: unknown }; text?: string[] }
   | {
       text: string[];
       thinking?: string[];
@@ -65,6 +65,7 @@ export async function fakeAi() {
       );
     const usage = { prompt_tokens: 400, completion_tokens: 20, total_tokens: 420 };
     if ("tool" in answer) {
+      if (answer.text) for (const piece of answer.text) chunk({ content: piece });
       chunk({
         tool_calls: [
           {

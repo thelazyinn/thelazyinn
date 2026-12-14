@@ -1,8 +1,30 @@
-import { Archive, Download, Eye, FolderInput, Pin, Trash2, X } from "lucide-react";
+import type { JsonValue, Setting } from "@thelazyinn/sdk";
+import {
+  Archive,
+  ChevronRight,
+  Download,
+  Eye,
+  FolderInput,
+  Pin,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { ask } from "../../lib/engine";
+import { ask, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
-import { Button, cx, Field, IconButton, TextInput } from "../../ui/controls";
+import { useSettings } from "../../lib/settings";
+import {
+  Button,
+  Choice,
+  cx,
+  Field,
+  IconButton,
+  TextArea,
+  TextInput,
+  Toggle,
+} from "../../ui/controls";
+import { Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
@@ -18,6 +40,40 @@ const subscribeDock = (listener: () => void) => {
 };
 const useCanDock = () => useSyncExternalStore(subscribeDock, () => desktopDock.matches);
 
+const FOLDS_STORAGE_KEY = "lazyinn.storyDrawer.folds";
+type FoldKey = "writing" | "notes" | "lorebooks" | "tools";
+type FoldState = Record<FoldKey, boolean>;
+const DEFAULT_FOLDS: FoldState = {
+  writing: false,
+  notes: false,
+  lorebooks: false,
+  tools: false,
+};
+
+function loadFolds(): FoldState {
+  try {
+    const raw = localStorage.getItem(FOLDS_STORAGE_KEY);
+    if (!raw) return DEFAULT_FOLDS;
+    const parsed = JSON.parse(raw) as Partial<FoldState>;
+    return {
+      writing: parsed.writing === true,
+      notes: parsed.notes === true,
+      lorebooks: parsed.lorebooks === true,
+      tools: parsed.tools === true,
+    };
+  } catch {
+    return DEFAULT_FOLDS;
+  }
+}
+
+function saveFolds(next: FoldState): void {
+  try {
+    localStorage.setItem(FOLDS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-hairline py-4 first:pt-1 last:border-b-0">
@@ -27,13 +83,53 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function FoldableBlock({
+  title,
+  summary,
+  isOpen,
+  onToggle,
+  children,
+}: {
+  title: string;
+  summary: string;
+  isOpen: boolean;
+  onToggle: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border-b border-hairline py-1.5">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => onToggle(!isOpen)}
+        className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left transition-colors hover:text-primary"
+      >
+        <ChevronRight
+          className={cx(
+            "size-4 shrink-0 text-muted transition-transform duration-150",
+            isOpen && "rotate-90",
+          )}
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-semibold tracking-tight text-text">{title}</span>
+          {!isOpen && <span className="block truncate text-xs text-muted">{summary}</span>}
+        </span>
+      </button>
+      {isOpen && <div className="pt-2 pb-3">{children}</div>}
+    </section>
+  );
+}
+
 /**
  * Story inspector: docks side-by-side on wide desktops (>=1024px) so chat & composer remain fully
- * visible, and opens as a swipeable bottom sheet on phones & narrow windows.
+ * visible, and opens as an almost full-height swipeable bottom sheet on phones & narrow windows.
  */
 export function DetailsDrawer({
   isOpen,
   onClose,
+  tab,
+  onTabChange,
   chatId,
   meta,
   isBusy,
@@ -43,6 +139,8 @@ export function DetailsDrawer({
 }: {
   isOpen: boolean;
   onClose: () => void;
+  tab: "story" | "addons";
+  onTabChange: (tab: "story" | "addons") => void;
   chatId: string;
   meta: StoryMeta;
   isBusy: boolean;
@@ -51,7 +149,20 @@ export function DetailsDrawer({
   onInspect: () => void;
 }) {
   const canDock = useCanDock();
+  const settings = useSettings();
+  const presets = useQuery("presets.list", isOpen ? undefined : null, ["presets"]);
+  const lorebooks = useQuery("lorebooks.list", isOpen ? undefined : null, ["lorebooks"]);
+  const [folds, setFolds] = useState<FoldState>(loadFolds);
   const menu = useStoryMenu((id) => id === chatId && swap());
+
+  const setFold = (key: FoldKey, open: boolean) => {
+    setFolds((prev) => {
+      const next = { ...prev, [key]: open };
+      saveFolds(next);
+      return next;
+    });
+  };
+
   const story = {
     id: chatId,
     title: meta.title,
@@ -80,7 +191,64 @@ export function DetailsDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, canDock, onClose]);
 
-  const content = (
+  const activePresetId = meta.presetId ?? settings?.defaultPresetId ?? null;
+  const presetName =
+    presets.data?.find((p) => p.id === activePresetId)?.name ??
+    (meta.presetId ? "Custom preset" : "Default preset");
+  const modelLabel = meta.model?.modelId ?? "Main model";
+  const writingSummary = `${modelLabel} · ${presetName}`;
+
+  const activeNotes = meta.notes.filter((n) => n.isEnabled).length;
+  const offNotes = meta.notes.length - activeNotes;
+  const notesSummary =
+    meta.notes.length === 0
+      ? "No notes yet"
+      : offNotes > 0
+        ? `${activeNotes} active, ${offNotes} off`
+        : `${activeNotes} active`;
+
+  const enabledBooks = (lorebooks.data ?? []).filter((b) => b.isEnabled);
+  const lorebooksSummary = !lorebooks.data
+    ? "World facts & entries"
+    : enabledBooks.length === 0
+      ? "None active"
+      : `${enabledBooks.length} available`;
+
+  const toolsSummary = "Inspect prompt, export story";
+
+  const tabBar = (
+    <div
+      role="tablist"
+      aria-label="Drawer sections"
+      className="grid grid-cols-2 gap-1 rounded-xl border border-hairline bg-surface/70 p-1"
+    >
+      {(
+        [
+          { id: "story", label: "Story" },
+          { id: "addons", label: "Addons" },
+        ] as const
+      ).map((item) => {
+        const selected = tab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onTabChange(item.id)}
+            className={cx(
+              "rounded-lg py-1.5 text-xs font-semibold transition-colors",
+              selected ? "bg-card text-text shadow-xs" : "text-muted hover:text-text",
+            )}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const storyTab = (
     <>
       <Block title="Story">
         <TitleField key={meta.title} chatId={chatId} title={meta.title} />
@@ -106,7 +274,7 @@ export function DetailsDrawer({
           )}
         </div>
       </Block>
-      <Block title="Cast & persona">
+      <Block title="People">
         <CastSection
           chatId={chatId}
           meta={meta}
@@ -115,16 +283,36 @@ export function DetailsDrawer({
           onReplacing={onReplacing}
         />
       </Block>
-      <Block title="How the AI writes">
+      <FoldableBlock
+        title="How the AI writes"
+        summary={writingSummary}
+        isOpen={folds.writing}
+        onToggle={(open) => setFold("writing", open)}
+      >
         <ReplySettings chatId={chatId} meta={meta} />
-      </Block>
-      <Block title="Pinned notes">
+      </FoldableBlock>
+      <FoldableBlock
+        title="Notes"
+        summary={notesSummary}
+        isOpen={folds.notes}
+        onToggle={(open) => setFold("notes", open)}
+      >
         <NotesSection chatId={chatId} notes={meta.notes} />
-      </Block>
-      <Block title="Lorebooks">
+      </FoldableBlock>
+      <FoldableBlock
+        title="Lorebooks"
+        summary={lorebooksSummary}
+        isOpen={folds.lorebooks}
+        onToggle={(open) => setFold("lorebooks", open)}
+      >
         <LorebooksSection chatId={chatId} />
-      </Block>
-      <Block title="Tools & export">
+      </FoldableBlock>
+      <FoldableBlock
+        title="Tools and export"
+        summary={toolsSummary}
+        isOpen={folds.tools}
+        onToggle={(open) => setFold("tools", open)}
+      >
         <div className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-card/70">
           <UtilityRow
             icon={<Eye />}
@@ -142,16 +330,27 @@ export function DetailsDrawer({
               onClick={item.onSelect}
             />
           ))}
-          {deleteAction && (
+        </div>
+      </FoldableBlock>
+      {deleteAction && (
+        <div className="pt-4 pb-2">
+          <div className="overflow-hidden rounded-xl border border-hairline bg-card/70">
             <UtilityRow
               icon={<Trash2 />}
               label="Delete story…"
               isDanger
               onClick={deleteAction.onSelect}
             />
-          )}
+          </div>
         </div>
-      </Block>
+      )}
+    </>
+  );
+
+  const content = (
+    <>
+      <div className="mb-3">{tabBar}</div>
+      {tab === "story" ? storyTab : <StoryAddonsTab chatId={chatId} meta={meta} />}
     </>
   );
 
@@ -177,12 +376,272 @@ export function DetailsDrawer({
           </aside>
         )
       ) : (
-        <Sheet isOpen={isOpen} onClose={onClose} side title="About this story">
+        <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story">
           {content}
         </Sheet>
       )}
       {menu.dialogs}
     </>
+  );
+}
+
+const FOLLOW_GENERAL = "__follow_general";
+const APP_OWN_CHAT = "__app_own_chat";
+
+function StoryAddonsTab({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+  const settings = useSettings();
+  const { attempt, toast } = useFeedback();
+  const storyAddons = useQuery("addons.storyAddons", { chatId }, ["addons", "chats"]);
+
+  if (storyAddons.isLoading && !storyAddons.data) return <Loading />;
+  const list = storyAddons.data ?? [];
+  const takeoverAddons = list.filter((a) => a.takeover !== null && a.isEnabledInStory);
+  const generalTakeoverId = settings?.takeoverAddonId ?? null;
+  const generalLabel = generalTakeoverId
+    ? (list.find((a) => a.addonId === generalTakeoverId)?.takeover?.title ??
+      list.find((a) => a.addonId === generalTakeoverId)?.name ??
+      generalTakeoverId)
+    : "App's own chat";
+  const takeoverValue =
+    meta.takeoverAddonId === null
+      ? FOLLOW_GENERAL
+      : meta.takeoverAddonId === ""
+        ? APP_OWN_CHAT
+        : meta.takeoverAddonId;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {(takeoverAddons.length > 0 || meta.takeoverAddonId !== null) && (
+        <section className="border-b border-hairline pb-4">
+          <Choice
+            label="Who draws the chat"
+            value={takeoverValue}
+            options={[
+              { value: FOLLOW_GENERAL, label: `Follow general choice (${generalLabel})` },
+              { value: APP_OWN_CHAT, label: "App's own chat" },
+              ...takeoverAddons.map((a) => ({
+                value: a.addonId,
+                label: a.takeover?.title ?? a.name,
+              })),
+            ]}
+            onChange={(value) => {
+              const next = value === FOLLOW_GENERAL ? null : value === APP_OWN_CHAT ? "" : value;
+              void attempt(() => ask("chats.update", { id: chatId, takeoverAddonId: next }));
+            }}
+          />
+        </section>
+      )}
+      {list.length === 0 ? (
+        <p className="text-sm text-muted">No story addons are turned on.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {list.map((addon) => (
+            <StoryAddonCard
+              key={addon.addonId}
+              chatId={chatId}
+              addon={addon}
+              onReload={() => void storyAddons.reload()}
+              onToast={toast}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function StoryAddonCard({
+  chatId,
+  addon,
+  onReload,
+  onToast,
+}: {
+  chatId: string;
+  addon: {
+    addonId: string;
+    name: string;
+    status: string;
+    isEnabledInStory: boolean;
+    fields: Setting[];
+    values: Record<string, JsonValue>;
+    generalValues: Record<string, JsonValue>;
+    overriddenKeys: string[];
+  };
+  onReload: () => void;
+  onToast: (msg: string) => void;
+}) {
+  const { attempt } = useFeedback();
+  const [edits, setEdits] = useState<Record<string, JsonValue>>({});
+  const [isSaving, setSaving] = useState(false);
+
+  const hasEdits = Object.keys(edits).length > 0;
+  const hasOverrides = addon.overriddenKeys.length > 0;
+
+  const save = async () => {
+    setSaving(true);
+    const ok = await attempt(() =>
+      ask("addons.saveStorySettings", {
+        chatId,
+        addonId: addon.addonId,
+        values: edits,
+      }),
+    );
+    setSaving(false);
+    if (ok) {
+      setEdits({});
+      onToast("Saved");
+      onReload();
+    }
+  };
+
+  const resetAll = async () => {
+    const resets = Object.fromEntries(addon.overriddenKeys.map((k) => [k, null]));
+    const ok = await attempt(() =>
+      ask("addons.saveStorySettings", {
+        chatId,
+        addonId: addon.addonId,
+        values: resets,
+      }),
+    );
+    if (ok) {
+      setEdits({});
+      onToast("Reset to general default");
+      onReload();
+    }
+  };
+
+  return (
+    <li className="rounded-xl border border-hairline bg-card/70 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-sm font-semibold">{addon.name}</span>
+        <Toggle
+          label="Use in this story"
+          checked={addon.isEnabledInStory}
+          onChange={(enabled) =>
+            void attempt(async () => {
+              await ask("addons.setStoryEnabled", {
+                chatId,
+                addonId: addon.addonId,
+                enabled,
+              });
+              onReload();
+            })
+          }
+        />
+      </div>
+      {addon.isEnabledInStory && addon.fields.length > 0 && (
+        <div className="mt-3 flex flex-col gap-3 border-t border-hairline pt-3">
+          {addon.fields.map((field) => {
+            const current = field.name in edits ? edits[field.name] : addon.values[field.name];
+            const isOverridden = addon.overriddenKeys.includes(field.name);
+            return (
+              <div key={field.name} className="flex flex-col gap-1">
+                <PerStoryField
+                  field={field}
+                  value={current}
+                  onChange={(val) => setEdits((prev) => ({ ...prev, [field.name]: val }))}
+                />
+                {isOverridden && (
+                  <button
+                    type="button"
+                    className="self-start text-xs font-medium text-primary hover:underline"
+                    onClick={() =>
+                      void attempt(async () => {
+                        await ask("addons.saveStorySettings", {
+                          chatId,
+                          addonId: addon.addonId,
+                          values: { [field.name]: null },
+                        });
+                        setEdits((prev) => {
+                          const { [field.name]: _, ...rest } = prev;
+                          return rest;
+                        });
+                        onReload();
+                      })
+                    }
+                  >
+                    Reset to general default
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {hasEdits && (
+              <Button size="xs" look="primary" isBusy={isSaving} onClick={() => void save()}>
+                Save
+              </Button>
+            )}
+            {hasOverrides && (
+              <Button size="xs" look="quiet" onClick={() => void resetAll()}>
+                <RotateCcw aria-hidden />
+                Reset all to general default
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function PerStoryField({
+  field,
+  value,
+  onChange,
+}: {
+  field: Setting;
+  value: JsonValue | undefined;
+  onChange: (value: JsonValue) => void;
+}) {
+  if (field.kind === "toggle") {
+    return (
+      <Toggle label={field.label} help={field.help} checked={value === true} onChange={onChange} />
+    );
+  }
+  return (
+    <Field label={field.label} help={field.help}>
+      {(id) => {
+        if (field.kind === "longText") {
+          return (
+            <TextArea
+              id={id}
+              value={String(value ?? "")}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          );
+        }
+        if (field.kind === "number") {
+          return (
+            <TextInput
+              id={id}
+              type="number"
+              min={field.min}
+              max={field.max}
+              value={value === undefined ? "" : String(value)}
+              onChange={(e) => e.target.value !== "" && onChange(Number(e.target.value))}
+            />
+          );
+        }
+        if (field.kind === "choice") {
+          return (
+            <Choice
+              id={id}
+              value={String(value ?? "")}
+              onChange={onChange}
+              options={field.choices.map((c) => ({ value: c.value, label: c.label }))}
+            />
+          );
+        }
+        return (
+          <TextInput
+            id={id}
+            value={String(value ?? "")}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        );
+      }}
+    </Field>
   );
 }
 

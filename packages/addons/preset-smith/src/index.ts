@@ -50,7 +50,7 @@ function presetName(typed: JsonValue | undefined, fileName: string): string {
 const button = (label: string, action: string, tone?: "good" | "danger"): View => ({
   type: "button",
   label,
-  action,
+  onPress: { action },
   ...(tone ? { tone } : {}),
 });
 
@@ -99,7 +99,7 @@ function draftView(draft: Draft, message: string, busy: boolean): View {
   if (message) children.push({ type: "text", text: message });
   if (draft.notes.length > 0) {
     children.push({
-      type: "section",
+      type: "card",
       title: "Things to know",
       children: draft.notes.map(
         (note): View => ({
@@ -144,7 +144,7 @@ export default defineAddon({
     let busy = false;
 
     async function check(preset: PresetV1, notes: readonly Note[]): Promise<Draft> {
-      const result = await inn.presets.validate(preset);
+      const result = await inn.library.presets.validate(preset);
       return result.ok
         ? { preset: result.preset, notes, issues: [], savedId: null }
         : { preset, notes, issues: result.issues, savedId: null };
@@ -174,7 +174,7 @@ export default defineAddon({
 
     async function tidy(current: Draft) {
       busy = true;
-      inn.ui.refresh();
+      inn.draw.refresh();
       let result: Awaited<ReturnType<typeof tidyPreset>>;
       try {
         result = await tidyPreset(inn, current.preset);
@@ -200,7 +200,7 @@ export default defineAddon({
       message = "";
     }
 
-    inn.ui.panel({
+    inn.pages.add({
       id: "convert",
       title: "Preset Smith",
       icon: "lucide:hammer",
@@ -213,7 +213,7 @@ export default defineAddon({
           else if (action.action === "reset") draft = null;
           else if (draft && action.action === "tidy") await tidy(draft);
           else if (draft && action.action === "save" && draft.issues.length === 0) {
-            const saved = await inn.presets.save(draft.preset);
+            const saved = await inn.library.presets.save(draft.preset);
             draft = { ...draft, savedId: saved.id };
             inn.ui.toast("Preset saved.");
           }
@@ -221,7 +221,7 @@ export default defineAddon({
           if (!isAppError(error)) throw error;
           message = error.message;
         }
-        inn.ui.refresh();
+        inn.draw.refresh();
       },
     });
   },

@@ -52,7 +52,7 @@ const roleSchema = z.enum(["system", "user", "assistant"]);
 const depthSchema = z.number().int().min(0);
 const primitiveLiteralSchema = z.union([z.boolean(), z.string(), z.number().finite()]);
 
-const PresetConditionSchema: z.ZodType<PresetCondition> = z.lazy(() =>
+export const PresetConditionSchema: z.ZodType<PresetCondition> = z.lazy(() =>
   z.union([
     z.strictObject({
       control: z.string().min(1),
@@ -126,7 +126,7 @@ const baseControlShape = {
   showWhen: PresetConditionSchema.optional(),
 };
 
-const PresetControlSchema = z.discriminatedUnion("type", [
+export const PresetControlSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...baseControlShape,
     type: z.literal("toggle"),
@@ -182,7 +182,7 @@ const PresetControlSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-const PresetSectionSchema = z.strictObject({
+export const PresetSectionSchema = z.strictObject({
   id: itemIdSchema,
   title: nonEmptyTrimmedString,
   description: z.string().optional(),
@@ -191,7 +191,7 @@ const PresetSectionSchema = z.strictObject({
   controls: z.array(PresetControlSchema),
 });
 
-const PresetPromptBlockSchema = z.strictObject({
+export const PresetPromptBlockSchema = z.strictObject({
   id: itemIdSchema,
   name: nonEmptyTrimmedString,
   description: z.string().optional(),
@@ -426,7 +426,7 @@ function validateConditionNode(
   }
 }
 
-function validateControlInvariants(
+export function validateControlInvariants(
   control: PresetControl,
   path: readonly (string | number)[],
   ctx: z.RefinementCtx,

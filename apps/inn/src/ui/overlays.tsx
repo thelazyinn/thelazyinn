@@ -28,6 +28,7 @@ export function Sheet({
   description,
   side = false,
   isWide: wideModal = false,
+  isTall = false,
   footer,
   children,
 }: {
@@ -37,6 +38,7 @@ export function Sheet({
   description?: string;
   side?: boolean;
   isWide?: boolean;
+  isTall?: boolean;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -49,7 +51,12 @@ export function Sheet({
           <BDrawer.Portal>
             <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/55" />
             <BDrawer.Viewport className="fixed inset-0 z-40 flex items-end">
-              <BDrawer.Popup className="inn-drawer-popup flex max-h-[90dvh] w-full flex-col rounded-t-2xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none">
+              <BDrawer.Popup
+                className={cx(
+                  "inn-drawer-popup flex w-full flex-col rounded-t-2xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none",
+                  isTall ? "h-[92dvh]" : "max-h-[90dvh]",
+                )}
+              >
                 <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
                   <span className="h-1 w-9 rounded-full bg-line" />
                 </div>
@@ -191,10 +198,11 @@ export function Menu({ children, items }: { children: ReactNode; items: readonly
 }
 
 type Question = { title: string; text: string; yes: string; isDanger?: boolean };
+type ToastAction = { label: string; onPress: () => void };
 type Feedback = {
   /** Asks a yes-or-no question. Always use it before deleting. */
   confirm: (question: Question) => Promise<boolean>;
-  toast: (text: string) => void;
+  toast: (text: string, options?: { action?: ToastAction; timeout?: number }) => void;
   showError: (error: unknown) => void;
   /** Runs something the user pressed, and shows the error when it fails. */
   attempt: (work: () => Promise<unknown>) => Promise<boolean>;
@@ -232,6 +240,9 @@ function ToastList() {
                   <BToast.Description className="mt-0.5 break-words text-[13px] text-muted" />
                 )}
               </BToast.Content>
+              {toast.actionProps?.children && (
+                <BToast.Action render={<Button size="xs" className="mt-0.5 shrink-0" />} />
+              )}
               <BToast.Close
                 render={
                   <IconButton label="Dismiss" size="xs" className="mt-0.5">
@@ -269,8 +280,22 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           answer.current = resolve;
           setQuestion(next);
         }),
-      toast: (text) => {
-        toastManager.add({ title: text, type: "info", timeout: 3600 });
+      toast: (text, options) => {
+        const action = options?.action;
+        const id = toastManager.add({
+          title: text,
+          type: "info",
+          timeout: options?.timeout ?? (action ? 9000 : 3600),
+          ...(action && {
+            actionProps: {
+              children: action.label,
+              onClick: () => {
+                toastManager.close(id);
+                action.onPress();
+              },
+            },
+          }),
+        });
       },
       showError,
       attempt: async (work) => {

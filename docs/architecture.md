@@ -2,7 +2,7 @@
 
 Canonical architecture reference for `thelazyinn/thelazyinn` (bundle ID `app.thelazyinn`).
 
-**Status:** this is the design for version one. Built so far: the `lazyinn-preset/v1` schema, the prompt assembler, and a first draft of the SDK types. Everything else is planned.
+**Status:** version one core, preset system, and add-on SDK (`0.3.0`) are implemented. Built: `lazyinn-preset/v1`, prompt assembly and preset layering, sandboxed add-ons with tools/draw/change/pages/takeovers, and local SQLite persistence.
 
 ---
 
@@ -91,7 +91,7 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 **App**
 - `connections`, `model_catalog`, `model_settings` — Providers without secrets, their models, and the user's corrections and limits.
 - `settings`, `device_settings`, `prompt_overrides` — Choices that can sync, choices that stay on the device, and edited built-in prompts.
-- `addons`, `addon_storage` — Installed addons, approved permissions, and their data.
+- `addons`, `addon_requires`, `addon_storage`, `chat_addons`, `preset_addons` — Installed add-ons, dependencies, approved permissions, global/story/preset toggles, and storage.
 - `usage_log` — One row per AI request with its cost. It survives deleting a story.
 
 **Rules**
@@ -105,9 +105,9 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 
 ## 4. The Turn
 
-1. **Load the branch.** Walk from `chats.currentLeafId` to the root, and restore each addon's latest `node_state`.
-2. **`preTurn`.** Run addon hooks in order: choose the speaker, stage state, or cancel the turn.
-3. **Build the prompt.** Combine the preset, the cards of everyone present in a fixed order, lorebooks, pinned notes, addon injections, and story messages (sections 5 and 6).
+1. **Load the branch.** Walk from `chats.currentLeafId` to the root, and restore each addon's latest `node_state` (`stateVersion` migrations run via `inn.state.onUpgrade`).
+2. **`change.*` hooks.** Run change hooks (`change.message`, `change.speaker`, `change.prompt`, `change.tools`, `change.toolCall`/`toolResult`, `change.liveText`, `change.reply`, `change.afterReply`): choose speaker, stage state, or cancel cleanly.
+3. **Build the prompt.** Layer enabled add-on `preset.extend` rules (`PresetAddition`) onto the active preset without altering saved presets, combine the cards of everyone present in a fixed order, lorebooks, pinned notes, addon injections (`prompt.inject`), and story messages (sections 5 and 6).
 4. **`mainTurn`.** Run the `pi-agent-core` `Agent`. Addon tools are typed with JSON schema; with none active, the turn is plain prose. **Nothing is ever scraped from tags in the prose.**
 5. **Commit.** Save the finished reply, tool results, and `node_state` changes together.
 6. **`postTurn`.** Run follow-up work on the saved reply. The next message waits for it, and the user can skip it.
@@ -151,7 +151,7 @@ Core owns the Zod-validated preset schema, the controls generated from it, and t
 - **Macros:** `{{char}}` (the card's nickname when set, otherwise its name) and `{{user}}` expand in card fields, control values, and addon injections. Other variables work only in preset prompts, and validation rejects unknown ones.
 - **Marker order:** markers in `order[]` must follow `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@history`, `@anchor:postHistory`.
 - **Prompt Inspector:** shows exactly what was sent, by source.
-- **Other preset formats:** converted outside Core by the `preset-smith` addon, checked with `inn.presets.validate()`.
+- **Other preset formats:** converted outside Core by the `preset-smith` add-on (`worksIn: ["page"]`), checked with `inn.library.presets.validate()`.
 
 ---
 
@@ -172,7 +172,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 **Permissions**
 
 - Users approve one plain-language list at install: permissions, hosts, tools the AI can call, slots, and whether the addon draws its own panel. An update that asks for more stays off until they approve it.
-- `chat:read` covers the open story. `prompt` covers changing what the AI is told, who speaks, and whether a reply runs. Tools can receive parts of the story from the AI, so they are listed too.
+- `story.read` covers reading the open story. `story.write` covers changing messages or cast. `chat.control` lets add-ons drive replies (`chat.send`, `chat.reply`) under spending limits. `chat.look` covers marks and chat styling. `prompt` covers shaping what the AI is told (`prompt.inject`, `preset.extend`, `change.*`). `library.read` and `library.write` cover library items, while `inn.library.presets.save` without `library.write` saves one new user-approved preset. Tools can receive parts of the story from the AI, so they are listed too.
 - An addon that can read the story or library and can also reach the internet gets a clear extra warning.
 - A package with the same id from a different source is a new addon and gets none of the old one's data or approval.
 - AI calls by addons are limited and logged. Addons can't start replies by themselves.
@@ -180,9 +180,9 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 
 **What addons can add**
 
-- **Hooks:** tools, `preTurn`, `postTurn`, prompt injectors, slash commands, and events. Each has a time limit. A failed hook doesn't stop the reply, and the story says so.
-- **Interface:** buttons, cards, panels, settings, and tool results are described as data and drawn by the app, so they match the theme and work on phones. Each one shows the addon's name.
-- **Self-drawn panels** run in a visible sandboxed frame. Browsers can't stop a page from looking up site names, so the install screen says that such a panel could contact other sites.
+- **Hooks & Presets:** tools, `change.*` hooks, `prompt.inject`, `preset.extend`, slash commands, `shared` values (`allowChanges`/`offer`), and typed events. Each has a time limit; failed hooks don't stop the reply, and mistakes are surfaced cleanly.
+- **Interface & Drawing:** composer tray buttons (`place: "tray"`), story drawing parts (`draw.part`, `draw.look`, `draw.marks` + `chatCss` within scoped shadows), app-drawn windows (`ui.panel` + `ui.open`), and top-level add-on pages (`pages.add`) are described as data (`View`) and drawn by the app so they match light/dark themes across phone, tablet, and desktop. Each shows the add-on's name.
+- **Self-drawn frames & takeovers (`draw.takeover`, `frames`):** run in visible sandboxed frames with theme & spot support (including crash recovery back to standard chat). Because browsers can't block DNS lookups inside an HTML frame, the install screen warns when an add-on both reads story/library data and declares frames or network access.
 - **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one. `STTProvider`, `TTSProvider`, `ImageProvider`, and `SyncAdapter` follow with their features.
 
 **Status:** built for the web and desktop, with attack tests in `apps/inn/e2e`. On Android addons stay off until the same tests pass on a phone.

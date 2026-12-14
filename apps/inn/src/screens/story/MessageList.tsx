@@ -5,6 +5,7 @@ import { useStickToBottom } from "use-stick-to-bottom";
 import { Button, cx } from "../../ui/controls";
 import type { Other } from "./MessageActions";
 import { MessageItem } from "./MessageItem";
+import type { SendingMessage } from "./useStory";
 
 const NO_OTHERS: Other[] = [];
 
@@ -15,7 +16,9 @@ export function MessageList({
   hasOlder,
   contextStartId,
   isBusy,
+  sending,
   scrollToEnd,
+  scrollTarget,
   onLoadOlder,
   children,
 }: {
@@ -24,8 +27,10 @@ export function MessageList({
   hasOlder: boolean;
   contextStartId: string | null;
   isBusy: boolean;
+  sending?: SendingMessage | null;
   /** Changes when the reader sent something and wants to see the end. */
   scrollToEnd: number;
+  scrollTarget?: { messageId: string; seq: number } | null;
   onLoadOlder: () => Promise<void>;
   children?: ReactNode;
 }) {
@@ -49,6 +54,14 @@ export function MessageList({
   useEffect(() => {
     if (scrollToEnd > 0) void scrollToBottom("smooth");
   }, [scrollToEnd, scrollToBottom]);
+
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const target = contentRef.current?.querySelector(
+      `[data-message-id="${CSS.escape(scrollTarget.messageId)}"]`,
+    );
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [scrollTarget, contentRef]);
 
   const first = messages[0]?.id;
   useLayoutEffect(() => {
@@ -90,7 +103,7 @@ export function MessageList({
             </div>
           )}
           {messages.map((message) => (
-            <div key={message.id}>
+            <div key={message.id} data-message-id={message.id}>
               {message.id === contextStartId && (
                 <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
                   <span className="h-px flex-1 bg-hairline" />
@@ -109,6 +122,14 @@ export function MessageList({
               />
             </div>
           ))}
+          {sending && (
+            <article className="flex flex-col items-end opacity-75" aria-label="Sending message">
+              <div className="max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]">
+                {sending.text && <p className="whitespace-pre-wrap break-words">{sending.text}</p>}
+                <p className="mt-1 font-sans text-[11px] text-muted">Sending…</p>
+              </div>
+            </article>
+          )}
           {children}
         </div>
       </div>

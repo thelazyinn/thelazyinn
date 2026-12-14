@@ -74,6 +74,13 @@ describe("applyReplyPiece", () => {
     expect(list[0]?.parts).toEqual([{ type: "thinking", text: "hm" }, done]);
     expect(applyReplyPiece(list, piece(0, "{", { kind: "tool", part: 1 })).result).toBe("gap");
   });
+
+  it("replaces text when change.liveText alters earlier characters", () => {
+    const list = [message("a", [{ type: "text", text: "Hello--" }])];
+    const next = applyReplyPiece(list, piece(0, "Hello—", { replace: true }));
+    expect(next.result).toBe("applied");
+    expect(next.messages[0]?.parts).toEqual([{ type: "text", text: "Hello—" }]);
+  });
 });
 
 describe("applyDraftPiece", () => {

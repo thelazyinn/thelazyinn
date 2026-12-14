@@ -91,7 +91,10 @@ const Badge = ({ children }: { children: string }) => (
 
 function PresetPage({ id }: { id: string }) {
   const settings = useSettings();
-  const { data, error, reload } = useQuery("presets.get", { id }, ["presets"]);
+  const { data, error, reload } = useQuery("presets.layered", { presetId: id }, [
+    "presets",
+    "addons",
+  ]);
   const { attempt, confirm, toast } = useFeedback();
   const exportItem = useExport();
   const [values, setValues] = useState<{ id: string; values: Record<string, unknown> }>();
@@ -110,10 +113,15 @@ function PresetPage({ id }: { id: string }) {
       </Page>
     );
   }
-  const { preset, isBuiltIn } = data;
+  const { rawPreset: preset, isBuiltIn, layered, switches } = data;
   const current = (values?.id === id ? values.values : data.defaults) as typeof data.defaults;
   const isChanged = JSON.stringify(current) !== JSON.stringify(data.defaults);
   const isDefault = settings?.defaultPresetId === id;
+  const controlIds = new Set(layered.preset.sections.flatMap((s) => s.controls.map((c) => c.id)));
+  const blockLineChanges = layered.lineChanges.filter((c) => {
+    const base = c.target.split(":")[0] ?? c.target;
+    return !controlIds.has(base);
+  });
 
   const copy = () =>
     attempt(async () => {
@@ -187,10 +195,30 @@ function PresetPage({ id }: { id: string }) {
       </div>
       <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Starting settings</h2>
       <PresetControls
-        preset={preset}
+        preset={layered.preset}
+        layered={layered}
+        switches={switches}
+        onToggleAddon={(addonId, enabled) =>
+          void attempt(() => ask("presets.setAddonEnabled", { presetId: id, addonId, enabled }))
+        }
         values={current}
         onChange={(next) => setValues({ id, values: { ...next } })}
       />
+      {blockLineChanges.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-hairline bg-card/70 p-3.5">
+          <h3 className="mb-2 text-xs font-semibold text-muted">Prompt line changes from addons</h3>
+          <ul className="flex flex-col gap-1.5 text-xs text-muted">
+            {blockLineChanges.map((edit) => (
+              <li key={`${edit.addonId}-${edit.target}-${edit.how}-${edit.text ?? ""}`}>
+                <span className="font-medium text-text">
+                  {edit.target} ({edit.how} by {edit.addonName}):
+                </span>{" "}
+                {edit.text ?? "Hidden from prompt"}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           look="primary"

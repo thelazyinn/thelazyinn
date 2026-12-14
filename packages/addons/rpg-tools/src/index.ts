@@ -1,11 +1,11 @@
 import {
-  type AddonAction,
-  type AddonTool,
+  type Action,
   defineAddon,
   type Inn,
   type JsonObject,
   type JsonValue,
-  type StoryContext,
+  type Story,
+  type Tool,
   type ToolResult,
   type View,
 } from "@thelazyinn/sdk";
@@ -13,6 +13,7 @@ import { parseTrack } from "./command.js";
 import { describeRoll, parseDice, type RollMode, roll } from "./dice.js";
 import {
   addToMeter,
+  applySharedHpChange,
   type Change,
   changeItem,
   isEmpty,
@@ -20,10 +21,12 @@ import {
   removeCharacter,
   setFact,
   setMeter,
+  sharedHp,
   summarize,
   type Trackers,
+  upgradeTrackers,
 } from "./tracker.js";
-import { cardView, changeView, panelView, rollView } from "./views.js";
+import { cardView, diceView, panelView, rollView } from "./views.js";
 
 const MODES: readonly string[] = ["normal", "advantage", "disadvantage"];
 
@@ -40,37 +43,52 @@ function record(value: JsonValue | undefined): JsonObject {
   return value as JsonObject;
 }
 
-const readTrackers = (story: StoryContext): Trackers => parseTrackers(story.state.get());
+const readTrackers = (story: Story): Trackers => parseTrackers(story.state.get());
 
-function save(story: StoryContext, change: Change): ToolResult {
+function persistTrackers(inn: Inn, story: Story, trackers: Trackers): void {
+  if (trackers.characters.length === 0) story.state.clear();
+  else story.state.set(trackers);
+  inn.shared.set("hp", sharedHp(trackers), story);
+}
+
+function save(inn: Inn, story: Story, change: Change): ToolResult {
   if (!change.ok) return { text: change.error, isError: true };
-  if (change.trackers.characters.length === 0) story.state.clear();
-  else story.state.set(change.trackers);
+  persistTrackers(inn, story, change.trackers);
   return { text: change.text };
 }
 
-function describeChange(story: StoryContext, change: Change, meterName?: string): ToolResult {
-  const result = save(story, change);
+function describeChange(inn: Inn, story: Story, change: Change, meterName?: string): ToolResult {
+  const result = save(inn, story, change);
   if (!change.ok) return result;
   const meter = change.character.meters.find(
     (m) => m.name.toLowerCase() === meterName?.toLowerCase(),
   );
-  return { ...result, view: changeView(change.character, change.text, meter) };
+  return {
+    ...result,
+    data: {
+      character: change.character.name,
+      ...(meter && { meter: { name: meter.name, value: meter.value, max: meter.max } }),
+    },
+  };
 }
 
-function runRoll(notation: string, mode: RollMode, reason: string): ToolResult {
+function runRoll(notation: string, mode: RollMode, reason: string): ToolResult & { view?: View } {
   const parsed = parseDice(notation, mode);
   if (!parsed.ok) return { text: parsed.error, isError: true };
   const result = roll(parsed.spec);
   const line = describeRoll(result);
-  return { text: reason ? `${reason}: ${line}` : line, view: rollView(result, reason) };
+  return {
+    text: reason ? `${reason}: ${line}` : line,
+    data: { total: result.total, line },
+    view: rollView(result, reason),
+  };
 }
 
-function updateTracker(args: JsonObject, story: StoryContext): ToolResult {
+function updateTracker(inn: Inn, args: JsonObject, story: Story): ToolResult {
   const who = text(args.character);
   const note = text(args.note);
   const trackers = readTrackers(story);
-  if (note) return describeChange(story, setFact(trackers, who, note, text(args.text)));
+  if (note) return describeChange(inn, story, setFact(trackers, who, note, text(args.text)));
 
   const meter = text(args.meter);
   const value = amount(args.set);
@@ -90,11 +108,11 @@ function updateTracker(args: JsonObject, story: StoryContext): ToolResult {
     change = addToMeter(change?.ok ? change.trackers : trackers, who, meter, delta);
   }
   return change
-    ? describeChange(story, change, meter)
+    ? describeChange(inn, story, change, meter)
     : { text: "Nothing to change.", isError: true };
 }
 
-function modifyInventory(args: JsonObject, story: StoryContext): ToolResult {
+function modifyInventory(inn: Inn, args: JsonObject, story: Story): ToolResult {
   const action = text(args.action);
   if (action !== "add" && action !== "remove") {
     return { text: 'Use action "add" or "remove".', isError: true };
@@ -109,12 +127,12 @@ function modifyInventory(args: JsonObject, story: StoryContext): ToolResult {
     text(args.item),
     action === "add" ? count : -count,
   );
-  const result = save(story, change);
+  const result = save(inn, story, change);
   if (!change.ok) return result;
-  return { ...result, view: { type: "badge", text: change.text, tone: "accent" } };
+  return { ...result, data: { text: change.text } };
 }
 
-const tools = (enabled: AddonTool["isEnabled"]): AddonTool[] => [
+const tools = (inn: Inn, enabled: Tool["isEnabled"]): Tool[] => [
   {
     name: "roll_dice",
     isEnabled: enabled,
@@ -133,11 +151,24 @@ const tools = (enabled: AddonTool["isEnabled"]): AddonTool[] => [
       },
       required: ["notation"],
     },
-    execute: (args) => {
+    execute: async (args) => {
+      const notation = text(args.notation);
       const mode = text(args.mode) || "normal";
       if (!MODES.includes(mode))
         return { text: "Use normal, advantage or disadvantage.", isError: true };
-      return runRoll(text(args.notation), mode as RollMode, text(args.reason).slice(0, 80));
+      const parsed = parseDice(notation, mode as RollMode);
+      if (!parsed.ok) return { text: parsed.error, isError: true };
+      const reason = text(args.reason).slice(0, 80);
+      const picked = await inn.ui.open("dice", { notation, mode, reason }, { as: "floating" });
+      if (picked && typeof picked === "object" && !Array.isArray(picked)) {
+        const pickedText = (picked as JsonObject).text;
+        const pickedData = (picked as JsonObject).data;
+        if (typeof pickedText === "string" && pickedText) {
+          return { text: pickedText, ...(pickedData !== undefined && { data: pickedData }) };
+        }
+      }
+      const { view: _view, ...res } = runRoll(notation, mode as RollMode, reason);
+      return res;
     },
   },
   {
@@ -159,7 +190,7 @@ const tools = (enabled: AddonTool["isEnabled"]): AddonTool[] => [
       },
       required: ["character"],
     },
-    execute: updateTracker,
+    execute: (args, story) => updateTracker(inn, args, story),
   },
   {
     name: "modify_inventory",
@@ -174,7 +205,7 @@ const tools = (enabled: AddonTool["isEnabled"]): AddonTool[] => [
       },
       required: ["character", "item", "action"],
     },
-    execute: modifyInventory,
+    execute: (args, story) => modifyInventory(inn, args, story),
   },
 ];
 
@@ -182,19 +213,32 @@ export default defineAddon({
   register(inn: Inn) {
     const aiToolsOn = async () => (await inn.settings.get()).aiTools !== false;
 
-    inn.ui.settings({
-      fields: [
-        {
-          kind: "toggle",
-          name: "aiTools",
-          label: "Let the AI roll dice and update trackers",
-          help: "Turn this off to keep dice and trackers in your hands only.",
-          value: true,
-        },
-      ],
+    inn.state.onUpgrade((value, oldVersion) => upgradeTrackers(value, oldVersion));
+
+    inn.settings.define([
+      {
+        kind: "toggle",
+        name: "aiTools",
+        label: "Let the AI roll dice and update trackers",
+        help: "Turn this off to keep dice and trackers in your hands only.",
+        value: true,
+      },
+    ]);
+
+    inn.shared.allowChanges("hp", (wanted, _from, story) => {
+      if (!story) return undefined;
+      const change = applySharedHpChange(
+        readTrackers(story),
+        wanted,
+        story.participants.map((p) => p.name),
+      );
+      if (!change?.ok) return undefined;
+      persistTrackers(inn, story, change.trackers);
+      inn.draw.refresh("chat.belowHeader");
+      return sharedHp(change.trackers);
     });
 
-    for (const tool of tools(aiToolsOn)) inn.tools.add(tool);
+    for (const tool of tools(inn, aiToolsOn)) inn.tools.add(tool);
 
     inn.commands.add({
       name: "roll",
@@ -238,7 +282,7 @@ export default defineAddon({
             change = changeItem(trackers, command.who, command.item, command.delta);
             break;
         }
-        return { text: save(story, change).text };
+        return { text: save(inn, story, change).text };
       },
     });
 
@@ -260,13 +304,25 @@ export default defineAddon({
       ];
     });
 
-    inn.ui.card({
-      id: "trackers",
-      place: "composer.above",
+    inn.draw.part("chat.belowHeader", {
+      how: "after",
       render: (story) => cardView(readTrackers(story)),
+      onAction: (action) => {
+        if (action.action === "openTrackers") {
+          void inn.ui.open("trackers", null, { as: "side", remember: true });
+        }
+      },
     });
 
-    const applyByHand = (story: StoryContext, action: AddonAction): Change => {
+    inn.ui.button({
+      id: "trackers",
+      place: "tray",
+      label: "Trackers",
+      icon: "lucide:heart-pulse",
+      onPress: () => void inn.ui.open("trackers", null, { as: "side", remember: true }),
+    });
+
+    const applyByHand = (story: Story, action: Action): Change => {
       const trackers = readTrackers(story);
       const target = record(action.value);
       const who = text(target.who) || text(action.inputs.who);
@@ -312,17 +368,60 @@ export default defineAddon({
           : { type: "text", text: "Open a story to see its trackers.", style: "muted" },
       onAction: (action, story) => {
         if (!story) return;
-        if (action.action === "reset") story.state.clear();
-        else if (action.action === "forget") {
+        if (action.action === "reset") {
+          story.state.clear();
+          inn.shared.set("hp", {}, story);
+        } else if (action.action === "forget") {
           const next = removeCharacter(readTrackers(story), text(record(action.value).who));
-          if (isEmpty(next)) story.state.clear();
-          else story.state.set(next);
+          persistTrackers(inn, story, next);
         } else {
           const change = applyByHand(story, action);
           if (!change.ok) inn.ui.toast(change.error);
-          else save(story, change);
+          else save(inn, story, change);
         }
-        inn.ui.refresh();
+        inn.draw.refresh();
+      },
+    });
+
+    inn.ui.panel({
+      id: "dice",
+      title: "Roll dice",
+      icon: "lucide:dices",
+      render: (_story, data) => {
+        const input = record(data);
+        return diceView({
+          notation: text(input.notation) || "d20",
+          mode: text(input.mode) || "normal",
+          reason: text(input.reason),
+        });
+      },
+      onAction: (action) => {
+        const target = record(action.value);
+        const notation = text(target.notation) || "d20";
+        const mode = MODES.includes(text(target.mode)) ? (text(target.mode) as RollMode) : "normal";
+        const reason = text(target.reason);
+        if (action.action === "roll") {
+          const { view: _view, ...res } = runRoll(notation, mode, reason);
+          inn.ui.close("dice", {
+            text: res.text,
+            ...(res.data !== undefined && { data: res.data }),
+          });
+          return;
+        }
+        if (action.action === "manual") {
+          const rolled = amount(action.inputs.manual);
+          if (rolled === undefined || !Number.isInteger(rolled)) {
+            inn.ui.toast("Type a whole number rolled on your dice.");
+            return;
+          }
+          const line = `${notation} = ${rolled}`;
+          inn.ui.close("dice", {
+            text: reason ? `${reason}: ${line}` : line,
+            data: { total: rolled, line, manual: true },
+          });
+          return;
+        }
+        inn.ui.close("dice");
       },
     });
   },

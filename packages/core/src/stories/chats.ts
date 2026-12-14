@@ -115,6 +115,9 @@ export async function createChat(store: Store, input: NewChat): Promise<string> 
 /** Deletes a story and everything in it for good. Stop its reply first. */
 export function deleteChatStatements(chatId: string): SqlStatement[] {
   return [
+    "DELETE FROM message_originals WHERE chatId = ?",
+    "DELETE FROM chat_addons WHERE chatId = ?",
+    "DELETE FROM addon_windows WHERE chatId = ?",
     "DELETE FROM node_state WHERE chatId = ?",
     "DELETE FROM message_files WHERE messageId IN (SELECT id FROM messages WHERE chatId = ?)",
     "UPDATE chats SET currentLeafId = NULL, lastRootId = NULL WHERE id = ?",

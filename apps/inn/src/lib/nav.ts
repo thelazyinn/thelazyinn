@@ -2,14 +2,14 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Where the user is, kept in the address after `#`, so Back works everywhere, including Android.
- * `#/` stories, `#/story/<id>`, `#/library/<section>/<id>`, `#/discover`, `#/settings/<section>`.
+ * `#/` stories, `#/story/<id>`, `#/library/<section>/<id>`, `#/discover`, `#/addons/<id>`, `#/settings/<section>`.
  */
 export type Place = {
-  tab: "stories" | "story" | "library" | "discover" | "settings";
+  tab: "stories" | "story" | "library" | "discover" | "addons" | "settings";
   rest: string[];
 };
 
-const TABS = ["stories", "story", "library", "discover", "settings"] as const;
+const TABS = ["stories", "story", "library", "discover", "addons", "settings"] as const;
 
 export function parsePlace(hash: string): Place {
   const [first = "", ...rest] = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);

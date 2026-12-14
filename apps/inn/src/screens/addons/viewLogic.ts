@@ -8,6 +8,9 @@ export const MAX_FILE = 10 * 1024 ** 2;
 export function collectInputs(view: View, found: InputView[] = []): InputView[] {
   if (view.type === "input") found.push(view);
   else if ("children" in view) for (const child of view.children) collectInputs(child, found);
+  else if (view.type === "tabs") {
+    for (const tab of view.tabs) for (const child of tab.children) collectInputs(child, found);
+  }
   return found;
 }
 

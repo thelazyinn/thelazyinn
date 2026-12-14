@@ -51,6 +51,7 @@ export type SharedSettings = {
   autoTitles: boolean;
   addonOrder: string[];
   addonSlots: Record<string, string>;
+  takeoverAddonId: string | null;
 };
 
 /** Choices that belong to this device. */
@@ -83,6 +84,7 @@ const SHARED: SharedSettings = {
   autoTitles: true,
   addonOrder: [],
   addonSlots: {},
+  takeoverAddonId: null,
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",

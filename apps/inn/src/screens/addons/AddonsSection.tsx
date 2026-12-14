@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, FileUp, Link2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileUp, Link2 } from "lucide-react";
 import { ask, platform } from "../../lib/engine";
 import { href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
@@ -11,65 +11,128 @@ import { useInstaller } from "./Installer";
 import { moveId, STATUS_TEXT } from "./words";
 
 export function statusOf(addon: AddonInfo): string {
+  if (addon.status === "paused" && addon.pausedBy.length > 0) {
+    return `Paused (needs ${addon.pausedBy.join(", ")})`;
+  }
   if (addon.lastError && (addon.status === "stopped" || addon.status === "off")) {
     return `Stopped: ${addon.lastError.message}`;
   }
   return STATUS_TEXT[addon.status] ?? addon.status;
 }
 
-function AddonRow({ addon, index, ids }: { addon: AddonInfo; index: number; ids: string[] }) {
-  const { attempt } = useFeedback();
+function AddonRow({
+  addon,
+  index,
+  ids,
+  base = "addons",
+  selectedId,
+}: {
+  addon: AddonInfo;
+  index: number;
+  ids: string[];
+  base?: "addons" | "settings";
+  selectedId?: string;
+}) {
+  const { attempt, confirm } = useFeedback();
   const unsupported = addon.status === "unsupported";
+  const isSelected = selectedId === addon.id;
   return (
-    <li className="flex items-center gap-1 rounded-2xl border border-line bg-card p-2 pl-4">
-      <a href={href("settings", "addons", addon.id)} className="min-w-0 flex-1 py-2">
-        <span className="block truncate font-medium">{addon.name}</span>
-        <span
-          className={cx(
-            "block truncate text-sm",
-            addon.lastError && addon.status !== "running" ? "text-danger" : "text-muted",
-          )}
+    <li
+      className={cx(
+        "rounded-2xl border bg-card p-2 pl-4 transition-colors",
+        isSelected ? "border-primary bg-accent/35" : "border-line",
+      )}
+    >
+      <div className="flex items-center gap-1">
+        <a
+          href={base === "addons" ? href("addons", addon.id) : href("settings", "addons", addon.id)}
+          className="min-w-0 flex-1 py-2"
         >
-          {statusOf(addon)}
-        </span>
-      </a>
-      <Toggle
-        label="On"
-        checked={addon.isEnabled}
-        disabled={unsupported || addon.status === "needsApproval"}
-        onChange={(isEnabled) =>
-          void attempt(() => ask("addons.setEnabled", { id: addon.id, isEnabled }))
-        }
-      />
-      <div className="flex flex-col md:flex-row">
-        <IconButton
-          label={`Move ${addon.name} up`}
-          disabled={index === 0}
-          onClick={() =>
-            void attempt(() => saveSettings({ addonOrder: moveId(ids, addon.id, -1) }))
+          <span className="block truncate font-medium">{addon.name}</span>
+          <span
+            className={cx(
+              "block truncate text-sm",
+              addon.lastError && addon.status !== "running" ? "text-danger" : "text-muted",
+            )}
+          >
+            {statusOf(addon)}
+          </span>
+        </a>
+        <Toggle
+          label={`Turn on ${addon.name}`}
+          isLabelHidden
+          checked={addon.isEnabled}
+          disabled={
+            unsupported || addon.status === "needsApproval" || addon.status === "needsUpdate"
           }
-        >
-          <ArrowUp />
-        </IconButton>
-        <IconButton
-          label={`Move ${addon.name} down`}
-          disabled={index === ids.length - 1}
-          onClick={() => void attempt(() => saveSettings({ addonOrder: moveId(ids, addon.id, 1) }))}
-        >
-          <ArrowDown />
-        </IconButton>
+          onChange={(isEnabled) =>
+            void attempt(async () => {
+              if (!isEnabled) {
+                const deps = await ask("addons.dependents", { id: addon.id });
+                if (deps.length > 0) {
+                  const yes = await confirm({
+                    title: `Turn off ${addon.name}?`,
+                    text: `${deps.map((d) => d.name).join(", ")} need this addon and will pause.`,
+                    yes: "Turn it off",
+                  });
+                  if (!yes) return;
+                }
+              }
+              await ask("addons.setEnabled", { id: addon.id, isEnabled });
+            })
+          }
+        />
+        <div className="ml-1 flex flex-col">
+          <IconButton
+            label={`Move ${addon.name} up`}
+            size="xs"
+            disabled={index === 0}
+            onClick={() =>
+              void attempt(() => saveSettings({ addonOrder: moveId(ids, addon.id, -1) }))
+            }
+          >
+            <ArrowUp />
+          </IconButton>
+          <IconButton
+            label={`Move ${addon.name} down`}
+            size="xs"
+            disabled={index === ids.length - 1}
+            onClick={() =>
+              void attempt(() => saveSettings({ addonOrder: moveId(ids, addon.id, 1) }))
+            }
+          >
+            <ArrowDown />
+          </IconButton>
+        </div>
       </div>
-      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+      {addon.status === "running" && addon.pages.length > 0 && base === "addons" && (
+        <div className="mt-1 flex flex-wrap gap-1.5 border-t border-hairline pt-2 pb-1 pr-2">
+          {addon.pages.map((page) => (
+            <a
+              key={page.id}
+              href={href("addons", addon.id, "page", page.id)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-text hover:border-primary/50 hover:bg-accent"
+            >
+              {page.title}
+            </a>
+          ))}
+        </div>
+      )}
     </li>
   );
 }
 
-function List() {
+export function AddonsList({
+  base = "addons",
+  selectedId,
+  showGlobalChoosers = true,
+}: {
+  base?: "addons" | "settings";
+  selectedId?: string;
+  showGlobalChoosers?: boolean;
+}) {
   const { list, error, reload } = useAddonList();
-  const settings = useSettings();
-  const { attempt } = useFeedback();
   const installer = useInstaller();
-  const memoryAddons = (list ?? []).filter((a) => a.hasMemory && a.isEnabled);
   const ids = (list ?? []).map((a) => a.id);
   return (
     <div>
@@ -97,11 +160,33 @@ function List() {
       {list && list.length > 0 && (
         <ul className="mb-6 flex flex-col gap-2">
           {list.map((addon, index) => (
-            <AddonRow key={addon.id} addon={addon} index={index} ids={ids} />
+            <AddonRow
+              key={addon.id}
+              addon={addon}
+              index={index}
+              ids={ids}
+              base={base}
+              selectedId={selectedId}
+            />
           ))}
         </ul>
       )}
-      {memoryAddons.length > 0 && settings && (
+      {showGlobalChoosers && <AddonsGlobalChoosers />}
+      {installer.dialogs}
+    </div>
+  );
+}
+
+export function AddonsGlobalChoosers() {
+  const { list } = useAddonList();
+  const settings = useSettings();
+  const { attempt } = useFeedback();
+  const memoryAddons = (list ?? []).filter((a) => a.hasMemory && a.isEnabled);
+  const takeoverAddons = (list ?? []).filter((a) => a.takeover !== null && a.isEnabled);
+  if (!settings || (memoryAddons.length === 0 && takeoverAddons.length === 0)) return null;
+  return (
+    <>
+      {memoryAddons.length > 0 && (
         <Section title="Memory" help="Which addon decides what the AI remembers from a long story.">
           <Choice
             label="Who handles memory"
@@ -119,12 +204,26 @@ function List() {
           />
         </Section>
       )}
-      {installer.dialogs}
-    </div>
+      {takeoverAddons.length > 0 && (
+        <Section title="Chat look" help="An addon can draw the whole message list across stories.">
+          <Choice
+            label="Who draws the chat"
+            value={settings.takeoverAddonId ?? "builtin"}
+            onChange={(id) => {
+              void attempt(() => saveSettings({ takeoverAddonId: id === "builtin" ? null : id }));
+            }}
+            options={[
+              { value: "builtin", label: "The app's own chat" },
+              ...takeoverAddons.map((a) => ({ value: a.id, label: a.takeover?.title ?? a.name })),
+            ]}
+          />
+        </Section>
+      )}
+    </>
   );
 }
 
 export function AddonsSection({ path }: { path: string[] }) {
   const [id] = path;
-  return id ? <AddonDetail addonId={id} /> : <List />;
+  return id ? <AddonDetail addonId={id} base="settings" /> : <AddonsList base="settings" />;
 }

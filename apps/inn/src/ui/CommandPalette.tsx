@@ -5,6 +5,7 @@ import {
   MessageCircle,
   Palette,
   Plus,
+  Puzzle,
   Search,
   Settings,
   UserRound,
@@ -95,6 +96,13 @@ export function CommandPalette() {
         label: "Discover",
         icon: <Compass className="size-4" />,
         run: close(() => go("discover")),
+      },
+      {
+        id: "nav-addons",
+        group: "Navigation",
+        label: "Addons",
+        icon: <Puzzle className="size-4" />,
+        run: close(() => go("addons")),
       },
       {
         id: "nav-settings",

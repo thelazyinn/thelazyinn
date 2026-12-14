@@ -1,4 +1,4 @@
-import type { JsonValue } from "./types.js";
+import type { JsonObject, JsonValue, Picture } from "./types.js";
 
 export type Tone = "accent" | "good" | "warning" | "danger";
 export interface Choice {
@@ -6,59 +6,131 @@ export interface Choice {
   readonly label: string;
 }
 
-/**
- * What the app draws for an addon, as data. At most 500 parts and 8 levels deep. Text is always
- * shown as plain text, never as HTML or links.
- */
+export type Press = { action: string; value?: JsonValue };
+
+/** Drawn by the app, so it matches the theme. Text is never HTML. */
 export type View =
   | {
-      readonly type: "text";
-      readonly text: string;
-      readonly style?: "normal" | "muted" | "heading";
+      type: "text";
+      text: string;
+      style?: "normal" | "muted" | "heading" | "small";
+      onPress?: Press;
     }
-  | { readonly type: "badge"; readonly text: string; readonly tone?: Tone }
+  | { type: "markdown"; text: string }
+  | { type: "icon"; icon: string; tone?: Tone; onPress?: Press }
+  | { type: "badge"; text: string; icon?: string; tone?: Tone; onPress?: Press }
+  | { type: "meter"; label: string; value: number; max: number; tone?: Tone }
+  | { type: "progress"; text?: string /** Left out: it just spins. */; fraction?: number }
+  | { type: "facts"; items: { label: string; value: string }[] }
   | {
-      readonly type: "meter";
-      readonly label: string;
-      readonly value: number;
-      readonly max: number;
-      readonly tone?: Tone;
+      type: "picture";
+      picture: Picture | { asset: string; alt: string };
+      shape?: "natural" | "square" | "portrait" | "wide";
+      onPress?: Press;
     }
+  | { type: "gallery"; pictures: Picture[]; onPress?: Press }
   | {
-      readonly type: "facts";
-      readonly items: readonly { readonly label: string; readonly value: string }[];
-    }
-  /** A picture from the addon's package, such as `assets/map.png`. */
-  | { readonly type: "image"; readonly asset: string; readonly alt: string }
-  | {
-      readonly type: "button";
-      readonly label: string;
-      readonly action: string;
-      readonly value?: JsonValue;
-      readonly tone?: Tone;
-    }
-  | {
-      readonly type: "input";
-      readonly name: string;
-      readonly label: string;
-      /** A `file` hands over `{ name, data }`, with the bytes as base64, up to 10 MB. */
-      readonly kind: "text" | "longText" | "number" | "toggle" | "choice" | "file";
-      readonly value?: JsonValue;
-      readonly choices?: readonly Choice[];
+      type: "button";
+      label: string;
+      icon?: string;
+      look?: "normal" | "primary" | "quiet";
+      tone?: Tone;
+      onPress: Press;
     }
   | {
-      readonly type: "row" | "column" | "section";
-      readonly title?: string;
-      readonly children: readonly View[];
-    };
+      type: "input";
+      name: string;
+      label: string;
+      kind: "text" | "longText" | "number" | "slider" | "toggle" | "choice" | "file";
+      value?: JsonValue;
+      min?: number;
+      max?: number;
+      step?: number;
+      choices?: { value: string; label: string }[];
+    }
+  | {
+      type: "row" | "column" | "grid";
+      gap?: "none" | "small" | "normal";
+      children: View[];
+      onPress?: Press;
+    }
+  | { type: "card"; title?: string; icon?: string; children: View[]; onPress?: Press }
+  | { type: "fold"; title: string; summary?: string; isOpen?: boolean; children: View[] }
+  | { type: "tabs"; tabs: { label: string; children: View[] }[] }
+  | { type: "divider" }
+  /** The app's own version of this part. Only inside `wrap`. */
+  | { type: "original" }
+  /** One of the addon's own drawings, placed here. */
+  | { type: "frame"; frame: string; data?: JsonValue; height?: number };
 
-export type ButtonPlace =
-  | "message.menu"
+export interface Action extends Press {
+  /** What the inputs in the same view hold. */
+  inputs: JsonObject;
+}
+
+export type Part =
+  | "chat.background"
+  | "chat.header"
+  | "chat.belowHeader"
+  | "chat.aboveBox"
+  | "chat.box"
+  | "message"
+  | "message.name"
+  | "message.portrait"
+  | "message.body"
+  | "message.picture"
   | "message.footer"
-  | "composer.menu"
-  | "composer.above"
-  | "story.menu";
-export type CardPlace = "message.footer" | "composer.above";
+  | "message.actions"
+  | "message.versions"
+  | "reply.thinking"
+  | "reply.waiting"
+  | "reply.tool"
+  | "reply.problem";
+
+/** Plain data, so the app can decide without asking the addon about every message. */
+export interface When {
+  role?: "user" | "assistant" | "system";
+  participantId?: string;
+  characterId?: string;
+  isLatest?: boolean;
+  tool?: string;
+  addonId?: string;
+}
+
+export interface Look {
+  background?: string;
+  text?: string;
+  border?: string;
+  corners?: number;
+  padding?: number;
+  /** A name from the manifest's `fonts`, or one of the app's reading fonts. */
+  font?: string;
+  textSize?: number;
+  align?: "left" | "right" | "center";
+  width?: "narrow" | "normal" | "full";
+  showPortrait?: boolean;
+  showName?: boolean;
+  /** A stretchable frame picture from the package. */
+  frame?: { asset: string; slice: number };
+}
+
+/** Places in the message's own text, counted as JavaScript strings are. */
+export interface Mark {
+  start: number;
+  end: number;
+  style?: { tone?: Tone; bold?: boolean; italic?: boolean; blur?: boolean };
+  tip?: string;
+  onPress?: Press;
+}
+
+export interface WindowOptions {
+  as?: "floating" | "popup" | "side" | "full";
+  title?: string;
+  width?: number;
+  height?: number;
+  /** Comes back with the story if it was open. */
+  remember?: boolean;
+}
 
 export type SettingsField =
   | {
@@ -107,3 +179,8 @@ export type SettingsField =
       readonly label: string;
       readonly help?: string;
     };
+
+/** `perStory` also shows the field in the story's Add-ons tab. Not for secrets and servers. */
+export type Setting =
+  | (Exclude<SettingsField, { kind: "secret" | "server" }> & { perStory?: boolean })
+  | Extract<SettingsField, { kind: "secret" | "server" }>;

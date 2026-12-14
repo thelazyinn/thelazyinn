@@ -9,6 +9,12 @@ export type TurnInfo = { turnId: string; stage: TurnStage; speakerId?: string; m
 export type Outcome = { status: "failed" | "stopped"; error?: EngineErrorData; messageId?: string };
 type Page = { messages: StoredMessage[]; hasOlder: boolean; contextStartId: string | null };
 
+export type SendingMessage = {
+  turnId: string;
+  text: string;
+  files: { hash: string; mimeType: string }[];
+  participantId: string | null;
+};
 const PAGE = 50;
 const RETRY_AFTER = 500;
 
@@ -19,6 +25,7 @@ export function useStory(chatId: string) {
   const [page, setPage] = useState<Page>({ messages: [], hasOlder: false, contextStartId: null });
   const [turn, setTurn] = useState<TurnInfo | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [sending, setSending] = useState<SendingMessage | null>(null);
   const live = useRef({
     messages: [] as StoredMessage[],
     pending: [] as ReplyPiece[],
@@ -120,6 +127,20 @@ export function useStory(chatId: string) {
     }
   });
 
+  useEngineEvent("sending", (event) => {
+    if (event.chatId !== chatId) return;
+    setSending(
+      event.status === "started"
+        ? {
+            turnId: event.turnId,
+            text: event.text,
+            files: event.files,
+            participantId: event.participantId,
+          }
+        : null,
+    );
+  });
+
   useEngineEvent("turn", (event) => {
     if (event.chatId !== chatId) return;
     if (event.stage === "ended") {
@@ -159,6 +180,7 @@ export function useStory(chatId: string) {
     ...page,
     turn,
     outcome,
+    sending,
     clearOutcome: useCallback(() => setOutcome(null), []),
     sync,
     refreshMeta,

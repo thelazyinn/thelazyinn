@@ -8,6 +8,7 @@ export type StoryActions = {
   copy: (message: StoredMessage) => void;
   edit: (message: StoredMessage, text: string, resend: boolean) => Promise<boolean>;
   remove: (message: StoredMessage) => void;
+  restore: (message: StoredMessage) => void;
   regenerate: (message: StoredMessage, speakerId?: string) => void;
   continueReply: (message: StoredMessage) => void;
   setStart: (message: StoredMessage | null) => void;

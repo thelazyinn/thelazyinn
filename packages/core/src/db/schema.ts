@@ -326,3 +326,73 @@ END`,
   `CREATE INDEX usage_log_chat ON usage_log(chatId)`,
   `CREATE INDEX usage_log_message ON usage_log(messageId)`,
 ];
+
+/** Statements that migrate a version 1 database to version 2 without losing data. */
+export const MIGRATION_V1_TO_V2: readonly string[] = [
+  `CREATE TABLE message_originals (
+  messageId TEXT PRIMARY KEY REFERENCES messages(id),
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  partsJson TEXT NOT NULL CHECK (json_valid(partsJson)),
+  nodeStateJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(nodeStateJson)),
+  sentPromptJson TEXT CHECK (sentPromptJson IS NULL OR json_valid(sentPromptJson)),
+  fileHashesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(fileHashesJson)),
+  wasDeleted INTEGER NOT NULL DEFAULT 0 CHECK (wasDeleted IN (0, 1)),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `CREATE INDEX message_originals_chat ON message_originals(chatId)`,
+  `CREATE TABLE chat_addons (
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  addonId TEXT NOT NULL,
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  settingsJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(settingsJson)),
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (chatId, addonId)
+) STRICT`,
+  `CREATE INDEX chat_addons_addon ON chat_addons(addonId)`,
+  `CREATE TABLE preset_addons (
+  presetId TEXT NOT NULL REFERENCES presets(id),
+  addonId TEXT NOT NULL,
+  isEnabled INTEGER NOT NULL DEFAULT 1 CHECK (isEnabled IN (0, 1)),
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (presetId, addonId)
+) STRICT`,
+  `CREATE TABLE addon_windows (
+  addonId TEXT NOT NULL,
+  windowId TEXT NOT NULL,
+  chatId TEXT NOT NULL DEFAULT '',
+  x REAL,
+  y REAL,
+  width REAL,
+  height REAL,
+  isOpen INTEGER NOT NULL DEFAULT 0 CHECK (isOpen IN (0, 1)),
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (addonId, windowId, chatId)
+) STRICT`,
+  `CREATE TABLE addon_requires (
+  addonId TEXT NOT NULL REFERENCES addons(id),
+  requiredId TEXT NOT NULL,
+  versionRange TEXT NOT NULL,
+  isOptional INTEGER NOT NULL DEFAULT 0 CHECK (isOptional IN (0, 1)),
+  PRIMARY KEY (addonId, requiredId)
+) STRICT`,
+  `CREATE INDEX addon_requires_required ON addon_requires(requiredId)`,
+  `CREATE TABLE addon_files (
+  addonId TEXT NOT NULL,
+  hash TEXT NOT NULL REFERENCES files(hash),
+  createdAt INTEGER NOT NULL,
+  PRIMARY KEY (addonId, hash)
+) STRICT`,
+  `CREATE INDEX addon_files_hash ON addon_files(hash)`,
+  `ALTER TABLE chats ADD COLUMN takeoverAddonId TEXT`,
+  `ALTER TABLE addons ADD COLUMN allowAutoOpen INTEGER NOT NULL DEFAULT 1 CHECK (allowAutoOpen IN (0, 1))`,
+  `UPDATE addons SET isEnabled = 0 WHERE isBundled = 0`,
+];
+
+export const SCHEMA_V2: readonly string[] = [...SCHEMA_V1, ...MIGRATION_V1_TO_V2.slice(0, -1)];
+
+/** Version 3 keeps how a remembered addon window was opened, so it comes back the same. */
+export const MIGRATION_V2_TO_V3: readonly string[] = [
+  `ALTER TABLE addon_windows ADD COLUMN optionsJson TEXT CHECK (optionsJson IS NULL OR json_valid(optionsJson))`,
+];
+
+export const SCHEMA_V3: readonly string[] = [...SCHEMA_V2, ...MIGRATION_V2_TO_V3];

@@ -239,12 +239,12 @@ export async function addMessage(
   store: Store,
   chatId: string,
   message: NewMessage,
-  options: { parentId?: string | null; extra?: SqlStatement[] } = {},
+  options: { id?: string; parentId?: string | null; extra?: SqlStatement[] } = {},
 ): Promise<string> {
   const tree = await StoryTree.load(store, chatId);
   const parentId = options.parentId === undefined ? tree.currentLeafId : options.parentId;
   if (parentId) tree.get(parentId);
-  const id = store.id();
+  const id = options.id ?? store.id();
   const now = store.now();
   const contextStartId = parentId ? tree.get(parentId).contextStartId : null;
   const added = new StoryTree(
@@ -281,11 +281,11 @@ export async function addVersion(
   messageId: string,
   chatId: string,
   message: NewMessage,
-  options: { extra?: SqlStatement[] } = {},
+  options: { id?: string; extra?: SqlStatement[] } = {},
 ): Promise<string> {
   const tree = await StoryTree.load(store, chatId);
   const replaced = tree.get(messageId);
-  const id = store.id();
+  const id = options.id ?? store.id();
   const now = store.now();
   const contextStartId = replaced.contextStartId === replaced.id ? id : replaced.contextStartId;
   const added = new StoryTree(
@@ -326,7 +326,12 @@ export async function selectMessage(
   return leaf;
 }
 
-export type UndoResult = { leafId: string | null; draftText: string; draftFiles: string[] } | null;
+export type UndoResult = {
+  leafId: string | null;
+  draftText: string;
+  draftFiles: string[];
+  undoneIds: string[];
+} | null;
 
 /**
  * Undo: the leaf moves to the parent of the user's last message on the branch, and that message's
@@ -373,8 +378,10 @@ export async function undo(store: Store, chatId: string): Promise<UndoResult> {
   } else {
     statements.push({ sql: "UPDATE chats SET lastRootId = NULL WHERE id = ?", params: [chatId] });
   }
+  const lastIndex = branch.findIndex((row) => row.id === last.id);
+  const undoneIds = lastIndex >= 0 ? branch.slice(lastIndex).map((row) => row.id) : [last.id];
   await store.batch(statements);
-  return { leafId, draftText, draftFiles };
+  return { leafId, draftText, draftFiles, undoneIds };
 }
 
 function withoutSignatures(parts: readonly MessagePart[]): MessagePart[] {
@@ -385,21 +392,64 @@ function withoutSignatures(parts: readonly MessagePart[]): MessagePart[] {
   });
 }
 
+export function originalInsertStatement(
+  chatId: string,
+  messageId: string,
+  originalParts: readonly MessagePart[],
+  now: number,
+  options: {
+    wasDeleted?: boolean;
+    nodeStateJson?: string;
+    sentPromptJson?: string | null;
+  } = {},
+): SqlStatement {
+  return {
+    sql: `INSERT OR IGNORE INTO message_originals
+            (messageId, chatId, partsJson, nodeStateJson, sentPromptJson, fileHashesJson, wasDeleted, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [
+      messageId,
+      chatId,
+      JSON.stringify(originalParts),
+      options.nodeStateJson ?? "[]",
+      options.sentPromptJson ?? null,
+      JSON.stringify([...new Set(imageHashes(originalParts))]),
+      options.wasDeleted ? 1 : 0,
+      now,
+    ],
+  };
+}
+
 /** "Save": changes the message in place. Provider signatures are dropped, since the text changed. */
 export async function editMessage(
   store: Store,
   messageId: string,
   parts: MessagePart[],
+  options: { chatId?: string; keepOriginal?: boolean } = {},
 ): Promise<void> {
-  const row = await store.one<{ status: MessageStatus; isDeleted: number }>(
-    "SELECT status, isDeleted FROM messages WHERE id = ?",
-    [messageId],
-  );
+  const row = await store.one<{
+    chatId: string;
+    partsJson: string;
+    status: MessageStatus;
+    isDeleted: number;
+  }>("SELECT chatId, partsJson, status, isDeleted FROM messages WHERE id = ?", [messageId]);
   if (!row || row.isDeleted) throw new StoryError("NOT_FOUND", "The message doesn't exist");
   if (row.status === "streaming") throw new StoryError("BUSY", "The reply is still arriving");
   const clean = withoutSignatures(parts);
   const now = store.now();
-  await store.batch([
+  const statements: SqlStatement[] = [];
+  if (options.keepOriginal) {
+    const prevParts = JSON.parse(row.partsJson) as MessagePart[];
+    statements.push(
+      originalInsertStatement(options.chatId ?? row.chatId, messageId, prevParts, now),
+    );
+  } else {
+    statements.push({
+      sql: "DELETE FROM message_originals WHERE messageId = ?",
+      params: [messageId],
+    });
+  }
+  statements.push(
     {
       sql: "UPDATE messages SET partsJson = ?, searchText = ?, updatedAt = ? WHERE id = ?",
       params: [JSON.stringify(clean), searchTextOf(clean), now, messageId],
@@ -409,7 +459,39 @@ export async function editMessage(
       sql: "INSERT INTO message_files (messageId, hash) VALUES (?, ?)",
       params: [messageId, hash],
     })),
-  ]);
+  );
+  await store.batch(statements, { erase: !options.keepOriginal });
+}
+
+function scrubPromptJson(promptJson: string, messageId: string): string | null {
+  try {
+    const parsed = JSON.parse(promptJson) as {
+      parts?: { id?: string; source?: string; text?: string }[];
+      removedParts?: { id?: string; source?: string; text?: string }[];
+      [k: string]: unknown;
+    };
+    const historySource = `history:${messageId}`;
+    let changed = false;
+    if (Array.isArray(parsed.parts)) {
+      const next = parsed.parts.filter((p) => p.source !== historySource && p.id !== historySource);
+      if (next.length !== parsed.parts.length) {
+        parsed.parts = next;
+        changed = true;
+      }
+    }
+    if (Array.isArray(parsed.removedParts)) {
+      const next = parsed.removedParts.filter(
+        (p) => p.source !== historySource && p.id !== historySource,
+      );
+      if (next.length !== parsed.removedParts.length) {
+        parsed.removedParts = next;
+        changed = true;
+      }
+    }
+    return changed ? JSON.stringify(parsed) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -420,17 +502,98 @@ export async function deleteMessage(
   store: Store,
   chatId: string,
   messageId: string,
+  options: { keepOriginal?: boolean } = {},
 ): Promise<string | null> {
   const tree = await StoryTree.load(store, chatId);
   const row = tree.get(messageId);
   if (row.isDeleted) return tree.currentLeafId;
-  const streaming = await store.one(
-    "SELECT 1 FROM messages WHERE id = ? AND status = 'streaming'",
+  const msgRow = await store.one<{ partsJson: string; status: MessageStatus }>(
+    "SELECT partsJson, status FROM messages WHERE id = ?",
     [messageId],
   );
-  if (streaming) throw new StoryError("BUSY", "Stop the reply before deleting it");
+  if (msgRow?.status === "streaming") {
+    throw new StoryError("BUSY", "Stop the reply before deleting it");
+  }
   const now = store.now();
-  const statements: SqlStatement[] = [
+  const statements: SqlStatement[] = [];
+  if (options.keepOriginal) {
+    const existingOrig = await store.one<{ messageId: string }>(
+      "SELECT messageId FROM message_originals WHERE messageId = ?",
+      [messageId],
+    );
+    const nodeStates = await store.all<{
+      id: string;
+      addonId: string;
+      stateJson: string | null;
+      dataVersion: number;
+      updatedAt: number;
+    }>(
+      "SELECT id, addonId, stateJson, dataVersion, updatedAt FROM node_state WHERE messageId = ?",
+      [messageId],
+    );
+    const sentPrompt = await store.one<{ promptJson: string; createdAt: number }>(
+      "SELECT promptJson, createdAt FROM sent_prompts WHERE messageId = ?",
+      [messageId],
+    );
+    const nodeStateJson = JSON.stringify(nodeStates);
+    const sentPromptJson = sentPrompt ? JSON.stringify(sentPrompt) : null;
+    if (existingOrig) {
+      statements.push({
+        sql: "UPDATE message_originals SET wasDeleted = 1, nodeStateJson = ?, sentPromptJson = ? WHERE messageId = ?",
+        params: [nodeStateJson, sentPromptJson, messageId],
+      });
+    } else {
+      const prevParts = JSON.parse(msgRow?.partsJson ?? "[]") as MessagePart[];
+      statements.push(
+        originalInsertStatement(chatId, messageId, prevParts, now, {
+          wasDeleted: true,
+          nodeStateJson,
+          sentPromptJson,
+        }),
+      );
+    }
+  } else {
+    statements.push({
+      sql: "DELETE FROM message_originals WHERE messageId = ?",
+      params: [messageId],
+    });
+    const sentRow = await store.one<{ messageId: string; promptJson: string }>(
+      "SELECT messageId, promptJson FROM sent_prompts WHERE chatId = ?",
+      [chatId],
+    );
+    if (sentRow && sentRow.messageId !== messageId) {
+      const scrubbed = scrubPromptJson(sentRow.promptJson, messageId);
+      if (scrubbed !== null) {
+        statements.push({
+          sql: "UPDATE sent_prompts SET promptJson = ? WHERE chatId = ?",
+          params: [scrubbed, chatId],
+        });
+      }
+    }
+    const origRows = await store.all<{ messageId: string; sentPromptJson: string | null }>(
+      "SELECT messageId, sentPromptJson FROM message_originals WHERE chatId = ? AND messageId <> ? AND sentPromptJson IS NOT NULL",
+      [chatId, messageId],
+    );
+    for (const orig of origRows) {
+      if (!orig.sentPromptJson) continue;
+      try {
+        const parsedOrig = JSON.parse(orig.sentPromptJson) as {
+          promptJson: string;
+          createdAt: number;
+        };
+        const scrubbed = scrubPromptJson(parsedOrig.promptJson, messageId);
+        if (scrubbed !== null) {
+          statements.push({
+            sql: "UPDATE message_originals SET sentPromptJson = ? WHERE messageId = ?",
+            params: [JSON.stringify({ ...parsedOrig, promptJson: scrubbed }), orig.messageId],
+          });
+        }
+      } catch {
+        // Ignore unparseable legacy prompt JSON.
+      }
+    }
+  }
+  statements.push(
     { sql: "DELETE FROM node_state WHERE messageId = ?", params: [messageId] },
     { sql: "DELETE FROM message_files WHERE messageId = ?", params: [messageId] },
     { sql: "DELETE FROM sent_prompts WHERE messageId = ?", params: [messageId] },
@@ -439,7 +602,7 @@ export async function deleteMessage(
             WHERE id = ?`,
       params: [now, messageId],
     },
-  ];
+  );
   row.isDeleted = 1;
   let leafId = tree.currentLeafId;
   if (tree.currentLeafId === messageId) {
@@ -447,8 +610,98 @@ export async function deleteMessage(
     leafId = sibling ? tree.descend(sibling.id) : tree.visibleAtOrAbove(row.parentMessageId);
   }
   if (leafId !== tree.currentLeafId) statements.push(...openPathStatements(tree, leafId, now));
-  await store.batch(statements, { erase: true });
+  await store.batch(statements, { erase: !options.keepOriginal });
   return leafId;
+}
+
+/** Puts back the first original kept when an addon edited or deleted a message. */
+export async function restoreOriginal(
+  store: Store,
+  chatId: string,
+  messageId: string,
+): Promise<{ wasDeleted: boolean }> {
+  const orig = await store.one<{
+    partsJson: string;
+    nodeStateJson: string;
+    sentPromptJson: string | null;
+    wasDeleted: number;
+    createdAt: number;
+  }>(
+    "SELECT partsJson, nodeStateJson, sentPromptJson, wasDeleted, createdAt FROM message_originals WHERE messageId = ? AND chatId = ?",
+    [messageId, chatId],
+  );
+  if (!orig) throw new StoryError("NOT_FOUND", "There is no original to put back");
+  const tree = await StoryTree.load(store, chatId);
+  const treeRow = tree.get(messageId);
+  const msgRow = await store.one<{ status: MessageStatus; isDeleted: number }>(
+    "SELECT status, isDeleted FROM messages WHERE id = ? AND chatId = ?",
+    [messageId, chatId],
+  );
+  if (!msgRow) throw new StoryError("NOT_FOUND", "The message doesn't exist");
+  if (msgRow.status === "streaming") throw new StoryError("BUSY", "Stop the reply first");
+
+  const parts = JSON.parse(orig.partsJson) as MessagePart[];
+  const now = store.now();
+  const statements: SqlStatement[] = [
+    {
+      sql: "UPDATE messages SET isDeleted = 0, partsJson = ?, searchText = ?, updatedAt = ? WHERE id = ?",
+      params: [orig.partsJson, searchTextOf(parts), now, messageId],
+    },
+    { sql: "DELETE FROM message_files WHERE messageId = ?", params: [messageId] },
+    ...[...new Set(imageHashes(parts))].map((hash) => ({
+      sql: "INSERT INTO message_files (messageId, hash) VALUES (?, ?)",
+      params: [messageId, hash],
+    })),
+    { sql: "DELETE FROM message_originals WHERE messageId = ?", params: [messageId] },
+  ];
+
+  const wasDeleted = orig.wasDeleted === 1;
+  if (wasDeleted) {
+    const installedIds = new Set(
+      (await store.all<{ id: string }>("SELECT id FROM addons")).map((r) => r.id),
+    );
+    const savedStates = JSON.parse(orig.nodeStateJson) as {
+      id: string;
+      addonId: string;
+      stateJson: string | null;
+      dataVersion: number;
+      updatedAt: number;
+    }[];
+    for (const s of savedStates) {
+      if (!installedIds.has(s.addonId)) continue;
+      statements.push({
+        sql: `INSERT INTO node_state (id, chatId, messageId, addonId, stateJson, dataVersion, updatedAt)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT (messageId, addonId) WHERE messageId IS NOT NULL
+              DO UPDATE SET stateJson = excluded.stateJson, dataVersion = excluded.dataVersion, updatedAt = excluded.updatedAt`,
+        params: [s.id, chatId, messageId, s.addonId, s.stateJson, s.dataVersion, s.updatedAt],
+      });
+    }
+    if (orig.sentPromptJson) {
+      try {
+        const sp = JSON.parse(orig.sentPromptJson) as { promptJson: string; createdAt: number };
+        statements.push({
+          sql: `INSERT INTO sent_prompts (chatId, messageId, promptJson, createdAt) VALUES (?, ?, ?, ?)
+                ON CONFLICT (chatId) DO NOTHING`,
+          params: [chatId, messageId, sp.promptJson, sp.createdAt],
+        });
+      } catch {
+        // Ignore unparseable saved prompt.
+      }
+    }
+    treeRow.isDeleted = 0;
+    const writtenSince = await store.one(
+      "SELECT 1 FROM messages WHERE chatId = ? AND createdAt > ? AND isDeleted = 0 LIMIT 1",
+      [chatId, orig.createdAt],
+    );
+    if (!writtenSince) {
+      const leaf = tree.descend(messageId);
+      statements.push(...openPathStatements(tree, leaf, now));
+    }
+  }
+
+  await store.batch(statements, { erase: true });
+  return { wasDeleted };
 }
 
 /** Moves where the AI starts reading. Only the leaf changes, so older branches keep their line. */
@@ -485,6 +738,7 @@ export type StoredMessage = {
   versionIndex: number;
   versionCount: number;
   versionIds: string[];
+  hasOriginal?: boolean;
 };
 
 type MessageRow = {
@@ -526,6 +780,17 @@ export async function readBranch(
           ids,
         );
   const byId = new Map(rows.map((r) => [r.id, r]));
+  const originals =
+    ids.length === 0
+      ? new Set<string>()
+      : new Set(
+          (
+            await store.all<{ messageId: string }>(
+              `SELECT messageId FROM message_originals WHERE messageId IN (${ids.map(() => "?").join(",")})`,
+              ids,
+            )
+          ).map((r) => r.messageId),
+        );
   const messages = page.map((treeRow) => {
     const row = byId.get(treeRow.id) as MessageRow;
     const versions = tree.versions(treeRow.id);
@@ -544,6 +809,7 @@ export async function readBranch(
       versionIndex: versions.findIndex((v) => v.id === row.id),
       versionCount: versions.length,
       versionIds: versions.map((v) => v.id),
+      hasOriginal: originals.has(row.id),
     };
   });
   return {

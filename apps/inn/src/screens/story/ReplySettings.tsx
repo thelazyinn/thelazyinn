@@ -33,7 +33,11 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
   const save = (next: Generation) =>
     void attempt(() => ask("chats.update", { id: chatId, generation: next }));
   const presets = useQuery("presets.list", undefined, ["presets"]);
-  const preset = useQuery("presets.get", meta.presetId ? { id: meta.presetId } : null, ["presets"]);
+  const preset = useQuery(
+    "presets.layered",
+    { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
+    ["presets", "addons", "chats"],
+  );
   const isTempDefault = generation.temperature === undefined && draggingTemp === undefined;
   const shownTemp = draggingTemp ?? generation.temperature ?? DEFAULT_TEMP;
   const length = generation.maxTokens === undefined ? "default" : String(generation.maxTokens);
@@ -153,10 +157,12 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
-      {meta.presetId && preset.data && (
+      {preset.data && (
         <PresetControls
-          preset={preset.data.preset}
+          preset={preset.data.layered.preset}
+          layered={preset.data.layered}
           values={meta.presetValues}
+          defaults={preset.data.defaults}
           onChange={(presetValues) =>
             void attempt(() => ask("chats.update", { id: chatId, presetValues }))
           }

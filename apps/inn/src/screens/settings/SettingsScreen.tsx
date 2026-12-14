@@ -104,7 +104,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
             return (
               <a
                 key={id}
-                href={href("settings", id)}
+                href={id === "addons" ? href("addons") : href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
                   "flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color] duration-150 hover:bg-accent/65 md:min-h-11",

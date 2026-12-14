@@ -1,17 +1,40 @@
 // This file is also read by the app's build, which needs the exact text to allow it by fingerprint.
 
+import type { JsonValue, Screen } from "@thelazyinn/sdk";
+
 /**
- * The only script allowed inside an addon's frame. It removes peer connections before any addon
- * code exists, takes one private port, and starts the addon: in a worker, or here for a panel.
- * The worker is a classic one because browsers refuse module workers inside a closed-off frame.
+ * The only script allowed inside an addon's frame.
+ * - Wraps requestAnimationFrame so multiple visible frames share at most one callback per screen refresh.
+ * - Removes peer connections and WebTransport before any addon code exists.
+ * - Takes one private MessagePort and starts either the addon's worker or a `defineFrame` ES module.
  */
-export const FRAME_SCRIPT = `for(const k of Object.getOwnPropertyNames(window))if(/RTC|WebTransport/i.test(k)){delete window[k];if(k in window)Object.defineProperty(window,k,{value:undefined,configurable:false,writable:false})}
+export const FRAME_SCRIPT = `{const real=requestAnimationFrame.bind(window);let q=new Map,cur=null,id=0,last=-1,asked=false;const ask=()=>{if(!asked){asked=true;real(run)}};const run=(t)=>{asked=false;if(t===last){ask();return}last=t;cur=q;q=new Map;for(const [k,f] of cur){if(!cur.has(k))continue;try{f(t)}catch(e){reportError(e)}}cur=null};window.requestAnimationFrame=(f)=>{q.set(++id,f);ask();return id};window.cancelAnimationFrame=(n)=>{q.delete(n);cur?.delete(n)}}
+for(const k of Object.getOwnPropertyNames(window))if(/RTC|WebTransport/i.test(k)){delete window[k];if(k in window)Object.defineProperty(window,k,{value:undefined,configurable:false,writable:false})}
 addEventListener("message",function boot(e){
 if(e.source!==parent||!e.ports[0])return;removeEventListener("message",boot);
 const port=e.ports[0],d=e.data,blob=(t)=>URL.createObjectURL(new Blob([t],{type:"text/javascript"}));
-if(d.mode==="worker"){const w=new Worker(blob(d.start.replace("__MAIN__",blob(d.code))));w.onerror=(x)=>parent.postMessage({failed:String(x.message||"The addon couldn't start")},"*");w.postMessage(d.init,[port])}
-else{const s=document.createElement("style");s.textContent=d.css;document.head.append(s);const urls=Object.fromEntries(Object.entries(d.assets).map(([k,b])=>[k,URL.createObjectURL(b)]));const on=new Set;port.onmessage=(m)=>{for(const f of on)f(JSON.parse(m.data))};
-window.inn=Object.freeze({theme:d.theme,asset:(p)=>urls[p],post:(v)=>port.postMessage(JSON.stringify(v)),onMessage:(f)=>{on.add(f);return()=>on.delete(f)}});const j=document.createElement("script");j.type="module";j.src=blob(d.code);const bad=(x)=>parent.postMessage({failed:String(x.message||"The panel couldn't start")},"*");addEventListener("error",bad);j.onload=()=>removeEventListener("error",bad);j.onerror=bad;document.body.append(j)}
+if(d.mode==="worker"){const w=new Worker(blob(d.start.replace("__MAIN__",blob(d.code))));w.onerror=(x)=>parent.postMessage({failed:String(x.message||"The addon couldn't start")},"*");w.postMessage(d.init,[port]);return}
+addEventListener("error",(x)=>parent.postMessage({failed:String(x?.message||x?.error?.message||"The frame crashed")},"*"));
+addEventListener("unhandledrejection",(x)=>parent.postMessage({failed:String(x?.reason?.message||x?.reason||"The frame crashed")},"*"));
+const s=document.createElement("style");s.textContent=d.css||"";document.head.append(s);
+const urls=Object.fromEntries(Object.entries(d.assets||{}).map(([k,b])=>[k,URL.createObjectURL(b)]));
+const msgOn=new Set,evOn=new Map,wait=new Map;let seq=0;
+let curData=d.data??null,curTheme=d.theme||{},curScreen=d.screen||{size:"desktop",width:window.innerWidth,height:window.innerHeight,touch:false};
+const paint=()=>{document.documentElement.style.colorScheme=curTheme.mode==="light"?"light":"dark"};paint();
+const send=(m)=>port.postMessage(JSON.stringify(m));
+const fail=(c,m,det)=>Object.assign(new Error(m),{name:"InnSdkError",code:c,details:det});
+const rpc=(m,...a)=>new Promise((resolve,reject)=>{const id=++seq;wait.set(id,{resolve,reject});send({t:"call",id,m,a})});
+port.onmessage=(m)=>{const g=JSON.parse(m.data);
+if(g.t==="reply"){const w=wait.get(g.id);wait.delete(g.id);if(g.e)w?.reject(fail(g.e.code,g.e.message,g.e.details));else w?.resolve(g.r)}
+else if(g.t==="msg"){for(const f of msgOn)f(g.d)}
+else if(g.t==="event"){if(g.name==="screen.changed")curScreen={size:g.d.size,width:g.d.width,height:g.d.height,touch:g.d.touch};for(const f of evOn.get(g.name)||[])f(g.d)}
+else if(g.t==="theme"){curTheme=g.d||{};paint()}
+else if(g.t==="data"){curData=g.d??null}
+else if(g.t==="ping"){send({t:"pong",id:g.id})}};
+const chat={current:()=>rpc("chat.current"),send:(x)=>rpc("chat.send",x),reply:(o)=>rpc("chat.reply",o),regenerate:(id,o)=>rpc("chat.regenerate",id,o),continue:(id)=>rpc("chat.continue",id),stop:()=>rpc("chat.stop"),undo:()=>rpc("chat.undo"),writeAsMe:()=>rpc("chat.writeAsMe"),skipAddons:()=>rpc("chat.skipAddons"),page:(o)=>rpc("chat.page",o),message:(id)=>rpc("chat.message",id),versions:(id)=>rpc("chat.versions",id),add:(x)=>rpc("chat.add",x),edit:(id,t)=>rpc("chat.edit",id,t),delete:(id)=>rpc("chat.delete",id),chooseVersion:(id,i)=>rpc("chat.chooseVersion",id,i),restore:(id)=>rpc("chat.restore",id),composer:{get:()=>rpc("chat.composer.get"),set:(x)=>rpc("chat.composer.set",x),insert:(t)=>rpc("chat.composer.insert",t),focus:()=>rpc("chat.composer.focus")},cast:{add:(id)=>rpc("chat.cast.add",id),remove:(id)=>rpc("chat.cast.remove",id),replace:(p,c)=>rpc("chat.cast.replace",p,c),reorder:(ids)=>rpc("chat.cast.reorder",ids),update:(id,c)=>rpc("chat.cast.update",id,c),setPersona:(id)=>rpc("chat.cast.setPersona",id)},options:{get:()=>rpc("chat.options.get"),set:(c)=>rpc("chat.options.set",c),models:()=>rpc("chat.options.models")},notes:{list:()=>rpc("chat.notes.list"),save:(n)=>rpc("chat.notes.save",n),delete:(id)=>rpc("chat.notes.delete",id)},memory:{measure:()=>rpc("chat.memory.measure"),setStart:(id)=>rpc("chat.memory.setStart",id)},lastPrompt:()=>rpc("chat.lastPrompt"),scrollTo:(id)=>rpc("chat.scrollTo",id),openDrawer:(tab)=>rpc("chat.openDrawer",tab)};
+const picCache=new Map;
+const frameApi=Object.freeze({get data(){return curData},get theme(){return curTheme},get screen(){return curScreen},asset:(p)=>urls[p],picture:async(pic)=>{const h=pic&&typeof pic.hash==="string"?pic.hash:"";if(h&&picCache.has(h))return picCache.get(h);const r=await rpc("frame.picture",pic);const raw=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));const u=URL.createObjectURL(new Blob([raw],{type:r.mimeType}));if(h)picCache.set(h,u);return u},answer:(v)=>send({t:"answer",v}),close:()=>send({t:"close"}),post:(v)=>send({t:"msg",d:v}),onMessage:(f)=>{msgOn.add(f);return()=>msgOn.delete(f)},chat,on:(n,f)=>{const set=evOn.get(n)||new Set;evOn.set(n,set);set.add(f);return()=>set.delete(f)},spot:(id,area)=>send({t:"spot",id,area})});
+import(blob(d.code)).then((mod)=>{if(typeof mod?.default!=="function")throw new Error("Frame has no default export from defineFrame()");return mod.default(frameApi)}).catch((x)=>parent.postMessage({failed:String(x?.message||x||"The frame couldn't start")},"*"));
 });
 parent.postMessage({ready:1},"*");`;
 
@@ -21,29 +44,36 @@ const FRAME_POLICY =
 export type FrameBoot =
   | { mode: "worker"; code: string; start: string; init: unknown }
   | {
-      mode: "panel";
+      mode: "frame";
       code: string;
       css: string;
+      data: JsonValue;
       theme: Record<string, string>;
+      screen: Screen;
       assets: Record<string, Blob>;
     };
+export type FrameOptions = { allowWasm?: boolean };
 export type Frame = { element: HTMLIFrameElement; port: MessagePort; remove(): void };
 
-async function policy(): Promise<string> {
+async function policy(allowWasm = false): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(FRAME_SCRIPT));
   const text = btoa(String.fromCharCode(...new Uint8Array(hash)));
-  return FRAME_POLICY.replace("'unsafe-inline' blob:", `'sha256-${text}' blob:`);
+  const wasm = allowWasm ? " 'wasm-unsafe-eval'" : "";
+  return FRAME_POLICY.replace("'unsafe-inline' blob:", `'sha256-${text}' blob:${wasm}`);
 }
 
-/** Puts a closed-off frame in `parent` and starts an addon in it. */
+/** Puts a closed-off frame in `parent` and starts an addon worker or `defineFrame` module in it. */
 export async function openFrame(
   parent: HTMLElement,
   boot: FrameBoot,
   onFailed: (reason: string) => void,
+  options: FrameOptions = {},
 ): Promise<Frame> {
   const element = document.createElement("iframe");
   element.setAttribute("sandbox", "allow-scripts");
-  element.srcdoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${await policy()}"></head><body><script>${FRAME_SCRIPT}</script></body></html>`;
+  // Without this the frame starts white, because it doesn't match the page around it.
+  const scheme = boot.mode === "frame" && boot.theme.mode === "light" ? "light" : "dark";
+  element.srcdoc = `<!doctype html><html style="color-scheme:${scheme}"><head><meta http-equiv="Content-Security-Policy" content="${await policy(Boolean(options.allowWasm))}"></head><body><script>${FRAME_SCRIPT}</script></body></html>`;
   const { port1, port2 } = new MessageChannel();
   const remove = () => {
     removeEventListener("message", listen);
