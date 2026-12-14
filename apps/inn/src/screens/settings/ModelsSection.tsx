@@ -152,7 +152,7 @@ function ModelForm({
       const next: Generation = {
         ...(temperature !== undefined && { temperature }),
         ...(maxTokens !== undefined && { maxTokens }),
-        ...(thinking !== undefined && info.thinking && { thinking }),
+        ...(thinking !== undefined && info.thinking !== false && { thinking }),
       };
       const kilo = number(limit);
       await ask("models.saveSettings", {
@@ -204,21 +204,24 @@ function ModelForm({
           onChange={setMaxTokens}
         />
       </Setting>
-      {info.thinking && (
+      {info.thinking !== false && (
         <Setting
           label="Thinking"
-          help="Lets the model think before it writes. Better plots, slower and costlier replies."
-          isDefault={thinking === undefined}
+          help={
+            info.thinking
+              ? "Lets the model think before it writes. Better plots, slower and costlier replies."
+              : "Lets the model think before it writes. Only enable if this model supports thinking."
+          }
+          isDefault={thinking === undefined || thinking === "off"}
           onReset={() => setThinking(undefined)}
         >
           <Segments
             label="Thinking"
-            value={thinking ?? "default"}
+            value={thinking ?? "off"}
             onChange={(value) =>
-              setThinking(value === "default" ? undefined : (value as Generation["thinking"]))
+              setThinking(value === "off" ? undefined : (value as Generation["thinking"]))
             }
             options={[
-              { value: "default", label: "Default" },
               { value: "off", label: "Off" },
               { value: "low", label: "Low" },
               { value: "medium", label: "Medium" },

@@ -55,7 +55,7 @@ const SHARED_COMPONENTS: Components = {
   ol: ({ children }) => (
     <ol className="mb-[0.75em] list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>
   ),
-  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  li: ({ children }) => <li>{children}</li>,
   hr: () => <hr className="my-4 border-line-soft" />,
   blockquote: ({ children }) => (
     <blockquote className="mb-[0.75em] rounded-r-lg border-l-2 border-dialogue/50 bg-surface/60 px-3.5 py-1.5 text-muted last:mb-0">
@@ -88,25 +88,38 @@ const SHARED_COMPONENTS: Components = {
 
 const PROSE_COMPONENTS: Components = {
   ...SHARED_COMPONENTS,
+  p: ({ children }) => <p className="mb-[var(--inn-paragraph-gap,0.75em)] last:mb-0">{children}</p>,
   em: ({ children }) => <em className="text-narration">{children}</em>,
   q: ({ children }) => (
     <q className="text-dialogue before:content-none after:content-none">{children}</q>
   ),
   h1: ({ children }) => (
-    <p className="mt-2 mb-[0.5em] text-[1.15em] font-semibold tracking-tight">{children}</p>
+    <p className="mt-2 mb-[0.5em] text-[1.15em] leading-snug font-semibold tracking-tight first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
   h2: ({ children }) => (
-    <p className="mt-2 mb-[0.45em] text-[1.08em] font-semibold tracking-tight">{children}</p>
+    <p className="mt-2 mb-[0.45em] text-[1.08em] leading-snug font-semibold tracking-tight first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
-  h3: ({ children }) => <p className="mt-1.5 mb-[0.4em] font-semibold">{children}</p>,
+  h3: ({ children }) => (
+    <p className="mt-1.5 mb-[0.4em] leading-snug font-semibold first:mt-0 last:mb-0">{children}</p>
+  ),
   h4: ({ children }) => (
-    <p className="mt-1.5 mb-[0.35em] text-[0.95em] font-semibold">{children}</p>
+    <p className="mt-1.5 mb-[0.35em] text-[0.95em] leading-snug font-semibold first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
   h5: ({ children }) => (
-    <p className="mt-1 mb-[0.3em] text-[0.9em] font-semibold text-muted">{children}</p>
+    <p className="mt-1 mb-[0.3em] text-[0.9em] leading-snug font-semibold text-muted first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
   h6: ({ children }) => (
-    <p className="mt-1 mb-[0.3em] text-[0.88em] font-medium text-muted">{children}</p>
+    <p className="mt-1 mb-[0.3em] text-[0.88em] leading-snug font-medium text-muted first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
 };
 

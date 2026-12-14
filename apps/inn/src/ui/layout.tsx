@@ -63,7 +63,7 @@ export function Section({
   return (
     <section className="mb-6 last:mb-0">
       {title && (
-        <h2 className="mb-1.5 px-0.5 text-xs font-semibold tracking-wider text-muted uppercase">
+        <h2 className="mb-1.5 px-0.5 text-[13.5px] font-semibold tracking-tight text-text">
           {title}
         </h2>
       )}

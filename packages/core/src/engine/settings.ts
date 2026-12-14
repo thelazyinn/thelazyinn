@@ -21,6 +21,22 @@ export type ChatStyle = (typeof CHAT_STYLES)[number];
 export const UI_SCALES = ["compact", "default", "relaxed"] as const;
 export type UiScale = (typeof UI_SCALES)[number];
 
+export const CONVERSATION_WIDTHS = ["narrow", "default", "wide"] as const;
+export type ConversationWidth = (typeof CONVERSATION_WIDTHS)[number];
+
+export const STORY_TYPOGRAPHY_DEFAULTS = {
+  textSize: 15,
+  lineHeight: 1.7,
+  paragraphGap: 0.75,
+  conversationWidth: "default" as ConversationWidth,
+} as const;
+
+export const STORY_TYPOGRAPHY_BOUNDS = {
+  textSize: { min: 13, max: 24, step: 1 },
+  lineHeight: { min: 0.5, max: 2, step: 0.05 },
+  paragraphGap: { min: 0.25, max: 1.25, step: 0.05 },
+} as const;
+
 /** Choices that travel with a backup and will sync one day. */
 export type SharedSettings = {
   mainModel: ModelRef | null;
@@ -41,6 +57,9 @@ export type SharedSettings = {
 export type DeviceSettings = {
   uiScale: UiScale;
   textSize: number;
+  lineHeight: number;
+  paragraphGap: number;
+  conversationWidth: ConversationWidth;
   acceptedNotice: boolean;
   finishedSetup: boolean;
   lastBackupAt: number | null;
@@ -67,7 +86,10 @@ const SHARED: SharedSettings = {
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",
-  textSize: 15,
+  textSize: STORY_TYPOGRAPHY_DEFAULTS.textSize,
+  lineHeight: STORY_TYPOGRAPHY_DEFAULTS.lineHeight,
+  paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
+  conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
   acceptedNotice: false,
   finishedSetup: false,
   lastBackupAt: null,

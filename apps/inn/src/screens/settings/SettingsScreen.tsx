@@ -98,9 +98,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
     <nav aria-label="Settings" className="flex flex-col gap-5">
       {GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-0.5">
-          <p className="mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
-            {group.title}
-          </p>
+          <p className="mb-1 px-2.5 text-xs font-medium text-muted">{group.title}</p>
           {group.items.map(({ id, label, hint, icon: Icon }) => {
             const isSelected = shown?.id === id && isWide;
             return (
@@ -139,20 +137,37 @@ export function SettingsScreen({ path, onReplaced }: Props) {
     );
   }
   return (
-    <Page title="Settings" isWide>
-      <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-8">
-        <div className="sticky top-0">{list}</div>
-        <div className="min-w-0 max-w-2xl">
-          {shown && (
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold tracking-tight text-text">{shown.label}</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{shown.hint}</p>
+    <div className="flex h-full min-h-0 bg-bg">
+      <aside
+        aria-label="Settings navigation"
+        className="flex h-full w-64 shrink-0 flex-col border-r border-hairline bg-sidebar"
+      >
+        <header className="flex min-h-13 shrink-0 items-center border-b border-hairline px-4 pt-[env(safe-area-inset-top)]">
+          <h1 className="text-lg font-semibold tracking-tight md:text-xl">Settings</h1>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">{list}</div>
+      </aside>
+      <section
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+        aria-label={shown?.label ?? "Settings"}
+      >
+        {shown && (
+          <header className="shrink-0 border-b border-hairline pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex min-h-13 w-full max-w-2xl items-center gap-3 px-6">
+              <h2 className="shrink-0 text-base font-semibold tracking-tight text-text">
+                {shown.label}
+              </h2>
+              <p className="min-w-0 truncate text-[13px] text-muted">{shown.hint}</p>
             </div>
-          )}
-          {shown && body(shown.id, rest, onReplaced)}
+          </header>
+        )}
+        <div key={shown?.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-2xl px-6 pt-5 pb-12">
+            {shown && body(shown.id, rest, onReplaced)}
+          </div>
         </div>
-      </div>
-    </Page>
+      </section>
+    </div>
   );
 }
 

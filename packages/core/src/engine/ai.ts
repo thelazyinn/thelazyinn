@@ -356,6 +356,8 @@ export class Ai {
     const seen: Seen = {};
     const stop = new AbortController();
     const { thinking, topP, temperature, maxTokens } = generation;
+    const wantsThinking =
+      thinking !== undefined && thinking !== "off" && ready.info.thinking !== false;
     const options: SimpleStreamOptions = {
       apiKey: STORED_KEY,
       fetch: this.fetchFor(ready.connection, seen, () => stop.abort()),
@@ -365,15 +367,19 @@ export class Ai {
       temperature,
       maxTokens,
       samplingParams: topP === undefined ? undefined : samplingFor(ready.connection.protocol, topP),
-      reasoning: thinking && thinking !== "off" ? thinking : undefined,
+      reasoning: wantsThinking ? thinking : undefined,
     };
     return {
       options,
       stream: async (model: Model<Api>, context: TranscriptContext, given?: SimpleStreamOptions) =>
-        (await streamFor(ready.connection.protocol))(model as never, context, {
-          ...given,
-          ...options,
-        }),
+        (await streamFor(ready.connection.protocol))(
+          (wantsThinking && !model.reasoning ? { ...model, reasoning: true } : model) as never,
+          context,
+          {
+            ...given,
+            ...options,
+          },
+        ),
       explain: (message?: string): EngineError =>
         seen.error ??
         (seen.status && seen.status >= 400

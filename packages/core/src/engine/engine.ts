@@ -465,8 +465,17 @@ export function createEngine(options: EngineOptions) {
          WHERE u.createdAt >= ? GROUP BY u.chatId ORDER BY costUsd DESC, requests DESC LIMIT 50`,
         [input.since],
       );
-      const days = await store.all<{ day: string; costUsd: number; requests: number }>(
-        `SELECT date(createdAt / 1000, 'unixepoch', 'localtime') AS day, coalesce(sum(costUsd), 0) AS costUsd, count(*) AS requests
+      const days = await store.all<{
+        day: string;
+        costUsd: number;
+        requests: number;
+        inputTokens: number;
+        outputTokens: number;
+        unknownCost: number | null;
+      }>(
+        `SELECT date(createdAt / 1000, 'unixepoch', 'localtime') AS day, coalesce(sum(costUsd), 0) AS costUsd, count(*) AS requests,
+           coalesce(sum(inputTokens), 0) + coalesce(sum(cacheReadTokens), 0) + coalesce(sum(cacheWriteTokens), 0) AS inputTokens,
+           coalesce(sum(outputTokens), 0) AS outputTokens, sum(costSource = 'unknown') AS unknownCost
          FROM usage_log WHERE createdAt >= ? GROUP BY day ORDER BY day`,
         [input.since],
       );

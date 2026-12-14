@@ -10,7 +10,15 @@ import {
   searchModels,
 } from "../src/screens/settings/models";
 import { STARTERS } from "../src/screens/settings/starters";
-import { barWidth, daysSince, describeCost, sinceFor } from "../src/screens/settings/usage";
+import {
+  barWidth,
+  buildUsageSeries,
+  daysSince,
+  describeCost,
+  metricValue,
+  shortDayLabel,
+  sinceFor,
+} from "../src/screens/settings/usage";
 import { STEPS, stepFor } from "../src/screens/settings/welcome";
 
 describe("colour conversion", () => {
@@ -126,6 +134,60 @@ describe("usage", () => {
   it("counts whole days since the last backup", () => {
     expect(daysSince(null, 1_000)).toBeNull();
     expect(daysSince(0, 15 * 86_400_000 + 5)).toBe(15);
+  });
+
+  it("builds a continuous daily series for charts and computes metric values", () => {
+    const rows = [
+      {
+        day: "2026-06-13",
+        costUsd: 0.15,
+        requests: 3,
+        inputTokens: 1200,
+        outputTokens: 300,
+        unknownCost: 0,
+      },
+      {
+        day: "2026-06-15",
+        costUsd: 0.4,
+        requests: 5,
+        inputTokens: 2000,
+        outputTokens: 500,
+        unknownCost: 0,
+      },
+    ];
+    const week = buildUsageSeries(rows, "week", now);
+    expect(week).toHaveLength(7);
+    expect(week[0]?.day).toBe("2026-06-09");
+    expect(week[4]?.costUsd).toBe(0.15);
+    expect(week[5]?.requests).toBe(0);
+    const lastDay = week[6];
+    expect(lastDay?.tokens).toBe(2500);
+    if (lastDay) {
+      expect(metricValue(lastDay, "cost")).toBe(0.4);
+      expect(metricValue(lastDay, "tokens")).toBe(2500);
+      expect(metricValue(lastDay, "requests")).toBe(5);
+    }
+    expect(shortDayLabel("2026-06-15")).toBe("Jun 15");
+
+    const withBoundary = buildUsageSeries(
+      [
+        {
+          day: "2026-06-08",
+          costUsd: 0.2,
+          requests: 1,
+          inputTokens: 500,
+          outputTokens: 100,
+          unknownCost: 0,
+        },
+      ],
+      "week",
+      now,
+    );
+    expect(withBoundary[0]?.day).toBe("2026-06-08");
+    expect(withBoundary[0]?.costUsd).toBe(0.2);
+
+    const all = buildUsageSeries(rows, "all", now);
+    expect(all.map((point) => point.day)).toEqual(["2026-06-13", "2026-06-14", "2026-06-15"]);
   });
 });
 

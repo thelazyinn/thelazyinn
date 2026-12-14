@@ -7,12 +7,20 @@ type ChatRequest = {
   tools?: { function: { name: string } }[];
   max_tokens?: number;
   max_completion_tokens?: number;
+  reasoning_effort?: string;
 };
 export type Turn =
   | string[]
   | { status: number; body: string }
   | { tool: { name: string; args: unknown } }
-  | { text: string[]; finish?: string; hold?: boolean; die?: boolean };
+  | {
+      text: string[];
+      thinking?: string[];
+      holdAfterThinking?: boolean;
+      finish?: string;
+      hold?: boolean;
+      die?: boolean;
+    };
 
 /** A small OpenAI-like service on this machine. Each request takes the next prepared answer. */
 export async function fakeAi() {
@@ -71,9 +79,20 @@ export async function fakeAi() {
       res.end("data: [DONE]\n\n");
       return;
     }
-    const { text, finish, hold, die } = Array.isArray(answer)
-      ? { text: answer, finish: undefined, hold: false, die: false }
+    const { text, thinking, holdAfterThinking, finish, hold, die } = Array.isArray(answer)
+      ? {
+          text: answer,
+          thinking: undefined,
+          holdAfterThinking: false,
+          finish: undefined,
+          hold: false,
+          die: false,
+        }
       : answer;
+    if (thinking) {
+      for (const piece of thinking) chunk({ reasoning_content: piece });
+      if (holdAfterThinking) await new Promise<void>((resolve) => release.push(resolve));
+    }
     for (const piece of text) chunk({ content: piece });
     if (hold) await new Promise<void>((resolve) => release.push(resolve));
     if (die) {

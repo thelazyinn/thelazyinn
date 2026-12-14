@@ -72,7 +72,7 @@ export const MessageItem = memo(function MessageItem({
   const footer = !isEditing && (
     <div
       className={cx(
-        "mt-1 flex min-h-7 items-center gap-2 font-sans",
+        "mt-0.5 flex min-h-7 items-center gap-2 font-sans",
         chatStyle === "bubbles" && isUser ? "justify-end" : "justify-between",
       )}
     >
@@ -136,12 +136,12 @@ export const MessageItem = memo(function MessageItem({
       return (
         <article
           aria-label={`${name}, message`}
-          className="group flex flex-col items-end py-1.5"
+          className="group flex flex-col items-end"
           {...touchHandlers}
         >
           <div className="flex max-w-[min(86%,54ch)] items-end gap-2">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-end gap-1.5 px-1 font-sans">
+              <div className="mb-0.5 flex items-center justify-end gap-1.5 px-1 font-sans">
                 <span className="text-xs font-medium text-muted">{name}</span>
                 {message.status === "stopped" && (
                   <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
@@ -163,7 +163,7 @@ export const MessageItem = memo(function MessageItem({
             <Avatar
               name={name}
               hash={member?.avatarHash}
-              className="mb-8 hidden size-7 text-xs sm:flex"
+              className="mb-7.5 hidden size-7 text-xs sm:flex"
             />
           </div>
         </article>
@@ -173,17 +173,17 @@ export const MessageItem = memo(function MessageItem({
     return (
       <article
         aria-label={`${name}, message`}
-        className="group flex items-start gap-2.5 py-1.5 md:gap-3"
+        className="group flex items-start gap-2.5 md:gap-3"
         {...touchHandlers}
       >
         <Portrait
           name={name}
           hash={member?.avatarHash}
-          className="mt-5 w-8 rounded-lg md:w-9"
+          className="mt-4.5 w-8 rounded-lg md:w-9"
           letterClassName="text-xs md:text-sm"
         />
         <div className="min-w-0 max-w-[min(90%,62ch)] flex-1">
-          <div className="mb-1 flex items-center gap-2 px-0.5 font-sans">
+          <div className="mb-0.5 flex items-center gap-2 px-0.5 font-sans">
             <span className="text-xs font-semibold text-muted">{name}</span>
             {message.status === "stopped" && (
               <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
@@ -207,12 +207,12 @@ export const MessageItem = memo(function MessageItem({
       <article
         aria-label={`${name}, message`}
         className={cx(
-          "group py-2.5",
-          isUser && "my-1 rounded-r-xl border-l-2 border-primary/55 bg-surface/55 py-2.5 pr-3 pl-4",
+          "group py-1.5",
+          isUser && "my-0.5 rounded-r-xl border-l-2 border-primary/55 bg-surface/55 py-2 pr-3 pl-4",
         )}
         {...touchHandlers}
       >
-        <div className="mb-1.5 flex items-center gap-2 font-sans">
+        <div className="mb-1 flex items-center gap-2 font-sans">
           {isUser ? (
             <Avatar name={name} hash={member?.avatarHash} className="size-5.5 text-[11px]" />
           ) : (
@@ -240,7 +240,7 @@ export const MessageItem = memo(function MessageItem({
     <article
       aria-label={`${name}, message`}
       className={cx(
-        "group flex items-start gap-2.5 rounded-xl px-2.5 py-2 md:px-3",
+        "group flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 md:px-3",
         isUser ? "bg-surface/65" : "border-b border-hairline/60 last:border-b-0",
       )}
       {...touchHandlers}
@@ -340,7 +340,7 @@ function Editor({
         value={text}
         rows={5}
         autoFocus
-        className="font-reading text-[15px]"
+        className="font-reading text-base leading-[var(--inn-line-height)] md:text-[length:var(--inn-text-size)]"
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && onClose()}
       />

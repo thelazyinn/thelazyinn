@@ -111,6 +111,31 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
+      <Field
+        label="Thinking"
+        help="Override thinking depth for this story on models that support it."
+      >
+        {(id) => (
+          <Choice
+            id={id}
+            value={generation.thinking ?? "default"}
+            onChange={(value) =>
+              save(
+                value === "default"
+                  ? without(generation, "thinking")
+                  : { ...generation, thinking: value as Generation["thinking"] },
+              )
+            }
+            options={[
+              { value: "default", label: "Model default" },
+              { value: "off", label: "Off" },
+              { value: "low", label: "Low" },
+              { value: "medium", label: "Medium" },
+              { value: "high", label: "High" },
+            ]}
+          />
+        )}
+      </Field>
       <Field label="Preset for this story" help="A preset shapes how the AI is asked to write.">
         {(id) => (
           <Choice

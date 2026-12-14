@@ -92,9 +92,83 @@ describe("a turn", () => {
     expect(sent.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     const usage = await engine.request("usage.summary", { since: 0 });
     expect(usage.total).toMatchObject({ requests: 1, inputTokens: 400, outputTokens: 20 });
+    expect(usage.days[0]).toMatchObject({ requests: 1, inputTokens: 400, outputTokens: 20 });
     expect(usage.stories[0]?.chatId).toBe(chatId);
     const last = await engine.request("prompt.lastSent", { chatId });
     expect(last?.messageId).toBe(messages[2]?.id);
+  });
+
+  it("sends reasoning_effort and streams thinking live before prose arrives", async () => {
+    const { engine, ai } = await connected();
+    const chatId = await tale(engine, "Mara");
+    await engine.request("chats.update", {
+      id: chatId,
+      generation: { thinking: "high" },
+    });
+
+    const sawThinking = new Promise<EngineEvents["reply"]>((resolve) => {
+      const off = engine.on("reply", (piece) => {
+        if (piece.kind === "thinking") {
+          off();
+          resolve(piece);
+        }
+      });
+    });
+
+    ai.next({
+      thinking: ["Checking the mood. ", "Keep it warm."],
+      holdAfterThinking: true,
+      text: ["She smiles."],
+    });
+    const done = ended(engine, chatId);
+    await engine.request("turn.send", { chatId, text: "Hello" });
+
+    const thinkingPiece = await sawThinking;
+    expect(thinkingPiece.piece).toContain("Checking the mood.");
+    expect(ai.requests[0]?.body.reasoning_effort).toBe("high");
+
+    ai.letGo();
+    expect(await done).toMatchObject({ status: "complete" });
+
+    const { messages } = await engine.request("chats.open", { id: chatId });
+    expect(messages[2]?.parts).toMatchObject([
+      { type: "thinking", text: "Checking the mood. Keep it warm." },
+      { type: "text", text: "She smiles." },
+    ]);
+  });
+
+  it("does not force reasoning_effort on models known not to support thinking", async () => {
+    const { engine, ai, connectionId } = await connected();
+    ai.setModels({ data: [{ id: "plain-model", context_length: 32_000, thinking: false }] });
+    await engine.request("connections.test", { id: connectionId });
+    await engine.request("settings.set", {
+      mainModel: { connectionId, modelId: "plain-model" },
+    });
+    const chatId = await tale(engine, "Mara");
+    await engine.request("chats.update", { id: chatId, generation: { thinking: "high" } });
+    ai.next(["Just prose."]);
+    expect(await say(engine, chatId, "Hi")).toMatchObject({ status: "complete" });
+    expect(ai.requests[0]?.body.reasoning_effort).toBeUndefined();
+  });
+
+  it("persists typography and conversation width settings", async () => {
+    const { engine } = await setup();
+    expect(await engine.request("settings.get")).toMatchObject({
+      textSize: 15,
+      lineHeight: 1.7,
+      paragraphGap: 0.75,
+      conversationWidth: "default",
+    });
+    await engine.request("settings.set", {
+      lineHeight: 1.55,
+      paragraphGap: 0.5,
+      conversationWidth: "wide",
+    });
+    expect(await engine.request("settings.get")).toMatchObject({
+      lineHeight: 1.55,
+      paragraphGap: 0.5,
+      conversationWidth: "wide",
+    });
   });
 
   it("keeps the user's message when the request fails, and leaves no empty reply", async () => {

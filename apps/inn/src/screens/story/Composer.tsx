@@ -278,7 +278,7 @@ export function Composer({
       onDrop={onDrop}
       onDragOver={(event) => event.preventDefault()}
     >
-      <div className="pointer-events-auto mx-auto w-full max-w-[min(100%,46rem)]">
+      <div className="pointer-events-auto mx-auto w-full max-w-[min(100%,var(--inn-chat-width))]">
         {isMenuOpen && trigger && (
           <TriggerMenu
             id={listId}

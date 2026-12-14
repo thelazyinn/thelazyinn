@@ -81,7 +81,11 @@ export type Fit = { limit: number; reserve: number; window: number };
 export function fitFor(ready: ReadyModel, story: Story, generation: Generation): Fit {
   const window = ready.model.contextWindow;
   const limit = Math.min(window, story.chat.memoryLimit ?? ready.memoryLimit ?? DEFAULT_MEMORY);
-  const reply = generation.maxTokens ?? (ready.info.thinking ? 16_384 : 8_192);
+  const wantsThinking =
+    generation.thinking !== undefined &&
+    generation.thinking !== "off" &&
+    ready.info.thinking !== false;
+  const reply = generation.maxTokens ?? (wantsThinking ? 16_384 : 8_192);
   return { limit, window, reserve: Math.min(reply, ready.model.maxTokens, Math.floor(limit / 4)) };
 }
 
@@ -695,7 +699,7 @@ export class Turns {
     let lastSave = store.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
-      if (!reply.hasWords()) return;
+      if (!reply.hasStarted()) return;
       if (!opening) {
         void open().then(flush, (error) => {
           storageError = error;
@@ -1104,10 +1108,21 @@ class Reply {
 
   hasWords(): boolean {
     const before = searchTextOf(this.earlier).length;
-    return (
-      searchTextOf(this.parts).trim().length > 0 &&
-      (searchTextOf(this.parts).length > before || this.parts.length > this.earlier.length)
-    );
+    return searchTextOf(this.parts).trim().length > 0 && searchTextOf(this.parts).length > before;
+  }
+
+  /** True once prose, live thinking, or a tool call has arrived so streaming can begin immediately. */
+  hasStarted(): boolean {
+    if (this.hasWords()) return true;
+    return this.parts.some((part, index) => {
+      const earlier = this.earlier[index];
+      if (part.type === "thinking") {
+        const before = earlier?.type === "thinking" ? earlier.text.length : 0;
+        return part.text.trim().length > 0 && part.text.length > before;
+      }
+      if (part.type === "tool_call") return index >= this.earlier.length;
+      return false;
+    });
   }
 
   show(message: AssistantMessage): void {

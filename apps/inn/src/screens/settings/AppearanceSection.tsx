@@ -1,18 +1,29 @@
-import type { ChatStyle, ReadingFont, UiScale } from "@thelazyinn/core";
-import { READING_FONTS } from "@thelazyinn/core";
-import { Check, Copy, Download, MoreHorizontal, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { useState } from "react";
+import type { ChatStyle, ConversationWidth, ReadingFont, UiScale } from "@thelazyinn/core";
+import {
+  READING_FONTS,
+  STORY_TYPOGRAPHY_BOUNDS,
+  STORY_TYPOGRAPHY_DEFAULTS,
+} from "@thelazyinn/core";
+import {
+  Check,
+  Copy,
+  Download,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { FONTS } from "../../lib/theme";
+import { FONTS, useDeviceIsLight } from "../../lib/theme";
 import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
+import { RichMarkdown } from "../../ui/RichMarkdown";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
-
-const useDarkNow = (mode: "system" | "light" | "dark") =>
-  mode === "dark" ||
-  (mode === "system" && !window.matchMedia("(prefers-color-scheme: light)").matches);
 
 const CHAT_STYLE_CARDS: { id: ChatStyle; name: string; hint: string }[] = [
   {
@@ -38,17 +49,60 @@ const UI_FONT_OPTIONS = READING_FONTS.map((key) => ({
   hint: FONTS[key].kind,
 }));
 
+const STORY_SAMPLE =
+  "*The rain had settled into a steady rhythm on the roof.*\n\n“You look like you could use something warm,” said Maren, already reaching for a cup.";
+
 export function AppearanceSection() {
   const settings = useSettings();
   const { attempt, confirm, toast } = useFeedback();
   const { data: themes, error, reload } = useQuery("themes.list", undefined, ["themes"]);
   const [editor, setEditor] = useState<EditorStart>();
-  const [size, setSize] = useState<number>();
-  const isDark = useDarkNow(settings?.mode ?? "system");
+  const [draft, setDraft] = useState<{
+    textSize?: number;
+    lineHeight?: number;
+    paragraphGap?: number;
+  }>({});
+  const deviceIsLight = useDeviceIsLight();
+  const isDark =
+    settings?.mode === "dark" || ((settings?.mode ?? "system") === "system" && !deviceIsLight);
+  useEffect(() => {
+    if (!settings) return;
+    setDraft((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      if (next.textSize !== undefined && next.textSize === settings.textSize) {
+        delete next.textSize;
+        changed = true;
+      }
+      if (next.lineHeight !== undefined && next.lineHeight === settings.lineHeight) {
+        delete next.lineHeight;
+        changed = true;
+      }
+      if (next.paragraphGap !== undefined && next.paragraphGap === settings.paragraphGap) {
+        delete next.paragraphGap;
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [settings]);
   if (!settings) return <Loading />;
-  const shownSize = size ?? settings.textSize;
-  const set = (changes: Parameters<typeof saveSettings>[0]) =>
-    void attempt(() => saveSettings(changes));
+  const shownSize = draft.textSize ?? settings.textSize;
+  const shownLineHeight = draft.lineHeight ?? settings.lineHeight;
+  const shownParagraphGap = draft.paragraphGap ?? settings.paragraphGap;
+  const activeFont = FONTS[settings.readingFont] ?? FONTS.lora;
+  const set = (changes: Parameters<typeof saveSettings>[0]) => attempt(() => saveSettings(changes));
+  const commitTypography = (key: "textSize" | "lineHeight" | "paragraphGap", value: number) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+    void set({ [key]: value }).then((ok) => {
+      if (!ok) {
+        setDraft((prev) => {
+          if (prev[key] !== value) return prev;
+          const { [key]: _reverted, ...rest } = prev;
+          return rest;
+        });
+      }
+    });
+  };
 
   const importTheme = () =>
     attempt(async () => {
@@ -109,6 +163,22 @@ export function AppearanceSection() {
               </button>
             );
           })}
+        </div>
+        <div className="flex flex-col gap-1.5 border-t border-hairline pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <span className="text-[13px] font-medium text-text">Conversation width</span>
+            <span className="text-xs text-muted">How wide the reading column stretches</span>
+          </div>
+          <Segments
+            label="Conversation width"
+            value={settings.conversationWidth}
+            onChange={(value) => void set({ conversationWidth: value as ConversationWidth })}
+            options={[
+              { value: "narrow", label: "Narrow" },
+              { value: "default", label: "Default" },
+              { value: "wide", label: "Wide" },
+            ]}
+          />
         </div>
       </Section>
 
@@ -251,77 +321,175 @@ export function AppearanceSection() {
         </div>
       </Section>
 
-      <Section title="Story prose" help="The typeface and reading size inside your stories.">
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {READING_FONTS.map((key: ReadingFont) => {
-            const isSelected = settings.readingFont === key;
-            return (
-              <li key={key}>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => set({ readingFont: key })}
-                  className={cx(
-                    "flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors",
-                    isSelected
-                      ? "border-primary bg-primary/8"
-                      : "border-hairline bg-surface/40 hover:bg-accent/50",
-                  )}
-                >
-                  <span className="min-w-0">
-                    <span
-                      style={{ fontFamily: FONTS[key].css }}
-                      className="block truncate text-[16px] text-text"
-                    >
-                      {FONTS[key].name}
-                    </span>
-                    <span className="block text-[11px] text-muted">{FONTS[key].kind}</span>
-                  </span>
-                  {isSelected && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="pt-1">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-[13px] font-medium text-text">Story text size</span>
-            <span className="text-xs font-medium text-muted tabular-nums">{shownSize}px</span>
+      <Section
+        title="Story typography"
+        help="Customize the typeface, size, line spacing, and paragraph gap inside your stories."
+      >
+        <div className="rounded-xl bg-bg p-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
+            <span className="font-medium">Preview</span>
+            <span className="tabular-nums">
+              {activeFont.name} · {shownSize}px · {shownLineHeight.toFixed(2)}× ·{" "}
+              {shownParagraphGap.toFixed(2)}em
+            </span>
           </div>
-          <Range
-            label="Story text size"
-            min={13}
-            max={24}
-            value={shownSize}
-            onChange={setSize}
-            onDone={(value) => {
-              set({ textSize: value });
-              setSize(undefined);
-            }}
-          />
+          <div
+            className={cx(
+              settings.chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
+              settings.chatStyle === "novel" && "py-0.5",
+              settings.chatStyle === "script" && "rounded-xl bg-surface/65 px-3 py-2",
+            )}
+            style={
+              {
+                "--inn-reading": activeFont.css,
+                "--inn-text-size": `${shownSize}px`,
+                "--inn-line-height": String(shownLineHeight),
+                "--inn-paragraph-gap": `${shownParagraphGap}em`,
+              } as CSSProperties
+            }
+          >
+            <RichMarkdown text={STORY_SAMPLE} mode="prose" />
+          </div>
         </div>
-        <div
-          className="rounded-xl border border-hairline bg-bg p-4"
-          style={{
-            fontFamily: FONTS[settings.readingFont].css,
-            fontSize: `${shownSize}px`,
-            lineHeight: "var(--inn-line-height)",
-          }}
-        >
-          <p className="text-narration italic">
-            The rain had settled into a steady rhythm on the roof.
-          </p>
-          <p className="mt-1.5">
-            <q className="text-dialogue before:content-none after:content-none">
-              “You look like you could use something warm,”
-            </q>{" "}
-            <span>said Maren, already reaching for a cup.</span>
-          </p>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-text">Story typeface</span>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {READING_FONTS.map((key: ReadingFont) => {
+              const isSelected = settings.readingFont === key;
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => void set({ readingFont: key })}
+                    className={cx(
+                      "flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-[border-color,background-color] duration-150",
+                      isSelected
+                        ? "border-primary bg-primary/8"
+                        : "border-hairline bg-surface/40 hover:border-line hover:bg-accent/50",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span
+                        style={{ fontFamily: FONTS[key].css }}
+                        className="block truncate text-[15px] text-text"
+                      >
+                        {FONTS[key].name}
+                      </span>
+                      <span className="block text-[11px] text-muted">{FONTS[key].kind}</span>
+                    </span>
+                    {isSelected && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-hairline pt-4">
+          <TypographySlider
+            label="Story text size"
+            valueText={`${shownSize}px`}
+            value={shownSize}
+            min={STORY_TYPOGRAPHY_BOUNDS.textSize.min}
+            max={STORY_TYPOGRAPHY_BOUNDS.textSize.max}
+            step={STORY_TYPOGRAPHY_BOUNDS.textSize.step}
+            isDefault={shownSize === STORY_TYPOGRAPHY_DEFAULTS.textSize}
+            onChange={(value) => setDraft((prev) => ({ ...prev, textSize: value }))}
+            onDone={(value) => commitTypography("textSize", value)}
+            onReset={() => commitTypography("textSize", STORY_TYPOGRAPHY_DEFAULTS.textSize)}
+          />
+          <TypographySlider
+            label="Line spacing"
+            help="Vertical breathing room between lines of prose."
+            valueText={`${shownLineHeight.toFixed(2)}×`}
+            value={shownLineHeight}
+            min={STORY_TYPOGRAPHY_BOUNDS.lineHeight.min}
+            max={STORY_TYPOGRAPHY_BOUNDS.lineHeight.max}
+            step={STORY_TYPOGRAPHY_BOUNDS.lineHeight.step}
+            isDefault={Math.abs(shownLineHeight - STORY_TYPOGRAPHY_DEFAULTS.lineHeight) < 0.001}
+            onChange={(value) => setDraft((prev) => ({ ...prev, lineHeight: value }))}
+            onDone={(value) => commitTypography("lineHeight", value)}
+            onReset={() => commitTypography("lineHeight", STORY_TYPOGRAPHY_DEFAULTS.lineHeight)}
+          />
+          <TypographySlider
+            label="Paragraph spacing"
+            help="Gap between paragraphs inside each message."
+            valueText={`${shownParagraphGap.toFixed(2)}em`}
+            value={shownParagraphGap}
+            min={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.min}
+            max={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.max}
+            step={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.step}
+            isDefault={Math.abs(shownParagraphGap - STORY_TYPOGRAPHY_DEFAULTS.paragraphGap) < 0.001}
+            onChange={(value) => setDraft((prev) => ({ ...prev, paragraphGap: value }))}
+            onDone={(value) => commitTypography("paragraphGap", value)}
+            onReset={() => commitTypography("paragraphGap", STORY_TYPOGRAPHY_DEFAULTS.paragraphGap)}
+          />
         </div>
       </Section>
 
       {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
     </>
+  );
+}
+
+function TypographySlider({
+  label,
+  help,
+  valueText,
+  value,
+  min,
+  max,
+  step,
+  isDefault,
+  onChange,
+  onDone,
+  onReset,
+}: {
+  label: string;
+  help?: string;
+  valueText: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  isDefault: boolean;
+  onChange: (value: number) => void;
+  onDone: (value: number) => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <span className="text-[13px] font-medium text-text">{label}</span>
+          {help && <p className="text-xs text-muted">{help}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
+          {isDefault ? (
+            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+              Default
+            </span>
+          ) : (
+            <Button look="quiet" size="xs" onClick={onReset} title={`Reset ${label} to default`}>
+              <RotateCcw aria-hidden />
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
+      <Range
+        label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={onChange}
+        onDone={onDone}
+      />
+    </div>
   );
 }
 

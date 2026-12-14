@@ -1,9 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
 @import "@fontsource-variable/lora";
 @import "@fontsource-variable/lora/wght-italic.css";
 @import "@fontsource-variable/merriweather";
+@import "@fontsource-variable/merriweather/wght-italic.css";
 @import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
 @import "@fontsource-variable/outfit";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/caveat";
@@ -41,7 +44,9 @@
   --inn-ui-scale: 1;
   --inn-reading: "Lora Variable", Georgia, serif;
   --inn-text-size: 15px;
-  --inn-line-height: 1.72;
+  --inn-line-height: 1.7;
+  --inn-paragraph-gap: 0.75em;
+  --inn-chat-width: 46rem;
 
   /* Warm tactile elevation & calibrated curves */
   --shadow-card:
@@ -65,7 +70,6 @@
   --inn-bubble-user-line: color-mix(in oklab, var(--inn-primary) 24%, var(--inn-border));
   --inn-line-soft: color-mix(in oklab, var(--inn-border) 68%, transparent);
   --inn-line-hairline: color-mix(in oklab, var(--inn-text) 10%, transparent);
-  --inn-line-height: 1.66;
   --shadow-card: 0 1px 3px oklch(0.2 0.02 50 / 0.06), 0 1px 1px oklch(0.2 0.02 50 / 0.03);
   --shadow-float:
     0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),

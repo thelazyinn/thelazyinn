@@ -86,9 +86,7 @@ function Notice() {
         </p>
       </div>
       <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4 text-[13.5px] shadow-[var(--shadow-card)]">
-        <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">
-          Before you come in
-        </h2>
+        <h2 className="text-[13px] font-semibold tracking-tight text-text">Before you come in</h2>
         <ul className="list-disc space-y-1.5 pl-4 text-text/90">
           <li>The inn is for people aged 18 and over.</li>
           <li>Sexual content involving minors is never allowed.</li>

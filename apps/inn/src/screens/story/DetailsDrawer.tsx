@@ -21,7 +21,7 @@ const useCanDock = () => useSyncExternalStore(subscribeDock, () => desktopDock.m
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-hairline py-4 first:pt-1 last:border-b-0">
-      <h3 className="mb-3 text-xs font-semibold tracking-wider text-muted uppercase">{title}</h3>
+      <h3 className="mb-2.5 text-[13px] font-semibold tracking-tight text-text">{title}</h3>
       {children}
     </section>
   );

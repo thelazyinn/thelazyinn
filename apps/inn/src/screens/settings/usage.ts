@@ -59,3 +59,112 @@ export const REMIND_BACKUP_AFTER_DAYS = 14;
 export function daysSince(time: number | null, now: number): number | null {
   return time === null ? null : Math.floor((now - time) / DAY);
 }
+
+export type DayUsage = {
+  day: string;
+  costUsd: number;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  unknownCost: number | null;
+};
+
+export type UsageMetric = "cost" | "tokens" | "requests";
+
+export type ChartPoint = {
+  day: string;
+  label: string;
+  costUsd: number;
+  unknownCost: number;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  tokens: number;
+};
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** Formats a local Date as YYYY-MM-DD to match SQLite's `date(..., 'localtime')`. */
+export function formatDayKey(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Short axis label like "Dec 14" from a YYYY-MM-DD key. */
+export function shortDayLabel(day: string): string {
+  const parts = day.split("-").map(Number);
+  const month = parts[1];
+  const date = parts[2];
+  if (!month || !date || month < 1 || month > 12) return day;
+  return `${MONTHS[month - 1]} ${date}`;
+}
+
+const toPoint = (day: string, row?: DayUsage): ChartPoint => {
+  const inputTokens = row?.inputTokens ?? 0;
+  const outputTokens = row?.outputTokens ?? 0;
+  return {
+    day,
+    label: shortDayLabel(day),
+    costUsd: row?.costUsd ?? 0,
+    unknownCost: row?.unknownCost ?? 0,
+    requests: row?.requests ?? 0,
+    inputTokens,
+    outputTokens,
+    tokens: inputTokens + outputTokens,
+  };
+};
+
+/** Continuous daily chart points for the active range, filling empty days for 7-day and 30-day views. */
+export function buildUsageSeries(
+  days: readonly DayUsage[],
+  range: UsageRange,
+  now: Date,
+): ChartPoint[] {
+  const byDay = new Map(days.map((row) => [row.day, row]));
+  if (range === "today") {
+    const key = formatDayKey(now);
+    const match = byDay.get(key) ?? days.at(-1);
+    return match ? [toPoint(match.day, match)] : [toPoint(key)];
+  }
+  if (range === "week" || range === "month") {
+    const span = range === "week" ? 7 : 30;
+    // sinceFor(week/month) starts `span * 24h` ago, which can reach one calendar day earlier than `span - 1`.
+    const boundaryKey = formatDayKey(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - span),
+    );
+    const startOffset = byDay.has(boundaryKey) ? span : span - 1;
+    const points: ChartPoint[] = [];
+    for (let offset = startOffset; offset >= 0; offset -= 1) {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      const key = formatDayKey(date);
+      points.push(toPoint(key, byDay.get(key)));
+    }
+    return points;
+  }
+  if (days.length === 0) return [];
+  const first = days[0]?.day;
+  const last = days.at(-1)?.day;
+  if (!first || !last) return [];
+  const [fy = 0, fm = 1, fd = 1] = first.split("-").map(Number);
+  const [ly = 0, lm = 1, ld = 1] = last.split("-").map(Number);
+  const start = new Date(fy, fm - 1, fd);
+  const end = new Date(ly, lm - 1, ld);
+  const spanDays = Math.round((end.getTime() - start.getTime()) / DAY) + 1;
+  if (spanDays <= 1 || spanDays > 60) {
+    return days.map((row) => toPoint(row.day, row));
+  }
+  const points: ChartPoint[] = [];
+  for (let i = 0; i < spanDays; i += 1) {
+    const date = new Date(fy, fm - 1, fd + i);
+    const key = formatDayKey(date);
+    points.push(toPoint(key, byDay.get(key)));
+  }
+  return points;
+}
+
+export function metricValue(point: ChartPoint, metric: UsageMetric): number {
+  if (metric === "cost") return point.costUsd;
+  if (metric === "tokens") return point.tokens;
+  return point.requests;
+}

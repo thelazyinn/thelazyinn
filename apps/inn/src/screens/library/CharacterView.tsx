@@ -181,9 +181,7 @@ export function CharacterView({ id }: { id: string }) {
         <div className="flex min-w-0 max-w-2xl flex-col gap-5">
           {character.creatorNotes.trim() && (
             <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3.5 text-[13.5px] text-text/90">
-              <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
-                Creator notes
-              </p>
+              <p className="mb-1.5 text-xs font-semibold text-muted">Creator notes</p>
               <RichMarkdown text={format(character.creatorNotes)} mode="notes" />
             </div>
           )}
@@ -272,7 +270,7 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
     <section className="rounded-2xl border border-hairline bg-card p-4 shadow-[var(--shadow-card)]">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">
+          <h3 className="text-[13px] font-semibold tracking-tight text-text">
             {count === 1 ? "Opening greeting" : `Opening greetings (${selected + 1} / ${count})`}
           </h3>
           {count > 1 && (

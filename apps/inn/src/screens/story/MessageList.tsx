@@ -79,7 +79,7 @@ export function MessageList({
           ref={contentRef}
           role="log"
           aria-label="The story"
-          className="mx-auto flex w-full max-w-[min(100%,46rem)] flex-col gap-1 pt-4"
+          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-1.5 pt-4"
           style={{ paddingBottom: "calc(var(--composer-h, 8.5rem) + 1rem)" }}
         >
           {hasOlder && (
@@ -116,7 +116,7 @@ export function MessageList({
         className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
         style={{ bottom: "calc(var(--composer-h, 8.5rem) + 0.25rem)" }}
       >
-        <div className="mx-auto flex w-full max-w-[min(100%,46rem)] justify-end">
+        <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-end">
           <button
             type="button"
             onClick={() => void scrollToBottom("smooth")}
