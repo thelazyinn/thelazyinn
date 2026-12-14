@@ -1,23 +1,23 @@
-import { Puzzle } from "lucide-react";
-import { useEffect } from "react";
-import { ask } from "../../lib/engine";
+import { LayoutGrid } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ask, useIsWide } from "../../lib/engine";
 import { Button, IconButton } from "../../ui/controls";
-import { Menu, type MenuItem } from "../../ui/overlays";
-import { OWN_PANEL, openAddonPanel } from "../addons/AddonPanels";
+import { Menu, type MenuItem, Sheet } from "../../ui/overlays";
+import { useStoryDraw } from "../addons/AddonDraw";
 import { type AddonButtonItem, useAddonButtons, useAddonCommands } from "../addons/AddonPlace";
 import { AddonIcon } from "../addons/addonIcon";
-import { isRunning, useAddonList } from "../addons/addonStore";
 import { listCommands, registerCommand } from "./commands";
 
 const asItem = (button: AddonButtonItem, chatId: string, messageId?: string): MenuItem => ({
-  label: button.label,
+  label: button.badge ? `${button.label} (${button.badge})` : button.label,
   hint: button.addonName,
   icon: <AddonIcon icon={button.icon} />,
   onSelect: () => void button.press(chatId, messageId),
 });
 
 export function useAddonItems(place: "message.menu", chatId: string, messageId: string) {
-  return useAddonButtons(place).map((button) => asItem(button, chatId, messageId));
+  const disabled = useStoryDraw()?.drawData?.disabledAddonIds;
+  return useAddonButtons(place, disabled).map((button) => asItem(button, chatId, messageId));
 }
 
 /** Buttons addons put in a row of their own. */
@@ -30,7 +30,8 @@ export function AddonButtons({
   chatId: string;
   messageId?: string;
 }) {
-  const buttons = useAddonButtons(place);
+  const disabled = useStoryDraw()?.drawData?.disabledAddonIds;
+  const buttons = useAddonButtons(place, disabled);
   if (buttons.length === 0) return null;
   return (
     <div className="my-2 flex flex-wrap gap-2 font-sans">
@@ -48,48 +49,59 @@ export function AddonButtons({
   );
 }
 
-/** The open story's addon menu: their panels and buttons. Hidden when there are none. */
-export function AddonMenu({
-  place,
-  chatId,
-}: {
-  place: "story.menu" | "composer.menu";
-  chatId: string;
-}) {
-  const buttons = useAddonButtons(place);
-  const { list } = useAddonList();
-  const panels =
-    place === "story.menu"
-      ? (list ?? []).filter(isRunning).flatMap((addon) =>
-          [
-            ...addon.panels,
-            ...(addon.hasOwnPanel
-              ? [
-                  {
-                    id: OWN_PANEL,
-                    title: addon.manifest.panel?.title ?? addon.name,
-                    icon: undefined,
-                  },
-                ]
-              : []),
-          ].map(
-            (panel): MenuItem => ({
-              label: panel.title,
-              hint: addon.name,
-              icon: <AddonIcon icon={panel.icon} />,
-              onSelect: () => openAddonPanel(addon.id, panel.id, chatId),
-            }),
-          ),
-        )
-      : [];
-  const items = [...panels, ...buttons.map((button) => asItem(button, chatId))];
-  if (items.length === 0) return null;
+/** Story tray in the composer: small menu on tablet/desktop, bottom sheet on phone. */
+export function AddonTray({ chatId }: { chatId: string }) {
+  const isWide = useIsWide();
+  const [isOpen, setOpen] = useState(false);
+  const disabled = useStoryDraw()?.drawData?.disabledAddonIds;
+  const buttons = useAddonButtons("composer.menu", disabled);
+  if (buttons.length === 0) return null;
+
+  if (isWide) {
+    return (
+      <Menu items={buttons.map((button) => asItem(button, chatId))}>
+        <IconButton label="Story addons" size="sm">
+          <LayoutGrid />
+        </IconButton>
+      </Menu>
+    );
+  }
+
   return (
-    <Menu items={items}>
-      <IconButton label="Addons">
-        <Puzzle />
+    <>
+      <IconButton label="Story addons" size="sm" onClick={() => setOpen(true)}>
+        <LayoutGrid />
       </IconButton>
-    </Menu>
+      <Sheet isOpen={isOpen} onClose={() => setOpen(false)} title="Addons">
+        <ul className="flex flex-col gap-1.5">
+          {buttons.map((button) => (
+            <li key={button.key}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void button.press(chatId);
+                }}
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-hairline bg-surface/60 px-3.5 py-2.5 text-left transition-colors hover:bg-accent [&_svg]:size-4.5 [&_svg]:shrink-0 [&_svg]:text-muted"
+              >
+                <AddonIcon icon={button.icon} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-text">
+                    {button.label}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{button.addonName}</span>
+                </span>
+                {button.badge && (
+                  <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-text tabular-nums">
+                    {button.badge}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </>
   );
 }
 

@@ -23,7 +23,7 @@ function start(): void {
   started = true;
   void reloadAddons();
   engine.on("changed", ({ what }) => {
-    if (what === "addons") void reloadAddons();
+    if (what === "addons" || what === "settings") void reloadAddons();
   });
 }
 

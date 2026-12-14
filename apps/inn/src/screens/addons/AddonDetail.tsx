@@ -1,24 +1,25 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { ask, platform } from "../../lib/engine";
+import { ask, platform, useIsWide } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, IconButton, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
-import { OWN_PANEL, openAddonPanel } from "./AddonPanels";
+import { openAddonFrame, openAddonPanel } from "./AddonPanels";
 import { AddonSettings } from "./AddonSettings";
 import { statusOf } from "./AddonsSection";
+import { AddonIcon } from "./addonIcon";
 import { type AddonInfo, useAddonList } from "./addonStore";
 import { useInstaller } from "./Installer";
 import { LEAK_WARNING, NOT_REVIEWED, originText, permissionLines } from "./words";
 
 const LIMIT_FIELDS = [
-  { key: "callsPerTurn", label: "AI requests per reply", needs: ["ai:helper", "ai:main"] },
-  { key: "callsPerHour", label: "AI requests per hour", needs: ["ai:helper", "ai:main"] },
+  { key: "callsPerTurn", label: "AI requests per reply", needs: ["ai", "chat.control"] },
+  { key: "callsPerHour", label: "AI requests per hour", needs: ["ai", "chat.control"] },
   {
     key: "tokensPerHour",
     label: "Most AI text per hour (tokens)",
-    needs: ["ai:helper", "ai:main"],
+    needs: ["ai", "chat.control"],
   },
   {
     key: "promptTokens",
@@ -77,13 +78,23 @@ function Limits({ addon }: { addon: AddonInfo }) {
   );
 }
 
-function RemoveSheet({ addon, onClose }: { addon: AddonInfo; onClose: () => void }) {
+function RemoveSheet({
+  addon,
+  dependents,
+  base = "addons",
+  onClose,
+}: {
+  addon: AddonInfo;
+  dependents: { id: string; name: string }[];
+  base?: "addons" | "settings";
+  onClose: () => void;
+}) {
   const { attempt, toast } = useFeedback();
   const remove = async (keepData: boolean) => {
     if (await attempt(() => ask("addons.remove", { id: addon.id, keepData }))) {
       onClose();
       toast(`${addon.name} was removed`);
-      go("settings", "addons");
+      go(base === "addons" ? "addons" : "settings", ...(base === "settings" ? ["addons"] : []));
     }
   };
   return (
@@ -91,7 +102,11 @@ function RemoveSheet({ addon, onClose }: { addon: AddonInfo; onClose: () => void
       isOpen
       onClose={onClose}
       title={`Remove ${addon.name}?`}
-      description="Its keys are deleted. Do you want to keep what it saved, in case you add it again?"
+      description={
+        dependents.length > 0
+          ? `${dependents.map((d) => d.name).join(", ")} need this addon and will pause until it's back. Its keys are deleted.`
+          : "Its keys are deleted. Do you want to keep what it saved, in case you add it again?"
+      }
       footer={
         <>
           <Button look="quiet" onClick={onClose}>
@@ -125,31 +140,39 @@ function openLink(url: string) {
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function AddonDetail({ addonId }: { addonId: string }) {
+export function AddonDetail({
+  addonId,
+  base = "addons",
+}: {
+  addonId: string;
+  base?: "addons" | "settings";
+}) {
   const { list, error, reload } = useAddonList();
-  const { attempt } = useFeedback();
+  const { attempt, confirm } = useFeedback();
   const installer = useInstaller();
-  const [isRemoving, setIsRemoving] = useState(false);
+  const [removingDeps, setRemovingDeps] = useState<{ id: string; name: string }[] | null>(null);
+  // On phones the Addons page around it already has the title and the way back.
+  const hasHeader = useIsWide() || base === "settings";
   const addon = list?.find((a) => a.id === addonId);
-  const back = () => go("settings", "addons");
+  const back = () => (base === "addons" ? go("addons") : go("settings", "addons"));
   if (error && !list)
     return (
       <div>
-        <BackRow onBack={back} title="Addon" />
+        {hasHeader && <BackRow onBack={back} title="Addon" />}
         <ErrorState error={error} onRetry={() => void reload()} />
       </div>
     );
   if (!list)
     return (
       <div>
-        <BackRow onBack={back} title="Addon" />
+        {hasHeader && <BackRow onBack={back} title="Addon" />}
         <Loading />
       </div>
     );
   if (!addon) {
     return (
       <div>
-        <BackRow onBack={back} title="Addon" />
+        {hasHeader && <BackRow onBack={back} title="Addon" />}
         <ErrorState error={{ code: "NOT_FOUND", message: "" }} onRetry={back} />
       </div>
     );
@@ -160,7 +183,7 @@ export function AddonDetail({ addonId }: { addonId: string }) {
   const link = addon.origin?.kind === "link" ? addon.origin.address : undefined;
   return (
     <div>
-      <BackRow onBack={back} title={addon.name} />
+      {hasHeader && <BackRow onBack={back} title={addon.name} />}
       <Section>
         <p className="text-sm text-muted">
           Version {addon.version}
@@ -185,6 +208,12 @@ export function AddonDetail({ addonId }: { addonId: string }) {
         >
           {statusOf(addon)}
         </p>
+        {addon.status === "needsUpdate" && (
+          <p className="rounded-xl border border-line bg-bg p-3 text-sm">
+            This addon was made for an older version of the app. Its data is kept until you update
+            it.
+          </p>
+        )}
         {addon.status === "needsApproval" && (
           <p className="rounded-xl border border-line bg-bg p-3 text-sm">{NOT_REVIEWED}</p>
         )}
@@ -197,14 +226,38 @@ export function AddonDetail({ addonId }: { addonId: string }) {
             Approve what it may do, and turn it on
           </Button>
         ) : (
-          <Toggle
-            label="On"
-            checked={addon.isEnabled}
-            disabled={addon.status === "unsupported"}
-            onChange={(isEnabled) =>
-              void attempt(() => ask("addons.setEnabled", { id: addon.id, isEnabled }))
-            }
-          />
+          <div className="flex flex-col gap-2">
+            <Toggle
+              label="On"
+              checked={addon.isEnabled}
+              disabled={addon.status === "unsupported" || addon.status === "needsUpdate"}
+              onChange={(isEnabled) =>
+                void attempt(async () => {
+                  if (!isEnabled) {
+                    const deps = await ask("addons.dependents", { id: addon.id });
+                    if (deps.length > 0) {
+                      const yes = await confirm({
+                        title: `Turn off ${addon.name}?`,
+                        text: `${deps.map((d) => d.name).join(", ")} need this addon and will pause.`,
+                        yes: "Turn it off",
+                      });
+                      if (!yes) return;
+                    }
+                  }
+                  await ask("addons.setEnabled", { id: addon.id, isEnabled });
+                })
+              }
+            />
+            {addon.status !== "needsUpdate" && addon.status !== "unsupported" && (
+              <Toggle
+                label="Open windows by itself"
+                checked={addon.allowAutoOpen}
+                onChange={(allow) =>
+                  void attempt(() => ask("addons.setAllowAutoOpen", { addonId: addon.id, allow }))
+                }
+              />
+            )}
+          </div>
         )}
       </Section>
 
@@ -232,18 +285,36 @@ export function AddonDetail({ addonId }: { addonId: string }) {
 
       <Limits addon={addon} />
 
-      {(addon.panels.length > 0 || (addon.hasOwnPanel && addon.status === "running")) && (
+      {addon.status === "running" && addon.pages.length > 0 && (
+        <Section title="Pages">
+          <div className="flex flex-wrap gap-2">
+            {addon.pages.map((page) => (
+              <Button
+                key={page.id}
+                look="primary"
+                onClick={() => go("addons", addon.id, "page", page.id)}
+              >
+                <AddonIcon icon={page.icon} />
+                Open {page.title}
+              </Button>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {(addon.panels.length > 0 || (addon.frames.length > 0 && addon.status === "running")) && (
         <Section title="Panels">
           {addon.panels.map((panel) => (
             <Button key={panel.id} onClick={() => openAddonPanel(addon.id, panel.id, null)}>
               Open {panel.title}
             </Button>
           ))}
-          {addon.hasOwnPanel && addon.status === "running" && (
-            <Button onClick={() => openAddonPanel(addon.id, OWN_PANEL, null)}>
-              Open {manifest.panel?.title ?? "its own panel"}
-            </Button>
-          )}
+          {addon.status === "running" &&
+            addon.frames.map((frame) => (
+              <Button key={frame.id} onClick={() => openAddonFrame(addon.id, frame.id, null)}>
+                Open {frame.id}
+              </Button>
+            ))}
         </Section>
       )}
 
@@ -264,7 +335,15 @@ export function AddonDetail({ addonId }: { addonId: string }) {
             {!link && addon.origin?.kind !== "registry" && (
               <Button onClick={() => installer.openLink()}>Update from a link</Button>
             )}
-            <Button look="danger" onClick={() => setIsRemoving(true)}>
+            <Button
+              look="danger"
+              onClick={() =>
+                void attempt(async () => {
+                  const deps = await ask("addons.dependents", { id: addon.id });
+                  setRemovingDeps(deps);
+                })
+              }
+            >
               Remove
             </Button>
           </div>
@@ -275,7 +354,14 @@ export function AddonDetail({ addonId }: { addonId: string }) {
           This addon comes with the app. You can turn it off above.
         </p>
       )}
-      {isRemoving && <RemoveSheet addon={addon} onClose={() => setIsRemoving(false)} />}
+      {removingDeps && (
+        <RemoveSheet
+          addon={addon}
+          dependents={removingDeps}
+          base={base}
+          onClose={() => setRemovingDeps(null)}
+        />
+      )}
       {installer.dialogs}
     </div>
   );

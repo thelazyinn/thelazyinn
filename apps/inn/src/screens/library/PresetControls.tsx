@@ -1,3 +1,4 @@
+import type { LayeredPresetResult } from "@thelazyinn/core";
 import type {
   PresetControl,
   PresetControlValue,
@@ -14,57 +15,174 @@ import { hiddenParts, resolveValues } from "./presetLogic";
 export function PresetControls({
   preset,
   values,
+  defaults,
+  layered,
+  switches,
+  onToggleAddon,
   onChange,
 }: {
   preset: PresetV1;
   values: PresetControlValues;
+  defaults?: PresetControlValues;
+  layered?: LayeredPresetResult;
+  switches?: readonly { addonId: string; addonName: string; isEnabled: boolean }[];
+  onToggleAddon?: (addonId: string, enabled: boolean) => void;
   onChange: (values: PresetControlValues) => void;
 }) {
-  const resolved = resolveValues(preset, values);
-  const hidden = hiddenParts(preset, values);
+  const merged = defaults ? { ...defaults, ...values } : values;
+  const resolved = resolveValues(preset, merged);
+  const hidden = hiddenParts(preset, merged);
   const set = (id: string, value: PresetControlValue) => onChange({ ...values, [id]: value });
   const sections = preset.sections.filter(
     (section) =>
       !hidden.sections.has(section.id) &&
       section.controls.some((control) => !hidden.controls.has(control.id)),
   );
-  if (sections.length === 0) {
+  const switchByAddon = new Map((switches ?? []).map((s) => [s.addonId, s]));
+  const shownAddonSwitches = new Set<string>();
+  for (const section of sections) {
+    const owner = layered?.addedSectionAddons[section.id];
+    if (owner) shownAddonSwitches.add(owner.addonId);
+  }
+  const extraSwitches = (switches ?? []).filter((s) => !shownAddonSwitches.has(s.addonId));
+
+  if (sections.length === 0 && extraSwitches.length === 0) {
     return <p className="text-sm text-muted">This preset has no settings of its own.</p>;
   }
   return (
     <div className="flex flex-col gap-3">
-      {sections.map((section) => (
-        <details
-          key={section.id}
-          open={!section.collapsedByDefault}
-          className="group rounded-2xl border border-line bg-card"
-        >
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
-            <ChevronRight
-              className="size-4 shrink-0 text-muted transition group-open:rotate-90"
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{section.title}</span>
-              {section.description && (
-                <span className="block text-sm text-muted">{section.description}</span>
+      {sections.map((section) => {
+        const owner = layered?.addedSectionAddons[section.id];
+        const addonSwitch = owner ? switchByAddon.get(owner.addonId) : undefined;
+        return (
+          <details
+            key={section.id}
+            open={!section.collapsedByDefault}
+            className="group rounded-2xl border border-line bg-card"
+          >
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                className="size-4 shrink-0 text-muted transition group-open:rotate-90"
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{section.title}</span>
+                  {owner && (
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-muted">
+                      {owner.name}
+                    </span>
+                  )}
+                </span>
+                {section.description && (
+                  <span className="block text-sm text-muted">{section.description}</span>
+                )}
+              </span>
+              {addonSwitch && onToggleAddon && (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: stops summary toggle when switching addon
+                // biome-ignore lint/a11y/noStaticElementInteractions: stops summary toggle when switching addon
+                <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <Toggle
+                    label="Use in preset"
+                    checked={addonSwitch.isEnabled}
+                    onChange={(enabled) => onToggleAddon(addonSwitch.addonId, enabled)}
+                  />
+                </span>
               )}
-            </span>
-          </summary>
-          <div className="flex flex-col gap-5 px-4 pt-1 pb-4">
-            {section.controls
-              .filter((control) => !hidden.controls.has(control.id))
-              .map((control) => (
-                <ControlView
-                  key={control.id}
-                  control={control}
-                  value={resolved.get(control.id) ?? control.defaultValue}
-                  onChange={(value) => set(control.id, value)}
-                />
-              ))}
-          </div>
-        </details>
-      ))}
+            </summary>
+            <div className="flex flex-col gap-5 px-4 pt-1 pb-4">
+              {section.controls
+                .filter((control) => !hidden.controls.has(control.id))
+                .map((control) => {
+                  const controlOwner = layered?.addedControlAddons[control.id];
+                  const hiddenBy = layered?.hiddenControls[control.id];
+                  const hiddenOpts = layered?.hiddenOptions[control.id];
+                  const lineEdits = (layered?.lineChanges ?? []).filter(
+                    (c) =>
+                      c.how !== "hide" &&
+                      (c.target === control.id || c.target.startsWith(`${control.id}:`)),
+                  );
+                  return (
+                    <div key={control.id} className="flex flex-col gap-1.5">
+                      {(controlOwner && !owner) || hiddenBy?.length ? (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                          {controlOwner && !owner && (
+                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                              From {controlOwner.name}
+                            </span>
+                          )}
+                          {hiddenBy?.length ? (
+                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                              Hidden from prompt by {hiddenBy.map((a) => a.name).join(", ")}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      <ControlView
+                        control={control}
+                        hiddenOptions={hiddenOpts}
+                        value={resolved.get(control.id) ?? control.defaultValue}
+                        onChange={(value) => set(control.id, value)}
+                      />
+                      {lineEdits.length > 0 && (
+                        <ul className="flex flex-col gap-1 pl-0.5 text-xs text-muted">
+                          {lineEdits.map((edit) => {
+                            const colon = edit.target.indexOf(":");
+                            const optValue = colon >= 0 ? edit.target.slice(colon + 1) : undefined;
+                            const optLabel =
+                              optValue && "options" in control
+                                ? control.options.find((o) => o.value === optValue)?.label
+                                : undefined;
+                            const verb =
+                              edit.how === "replace"
+                                ? "Replaced"
+                                : edit.how === "prepend"
+                                  ? "Prepended"
+                                  : "Added";
+                            return (
+                              <li
+                                key={`${edit.addonId}-${edit.target}-${edit.how}-${edit.text ?? ""}`}
+                                className="rounded-lg bg-surface/60 px-2.5 py-1.5"
+                              >
+                                <span className="font-medium text-text">
+                                  {verb}
+                                  {optLabel ? ` to “${optLabel}”` : ""} by {edit.addonName}:
+                                </span>{" "}
+                                {edit.text}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </details>
+        );
+      })}
+      {extraSwitches.length > 0 && onToggleAddon && (
+        <div className="flex flex-col gap-2">
+          {extraSwitches.map((sw) => (
+            <div
+              key={sw.addonId}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2.5"
+            >
+              <div className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{sw.addonName}</span>
+                <span className="block text-xs text-muted">
+                  {sw.isEnabled ? "Addon additions active" : "Off for this preset"}
+                </span>
+              </div>
+              <Toggle
+                label="Use in preset"
+                checked={sw.isEnabled}
+                onChange={(enabled) => onToggleAddon(sw.addonId, enabled)}
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -74,13 +192,21 @@ const texts = (value: PresetControlValue): readonly string[] =>
 
 function ControlView({
   control,
+  hiddenOptions,
   value,
   onChange,
 }: {
   control: PresetControl;
+  hiddenOptions?: Readonly<Record<string, readonly { addonId: string; name: string }[]>>;
   value: PresetControlValue;
   onChange: (value: PresetControlValue) => void;
 }) {
+  const optionHint = (optValue: string, desc: string | undefined) => {
+    const by = hiddenOptions?.[optValue];
+    if (!by?.length) return desc;
+    const note = `Hidden from prompt by ${by.map((a) => a.name).join(", ")}`;
+    return desc ? `${desc} · ${note}` : note;
+  };
   const id = useId();
   if (control.type === "toggle") {
     return (
@@ -110,7 +236,7 @@ function ControlView({
             options={control.options.map((o) => ({
               value: o.value,
               label: o.label,
-              hint: o.description,
+              hint: optionHint(o.value, o.description),
             }))}
           />
           {help}
@@ -128,7 +254,7 @@ function ControlView({
               name={id}
               checked={value === option.value}
               label={option.label}
-              hint={option.description}
+              hint={optionHint(option.value, option.description)}
               onChange={() => onChange(option.value)}
             />
           ))}
@@ -147,7 +273,7 @@ function ControlView({
               name={id}
               checked={chosen.includes(option.value)}
               label={option.label}
-              hint={option.description}
+              hint={optionHint(option.value, option.description)}
               onChange={(on) =>
                 onChange(
                   on ? [...chosen, option.value] : chosen.filter((item) => item !== option.value),

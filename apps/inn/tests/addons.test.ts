@@ -43,7 +43,7 @@ describe("addon inputs", () => {
 
   it("finds inputs in nested views and gives empty values by kind", () => {
     const nested = {
-      type: "section" as const,
+      type: "card" as const,
       children: [{ type: "row" as const, children: [text("deep")] }],
     };
     expect(collectInputs(nested).map((i) => i.name)).toEqual(["deep"]);
@@ -90,27 +90,31 @@ describe("notices", () => {
 
 describe("install words", () => {
   const manifest = {
-    permissions: ["chat:read", "network"],
+    permissions: ["story.read", "network"],
     hosts: ["api.example.com"],
     tools: [{ name: "t", label: "Look up", description: "d" }],
     slots: ["memory"],
+    frames: [],
+    requires: [{ id: "other.pack", version: "^1.0.0" }],
   } as unknown as Manifest;
 
   it("lists everything the addon may do in plain words", () => {
     const lines = permissionLines(manifest).join("\n");
-    expect(lines).toContain("Read each story you open");
+    expect(lines).toContain("Read the stories you open");
     expect(lines).toContain("api.example.com");
     expect(lines).toContain("Look up");
     expect(lines).toContain("what the AI remembers");
+    expect(lines).toContain("other.pack");
   });
 
-  it("warns about a panel of its own", () => {
+  it("warns about frames of its own", () => {
     const own = {
       permissions: [],
       hosts: [],
       tools: [],
       slots: [],
-      panel: { title: "M", fitsPhone: true },
+      frames: [{ id: "board", file: "board.js" }],
+      requires: [],
     };
     expect(permissionLines(own as unknown as Manifest).join()).toContain("aren't listed");
   });

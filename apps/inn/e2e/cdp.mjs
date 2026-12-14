@@ -36,6 +36,8 @@ export async function waitUntil(what, check, timeoutMs = 20_000) {
 export async function launch(main, env) {
   const port = await freePort();
   const args = [`--remote-debugging-port=${port}`, main];
+  // A window behind others counts as hidden, and its animations stop.
+  args.unshift("--disable-backgrounding-occluded-windows");
   if (process.platform === "linux" && process.getuid?.() === 0) args.unshift("--no-sandbox");
   let command = electronPath;
   if (process.platform === "linux" && !process.env.DISPLAY) {
@@ -123,7 +125,14 @@ export async function connect(url) {
         const found = await page.evaluate(`(() => {
           const wanted = ${JSON.stringify(label)};
           const el = [...document.querySelectorAll(${JSON.stringify(role)})].findLast((e) =>
-            [e.textContent.trim(), e.getAttribute("aria-label"), ...[...(e.labels ?? [])].map((l) => l.textContent.trim())].some((t) => t?.startsWith(wanted)) && !e.disabled && e.getClientRects().length);
+            [
+              e.textContent.trim(),
+              e.getAttribute("aria-label"),
+              ...[...(e.labels ?? [])].map((l) => l.textContent.trim()),
+              ...(e.id ? [...document.querySelectorAll('label[for="' + CSS.escape(e.id) + '"]')].map((l) => l.textContent.trim()) : []),
+              ...(e.getAttribute("aria-labelledby") ? [document.getElementById(e.getAttribute("aria-labelledby"))?.textContent?.trim()] : []),
+              ...(e.matches("[role=switch]") && e.previousElementSibling?.tagName === "LABEL" ? [e.previousElementSibling.textContent.trim()] : []),
+            ].some((t) => t?.startsWith(wanted)) && !e.disabled && e.getClientRects().length);
           if (!el) return null;
           el.scrollIntoView({ block: "center", behavior: "instant" });
           const r = el.getBoundingClientRect();

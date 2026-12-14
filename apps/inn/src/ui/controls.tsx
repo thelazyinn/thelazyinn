@@ -124,12 +124,14 @@ export const TextArea = ({ className, ...rest }: ComponentProps<"textarea">) => 
 
 export function Toggle({
   label,
+  isLabelHidden = false,
   help,
   checked,
   onChange,
   disabled,
 }: {
   label: string;
+  isLabelHidden?: boolean;
   help?: ReactNode;
   checked: boolean;
   onChange: (on: boolean) => void;
@@ -138,7 +140,7 @@ export function Toggle({
   const id = useId();
   return (
     <div className="flex min-h-10 items-center justify-between gap-4">
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+      <label htmlFor={id} className={isLabelHidden ? "sr-only" : "min-w-0 flex-1 cursor-pointer"}>
         <span className="text-sm font-medium text-text">{label}</span>
         {help && <span className="mt-0.5 block text-[13px] leading-snug text-muted">{help}</span>}
       </label>

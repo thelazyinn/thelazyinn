@@ -1,8 +1,9 @@
-import type { AddonOrigin } from "@thelazyinn/core";
+import type { AddonOrigin, DependencyResolver } from "@thelazyinn/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { ask, platform, type RequestResult } from "../../lib/engine";
 import { Button, TextInput, Toggle } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { fetchItemFile, fetchRegistry, type Registry, registryAddress } from "../discover/registry";
 import { reloadAddons } from "./addonStore";
 import { checkAddress, fetchBytes, LIMITS } from "./download";
 import { LEAK_WARNING, NOT_REVIEWED, originText, permissionLines } from "./words";
@@ -22,6 +23,7 @@ function InstallScreen({
 }) {
   const { attempt } = useFeedback();
   const [isSame, setIsSame] = useState(false);
+  const [keepExtras, setKeepExtras] = useState<Record<string, boolean>>({});
   const [isBusy, setIsBusy] = useState(false);
   const info = pending?.info;
   const old = info?.installed;
@@ -39,6 +41,7 @@ function InstallScreen({
         id: info.id,
         origin: pending.origin,
         keepData: isSameSource || (isOther && isSame),
+        keepExtraData: keepExtras,
       }),
     );
     setIsBusy(false);
@@ -92,6 +95,48 @@ function InstallScreen({
               </ul>
             )}
           </div>
+          {info && info.extras.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+              <h3 className="font-semibold">This also installs</h3>
+              {info.extras.map((extra) => (
+                <div key={extra.manifest.id} className="flex flex-col gap-1">
+                  <p className="font-medium">
+                    {extra.manifest.name} ({extra.manifest.version})
+                    {extra.installed ? ` — updates ${extra.installed.version}` : ""}
+                  </p>
+                  {extra.canLeak && <p className="text-xs text-danger">{LEAK_WARNING}</p>}
+                  {permissionLines(extra.manifest).length > 0 && (
+                    <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted">
+                      {permissionLines(extra.manifest).map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {extra.installed && !extra.installed.isSameSource && (
+                    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-line p-2 text-xs">
+                      <p>
+                        You already have {extra.manifest.name} ({extra.installed.version}) from{" "}
+                        {originText(extra.installed.origin)}. It doesn't get the old one's data or
+                        keys unless you say it's the same addon.
+                      </p>
+                      <Toggle
+                        label="This is the same addon. Keep its data and keys."
+                        checked={Boolean(keepExtras[extra.manifest.id])}
+                        onChange={(checked) =>
+                          setKeepExtras((all) => ({ ...all, [extra.manifest.id]: checked }))
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {info && info.kept.length > 0 && (
+            <p className="text-xs text-muted">
+              Already installed and kept as-is: {info.kept.map((k) => k.name).join(", ")}.
+            </p>
+          )}
           {isUpdate && old && (
             <p>
               This updates the version you have ({old.version}).
@@ -145,11 +190,27 @@ export function useInstaller(): {
       listed?: { id: string; version: string },
     ) =>
       attempt(async () => {
+        let cached: Promise<Registry> | undefined;
+        const address = registryAddress();
+        const resolve: DependencyResolver = async (id) => {
+          cached ??= fetchRegistry(address);
+          const registry = await cached;
+          const item = registry.items.find((entry) => entry.kind === "addon" && entry.id === id);
+          if (!item) return null;
+          const depBytes = await fetchItemFile(address, item);
+          return {
+            file: new Blob([depBytes]),
+            origin: { kind: "registry", address },
+            sha256: item.sha256,
+            listed: { id: item.id, version: item.version },
+          };
+        };
         const info = await ask("addons.inspect", {
           file: new Blob([bytes]),
           origin,
           ...(sha256 && { sha256 }),
           ...(listed && { listed: { id: listed.id, version: listed.version } }),
+          resolve,
         });
         setPending({ info, origin });
       }),
