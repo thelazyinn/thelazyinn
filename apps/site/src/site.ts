@@ -16,11 +16,13 @@ export const releaseAsset = (file: string): string =>
 
 export const NAV = [
   { label: "Features", href: "/features", icon: "blocks" },
+  { label: "Docs", href: "/docs", icon: "page" },
   { label: "GitHub", href: SITE.repo, icon: "branch" },
 ] as const;
 
 export const FOOTER = [
   { label: "Features", href: "/features" },
+  { label: "Docs", href: "/docs" },
   { label: "Download", href: SITE.download },
   { label: "GitHub", href: SITE.repo },
 ] as const;

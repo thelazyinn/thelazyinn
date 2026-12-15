@@ -6,6 +6,8 @@ The Lazy Inn website. Plain static files built with [Astro](https://astro.build)
 
 - `/` is the landing page.
 - `/features` is the features page, with one link for each group (`/features#story`, `/features#addons`, and so on).
+- `/download` is the platform download page linking to the latest GitHub Release installers and web app.
+- `/docs` is the Starlight documentation area (Using the app + Building addons for SDK 0.3.0), with offline Pagefind search and static plain-text endpoints at `/docs/llms.txt` and `/docs/llms-full.txt`.
 
 Copy and plan: `.lazyinn-dev/docs/landing-page.md`, `features-page.md` and `website.md`. The `.lazyinn-dev/` folder is not in git.
 

@@ -1,0 +1,39 @@
+---
+title: Getting started
+description: Download or open The Lazy Inn, pick a starter story, and send your first message.
+---
+
+The Lazy Inn runs entirely on your device with no account, no cloud login, and no required server. Your stories, characters, presets, and API keys stay in local storage.
+
+## Choose how to run it
+
+| Platform | How to start | Notes |
+| :--- | :--- | :--- |
+| **Web (PWA)** | Open [web.thelazyinn.app](https://web.thelazyinn.app) | Runs in any modern browser. Installable as a PWA and updates automatically. |
+| **macOS** | Download the Apple Silicon (`arm64`) or Intel (`x64`) `.dmg` from [/download](/download) | Drag **The LazyInn** into Applications. Currently unsigned—see [Troubleshooting](/docs/guide/troubleshooting#macos-says-the-app-is-damaged-or-unidentified) for first launch. |
+| **Windows** | Download the `x64` installer from [/download](/download) | Standard installer. Supports in-app updates with restart-to-install from `v0.1.2` onward. |
+| **Android** | Download the signed `.apk` from [/download](/download) | Install directly on Android. Supports in-app APK updates from `v0.1.2` onward. |
+
+## First launch
+
+When you open The Lazy Inn for the first time, you can start right away without filling out a form:
+
+1. **Connect an AI service** (or skip and connect one later in **Settings → Connections**). See [Connecting an AI service](/docs/guide/connecting-ai) or [Using a local model](/docs/guide/local-models).
+2. **Pick a starter character** or open your **Library** to create or import your own characters, personas, lorebooks, and presets.
+3. **Open a story and write.** You can keep a story as a simple one-on-one chat, add more characters for a group scene, or switch reading styles (**Bubbles**, **Novel**, or **Tavern Script**) in **Settings → Appearance**.
+
+## Where things live in the app
+
+- **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story for cast, notes, preset controls, and per-story addons).
+- **Library** — Characters, Personas, Lorebooks, Presets, and Looks. Everything can be created, edited, imported, and exported as plain files.
+- **Discover** — starter characters, looks, presets, lorebooks, and addons you can preview and install with one click.
+- **Addons** — manage bundled addons (**Lorebooks**, **RPG Tools**, **Preset Smith**) and any third-party addons you install from a `.zip` file or GitHub link.
+- **Settings** — Connections & API key lock, Models, Writing defaults, Appearance (8 looks, fonts, typography, layout), Usage tracking, Backups, App options, and Updates.
+
+## Updating the app
+
+- **Web:** updates automatically in the background via the service worker and prompts to reload when a new version is ready.
+- **Desktop & Android:** open **Settings → About** (or **Settings → App**) and select **Check for updates**.
+  - On **Windows**, the update downloads inside the app and installs when you click **Restart to install**.
+  - On **macOS**, the matching `.dmg` downloads inside the app, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and opens ready to drag into Applications.
+  - On **Android**, the signed `.apk` downloads inside the app, verifies its SHA-256 checksum, and opens Android’s native **Update app?** prompt.

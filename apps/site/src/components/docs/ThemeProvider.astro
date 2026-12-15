@@ -1,0 +1,69 @@
+---
+import { DEFAULT_CSS, THEME_CSS, THEMES } from "../../data/themes";
+
+const slugs = JSON.stringify(THEMES.map((theme) => theme.slug));
+const fallback = JSON.stringify(THEMES[0]?.slug ?? "hearthside");
+const early = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem("inn-theme")}catch(e){}if(${slugs}.indexOf(t)<0)t=${fallback};d.dataset.theme=t})();`;
+---
+
+<style is:inline set:html={`${DEFAULT_CSS}\n${THEME_CSS}`}></style>
+<script is:inline set:html={early}></script>
+<script>
+  const root = document.documentElement;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const syncThemeColor = () => {
+    if (!themeColor || !pixel) return;
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = getComputedStyle(root).getPropertyValue("--inn-bg");
+    pixel.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0] = pixel.getImageData(0, 0, 1, 1).data;
+    themeColor.setAttribute("content", `rgb(${r} ${g} ${b})`);
+  };
+  syncThemeColor();
+
+  const looks = document.querySelectorAll<HTMLButtonElement>("[data-look]");
+  const showLook = () => {
+    for (const button of looks) {
+      button.setAttribute("aria-pressed", String(button.dataset.look === root.dataset.theme));
+    }
+  };
+  showLook();
+  for (const button of looks) {
+    button.addEventListener("click", () => {
+      const slug = button.dataset.look;
+      if (!slug) return;
+      root.dataset.theme = slug;
+      try {
+        localStorage.setItem("inn-theme", slug);
+      } catch {
+        // Choice stays active for this visit.
+      }
+      showLook();
+      syncThemeColor();
+    });
+  }
+
+  const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
+  for (const menu of menus) {
+    menu.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      for (const other of menus) if (other !== menu) other.open = false;
+    });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !menu.open) return;
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    });
+    menu.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("a")) menu.open = false;
+    });
+  }
+  document.addEventListener("pointerdown", (event) => {
+    for (const menu of menus) {
+      if (menu.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    }
+  });
+</script>

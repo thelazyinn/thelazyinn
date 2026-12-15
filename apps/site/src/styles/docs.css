@@ -1,0 +1,215 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/lora/wght-italic.css";
+
+:root {
+  --font-ui: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-read: "Lora Variable", Georgia, "Times New Roman", serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --r-sm: 0.5rem;
+  --r-md: 0.875rem;
+  --r-lg: 1.25rem;
+  --inn-danger: oklch(0.7 0.17 25);
+  --sl-font: var(--font-ui);
+  --sl-nav-height: 4rem;
+  --sl-content-width: 48rem;
+  color-scheme: dark;
+}
+
+/* Map Starlight tokens directly to the app's eight looks so every look styles the docs too. */
+:root,
+[data-theme],
+::backdrop {
+  --inn-surface: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
+  --inn-line: color-mix(in oklab, var(--inn-border) 58%, transparent);
+  --inn-hair: color-mix(in oklab, var(--inn-text) 12%, transparent);
+  --shadow-float:
+    0 1px 0 oklch(1 0 0 / 0.05) inset, 0 28px 48px -16px oklch(0 0 0 / 0.5),
+    0 8px 16px -6px oklch(0 0 0 / 0.35);
+
+  --sl-color-white: var(--inn-text);
+  --sl-color-gray-1: color-mix(in oklab, var(--inn-text) 92%, var(--inn-bg));
+  --sl-color-gray-2: color-mix(in oklab, var(--inn-text) 80%, var(--inn-bg));
+  --sl-color-gray-3: var(--inn-narration);
+  --sl-color-gray-4: color-mix(in oklab, var(--inn-narration) 70%, var(--inn-bg));
+  --sl-color-gray-5: var(--inn-border);
+  --sl-color-gray-6: var(--inn-card);
+  --sl-color-black: var(--inn-bg);
+
+  --sl-color-accent-low: color-mix(in oklab, var(--inn-primary) 16%, var(--inn-bg));
+  --sl-color-accent: var(--inn-primary);
+  --sl-color-accent-high: color-mix(in oklab, var(--inn-primary) 76%, var(--inn-text));
+
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--inn-bg);
+  --sl-color-bg: var(--inn-bg);
+  --sl-color-bg-nav: var(--inn-bg);
+  --sl-color-bg-sidebar: color-mix(in oklab, var(--inn-card) 42%, var(--inn-bg));
+  --sl-color-bg-inline-code: color-mix(in oklab, var(--inn-card) 85%, var(--inn-text) 6%);
+  --sl-color-bg-accent: var(--inn-primary);
+  --sl-color-hairline-light: var(--inn-hair);
+  --sl-color-hairline: var(--inn-hair);
+  --sl-color-hairline-shade: var(--inn-hair);
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--inn-bg) 76%, transparent);
+}
+
+html {
+  accent-color: var(--inn-primary);
+  caret-color: var(--inn-primary);
+  scrollbar-color: var(--inn-line) transparent;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  overflow-x: clip;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--inn-primary) 38%, transparent);
+  color: inherit;
+}
+
+/* Match DESIGN.md typography: Lora for titles/headings and comfortable reading prose, Plus Jakarta Sans for UI. */
+.sl-markdown-content {
+  font-family: var(--font-read);
+  font-size: 1.03125rem;
+  line-height: 1.72;
+}
+
+.content-panel h1,
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+.sl-markdown-content h4 {
+  font-family: var(--font-read);
+  font-weight: 500;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+}
+
+.content-panel h1 {
+  font-size: clamp(2rem, 4.2vw, 2.75rem);
+  line-height: 1.1;
+}
+
+.sl-markdown-content h2 {
+  font-style: italic;
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  line-height: 1.18;
+}
+
+.sl-markdown-content h3 {
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+
+.sl-markdown-content code {
+  font-family: var(--__sl-font-mono);
+  border-radius: 0.3rem;
+}
+
+.sl-markdown-content table {
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+}
+
+.sl-markdown-content a {
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+
+/* Expressive Code blocks match the active look's card surface and border. */
+.expressive-code {
+  --ec-codeBg: color-mix(in oklab, var(--inn-card) 82%, black);
+  --ec-frm-edBg: color-mix(in oklab, var(--inn-card) 82%, black);
+  --ec-frm-trmBg: color-mix(in oklab, var(--inn-card) 82%, black);
+  --ec-frm-edTabBarBg: color-mix(in oklab, var(--inn-card) 92%, var(--inn-bg));
+  --ec-frm-trmTtbBg: color-mix(in oklab, var(--inn-card) 92%, var(--inn-bg));
+  --ec-brdCol: var(--inn-line);
+  --ec-brdRad: var(--r-md);
+}
+
+/* Shared button & look-picker primitives reused by the docs Header override. */
+.inn-docs-header .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.375rem;
+  padding: 0 0.95rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--inn-hair);
+  background: transparent;
+  color: var(--inn-text);
+  font: 600 0.875rem / 1 var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+.inn-docs-header .btn-primary {
+  background: var(--inn-primary);
+  border-color: transparent;
+  color: var(--inn-bg);
+}
+.inn-docs-header .btn-primary:hover {
+  background: color-mix(in oklab, var(--inn-primary) 86%, var(--inn-text));
+}
+.inn-docs-header .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inn-docs-header .looks {
+  display: grid;
+  grid-template-columns: repeat(4, 2.125rem);
+  gap: 0.75rem;
+}
+.inn-docs-header .look {
+  width: 2.125rem;
+  height: 2.125rem;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--sw-bg) 50%, var(--sw-primary) 50%);
+  box-shadow: inset 0 0 0 1px var(--inn-hair);
+  transition: transform 160ms var(--ease-out);
+}
+.inn-docs-header .look:hover {
+  transform: scale(1.1);
+}
+.inn-docs-header .look[aria-pressed="true"] {
+  outline: 2px solid var(--inn-text);
+  outline-offset: 3px;
+}
+
+/* SDK version badge styling */
+.sl-badge.note {
+  background-color: color-mix(in oklab, var(--inn-primary) 18%, var(--inn-card));
+  border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
+  color: var(--inn-text);
+}
+
+/* Ensure mobile Pagefind search dialog never overflows 320px viewports. */
+dialog.pagefind-ui,
+site-search dialog {
+  max-width: calc(100vw - 1.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+  }
+}
