@@ -63,7 +63,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @thelazyinn/inn build
+      - run: pnpm --filter @thelazyinn/inn... build
       - name: Package (unsigned)
         working-directory: apps/inn
         run: pnpm exec electron-builder ${{ matrix.flags }} --config electron-builder.yml --publish never
@@ -114,7 +114,7 @@ jobs:
           done
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @thelazyinn/inn build
+      - run: pnpm --filter @thelazyinn/inn... build
       - name: Copy the web build into the Android project
         working-directory: apps/inn
         run: pnpm exec cap sync android
