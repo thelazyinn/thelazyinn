@@ -1,5 +1,7 @@
 ---
 import { SITE } from "../site";
+import Icon from "./Icon.astro";
+import PlatformIcon from "./PlatformIcon.astro";
 
 interface Props {
   center?: boolean;
@@ -7,9 +9,51 @@ interface Props {
 const { center = false } = Astro.props;
 ---
 
-<div class="cta">
-  <div class:list={["btn-row", { center }]}>
-    <a class="btn btn-primary" href={SITE.download} data-cta="download">Download</a>
+<div class:list={["cta", { center }]}>
+  <div class="cta-grid">
+    <a class="btn btn-primary" href={SITE.download} data-cta="download">
+      <span class="cta-icon" data-cta-icon="default"><Icon name="download" /></span>
+      <span class="cta-icon" data-cta-icon="macos" hidden><PlatformIcon name="apple" size={18} /></span>
+      <span class="cta-icon" data-cta-icon="windows" hidden><PlatformIcon name="windows" size={16} /></span>
+      <span class="cta-icon" data-cta-icon="android" hidden><PlatformIcon name="android" size={19} /></span>
+      <span data-cta-label>Download</span>
+    </a>
     <a class="btn" href={SITE.web} data-cta="web">Open in the browser</a>
   </div>
 </div>
+
+<style>
+  .cta {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+  }
+  .cta:not(.center) {
+    justify-content: center;
+  }
+  .cta-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    width: min(100%, 17rem);
+  }
+  .cta-grid .btn {
+    width: 100%;
+    gap: 0.5rem;
+  }
+  .cta-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  @media (min-width: 36rem) {
+    .cta:not(.center) {
+      justify-content: flex-start;
+    }
+    .cta-grid {
+      display: inline-grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: auto;
+    }
+  }
+</style>
