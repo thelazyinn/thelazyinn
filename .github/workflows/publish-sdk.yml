@@ -1,0 +1,63 @@
+name: Publish @thelazyinn/sdk
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:boundaries
+      - run: pnpm --filter @thelazyinn/sdk typecheck
+      - run: pnpm --filter @thelazyinn/sdk build
+      - run: pnpm exec vitest run packages/sdk/tests
+
+      - name: Verify version and tag are new
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./packages/sdk/package.json').version")
+          TAG="sdk-v${VERSION}"
+          if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Error: tag ${TAG} already exists. Bump packages/sdk/package.json first." >&2
+            exit 1
+          fi
+          if npm view "@thelazyinn/sdk@${VERSION}" version >/dev/null 2>&1; then
+            echo "Error: @thelazyinn/sdk@${VERSION} is already published on npm." >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        run: |
+          npm --version
+          npm publish ./packages/sdk --access public
+
+      - name: Tag and create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          gh release create "$TAG" \
+            --target "${{ github.sha }}" \
+            --title "@thelazyinn/sdk v${VERSION}" \
+            --generate-notes

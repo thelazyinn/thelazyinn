@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 .vite/
+.astro/
 *.tsbuildinfo
 
 # Native build artifacts
@@ -28,6 +29,11 @@ test-results/
 !.env.example
 .DS_Store
 Thumbs.db
+
+# Signing keys (never commit)
+*.jks
+*.keystore
+*.p12
 
 # Persistent local AI session memory & build logs (never commit)
 .lazyinn-dev/
