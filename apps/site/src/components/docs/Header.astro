@@ -43,27 +43,6 @@ const isCurrent = (href: string) =>
         <ThemePicker />
       </div>
     </details>
-
-    <details class="menu compact" data-menu>
-      <summary aria-label="Site menu">
-        <Icon class="open-icon" name="menu" />
-        <Icon class="close-icon" name="close" />
-      </summary>
-      <nav class="panel links" aria-label="Main">
-        {
-          NAV.map((item) => (
-            <a href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>
-              <Icon name={item.icon} />
-              {item.label}
-            </a>
-          ))
-        }
-        <a class="btn btn-primary" href={SITE.download} data-cta="download">
-          <Icon name="download" />
-          Download
-        </a>
-      </nav>
-    </details>
   </div>
 </div>
 
@@ -72,7 +51,7 @@ const isCurrent = (href: string) =>
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.625rem;
     height: 100%;
     min-width: 0;
   }
@@ -85,10 +64,10 @@ const isCurrent = (href: string) =>
     color: var(--inn-text);
   }
   .brand :global(.wordmark) {
-    height: 0.9rem;
+    height: 0.85rem;
     width: auto;
   }
-  @media (max-width: 26rem) {
+  @media (max-width: 22rem) {
     .brand :global(.wordmark) {
       display: none;
     }
@@ -103,6 +82,11 @@ const isCurrent = (href: string) =>
   @media (min-width: 50rem) {
     .search-slot {
       justify-content: flex-start;
+      max-width: 18rem;
+    }
+  }
+  @media (min-width: 68rem) {
+    .search-slot {
       max-width: 22rem;
     }
   }
@@ -115,14 +99,14 @@ const isCurrent = (href: string) =>
   .inline {
     display: none;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.125rem;
     margin-right: 0.25rem;
   }
   .inline a:not(.btn) {
-    padding: 0.45rem 0.65rem;
+    padding: 0.4rem 0.55rem;
     border-radius: var(--r-sm);
     color: var(--inn-narration);
-    font: 500 0.9rem / 1.4 var(--font-ui);
+    font: 500 0.875rem / 1.4 var(--font-ui);
     text-decoration: none;
     white-space: nowrap;
     transition: color 160ms var(--ease-out);
@@ -134,12 +118,9 @@ const isCurrent = (href: string) =>
   .inline .btn {
     margin-left: 0.35rem;
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 50rem) {
     .inline {
       display: flex;
-    }
-    .compact {
-      display: none;
     }
   }
   .menu {
@@ -148,8 +129,8 @@ const isCurrent = (href: string) =>
   summary {
     display: grid;
     place-items: center;
-    width: 2.375rem;
-    height: 2.375rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: var(--r-sm);
     list-style: none;
     cursor: pointer;
@@ -166,17 +147,6 @@ const isCurrent = (href: string) =>
   .menu[open] summary {
     color: var(--inn-text);
     background: color-mix(in oklab, var(--inn-text) 9%, transparent);
-  }
-  summary :global(.icon) {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-  summary :global(.close-icon),
-  .menu[open] summary :global(.open-icon) {
-    display: none;
-  }
-  .menu[open] summary :global(.close-icon) {
-    display: block;
   }
   .swatch {
     display: block;
@@ -203,29 +173,5 @@ const isCurrent = (href: string) =>
     margin: 0;
     font: 500 0.875rem / 1.4 var(--font-ui);
     color: var(--inn-narration);
-  }
-  .links {
-    width: min(16.5rem, calc(100vw - 2rem));
-    gap: 0.25rem;
-  }
-  .links a:not(.btn) {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.65rem 0.75rem;
-    border-radius: var(--r-sm);
-    color: var(--inn-text);
-    font: 500 0.95rem / 1.4 var(--font-ui);
-    text-decoration: none;
-  }
-  .links a:not(.btn) :global(.icon) {
-    color: var(--inn-narration);
-  }
-  .links a:not(.btn):hover,
-  .links a[aria-current="page"] {
-    background: color-mix(in oklab, var(--inn-text) 9%, transparent);
-  }
-  .links .btn {
-    margin-top: 0.5rem;
   }
 </style>

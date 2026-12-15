@@ -1,0 +1,66 @@
+---
+import { NAV, SITE } from "../../site";
+import Icon from "../Icon.astro";
+
+const links = NAV.filter((item) => item.href !== "/docs");
+---
+
+<nav class="inn-mobile-site-links" aria-label="Site">
+  {
+    links.map((item) => (
+      <a href={item.href}>
+        <Icon name={item.icon} />
+        {item.label}
+      </a>
+    ))
+  }
+  <a class="dl" href={SITE.download}>
+    <Icon name="download" />
+    Download
+  </a>
+</nav>
+
+<style>
+  .inn-mobile-site-links {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+    padding: 0.875rem 0 1.25rem;
+    border-top: 1px solid var(--inn-hair);
+    font-family: var(--font-ui);
+  }
+  .inn-mobile-site-links a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--r-sm);
+    color: var(--inn-text);
+    font: 500 0.9rem / 1.4 var(--font-ui);
+    text-decoration: none;
+  }
+  .inn-mobile-site-links a:hover {
+    background: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  }
+  .inn-mobile-site-links a :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--inn-narration);
+  }
+  .inn-mobile-site-links a.dl {
+    margin-top: 0.4rem;
+    justify-content: center;
+    background: var(--inn-primary);
+    color: var(--inn-bg);
+    font-weight: 600;
+  }
+  .inn-mobile-site-links a.dl :global(.icon) {
+    color: var(--inn-bg);
+  }
+</style>

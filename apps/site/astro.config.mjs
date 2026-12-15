@@ -17,6 +17,7 @@ export default defineConfig({
       components: {
         Head: "./src/components/docs/Head.astro",
         Header: "./src/components/docs/Header.astro",
+        MobileMenuFooter: "./src/components/docs/MobileMenuFooter.astro",
         ThemeProvider: "./src/components/docs/ThemeProvider.astro",
         ThemeSelect: "./src/components/docs/ThemeSelect.astro",
       },
