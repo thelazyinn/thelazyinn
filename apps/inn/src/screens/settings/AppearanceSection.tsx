@@ -1,4 +1,10 @@
-import type { ChatStyle, ConversationWidth, ReadingFont, UiScale } from "@thelazyinn/core";
+import type {
+  ChatStyle,
+  ConversationWidth,
+  ReadingFont,
+  StreamReveal,
+  UiScale,
+} from "@thelazyinn/core";
 import {
   READING_FONTS,
   STORY_TYPOGRAPHY_BOUNDS,
@@ -23,6 +29,8 @@ import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/contro
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
+import { Prose } from "../story/Prose";
+import { useReducedMotion } from "../story/streamReveal";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
 
 const CHAT_STYLE_CARDS: { id: ChatStyle; name: string; hint: string }[] = [
@@ -51,6 +59,25 @@ const UI_FONT_OPTIONS = READING_FONTS.map((key) => ({
 
 const STORY_SAMPLE =
   "*The rain had settled into a steady rhythm on the roof.*\n\n“You look like you could use something warm,” said Maren, already reaching for a cup.";
+
+const REVEAL_HINTS: Record<StreamReveal, string> = {
+  instant: "Shows tokens immediately as the AI sends them.",
+  smooth: "Reveals words steadily with a soft blur-to-sharp fade.",
+  paragraph: "Holds each paragraph until complete, then glides it in.",
+};
+
+const REVEAL_CHUNKS = [
+  "*The rain ",
+  "had settled into ",
+  "a steady rhythm ",
+  "on the roof.*\n\n",
+  "“You look like ",
+  "you could use ",
+  "something warm,” ",
+  "said Maren, ",
+  "already reaching ",
+  "for a cup.",
+] as const;
 
 export function AppearanceSection() {
   const settings = useSettings();
@@ -180,6 +207,26 @@ export function AppearanceSection() {
             ]}
           />
         </div>
+      </Section>
+
+      <Section
+        title="Text generation"
+        help="Choose how new AI replies appear on screen while streaming."
+      >
+        <div className="flex flex-col gap-2">
+          <Segments
+            label="Text generation"
+            value={settings.streamReveal}
+            onChange={(value) => void set({ streamReveal: value as StreamReveal })}
+            options={[
+              { value: "instant", label: "Instant" },
+              { value: "smooth", label: "Smooth" },
+              { value: "paragraph", label: "Paragraph" },
+            ]}
+          />
+          <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
+        </div>
+        <StreamRevealPreview mode={settings.streamReveal} chatStyle={settings.chatStyle} />
       </Section>
 
       <Section title="Color theme">
@@ -410,6 +457,74 @@ export function AppearanceSection() {
 
       {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
     </>
+  );
+}
+
+function StreamRevealPreview({ mode, chatStyle }: { mode: StreamReveal; chatStyle: ChatStyle }) {
+  const reducedMotion = useReducedMotion();
+  const [run, setRun] = useState(0);
+  const [state, setState] = useState<{ text: string; isStreaming: boolean }>({
+    text: STORY_SAMPLE,
+    isStreaming: false,
+  });
+  const [prevMode, setPrevMode] = useState(mode);
+  if (mode !== prevMode) {
+    setPrevMode(mode);
+    setRun((count) => count + 1);
+  }
+
+  useEffect(() => {
+    if (run === 0) return;
+    let index = 0;
+    let built = "";
+    setState({ text: "", isStreaming: true });
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const pushNext = () => {
+      if (index < REVEAL_CHUNKS.length) {
+        built += REVEAL_CHUNKS[index];
+        index += 1;
+        setState({ text: built, isStreaming: true });
+        timers.push(setTimeout(pushNext, 180));
+      } else {
+        setState({ text: built, isStreaming: false });
+      }
+    };
+    timers.push(setTimeout(pushNext, 60));
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, [run]);
+
+  return (
+    <div className="rounded-xl bg-bg p-4">
+      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs text-muted">
+        <span className="font-medium">Preview</span>
+        <Button look="quiet" size="xs" onClick={() => setRun((count) => count + 1)}>
+          <RotateCcw aria-hidden />
+          Replay
+        </Button>
+      </div>
+      <div
+        className={cx(
+          "min-h-24",
+          chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
+          chatStyle === "novel" && "py-0.5",
+          chatStyle === "script" && "rounded-xl bg-surface/65 px-3 py-2",
+        )}
+      >
+        <Prose
+          key={`${mode}-${run}`}
+          text={state.text}
+          isStreaming={state.isStreaming}
+          revealMode={mode}
+        />
+      </div>
+      {reducedMotion && mode !== "instant" && (
+        <p className="mt-2.5 text-xs text-muted">
+          Reduced motion is enabled on your device, so replies appear instantly.
+        </p>
+      )}
+    </div>
   );
 }
 

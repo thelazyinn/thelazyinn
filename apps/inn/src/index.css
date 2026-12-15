@@ -49,6 +49,9 @@
   --inn-chat-width: 46rem;
   --inn-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --inn-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --inn-mac-controls-top: 0px;
+  --inn-mac-controls-left: 0px;
+  --inn-win-controls-right: 0px;
 
   /* Warm tactile elevation & calibrated curves */
   --shadow-card:
@@ -78,6 +81,28 @@
     0 12px 32px -6px oklch(0.2 0.02 50 / 0.14), 0 4px 10px -2px oklch(0.2 0.02 50 / 0.06);
   --shadow-composer: 0 4px 14px -4px oklch(0.2 0.02 50 / 0.12);
   color-scheme: light;
+}
+
+/* Inline seamless desktop title bar insets & drag regions (Electron macOS & Windows) */
+:root[data-desktop-titlebar="mac"]:not([data-desktop-fullscreen="true"]) {
+  --inn-mac-controls-top: 52px;
+  --inn-mac-controls-left: 86px;
+}
+:root[data-desktop-titlebar="windows"]:not([data-desktop-fullscreen="true"]) {
+  --inn-win-controls-right: 144px;
+}
+:root[data-desktop-titlebar] .inn-drag {
+  -webkit-app-region: drag;
+}
+:root[data-desktop-titlebar] .inn-drag a,
+:root[data-desktop-titlebar] .inn-drag button,
+:root[data-desktop-titlebar] .inn-drag input,
+:root[data-desktop-titlebar] .inn-drag select,
+:root[data-desktop-titlebar] .inn-drag textarea,
+:root[data-desktop-titlebar] .inn-drag [role="button"],
+:root[data-desktop-titlebar] .inn-drag [data-no-drag],
+:root[data-desktop-titlebar] .inn-no-drag {
+  -webkit-app-region: no-drag;
 }
 
 @theme inline {
@@ -212,6 +237,38 @@
   }
 }
 
+/* Smooth streaming text reveal (word blur-to-sharp & paragraph glide) */
+@media (prefers-reduced-motion: no-preference) {
+  .inn-reveal-word {
+    animation: inn-word-reveal 450ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+  .inn-reveal-paragraphs > * {
+    animation: inn-block-reveal 500ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+}
+@keyframes inn-word-reveal {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+@keyframes inn-block-reveal {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: translateY(0);
+  }
+}
+
 /* Base UI overlay & popup animations (compositor-only transform + opacity) */
 .inn-backdrop {
   transition: opacity 180ms var(--ease-out-quint);
@@ -276,6 +333,9 @@
   font-size: var(--inn-text-size);
   line-height: var(--inn-line-height);
   text-wrap: pretty;
+}
+.inn-prose-streaming {
+  text-wrap: wrap;
 }
 .inn-prose q em {
   color: inherit;

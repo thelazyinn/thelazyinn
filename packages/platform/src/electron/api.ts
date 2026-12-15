@@ -1,4 +1,4 @@
-import type { StreamFetchRequest, UpdateProgress } from "../types.js";
+import type { DesktopTitleBar, StreamFetchRequest, UpdateProgress } from "../types.js";
 
 /** One event of a streamed response sent from the main process to the window. */
 export type DesktopFetchEvent =
@@ -17,12 +17,14 @@ export type DesktopFetchRequest = Omit<StreamFetchRequest, "signal"> & {
  * request to the main process; the window never sees keys or the file system.
  */
 export type DesktopApi = {
+  titleBar?: DesktopTitleBar;
   invoke(channel: string, ...args: unknown[]): Promise<unknown>;
   onFetchEvent(listener: (event: DesktopFetchEvent) => void): void;
   onDbClosed(listener: () => void): void;
   /** Calls back with each story a clicked notification asked for, including ones from before. */
   onNotificationOpened(listener: (chatId: string) => void): void;
   onUpdateProgress?(listener: (progress: UpdateProgress) => void): () => void;
+  onFullScreenChange?(listener: (fullScreen: boolean) => void): () => void;
 };
 
 export const DESKTOP_CHANNELS = [
@@ -42,5 +44,7 @@ export const DESKTOP_CHANNELS = [
   "desktop:installUpdate",
   "desktop:quitAndInstall",
   "desktop:openExternal",
+  "desktop:getFullScreen",
+  "desktop:setTitleBarTheme",
 ] as const;
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[number];

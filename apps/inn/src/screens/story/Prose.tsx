@@ -1,29 +1,64 @@
+import type { StreamReveal } from "@thelazyinn/core";
 import { memo } from "react";
+import { useSettings } from "../../lib/settings";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import type { ResolvedMark } from "../addons/AddonDraw";
+import { useStreamReveal } from "./streamReveal";
 
 /** Roleplay message prose: *actions* quiet, “dialogue” coloured, full GFM, auto-healed while streaming. */
 export const Prose = memo(function Prose({
   text,
   isStreaming = false,
+  revealMode,
   marks,
   chatId,
   messageId,
 }: {
   text: string;
   isStreaming?: boolean;
+  revealMode?: StreamReveal;
   marks?: ResolvedMark[];
   chatId?: string;
   messageId?: string;
 }) {
+  const savedReveal = useSettings()?.streamReveal ?? "smooth";
+  const { shownText, activeReveal, hasPendingParagraph, staticWords } = useStreamReveal(
+    text,
+    isStreaming,
+    revealMode ?? savedReveal,
+  );
+
+  if (!shownText && (isStreaming || hasPendingParagraph)) {
+    return (
+      <span
+        className="inline-block size-2 animate-pulse rounded-full bg-primary"
+        role="status"
+        aria-label="Writing"
+      />
+    );
+  }
+
   return (
-    <RichMarkdown
-      text={text}
-      mode="prose"
-      isStreaming={isStreaming}
-      marks={marks}
-      chatId={chatId}
-      messageId={messageId}
-    />
+    <>
+      <RichMarkdown
+        text={shownText}
+        mode="prose"
+        isStreaming={isStreaming}
+        reveal={activeReveal}
+        staticWords={staticWords}
+        marks={marks}
+        chatId={chatId}
+        messageId={messageId}
+      />
+      {activeReveal === "paragraph" && hasPendingParagraph && (
+        <p
+          className="inn-shimmer mt-2 font-sans text-xs font-medium"
+          role="status"
+          aria-label="Writing"
+        >
+          Writing…
+        </p>
+      )}
+    </>
   );
 });

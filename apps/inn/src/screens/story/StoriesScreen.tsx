@@ -42,13 +42,16 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
       )}
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Story">
         {view || (
-          <div className="flex flex-1 items-center justify-center">
-            <EmptyState
-              icon={<LazyInnIcon size={26} />}
-              title="The hearth is quiet"
-              text="Pick a story from the list, or start a new chapter with someone from your library."
-            />
-          </div>
+          <>
+            <div className="inn-drag h-13 shrink-0" aria-hidden />
+            <div className="flex flex-1 items-center justify-center">
+              <EmptyState
+                icon={<LazyInnIcon size={26} />}
+                title="The hearth is quiet"
+                text="Pick a story from the list, or start a new chapter with someone from your library."
+              />
+            </div>
+          </>
         )}
       </section>
     </div>

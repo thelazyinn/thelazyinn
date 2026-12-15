@@ -1,6 +1,7 @@
 import type { UpdateProgress } from "@thelazyinn/platform";
 import type { DesktopApi, DesktopFetchEvent } from "@thelazyinn/platform/electron";
 import { contextBridge, ipcRenderer } from "electron";
+import { titleBarKind } from "./window.js";
 
 const allowed = new Set([
   "db",
@@ -19,6 +20,8 @@ const allowed = new Set([
   "desktop:installUpdate",
   "desktop:quitAndInstall",
   "desktop:openExternal",
+  "desktop:getFullScreen",
+  "desktop:setTitleBarTheme",
 ]);
 
 const opened: string[] = [];
@@ -29,6 +32,7 @@ ipcRenderer.on("notification:opened", (_event, chatId: string) => {
 });
 
 const api: DesktopApi = {
+  titleBar: titleBarKind(process.platform),
   invoke(channel, ...args) {
     if (!allowed.has(channel)) return Promise.reject(new Error(`Unknown request: ${channel}`));
     return ipcRenderer.invoke(channel, ...args);
@@ -47,6 +51,11 @@ const api: DesktopApi = {
     const handler = (_event: unknown, progress: UpdateProgress) => listener(progress);
     ipcRenderer.on("update:progress", handler);
     return () => ipcRenderer.removeListener("update:progress", handler);
+  },
+  onFullScreenChange(listener) {
+    const handler = (_event: unknown, fullScreen: boolean) => listener(fullScreen);
+    ipcRenderer.on("window:fullscreen", handler);
+    return () => ipcRenderer.removeListener("window:fullscreen", handler);
   },
 };
 

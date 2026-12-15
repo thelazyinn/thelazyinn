@@ -138,7 +138,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
         aria-label="Installed addons"
         className="flex h-full w-80 shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
-        <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+        <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center px-4">
             <h1 className="text-lg font-semibold tracking-tight md:text-xl">Addons</h1>
           </div>
@@ -150,7 +150,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Addon details">
         {isPage && addonId && pageId ? (
           <>
-            <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+            <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] pr-[var(--inn-win-controls-right)]">
               <div className="flex min-h-13 items-center gap-2 px-5">
                 <IconButton
                   label={`Back to ${addon?.name ?? "addon"}`}
@@ -174,21 +174,27 @@ export function AddonsScreen({ path }: { path: string[] }) {
             </div>
           </>
         ) : addonId ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="mx-auto w-full max-w-2xl px-6 pt-5 pb-12">
-              <AddonDetail addonId={addonId} base="addons" />
+          <>
+            <div className="inn-drag h-9 shrink-0" aria-hidden />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="mx-auto w-full max-w-2xl px-6 pt-2 pb-12">
+                <AddonDetail addonId={addonId} base="addons" />
+              </div>
             </div>
-          </div>
+          </>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-6 pt-6 pb-12">
-              <AddonsGlobalChoosers />
-              <EmptyState
-                title="Choose an addon"
-                text="Pick an addon from the list to inspect its permissions, settings, and pages."
-              />
+          <>
+            <div className="inn-drag h-9 shrink-0" aria-hidden />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-6 pt-2 pb-12">
+                <AddonsGlobalChoosers />
+                <EmptyState
+                  title="Choose an addon"
+                  text="Pick an addon from the list to inspect its permissions, settings, and pages."
+                />
+              </div>
             </div>
-          </div>
+          </>
         )}
       </section>
     </div>

@@ -226,8 +226,8 @@ Core features ship natively out of the box, provider ecosystems expose typed SDK
 <details open>
 <summary><strong>Shell & reading feel</strong></summary>
 
-- [ ] Seamless desktop title bar
-- [ ] Smooth streaming text reveal
+- [x] Seamless desktop title bar
+- [x] Smooth streaming text reveal
 - [ ] Branch map & fork story
 - [ ] Director’s note (OOC whisper)
 - [ ] Story bookmarks & chapters

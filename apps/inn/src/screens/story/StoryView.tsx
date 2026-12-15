@@ -399,7 +399,14 @@ function StoryColumn({
     >
       <div data-addon-css className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {headerHidden && (
-          <div className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+          <div
+            className={cx(
+              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+              isDetails
+                ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                : "pr-[var(--inn-win-controls-right)]",
+            )}
+          >
             <div className="flex min-h-10 items-center gap-2 px-2.5">
               {!isWide ? (
                 <IconButton label="Back to stories" size="sm" onClick={goBack}>
@@ -426,7 +433,14 @@ function StoryColumn({
           </div>
         )}
         <PartSlot part="chat.header">
-          <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+          <header
+            className={cx(
+              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+              isDetails
+                ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                : "pr-[var(--inn-win-controls-right)]",
+            )}
+          >
             <div className="flex min-h-13 items-center gap-1.5 px-2.5 md:px-3.5">
               {!isWide && (
                 <IconButton label="Back to stories" size="sm" onClick={goBack}>

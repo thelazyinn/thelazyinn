@@ -151,23 +151,26 @@ describe("a turn", () => {
     expect(ai.requests[0]?.body.reasoning_effort).toBeUndefined();
   });
 
-  it("persists typography and conversation width settings", async () => {
+  it("persists typography, stream reveal, and conversation width settings", async () => {
     const { engine } = await setup();
     expect(await engine.request("settings.get")).toMatchObject({
       textSize: 15,
       lineHeight: 1.7,
       paragraphGap: 0.75,
       conversationWidth: "default",
+      streamReveal: "smooth",
     });
     await engine.request("settings.set", {
       lineHeight: 1.55,
       paragraphGap: 0.5,
       conversationWidth: "wide",
+      streamReveal: "paragraph",
     });
     expect(await engine.request("settings.get")).toMatchObject({
       lineHeight: 1.55,
       paragraphGap: 0.5,
       conversationWidth: "wide",
+      streamReveal: "paragraph",
     });
   });
 

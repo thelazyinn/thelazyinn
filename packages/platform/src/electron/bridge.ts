@@ -183,12 +183,16 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
     },
     freeSpace: () => call("freeSpace"),
     desktop: {
+      titleBar: api.titleBar ?? "none",
       setCloseToTray: (on) => call("desktop:setCloseToTray", on),
       checkForUpdate: () => call("desktop:checkForUpdate"),
       installUpdate: (update) => call("desktop:installUpdate", update),
       quitAndInstall: () => call("desktop:quitAndInstall"),
       onUpdateProgress: (listener) => api.onUpdateProgress?.(listener) ?? (() => {}),
       openExternal: (url) => call("desktop:openExternal", url),
+      isFullScreen: () => call("desktop:getFullScreen"),
+      onFullScreenChange: (listener) => api.onFullScreenChange?.(listener) ?? (() => {}),
+      setTitleBarTheme: (theme) => call("desktop:setTitleBarTheme", theme),
     },
   };
 }

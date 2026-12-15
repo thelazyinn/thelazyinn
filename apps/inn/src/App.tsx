@@ -22,6 +22,10 @@ import { FeedbackProvider } from "./ui/overlays";
 
 type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
 
+if (typeof document !== "undefined" && platform.desktop && platform.desktop.titleBar !== "none") {
+  document.documentElement.dataset.desktopTitlebar = platform.desktop.titleBar;
+}
+
 export function App() {
   const [state, setState] = useState<State>({ status: "opening" });
   const [opened, setOpened] = useState(0);
@@ -42,6 +46,28 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const desktop = platform.desktop;
+    if (!desktop || desktop.titleBar === "none") return;
+    const root = document.documentElement;
+    root.dataset.desktopTitlebar = desktop.titleBar;
+    const setFullScreen = (fullScreen: boolean) => {
+      root.dataset.desktopFullscreen = fullScreen ? "true" : "false";
+    };
+    let active = true;
+    void desktop
+      .isFullScreen()
+      .then((fullScreen) => {
+        if (active) setFullScreen(fullScreen);
+      })
+      .catch(() => {});
+    const stop = desktop.onFullScreenChange(setFullScreen);
+    return () => {
+      active = false;
+      stop();
+    };
+  }, []);
+
+  useEffect(() => {
     void start();
     return engine.on("released", ({ reason }) =>
       setState({ status: reason === "takenOver" ? "moved" : "closed" }),
@@ -59,7 +85,8 @@ export function App() {
           }}
         />
       ) : (
-        <main className="flex h-dvh items-center justify-center bg-bg">
+        <main className="relative flex h-dvh items-center justify-center bg-bg">
+          <div className="inn-drag absolute inset-x-0 top-0 h-11" aria-hidden />
           <Closed state={state} onStart={start} />
         </main>
       )}
@@ -175,23 +202,26 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const place = usePlace();
   const current = place.tab === "story" ? "stories" : place.tab;
   const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
+  const showRailMark = platform.desktop?.titleBar !== "mac";
   return (
     <div className="flex h-dvh flex-col-reverse bg-bg md:flex-row">
       <nav
         aria-label="Main"
         className={cx(
-          "flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-16 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:py-3",
+          "inn-drag flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[86px] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:pt-[max(0.75rem,var(--inn-mac-controls-top))] md:pb-3",
           place.tab === "story" && "hidden md:flex",
         )}
       >
-        <a
-          href={href("stories")}
-          title="The LazyInn"
-          aria-label="The LazyInn home"
-          className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
-        >
-          <LazyInnIcon size={30} />
-        </a>
+        {showRailMark && (
+          <a
+            href={href("stories")}
+            title="The LazyInn"
+            aria-label="The LazyInn home"
+            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+          >
+            <LazyInnIcon size={30} />
+          </a>
+        )}
         {allTabs.map(({ tab, label, icon: Icon }) => {
           const isActive = tab === current;
           return (

@@ -24,6 +24,9 @@ export type UiScale = (typeof UI_SCALES)[number];
 export const CONVERSATION_WIDTHS = ["narrow", "default", "wide"] as const;
 export type ConversationWidth = (typeof CONVERSATION_WIDTHS)[number];
 
+export const STREAM_REVEALS = ["instant", "smooth", "paragraph"] as const;
+export type StreamReveal = (typeof STREAM_REVEALS)[number];
+
 export const STORY_TYPOGRAPHY_DEFAULTS = {
   textSize: 15,
   lineHeight: 1.7,
@@ -61,6 +64,7 @@ export type DeviceSettings = {
   lineHeight: number;
   paragraphGap: number;
   conversationWidth: ConversationWidth;
+  streamReveal: StreamReveal;
   acceptedNotice: boolean;
   showMatureContent: boolean;
   finishedSetup: boolean;
@@ -93,6 +97,7 @@ const DEVICE: DeviceSettings = {
   lineHeight: STORY_TYPOGRAPHY_DEFAULTS.lineHeight,
   paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
   conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
+  streamReveal: "smooth",
   acceptedNotice: true,
   showMatureContent: false,
   finishedSetup: false,

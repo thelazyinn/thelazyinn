@@ -99,6 +99,14 @@ export type AddonSecretsBridge = {
 
 export type PermissionAnswer = "granted" | "denied" | "unsupported" | "unknown";
 
+export type DesktopTitleBar = "mac" | "windows" | "none";
+
+export type DesktopTitleBarTheme = {
+  mode: "light" | "dark";
+  backgroundColor?: string;
+  symbolColor?: string;
+};
+
 export type UpdateInfo = {
   version: string;
   url: string;
@@ -134,12 +142,16 @@ export type PlatformBridge = {
   saveFile(file: { name: string; content: Blob }): Promise<"saved" | "cancelled" | "unknown">;
   freeSpace(): Promise<number | undefined>;
   desktop?: {
+    titleBar: DesktopTitleBar;
     setCloseToTray(on: boolean): Promise<void>;
     checkForUpdate(): Promise<UpdateInfo | null>;
     installUpdate(update: UpdateInfo): Promise<"ready" | "opened">;
     quitAndInstall(): Promise<void>;
     onUpdateProgress(listener: (progress: UpdateProgress) => void): () => void;
     openExternal(url: string): Promise<void>;
+    isFullScreen(): Promise<boolean>;
+    onFullScreenChange(listener: (fullScreen: boolean) => void): () => void;
+    setTitleBarTheme(theme: DesktopTitleBarTheme): Promise<void>;
   };
   android?: {
     installApk(options: {

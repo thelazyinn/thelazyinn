@@ -362,7 +362,7 @@ export function DetailsDrawer({
             aria-label="About this story"
             className="flex h-full w-84 shrink-0 flex-col border-l border-hairline bg-sidebar"
           >
-            <header className="flex min-h-13 shrink-0 items-center gap-2 border-b border-hairline pr-2 pl-4">
+            <header className="inn-drag flex min-h-13 shrink-0 items-center gap-2 border-b border-hairline pr-[calc(0.5rem+var(--inn-win-controls-right))] pl-4">
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
                 About this story
               </h2>

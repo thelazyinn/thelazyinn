@@ -8,7 +8,8 @@ import {
   type UiScale,
 } from "@thelazyinn/core";
 import { useEffect, useSyncExternalStore } from "react";
-import { useQuery } from "./engine";
+import { toHex } from "../screens/settings/colors";
+import { platform, useQuery } from "./engine";
 import { useSettings } from "./settings";
 
 export const FONTS: Record<ReadingFont, { name: string; css: string; kind: string }> = {
@@ -64,6 +65,13 @@ export function applyPalette(colors: ThemePalette, mode: "light" | "dark"): void
     root.style.setProperty(`--inn-${name}`, value);
   root.dataset.mode = mode;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors.bg);
+  void platform.desktop
+    ?.setTitleBarTheme({
+      mode,
+      backgroundColor: toHex(colors.bg) ?? undefined,
+      symbolColor: toHex(colors.text) ?? undefined,
+    })
+    .catch((error) => console.error("Couldn't sync desktop title bar theme", error));
 }
 
 /** Keeps the page in the chosen theme, UI font/scale, reading typography, and conversation width. */

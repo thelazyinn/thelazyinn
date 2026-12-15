@@ -1,3 +1,4 @@
+import type { StreamReveal } from "@thelazyinn/core";
 import type { Tone } from "@thelazyinn/sdk";
 import { memo, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
@@ -8,10 +9,12 @@ import { ask, platform } from "../lib/engine";
 import type { ResolvedMark } from "../screens/addons/AddonDraw";
 import { remarkDialogue } from "../screens/story/dialogue";
 import { remarkMarks } from "../screens/story/marks";
+import { remarkWordReveal } from "../screens/story/streamReveal";
 import { cx } from "./controls";
 import { useFeedback } from "./overlays";
 
 const PROSE_PLUGINS = [remarkGfm, remarkBreaks, remarkDialogue];
+const PROSE_SMOOTH_PLUGINS = [remarkGfm, remarkBreaks, remarkDialogue, () => remarkWordReveal(0)];
 const NOTES_PLUGINS = [remarkGfm, remarkBreaks];
 const NO_PICTURES = ["img"];
 
@@ -239,6 +242,8 @@ export const RichMarkdown = memo(function RichMarkdown({
   text,
   mode = "notes",
   isStreaming = false,
+  reveal = "instant",
+  staticWords = 0,
   marks,
   chatId,
   messageId,
@@ -247,19 +252,30 @@ export const RichMarkdown = memo(function RichMarkdown({
   text: string;
   mode?: "prose" | "notes";
   isStreaming?: boolean;
+  reveal?: StreamReveal;
+  staticWords?: number;
   marks?: ResolvedMark[];
   chatId?: string;
   messageId?: string;
   className?: string;
 }) {
-  const content = useMemo(() => (isStreaming ? remend(text) : text), [text, isStreaming]);
+  const isLiveReveal = mode === "prose" && reveal !== "instant";
+  const content = useMemo(
+    () => (isStreaming || reveal === "smooth" ? remend(text) : text),
+    [text, isStreaming, reveal],
+  );
   const plugins = useMemo(() => {
     if (mode !== "prose") return NOTES_PLUGINS;
-    if (marks && marks.length > 0 && !isStreaming) {
+    if (reveal === "smooth") {
+      return staticWords > 0
+        ? [remarkGfm, remarkBreaks, remarkDialogue, () => remarkWordReveal(staticWords)]
+        : PROSE_SMOOTH_PLUGINS;
+    }
+    if (marks && marks.length > 0 && !isStreaming && !isLiveReveal) {
       return [remarkGfm, remarkBreaks, () => remarkMarks(marks), remarkDialogue];
     }
     return PROSE_PLUGINS;
-  }, [mode, marks, isStreaming]);
+  }, [mode, marks, isStreaming, isLiveReveal, reveal, staticWords]);
 
   const components = useMemo((): Components => {
     const base = mode === "prose" ? PROSE_COMPONENTS : NOTES_COMPONENTS;
@@ -278,7 +294,14 @@ export const RichMarkdown = memo(function RichMarkdown({
   }, [mode, marks, chatId, messageId]);
 
   return (
-    <div className={cx(mode === "prose" ? "inn-prose" : "inn-notes", className)}>
+    <div
+      className={cx(
+        mode === "prose" ? "inn-prose" : "inn-notes",
+        mode === "prose" && (isStreaming || isLiveReveal) && "inn-prose-streaming",
+        mode === "prose" && reveal === "paragraph" && "inn-reveal-paragraphs",
+        className,
+      )}
+    >
       <Markdown
         remarkPlugins={plugins}
         disallowedElements={NO_PICTURES}

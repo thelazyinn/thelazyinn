@@ -40,7 +40,8 @@ export function WelcomeScreen() {
     setSkipped(true);
   };
   return (
-    <main className="flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,var(--inn-safe-top))]">
+    <main className="relative flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,var(--inn-safe-top))]">
+      <div className="inn-drag fixed inset-x-0 top-0 z-10 h-11" aria-hidden />
       <div className="my-auto flex w-full max-w-md flex-col gap-6">
         <header className="flex flex-col items-center gap-3 text-center">
           <BrandLockup iconSize={34} wordmarkClass="h-5" />

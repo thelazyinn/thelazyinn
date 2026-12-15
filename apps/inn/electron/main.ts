@@ -8,7 +8,7 @@ import {
   nodeStreamFetch,
   nodeVault,
 } from "@thelazyinn/node-host";
-import type { UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
+import type { DesktopTitleBarTheme, UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
 import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
 import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
 import {
@@ -33,6 +33,7 @@ import electronUpdater from "electron-updater";
 import rootPackage from "../../../package.json";
 import { closeAction, trayWanted } from "./tray.js";
 import { checkForUpdate, checkReleaseUrl, checkWebUrl, downloadAndVerifyAsset } from "./update.js";
+import { normalizeHexColor, windowChromeOptions, windowsOverlayOptions } from "./window.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_ORIGIN = "app://inn";
@@ -349,6 +350,20 @@ function registerHandlers(): void {
     }
   });
   handle("desktop:openExternal", (_e, url: string) => shell.openExternal(checkReleaseUrl(url)));
+  handle("desktop:getFullScreen", () => mainWindow?.isFullScreen() ?? false);
+  handle("desktop:setTitleBarTheme", (_e, theme: DesktopTitleBarTheme) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const bg = normalizeHexColor(theme?.backgroundColor);
+    if (bg) mainWindow.setBackgroundColor(bg);
+    if (process.platform === "win32") {
+      mainWindow.setTitleBarOverlay(
+        windowsOverlayOptions({
+          mode: theme?.mode === "light" ? "light" : "dark",
+          symbolColor: theme?.symbolColor,
+        }),
+      );
+    }
+  });
   handle("notifications", () => (Notification.isSupported() ? "granted" : "unsupported"));
   handle("saveFile", async (_e, name: string, bytes: Uint8Array) => {
     const options = { defaultPath: name };
@@ -413,6 +428,7 @@ function createWindow(): void {
     title: "The LazyInn",
     backgroundColor: "#1c1917",
     show: false,
+    ...windowChromeOptions(process.platform),
     webPreferences: {
       preload: join(here, "preload.cjs"),
       contextIsolation: true,
@@ -423,6 +439,12 @@ function createWindow(): void {
     },
   });
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("enter-full-screen", () => {
+    mainWindow?.webContents.send("window:fullscreen", true);
+  });
+  mainWindow.on("leave-full-screen", () => {
+    mainWindow?.webContents.send("window:fullscreen", false);
+  });
   mainWindow.on("close", (event) => {
     const action = closeAction({
       quitting: stopping,

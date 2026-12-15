@@ -58,7 +58,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 pt-[var(--inn-safe-top)]">
+      <header className="inn-drag shrink-0 pt-[var(--inn-safe-top)] max-md:pr-[var(--inn-win-controls-right)] max-md:pl-[var(--inn-mac-controls-left)]">
         <div className="flex min-h-13 items-center gap-1 px-3.5">
           <h1 className="min-w-0 flex-1">
             <span className="sr-only">Stories</span>
