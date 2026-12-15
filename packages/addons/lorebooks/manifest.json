@@ -2,9 +2,10 @@
   "id": "thelazyinn.lorebooks",
   "name": "Lorebooks",
   "version": "0.1.0",
-  "sdkVersion": "^0.2.0",
+  "sdkVersion": "^0.3.0",
   "description": "Brings in notes about your world, places and people when the story mentions them.",
   "license": "AGPL-3.0-or-later",
   "icon": "lucide:book-open",
-  "permissions": ["chat:read", "prompt", "lorebooks:read"]
+  "worksIn": ["story"],
+  "permissions": ["story.read", "prompt", "library.read"]
 }

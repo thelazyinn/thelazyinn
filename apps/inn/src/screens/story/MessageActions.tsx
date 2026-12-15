@@ -6,21 +6,18 @@ import {
   Pencil,
   Play,
   RefreshCw,
+  RotateCcw,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { cx, IconButton } from "../../ui/controls";
-import { Menu, type MenuItem } from "../../ui/overlays";
+import { Menu, type MenuItem, Sheet } from "../../ui/overlays";
 import { useAddonItems } from "./AddonBits";
 import { type StoryActions, textOf } from "./actions";
 
 export type Other = { id: string; name: string };
 
-/**
- * Clean inline footer action bar (never overlaps prose on mobile or desktop).
- * Quietly tucked beneath each bubble/turn; revealed on hover/focus on desktop and softly visible on touch.
- */
-export function MessageActions({
+export function useMessageMenuItems({
   message,
   actions,
   isBusy,
@@ -28,7 +25,6 @@ export function MessageActions({
   isStart,
   others,
   onEdit,
-  className,
 }: {
   message: StoredMessage;
   actions: StoryActions;
@@ -37,15 +33,20 @@ export function MessageActions({
   isStart: boolean;
   others: Other[];
   onEdit: () => void;
-  className?: string;
-}) {
+}): MenuItem[] {
   const isReply = message.role === "assistant";
   const isStreaming = message.status === "streaming";
   const hasText = textOf(message).length > 0;
   const addonItems = useAddonItems("message.menu", actions.chatId, message.id);
-  const items: MenuItem[] = [
+  return [
     hasText && { label: "Copy", icon: <Copy />, onSelect: () => actions.copy(message) },
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
+    message.hasOriginal && {
+      label: "Put back the original",
+      icon: <RotateCcw />,
+      isDisabled: isBusy || isStreaming,
+      onSelect: () => actions.restore(message),
+    },
     isReply && {
       label: "Write this reply again",
       icon: <RefreshCw />,
@@ -98,6 +99,85 @@ export function MessageActions({
       onSelect: () => actions.remove(message),
     },
   ];
+}
+
+export function MessageActionSheet({
+  isOpen,
+  onClose,
+  title,
+  items,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  items: MenuItem[];
+}) {
+  return (
+    <Sheet isOpen={isOpen} onClose={onClose} title={title}>
+      <div className="flex flex-col gap-1">
+        {items.map((item, idx) => {
+          if (!item || item === "line") {
+            return <hr key={`sep-${String(idx)}`} className="my-1 border-line-soft" />;
+          }
+          return (
+            <button
+              key={item.label}
+              type="button"
+              disabled={item.isDisabled}
+              onClick={() => {
+                onClose();
+                item.onSelect();
+              }}
+              className={cx(
+                "flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-45",
+                item.isDanger && "text-danger",
+              )}
+            >
+              {item.icon && <span className="size-4 shrink-0 [&>svg]:size-4">{item.icon}</span>}
+              <span className="min-w-0 flex-1">{item.label}</span>
+              {item.hint && <span className="text-xs text-muted">{item.hint}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * Clean inline footer action bar (never overlaps prose on mobile or desktop).
+ * Quietly tucked beneath each bubble/turn; revealed on hover/focus on desktop and softly visible on touch.
+ */
+export function MessageActions({
+  message,
+  actions,
+  isBusy,
+  isLatest,
+  isStart,
+  others,
+  onEdit,
+  className,
+}: {
+  message: StoredMessage;
+  actions: StoryActions;
+  isBusy: boolean;
+  isLatest: boolean;
+  isStart: boolean;
+  others: Other[];
+  onEdit: () => void;
+  className?: string;
+}) {
+  const isStreaming = message.status === "streaming";
+  const hasText = textOf(message).length > 0;
+  const items = useMessageMenuItems({
+    message,
+    actions,
+    isBusy,
+    isLatest,
+    isStart,
+    others,
+    onEdit,
+  });
   return (
     <div
       className={cx(

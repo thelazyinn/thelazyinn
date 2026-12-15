@@ -1,4 +1,4 @@
-import type { JsonValue, SettingsField } from "@thelazyinn/sdk";
+import type { JsonValue, Setting } from "@thelazyinn/sdk";
 import { useEffect, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { Button, Choice, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
@@ -13,7 +13,7 @@ function Row({
   setSecret,
   isSaved,
 }: {
-  field: SettingsField;
+  field: Setting;
   value: JsonValue | undefined;
   set: (value: JsonValue) => void;
   secret: string;

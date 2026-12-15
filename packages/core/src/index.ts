@@ -1,13 +1,28 @@
 export * from "./addons/bundled.js";
-export { type Frame, type FrameBoot, openFrame } from "./addons/frame.js";
-export type { AddonOrigin, BundledAddon } from "./addons/host.js";
-export type { AddonLimits, Manifest } from "./addons/manifest.js";
+export { sanitizeChatCss, scopedFontFamily } from "./addons/chat-css.js";
+export { type Frame, type FrameBoot, type FrameOptions, openFrame } from "./addons/frame.js";
+export {
+  type AddonOrigin,
+  type BundledAddon,
+  type DependencyResolver,
+  type DependencySource,
+  type OpenWindowInfo,
+  toSdkMessage,
+  toSdkToolCall,
+} from "./addons/host.js";
+export {
+  type AddonLimits,
+  isLegacyManifest,
+  type Manifest,
+  matchesVersion,
+} from "./addons/manifest.js";
 export { frameSandbox, type Port, type Sandbox } from "./addons/protocol.js";
 export { addonRuntime } from "./addons/runtime.js";
 export * from "./backup/backup.js";
 export * from "./cards/base64.js";
 export * from "./cards/card.js";
 export * from "./cards/png.js";
+export { MIGRATION_V1_TO_V2, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from "./db/schema.js";
 export * from "./db/store.js";
 export * from "./engine/ai.js";
 export * from "./engine/chats.js";
@@ -17,13 +32,19 @@ export * from "./engine/events.js";
 export * from "./engine/hidden-prompts.js";
 export * from "./engine/library.js";
 export * from "./engine/pictures.js";
-export type { PromptPart, PromptPartKind } from "./engine/prompt.js";
+export type {
+  PromptAddonActor,
+  PromptPart,
+  PromptPartKind,
+  RemovedPromptPart,
+} from "./engine/prompt.js";
 export * from "./engine/settings.js";
 export type { Purpose } from "./engine/turns.js";
 export * from "./ids.js";
 export * from "./library/characters.js";
 export * from "./presets/assembler.js";
 export * from "./presets/defaults.js";
+export * from "./presets/layer.js";
 export * from "./presets/schema.js";
 export * from "./stories/chats.js";
 export * from "./stories/export.js";

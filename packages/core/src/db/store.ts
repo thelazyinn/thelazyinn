@@ -7,12 +7,15 @@ import type {
   SqlValue,
 } from "@thelazyinn/platform";
 import { newId } from "../ids.js";
-import { SCHEMA_V1 } from "./schema.js";
+import { MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, SCHEMA_V3 } from "./schema.js";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 
 /** Statements that take a database from the version in the key to the next one. */
-export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {};
+export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
+  1: MIGRATION_V1_TO_V2,
+  2: MIGRATION_V2_TO_V3,
+};
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SAFETY_COPY_DAYS = 7;
@@ -112,7 +115,7 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V1.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V3.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -150,10 +153,20 @@ export type MessagePart =
       type: "tool_call";
       id: string;
       tool: string;
+      /** Disambiguated name sent to the AI when two addons share `tool`. */
+      aiName?: string;
       addonId?: string;
       arguments: unknown;
-      result?: unknown;
-      status: "pending" | "done" | "failed";
+      result?: {
+        text: string;
+        isError?: boolean;
+        view?: unknown;
+        data?: unknown;
+        pictures?: { hash: string; alt?: string }[];
+      };
+      status: "starting" | "running" | "done" | "failed" | "pending";
+      isHidden?: boolean;
+      progress?: { text?: string; fraction?: number; data?: unknown };
       signature?: Signature;
     }
   /** Marks a message as written by an addon, with what the app draws for it. */
@@ -223,6 +236,12 @@ async function stopCutOffReplies(store: Store): Promise<number> {
   return rows.length;
 }
 
+/** Files named anywhere inside a JSON column, such as a picture in a tool's result or a drawing. */
+const namedIn = (table: string, column: string) => `
+  UNION SELECT t.value FROM ${table}, json_tree(${table}.${column}) t
+    WHERE t.type = 'text' AND length(t.value) = 64
+      AND t.value IN (SELECT hash FROM files)`;
+
 /** Every file hash some row still uses. Keep in step with the tables that hold hashes. */
 export const USED_FILE_HASHES = `
   SELECT avatarHash AS hash FROM characters WHERE avatarHash IS NOT NULL
@@ -233,7 +252,17 @@ export const USED_FILE_HASHES = `
   UNION SELECT j.value FROM drafts, json_each(drafts.fileHashesJson) j
   UNION SELECT packageHash FROM addons WHERE packageHash IS NOT NULL
   UNION SELECT pendingPackageHash FROM addons WHERE pendingPackageHash IS NOT NULL
-  UNION SELECT j.value FROM sent_prompts, json_each(sent_prompts.promptJson, '$.fileHashes') j`;
+  UNION SELECT j.value FROM sent_prompts, json_each(sent_prompts.promptJson, '$.fileHashes') j
+  UNION SELECT j.value FROM message_originals, json_each(message_originals.fileHashesJson) j
+  ${namedIn("messages", "partsJson")}
+  ${namedIn("message_originals", "partsJson")}
+  ${namedIn("node_state", "stateJson")}
+  ${namedIn("addon_storage", "valueJson")}
+  ${namedIn("addon_windows", "optionsJson")}
+  UNION SELECT t.value FROM message_originals, json_each(message_originals.nodeStateJson) s,
+      json_tree(json_extract(s.value, '$.stateJson')) t
+    WHERE t.type = 'text' AND length(t.value) = 64
+      AND t.value IN (SELECT hash FROM files)`;
 
 /** Removes `files` rows nothing uses, then stored files without a row. Leaves new files alone. */
 export async function cleanUpFiles(store: Store, files: FileStore): Promise<number> {
@@ -244,7 +273,10 @@ export async function cleanUpFiles(store: Store, files: FileStore): Promise<numb
   );
   if (unused.length > 0) {
     await store.batch(
-      unused.map((row) => ({ sql: "DELETE FROM files WHERE hash = ?", params: [row.hash] })),
+      unused.flatMap((row) => [
+        { sql: "DELETE FROM addon_files WHERE hash = ?", params: [row.hash] },
+        { sql: "DELETE FROM files WHERE hash = ?", params: [row.hash] },
+      ]),
     );
   }
   const known = new Set(

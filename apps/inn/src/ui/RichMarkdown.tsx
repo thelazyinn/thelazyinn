@@ -1,11 +1,15 @@
-import { memo, useMemo } from "react";
+import type { Tone } from "@thelazyinn/sdk";
+import { memo, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remend from "remend";
-import { platform } from "../lib/engine";
+import { ask, platform } from "../lib/engine";
+import type { ResolvedMark } from "../screens/addons/AddonDraw";
 import { remarkDialogue } from "../screens/story/dialogue";
+import { remarkMarks } from "../screens/story/marks";
 import { cx } from "./controls";
+import { useFeedback } from "./overlays";
 
 const PROSE_PLUGINS = [remarkGfm, remarkBreaks, remarkDialogue];
 const NOTES_PLUGINS = [remarkGfm, remarkBreaks];
@@ -150,6 +154,83 @@ export function resolvePreviewMacros(
     .replace(/\{\{user\}\}/gi, user);
 }
 
+const MARK_TONE: Record<Tone, string> = {
+  accent: "rounded bg-accent/70 px-0.5 text-text",
+  good: "text-primary",
+  warning: "text-dialogue",
+  danger: "text-danger",
+};
+
+function MarkSpan({
+  mark,
+  chatId,
+  messageId,
+  children,
+}: {
+  mark: ResolvedMark | undefined;
+  chatId?: string;
+  messageId?: string;
+  children?: React.ReactNode;
+}) {
+  const { attempt } = useFeedback();
+  const [revealed, setRevealed] = useState(false);
+  if (!mark) return <>{children}</>;
+  const isBlurred = Boolean(mark.style?.blur && !revealed);
+  const cls = cx(
+    mark.style?.tone && MARK_TONE[mark.style.tone],
+    mark.style?.bold && "font-semibold",
+    mark.style?.italic && "italic",
+    mark.style?.blur && "transition-[filter] duration-150",
+    isBlurred && "cursor-pointer rounded bg-accent/50 px-1 blur-[5px] select-none",
+    mark.onPress && "cursor-pointer underline decoration-dotted underline-offset-2",
+  );
+  const onPress = mark.onPress;
+  if (onPress && chatId && messageId) {
+    return (
+      <button
+        type="button"
+        title={mark.tip}
+        onClick={() => {
+          if (mark.style?.blur) setRevealed(true);
+          void attempt(() =>
+            ask("addons.markAction", {
+              addonId: mark.addonId,
+              markId: mark.markId,
+              chatId,
+              messageId,
+              action: {
+                action: onPress.action,
+                ...(onPress.value !== undefined && { value: onPress.value }),
+                inputs: {},
+              },
+            }),
+          );
+        }}
+        className={cx("inline text-left", cls)}
+      >
+        {children}
+      </button>
+    );
+  }
+  if (mark.style?.blur) {
+    return (
+      <button
+        type="button"
+        title={mark.tip}
+        onClick={() => setRevealed((v) => !v)}
+        className={cx("inline text-left", cls)}
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <span title={mark.tip} className={cls || undefined}>
+      {children}
+    </span>
+  );
+}
+
 /**
  * Safe, GFM-capable Markdown renderer for both roleplay prose (`mode="prose"`) and card/note
  * documentation (`mode="notes"`). Auto-heals incomplete syntax while streaming via `remend`.
@@ -158,21 +239,51 @@ export const RichMarkdown = memo(function RichMarkdown({
   text,
   mode = "notes",
   isStreaming = false,
+  marks,
+  chatId,
+  messageId,
   className,
 }: {
   text: string;
   mode?: "prose" | "notes";
   isStreaming?: boolean;
+  marks?: ResolvedMark[];
+  chatId?: string;
+  messageId?: string;
   className?: string;
 }) {
   const content = useMemo(() => (isStreaming ? remend(text) : text), [text, isStreaming]);
+  const plugins = useMemo(() => {
+    if (mode !== "prose") return NOTES_PLUGINS;
+    if (marks && marks.length > 0 && !isStreaming) {
+      return [remarkGfm, remarkBreaks, () => remarkMarks(marks), remarkDialogue];
+    }
+    return PROSE_PLUGINS;
+  }, [mode, marks, isStreaming]);
+
+  const components = useMemo((): Components => {
+    const base = mode === "prose" ? PROSE_COMPONENTS : NOTES_COMPONENTS;
+    if (!marks || marks.length === 0) return base;
+    return {
+      ...base,
+      "inn-mark": ({ children, ...rest }: Record<string, unknown>) => {
+        const index = Number(rest["data-mark"]);
+        return (
+          <MarkSpan mark={marks[index]} chatId={chatId} messageId={messageId}>
+            {children as React.ReactNode}
+          </MarkSpan>
+        );
+      },
+    } as Components;
+  }, [mode, marks, chatId, messageId]);
+
   return (
     <div className={cx(mode === "prose" ? "inn-prose" : "inn-notes", className)}>
       <Markdown
-        remarkPlugins={mode === "prose" ? PROSE_PLUGINS : NOTES_PLUGINS}
+        remarkPlugins={plugins}
         disallowedElements={NO_PICTURES}
         urlTransform={urlTransform}
-        components={mode === "prose" ? PROSE_COMPONENTS : NOTES_COMPONENTS}
+        components={components}
       >
         {content}
       </Markdown>

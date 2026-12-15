@@ -29,9 +29,9 @@ const file = (value: unknown, name = "my-style.json") => ({
 async function start(options: Parameters<typeof createFakeInn>[0] = {}) {
   const fake = createFakeInn(options);
   await addon.register(fake.inn);
-  const panel = fake.panel("convert");
-  const render = async () => JSON.stringify(await panel.render(null));
-  const act = (action: string, inputs = {}) => panel.onAction?.({ action, inputs }, null);
+  const page = fake.page("convert");
+  const render = async () => JSON.stringify(await page.render?.());
+  const act = (action: string, inputs = {}) => page.onAction?.({ action, inputs });
   return { fake, render, act };
 }
 

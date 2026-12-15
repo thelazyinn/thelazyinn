@@ -1,4 +1,4 @@
-import type { PromptPart } from "@thelazyinn/core";
+import type { PresetLayerNotice, PromptPart, RemovedPromptPart } from "@thelazyinn/core";
 import { Copy } from "lucide-react";
 import { useQuery } from "../../lib/engine";
 import { Button } from "../../ui/controls";
@@ -6,7 +6,13 @@ import { EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { describePart, shortCount } from "./format";
 
-type Sent = { modelId?: string; connectionName?: string; parts?: PromptPart[] };
+type Sent = {
+  modelId?: string;
+  connectionName?: string;
+  parts?: PromptPart[];
+  removedParts?: RemovedPromptPart[];
+  presetNotices?: PresetLayerNotice[];
+};
 
 /** Exactly what the AI was sent for the latest reply, part by part. */
 export function PromptInspector({
@@ -22,7 +28,9 @@ export function PromptInspector({
   const { attempt, toast } = useFeedback();
   const prompt = sent.data?.prompt as Sent | undefined;
   const parts = prompt?.parts ?? [];
-  const numbered = parts.map((part, index) => ({ part, id: String(index) }));
+  const removedParts = prompt?.removedParts ?? [];
+  const presetNotices = prompt?.presetNotices ?? [];
+  const numbered = parts.map((part, index) => ({ part, id: part.id || String(index) }));
   const copy = () =>
     attempt(async () => {
       await navigator.clipboard.writeText(
@@ -74,12 +82,57 @@ export function PromptInspector({
                 {part.pictures.length > 0 ? ` · ${part.pictures.length} pictures` : ""}
               </span>
             </p>
+            {(part.addedBy || (part.editedBy && part.editedBy.length > 0)) && (
+              <p className="mt-1 text-xs text-muted">
+                {part.addedBy ? `Added by ${part.addedBy.name}` : ""}
+                {part.addedBy && part.editedBy?.length ? " · " : ""}
+                {part.editedBy?.length
+                  ? `Edited by ${part.editedBy.map((a) => a.name).join(", ")}`
+                  : ""}
+              </p>
+            )}
             <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans text-sm text-muted">
               {part.text}
             </pre>
           </li>
         ))}
       </ol>
+      {presetNotices.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-sm font-semibold text-text">Preset changes skipped or moved</h3>
+          <ul className="flex flex-col gap-2">
+            {presetNotices.map((notice, index) => (
+              <li
+                key={`${notice.addonId}-${notice.kind}-${notice.target ?? index}`}
+                className="rounded-xl border border-hairline bg-surface/50 px-3 py-2 text-xs text-muted"
+              >
+                {notice.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {removedParts.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-sm font-semibold text-text">Removed by addons</h3>
+          <ol className="flex flex-col gap-2">
+            {removedParts.map((part) => (
+              <li
+                key={`${part.id}-${part.removedBy.addonId}`}
+                className="rounded-xl border border-hairline bg-surface/50 p-3"
+              >
+                <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
+                  <span className="font-medium text-text">{part.source}</span>
+                  <span>Removed by {part.removedBy.name}</span>
+                </p>
+                <pre className="mt-1.5 max-h-36 overflow-auto whitespace-pre-wrap break-words font-sans text-xs text-muted line-through">
+                  {part.text}
+                </pre>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </Sheet>
   );
 }

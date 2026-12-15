@@ -1,5 +1,5 @@
 import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
-import type { PresetControlValues, PresetV1 } from "@thelazyinn/sdk";
+import type { By, PresetControlValues, PresetV1 } from "@thelazyinn/sdk";
 import { type LorebookData, readCharacterBook, toCharacterBook } from "../cards/card.js";
 import { isPng } from "../cards/png.js";
 import type { Store } from "../db/store.js";
@@ -367,7 +367,7 @@ export class Library {
     };
   }
 
-  async savePreset(input: { id?: string; preset: unknown; origin?: unknown }) {
+  async savePreset(input: { id?: string; preset: unknown; origin?: unknown; by?: By }) {
     const checked = validatePresetV1(input.preset);
     if (!checked.ok) {
       const issue = checked.issues[0];
@@ -400,7 +400,8 @@ export class Library {
         ],
       },
     ]);
-    this.events.changed("presets", id);
+    if (input.by) this.events.changedBy("presets", input.by, id);
+    else this.events.changed("presets", id);
     return { id };
   }
 
@@ -415,7 +416,7 @@ export class Library {
     this.events.changed("presets", id);
   }
 
-  async deletePreset(id: string): Promise<void> {
+  async deletePreset(id: string, by?: By): Promise<void> {
     if ((await this.preset(id)).isBuiltIn) {
       throw new EngineError("INVALID", "Built-in presets can't be deleted");
     }
@@ -424,10 +425,12 @@ export class Library {
         sql: "UPDATE chats SET presetId = NULL, presetValuesJson = '{}' WHERE presetId = ?",
         params: [id],
       },
+      { sql: "DELETE FROM preset_addons WHERE presetId = ?", params: [id] },
       { sql: "DELETE FROM presets WHERE id = ?", params: [id] },
       ...forget("defaultPresetId", id),
     ]);
-    this.events.changed("presets", id);
+    if (by) this.events.changedBy("presets", by, id);
+    else this.events.changed("presets", id);
     this.events.changed("settings");
   }
 
@@ -491,7 +494,11 @@ export class Library {
   }
 
   async saveLorebook(
-    input: Omit<Lorebook, "id" | "chatIds" | "characterIds"> & { id?: string; origin?: unknown },
+    input: Omit<Lorebook, "id" | "chatIds" | "characterIds"> & {
+      id?: string;
+      origin?: unknown;
+      by?: By;
+    },
   ) {
     const name = input.name.trim();
     if (!name) throw new EngineError("INVALID", "A lorebook needs a name");
@@ -552,7 +559,8 @@ export class Library {
         ],
       },
     ]);
-    this.events.changed("lorebooks", id);
+    if (input.by) this.events.changedBy("lorebooks", input.by, id);
+    else this.events.changed("lorebooks", id);
     return { id };
   }
 
@@ -591,9 +599,10 @@ export class Library {
     this.events.changed("lorebooks", input.id);
   }
 
-  async deleteLorebook(id: string): Promise<void> {
+  async deleteLorebook(id: string, by?: By): Promise<void> {
     await this.store.batch(deleteBook(id), { erase: true });
-    this.events.changed("lorebooks", id);
+    if (by) this.events.changedBy("lorebooks", by, id);
+    else this.events.changed("lorebooks", id);
   }
 
   // Themes

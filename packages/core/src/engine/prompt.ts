@@ -2,7 +2,7 @@ import type { AssistantMessage, ImageContent, Message, TextContent } from "@eare
 import type { PlatformBridge } from "@thelazyinn/platform";
 import type {
   ChatMessage,
-  ChatParticipant,
+  Person,
   PresetControlValues,
   PresetV1,
   PromptInjection,
@@ -15,6 +15,7 @@ import {
   type PromptCharacter,
 } from "../presets/assembler.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
+import type { LayeredPresetResult, PresetLayerNotice } from "../presets/layer.js";
 import { type MessageRole, type MessageStatus, StoryTree } from "../stories/tree.js";
 import type { Generation, ModelRef, ReadyModel } from "./ai.js";
 import { EngineError } from "./errors.js";
@@ -36,6 +37,7 @@ export type ChatRow = {
   generationJson: string;
   memoryLimit: number | null;
   autoMoveStart: number;
+  takeoverAddonId: string | null;
   lastActivityAt: number;
   createdAt: number;
 };
@@ -207,8 +209,10 @@ export function estimateTokens(text: string): number {
   return Math.ceil((text.length - other) / 3.6 + other * 0.9);
 }
 
+export type PromptAddonActor = { addonId: string; name: string };
 export type PromptPartKind = "preset" | "characters" | "persona" | "notes" | "addons" | "story";
 export type PromptPart = {
+  id: string;
   kind: PromptPartKind;
   role: "system" | "user" | "assistant";
   text: string;
@@ -216,10 +220,27 @@ export type PromptPart = {
   source: string;
   pictures: string[];
   tokens: number;
+  /** Which addon owns this part (`prompt.inject` or `change.prompt`), so others cannot alter it. */
+  ownerAddonId?: string;
+  addedBy?: PromptAddonActor;
+  editedBy?: PromptAddonActor[];
+  /** Internal link to the message row, omitted when stored in `sent_prompts`. */
+  sourceMessageId?: string;
+  wasEdited?: boolean;
+};
+
+export type RemovedPromptPart = {
+  id: string;
+  source: string;
+  role: "system" | "user" | "assistant";
+  text: string;
+  removedBy: PromptAddonActor;
 };
 
 export type BuiltPrompt = {
   parts: PromptPart[];
+  removedParts: RemovedPromptPart[];
+  presetNotices?: PresetLayerNotice[];
   systemPrompt: string;
   messages: Message[];
   estimate: number;
@@ -233,7 +254,7 @@ export type Injection = { addonId: string; injection: PromptInjection };
 
 const NOTES = "notes";
 
-export function sdkParticipants(cast: readonly CastRow[]): ChatParticipant[] {
+export function sdkParticipants(cast: readonly CastRow[]): Person[] {
   return cast
     .filter((member) => member.leftAt === null)
     .map((member) => ({
@@ -246,6 +267,7 @@ export function sdkParticipants(cast: readonly CastRow[]): ChatParticipant[] {
       ...(member.personaId && { personaId: member.personaId }),
       turnOrder: member.turnOrder,
       isMuted: member.isMuted === 1,
+      portrait: member.avatarHash ? { hash: member.avatarHash } : null,
     }));
 }
 
@@ -276,11 +298,25 @@ export async function buildPrompt(
     ready: ReadyModel;
     settings: Settings;
     injections?: readonly Injection[];
+    getInjections?: (layered: LayeredPresetResult | undefined) => Promise<readonly Injection[]>;
+    layerPreset?: (input: {
+      preset: PresetV1;
+      values: PresetControlValues;
+      story: Story;
+      speakerId: string;
+      expandMacro: (text: string, isBeforeStory: boolean) => string;
+    }) => Promise<LayeredPresetResult>;
     hasTools?: boolean;
     /** Added after everything else, as a request to the AI. */
     instruction?: string;
     /** Sizes only: leave the pictures out. */
     isPreview?: boolean;
+    addonNames?: ReadonlyMap<string, string>;
+    changePrompt?: (input: {
+      parts: PromptPart[];
+      story: Story;
+      isPreview: boolean;
+    }) => Promise<{ parts: PromptPart[]; removedParts: RemovedPromptPart[] }>;
   },
 ): Promise<BuiltPrompt> {
   const { story, speaker, ready, settings } = input;
@@ -298,12 +334,38 @@ export async function buildPrompt(
     "SELECT id, text FROM chat_notes WHERE chatId = ? AND isEnabled = 1 ORDER BY sortOrder, createdAt",
     [story.chat.id],
   );
-  const { preset, values, id: presetId, hash } = await presetFor(store, story.chat, settings);
+  const {
+    preset: rawPreset,
+    values,
+    id: presetId,
+    hash,
+  } = await presetFor(store, story.chat, settings);
   const activeSpeaker = characters.find((c) => c.participantId === speaker.id) ?? {
     participantId: speaker.id,
     name: speaker.name,
   };
   const user = { name: human?.name ?? "User", nickname: persona?.nickname ?? undefined };
+  const expandMacro = (text: string, isBeforeStory: boolean): string => {
+    const charName =
+      isBeforeStory && characters.length > 1
+        ? "the character who speaks next"
+        : activeSpeaker.nickname?.trim() || activeSpeaker.name;
+    return text.replace(/\{\{\s*(char|user)\s*\}\}/gi, (_, key: string) =>
+      key.toLowerCase() === "char" ? charName : user.name,
+    );
+  };
+  const layered = input.layerPreset
+    ? await input.layerPreset({
+        preset: rawPreset,
+        values,
+        story,
+        speakerId: speaker.id,
+        expandMacro,
+      })
+    : undefined;
+  const preset = layered?.preset ?? rawPreset;
+  const injections =
+    input.injections ?? (input.getInjections ? await input.getInjections(layered) : []);
   const assembled = assemblePrompt({
     // Parts stay apart here so each can be measured and shown; `toMessages` joins them.
     preset: {
@@ -331,7 +393,7 @@ export async function buildPrompt(
           content: `[Remember: ${note.text}]`,
         },
       })),
-      ...(input.injections ?? []),
+      ...injections,
     ],
     hasTools: input.hasTools ?? false,
   });
@@ -347,6 +409,9 @@ export async function buildPrompt(
     const [from, id = ""] = source.split(":");
     if (from === "history") return "story";
     if (from === "addon") return id === NOTES ? "notes" : "addons";
+    if (layered && (layered.addedBlockAddons[id] || layered.addedControlAddons[id])) {
+      return "addons";
+    }
     return personaBlocks.has(id) ? "persona" : cards.has(id) ? "characters" : "preset";
   };
   const scale = ready.sizeCorrection;
@@ -361,33 +426,87 @@ export async function buildPrompt(
       sources: ["preset:instruction"],
     });
   }
-  const parts = items.map((item): PromptPart => {
+  const seenIds = new Map<string, number>();
+  const uniqueId = (base: string): string => {
+    const n = (seenIds.get(base) ?? 0) + 1;
+    seenIds.set(base, n);
+    return n === 1 ? base : `${base}#${n}`;
+  };
+  let parts: PromptPart[] = items.map((item): PromptPart => {
+    const source = item.sources[0] ?? "";
+    const kind = kindOf(source);
     const message = item.sourceMessageId ? byId.get(item.sourceMessageId) : undefined;
     const pictures = (message?.parts ?? []).flatMap((p) => (p.type === "image" ? [p.hash] : []));
     const tools = input.hasTools
       ? (message?.parts ?? []).filter((p) => p.type === "tool_call").map((p) => JSON.stringify(p))
       : [];
+    const [from, partKey = ""] = source.split(":");
+    const presetAddedBy =
+      from === "preset" && layered
+        ? (layered.addedBlockAddons[partKey] ?? layered.addedControlAddons[partKey])
+        : undefined;
+    const presetEditedBy =
+      from === "preset" && layered ? layered.editedPresetTargets[partKey] : undefined;
+    const ownerAddonId =
+      presetAddedBy?.addonId ?? (kind === "addons" && partKey ? partKey : undefined);
+    const addedBy =
+      presetAddedBy ??
+      (ownerAddonId
+        ? { addonId: ownerAddonId, name: input.addonNames?.get(ownerAddonId) ?? ownerAddonId }
+        : undefined);
     return {
-      kind: kindOf(item.sources[0] ?? ""),
+      id: uniqueId(source || "part"),
+      kind,
       role: item.role,
       text: item.content,
-      source: item.sources[0] ?? "",
+      source,
       pictures,
       tokens: Math.ceil(
         (estimateTokens(item.content + tools.join("")) + 4 + pictures.length * PICTURE_TOKENS) *
           scale,
       ),
+      ...(ownerAddonId && { ownerAddonId }),
+      ...(addedBy && { addedBy }),
+      ...(presetEditedBy?.length && { editedBy: [...presetEditedBy] }),
+      ...(item.sourceMessageId && { sourceMessageId: item.sourceMessageId }),
     };
   });
+  let removedParts: RemovedPromptPart[] = [];
+  if (input.changePrompt) {
+    const changed = await input.changePrompt({
+      parts,
+      story,
+      isPreview: input.isPreview ?? false,
+    });
+    parts = changed.parts;
+    removedParts = changed.removedParts;
+  }
   const sum = (list: PromptPart[]) => list.reduce((total, part) => total + part.tokens, 0);
   if (!input.isPreview && ready.info.pictures === false && parts.some((p) => p.pictures.length)) {
     throw new EngineError("NO_PICTURES", "This model can't see pictures");
   }
+  const finalItems: AssembledMessage[] = parts.map((p) => ({
+    role: p.role,
+    content: p.text,
+    sources: [p.source],
+    ...(p.sourceMessageId && { sourceMessageId: p.sourceMessageId }),
+  }));
+  const editedIds = new Set(parts.filter((p) => p.wasEdited).map((p) => p.id));
+  const presetNotices = layered?.notices.filter((n) => n.kind !== "tokenLimit");
   return {
     parts,
+    removedParts,
+    ...(presetNotices?.length && { presetNotices }),
     ...(input.isPreview
       ? { systemPrompt: "", messages: [] }
-      : await toMessages(platform, items, byId, ready, input.hasTools ?? false)),
+      : await toMessages(
+          platform,
+          finalItems,
+          byId,
+          ready,
+          input.hasTools ?? false,
+          parts.map((p) => editedIds.has(p.id)),
+        )),
     estimate: sum(parts),
     fixed: sum(parts.filter((part) => part.kind !== "story")),
     presetId,
@@ -416,7 +535,13 @@ export async function readPicture(platform: PlatformBridge, hash: string): Promi
 }
 
 type ToolPart = Extract<MessagePart, { type: "tool_call" }>;
-export type ToolOutcome = { text: string; isError?: boolean; view?: unknown };
+export type ToolOutcome = {
+  text: string;
+  isError?: boolean;
+  view?: unknown;
+  data?: unknown;
+  pictures?: { hash: string; alt?: string }[];
+};
 
 /**
  * The shape every service accepts: one system prompt, then user and assistant in turn, starting
@@ -428,6 +553,7 @@ async function toMessages(
   byId: ReadonlyMap<string, PathMessage>,
   ready: ReadyModel,
   hasTools: boolean,
+  edited: readonly boolean[] = [],
 ): Promise<{ systemPrompt: string; messages: Message[] }> {
   const split = items.findIndex((item) => item.role !== "system");
   const head = split < 0 ? items : items.slice(0, split);
@@ -460,7 +586,9 @@ async function toMessages(
     });
   };
 
-  for (const item of split < 0 ? [] : items.slice(split)) {
+  for (let i = split < 0 ? items.length : split; i < items.length; i += 1) {
+    const item = items[i] as AssembledMessage;
+    const isEdited = edited[i] === true;
     const source = item.sourceMessageId ? byId.get(item.sourceMessageId) : undefined;
     if (item.role !== "assistant") {
       const content: (TextContent | ImageContent)[] = [];
@@ -473,7 +601,7 @@ async function toMessages(
       say(content);
       continue;
     }
-    if (!source) {
+    if (!source || isEdited) {
       if (item.content.trim()) answer([{ type: "text", text: item.content }]);
       continue;
     }
@@ -489,7 +617,7 @@ async function toMessages(
         messages.push({
           role: "toolResult",
           toolCallId: call.id,
-          toolName: call.tool,
+          toolName: call.aiName ?? call.tool,
           content: [{ type: "text", text: outcome.text || "Done" }],
           isError: outcome.isError ?? false,
           timestamp: 0,
@@ -512,7 +640,7 @@ async function toMessages(
         content.push({
           type: "toolCall",
           id: part.id,
-          name: part.tool,
+          name: part.aiName ?? part.tool,
           arguments: (part.arguments ?? {}) as Record<string, never>,
           ...(signature && { thoughtSignature: signature }),
         });

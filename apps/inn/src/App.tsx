@@ -1,11 +1,12 @@
 import type { StartResult } from "@thelazyinn/core";
-import { Compass, Library, MessageCircle, Settings as SettingsIcon } from "lucide-react";
+import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { useTheme } from "./lib/theme";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
+import { AddonsScreen } from "./screens/addons/AddonsScreen";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
 import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
@@ -164,6 +165,7 @@ const PRIMARY_TABS = [
   { tab: "stories", label: "Stories", icon: MessageCircle },
   { tab: "library", label: "Library", icon: Library },
   { tab: "discover", label: "Discover", icon: Compass },
+  { tab: "addons", label: "Addons", icon: Puzzle },
 ] as const;
 
 const SETTINGS_TAB = { tab: "settings", label: "Settings", icon: SettingsIcon } as const;
@@ -229,6 +231,8 @@ function Screen({
       return <LibraryScreen path={place.rest} />;
     case "discover":
       return <DiscoverScreen path={place.rest} />;
+    case "addons":
+      return <AddonsScreen path={place.rest} />;
     case "settings":
       return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
     default:

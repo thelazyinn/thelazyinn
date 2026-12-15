@@ -1,8 +1,9 @@
 import {
-  ADDON_PERMISSIONS,
-  ADDON_SLOTS,
-  type AddonManifest,
+  PERMISSIONS,
   SDK_API_VERSION,
+  type Manifest as SdkManifest,
+  SLOTS,
+  WORKS_IN,
 } from "@thelazyinn/sdk";
 import { z } from "zod";
 import { EngineError } from "../engine/errors.js";
@@ -24,9 +25,17 @@ const host = z
   }, "a wildcard can't cover names anyone can register");
 
 const line = (max: number) => z.string().trim().min(1).max(max);
+const addonId = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,63}$/);
+const safePath = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^(?!\/)(?!.*\.\.)(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/, "not a safe file path");
+const frameId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,47}$/);
+const versionRange = z.string().regex(/^(\^|~|>=)?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
 
 const ManifestSchema = z.object({
-  id: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,63}$/),
+  id: addonId,
   name: line(60),
   version: z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/),
   sdkVersion: z.string().max(40),
@@ -42,7 +51,16 @@ const ManifestSchema = z.object({
     .string()
     .regex(/^(lucide:[a-z0-9-]{1,40}|emoji:.{1,16}|asset:assets\/[\w./-]{1,200})$/u)
     .optional(),
-  permissions: z.array(z.enum(ADDON_PERMISSIONS)).max(20).default([]),
+  worksIn: z
+    .array(z.enum(WORKS_IN))
+    .min(1)
+    .max(2)
+    .refine((items) => new Set(items).size === items.length, "duplicate worksIn entry"),
+  permissions: z
+    .array(z.enum(PERMISSIONS))
+    .max(PERMISSIONS.length)
+    .default([])
+    .transform((items) => [...new Set(items)]),
   hosts: z.array(host).max(30).default([]),
   tools: z
     .array(
@@ -54,21 +72,76 @@ const ManifestSchema = z.object({
     )
     .max(40)
     .default([]),
-  slots: z.array(z.enum(ADDON_SLOTS)).max(2).default([]),
-  panel: z.object({ title: line(60), fitsPhone: z.boolean() }).optional(),
+  chatCss: safePath.refine((p) => p.endsWith(".css"), "chatCss must be a .css file").optional(),
+  fonts: z
+    .array(
+      z.object({
+        name: line(60),
+        file: safePath.refine(
+          (p) => /\.(woff2|woff|ttf|otf)$/i.test(p),
+          "font file must be woff2, woff, ttf or otf",
+        ),
+      }),
+    )
+    .max(20)
+    .default([])
+    .refine((items) => new Set(items.map((f) => f.name)).size === items.length, "duplicate font"),
+  frames: z
+    .array(
+      z.object({
+        id: frameId,
+        file: safePath.refine((p) => p.endsWith(".js"), "frame file must be a .js file"),
+        css: safePath.refine((p) => p.endsWith(".css"), "frame css must be a .css file").optional(),
+        wasm: z.boolean().optional(),
+      }),
+    )
+    .max(20)
+    .default([])
+    .refine((items) => new Set(items.map((f) => f.id)).size === items.length, "duplicate frame id"),
+  slots: z.array(z.enum(SLOTS)).max(2).default([]),
+  requires: z
+    .array(
+      z.object({
+        id: addonId,
+        version: versionRange,
+        optional: z.boolean().optional(),
+      }),
+    )
+    .max(20)
+    .default([])
+    .refine(
+      (items) => new Set(items.map((r) => r.id)).size === items.length,
+      "duplicate required addon",
+    ),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-/** `^1.2.3`, `~1.2.3` or `1.2.3`, the way npm reads them. */
-export function matchesSdk(range: string, version: string = SDK_API_VERSION): boolean {
-  const wanted = /^([\^~]?)(\d+)\.(\d+)\.(\d+)$/.exec(range.trim());
-  if (!wanted) return false;
-  const [major = 0, minor = 0, patch = 0] = wanted.slice(2).map(Number);
-  const [a = 0, b = 0, c = 0] = version.split(".").map(Number);
+/** `^1.2.3`, `~1.2.3`, `>=1.2.3` or `1.2.3`, the way npm reads them. */
+export function matchesVersion(range: string, version: string): boolean {
+  const wanted = /^(\^|~|>=)?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(range.trim());
+  const actual = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version.trim());
+  if (!wanted || !actual) return false;
+  const op = wanted[1] ?? "";
+  const [major = 0, minor = 0, patch = 0] = wanted.slice(2, 5).map(Number);
+  const [a = 0, b = 0, c = 0] = actual.slice(1, 4).map(Number);
+  const cmp = a !== major ? a - major : b !== minor ? b - minor : c - patch;
+  if (op === "") return range.trim() === version.trim();
+  if (op === ">=") return cmp >= 0;
   if (a !== major) return false;
-  if (wanted[1] === "") return b === minor && c === patch;
-  const fixedMinor = wanted[1] === "~" || major === 0;
+  const fixedMinor = op === "~" || major === 0;
   return fixedMinor ? b === minor && c >= patch : b > minor || (b === minor && c >= patch);
+}
+
+export function matchesSdk(range: string, version: string = SDK_API_VERSION): boolean {
+  return matchesVersion(range, version);
+}
+
+/** True when a stored database manifest comes from SDK 0.2 or another incompatible version. */
+export function isLegacyManifest(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return true;
+  const sdkVersion = (raw as { sdkVersion?: unknown }).sdkVersion;
+  if (typeof sdkVersion !== "string" || !matchesSdk(sdkVersion)) return true;
+  return !ManifestSchema.safeParse(raw).success;
 }
 
 export function readManifest(raw: unknown, isBundled = false): Manifest {
@@ -93,7 +166,16 @@ export function readManifest(raw: unknown, isBundled = false): Manifest {
   if (manifest.hosts.length > 0 && !manifest.permissions.includes("network")) {
     throw new EngineError("INVALID_FILE", "The addon lists sites but doesn't ask for `network`");
   }
-  return manifest satisfies AddonManifest;
+  if (manifest.chatCss && !manifest.permissions.includes("chat.look")) {
+    throw new EngineError(
+      "INVALID_FILE",
+      "The addon ships chatCss but doesn't ask for `chat.look`",
+    );
+  }
+  if (manifest.requires.some((req) => req.id === manifest.id)) {
+    throw new EngineError("INVALID_FILE", "An addon can't require itself");
+  }
+  return manifest satisfies SdkManifest;
 }
 
 /** What the user agreed to. Everything the addon does is checked against this, never its manifest. */
@@ -102,7 +184,9 @@ export type Approval = {
   hosts: string[];
   tools: Record<string, string>;
   slots: Manifest["slots"];
-  hasPanel: boolean;
+  frames: Record<string, { wasm: boolean }>;
+  hasChatCss: boolean;
+  requires: Record<string, { version: string; optional: boolean }>;
   limits: AddonLimits;
 };
 export type AddonLimits = {
@@ -123,31 +207,49 @@ export const approvalFor = (manifest: Manifest, limits?: Partial<AddonLimits>): 
   hosts: manifest.hosts,
   tools: Object.fromEntries(manifest.tools.map((tool) => [tool.name, tool.description])),
   slots: manifest.slots,
-  hasPanel: manifest.panel !== undefined,
+  frames: Object.fromEntries(
+    manifest.frames.map((frame) => [frame.id, { wasm: Boolean(frame.wasm) }]),
+  ),
+  hasChatCss: Boolean(manifest.chatCss),
+  requires: Object.fromEntries(
+    manifest.requires.map((req) => [
+      req.id,
+      { version: req.version, optional: Boolean(req.optional) },
+    ]),
+  ),
   limits: { ...DEFAULT_LIMITS, ...limits },
 });
 
 /** True when nothing in the manifest goes beyond what was agreed. */
 export function isCovered(manifest: Manifest, approval: Approval | undefined): boolean {
-  if (!approval?.permissions) return false;
+  if (!approval?.permissions || !approval.frames || !approval.requires) return false;
   return (
     manifest.permissions.every((p) => approval.permissions.includes(p)) &&
     manifest.hosts.every((h) => approval.hosts.includes(h)) &&
     manifest.tools.every((t) => approval.tools[t.name] === t.description) &&
     manifest.slots.every((s) => approval.slots.includes(s)) &&
-    (!manifest.panel || approval.hasPanel)
+    manifest.frames.every((f) => {
+      const approved = approval.frames[f.id];
+      return approved !== undefined && (!f.wasm || approved.wasm);
+    }) &&
+    (!manifest.chatCss || approval.hasChatCss) &&
+    manifest.requires.every((r) => {
+      const approved = approval.requires[r.id];
+      return approved !== undefined && approved.version === r.version;
+    })
   );
 }
 
 /** A way to read private things together with a way out. The install screen warns about this. */
-export function canLeak(manifest: Manifest): boolean {
+export function canLeak(
+  manifest: Pick<Manifest, "permissions" | "tools" | "slots" | "frames">,
+): boolean {
   const reads =
     manifest.tools.length > 0 ||
     manifest.slots.includes("memory") ||
-    (["chat:read", "lorebooks:read", "presets:read"] as const).some((p) =>
-      manifest.permissions.includes(p),
-    );
-  return reads && (manifest.permissions.includes("network") || manifest.panel !== undefined);
+    manifest.permissions.includes("story.read") ||
+    manifest.permissions.includes("library.read");
+  return reads && (manifest.permissions.includes("network") || manifest.frames.length > 0);
 }
 
 export const hostMatches = (hosts: readonly string[], hostname: string): boolean =>

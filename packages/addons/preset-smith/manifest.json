@@ -2,9 +2,10 @@
   "id": "thelazyinn.preset-smith",
   "name": "Preset Smith",
   "version": "0.1.0",
-  "sdkVersion": "^0.2.0",
+  "sdkVersion": "^0.3.0",
   "description": "Turns a preset from SillyTavern or NemoEngine into one that works here.",
   "license": "AGPL-3.0-or-later",
   "icon": "lucide:hammer",
-  "permissions": ["ai:main"]
+  "worksIn": ["page"],
+  "permissions": ["ai"]
 }

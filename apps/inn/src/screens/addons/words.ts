@@ -1,15 +1,14 @@
 import type { AddonOrigin, Manifest } from "@thelazyinn/core";
 
 const PERMISSION: Record<string, string> = {
-  "chat:read": "Read each story you open, and its characters",
-  "chat:write": "Add messages to the story you have open, marked with the addon's name",
-  prompt: "Change what the AI is told, choose who speaks, or stop a reply",
-  "ai:helper": "Ask your helper model. This can cost money",
-  "ai:main": "Ask your main model, or make a character reply. This can cost money",
-  "lorebooks:read": "Read your lorebooks",
-  "lorebooks:write": "Change or delete your lorebooks",
-  "presets:read": "Read your presets",
-  "presets:write": "Change or delete your presets",
+  "story.read": "Read the stories you open",
+  "story.write": "Change your stories",
+  "chat.control": "Use the chat for you. This can cost money",
+  "chat.look": "Change how the chat looks",
+  prompt: "Shape what the AI is told",
+  ai: "Ask your AI models. This can cost money",
+  "library.read": "Read your presets, lorebooks, characters and personas",
+  "library.write": "Change or delete your presets and lorebooks",
 };
 
 /** What the install screen says it may do. */
@@ -27,20 +26,28 @@ export function permissionLines(manifest: Manifest): string[] {
         : "Connect to a server you type in its settings",
     );
   }
-  if (manifest.slots.includes("memory"))
+  if (manifest.slots.includes("memory")) {
     lines.push("Choose what the AI remembers. Includes reading the story");
+  }
   if (manifest.slots.includes("catalog")) lines.push("Add a source to Discover");
-  if (manifest.panel) {
-    lines.push("Draws its own panel. It could contact sites that aren't listed");
+  if (manifest.frames.length > 0) {
+    lines.push("Draws its own screens. It could contact sites that aren't listed");
+  }
+  if (manifest.requires.length > 0) {
+    lines.push(
+      `Needs: ${manifest.requires
+        .map((r) => `${r.id}${r.optional ? " (optional)" : ""}`)
+        .join(", ")}`,
+    );
   }
   return lines;
 }
 
-export const LEAK_WARNING = "This addon can send your story or library to other computers.";
+export const LEAK_WARNING = "This addon can send your story to other computers.";
 
 export function originText(origin: AddonOrigin | null | undefined): string {
   if (!origin || origin.kind === "file") return "a file";
-  if (origin.kind === "registry") return "the registry";
+  if (origin.kind === "registry") return "Discover";
   if (origin.kind === "backup") return "a restored backup";
   return origin.address ?? "a link";
 }
@@ -51,9 +58,11 @@ export const NOT_REVIEWED =
 export const STATUS_TEXT: Record<string, string> = {
   running: "Running",
   off: "Off",
+  paused: "Paused",
   starting: "Starting…",
   stopped: "Stopped",
   needsApproval: "Needs your approval",
+  needsUpdate: "Needs an update",
   unsupported: "Not available on Android yet",
 };
 

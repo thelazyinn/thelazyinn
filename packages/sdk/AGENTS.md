@@ -3,9 +3,9 @@
 Package-specific rules for `packages/sdk`.
 
 ## Ownership
-- Public TypeScript contracts: the `Inn` API, manifest types, `View` types, preset schema types (`lazyinn-preset/v1`), `InnSdkError` and `defineAddon`.
+- Public TypeScript contracts: the `Inn` and `FrameApi` APIs, manifest types, `View` types, preset schema types (`lazyinn-preset/v1`), `InnSdkError`, `defineAddon` and `defineFrame`.
 - Published publicly to npm as `@thelazyinn/sdk` under the **MIT License**.
-- The design is locked in Decision #62 (`.lazyinn-dev/docs/addon-sdk-design.md`).
+- The design is locked in Decision #108 (`.lazyinn-dev/docs/addon-sdk-0.3/`).
 
 ## Hard Rules
 - **Zero dependencies and zero peers:** `package.json` MUST NOT declare `dependencies`, `optionalDependencies` or `peerDependencies`. React is gone entirely: addons draw with `View` data, never components. `pnpm check:boundaries` enforces this.
