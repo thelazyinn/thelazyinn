@@ -1,8 +1,17 @@
 {
   "name": "@thelazyinn/sdk",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Public MIT-licensed extension SDK for THE LAZY INN",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thelazyinn/thelazyinn.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/thelazyinn/thelazyinn/tree/main/packages/sdk",
+  "bugs": {
+    "url": "https://github.com/thelazyinn/thelazyinn/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "publishConfig": {
@@ -23,7 +32,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }
