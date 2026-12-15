@@ -89,9 +89,7 @@ async function step(name, work) {
 }
 
 async function firstStart(page) {
-  await page.waitForText("Step out of the rain");
-  await page.click("I am 18 or older and I agree");
-  await page.click("Enter the Inn");
+  await page.waitForText("Connect an AI");
   await page.click("Service");
   await page.click("Another service");
   await page.type("Name", "Test service");

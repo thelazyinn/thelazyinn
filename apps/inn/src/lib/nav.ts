@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Where the user is, kept in the address after `#`, so Back works everywhere, including Android.
- * `#/` stories, `#/story/<id>`, `#/library/<section>/<id>`, `#/discover`, `#/addons/<id>`, `#/settings/<section>`.
+ * `#/` stories, `#/story/<id>`, `#/library/<section>/<id>`, `#/discover/<section>/<id>`, `#/addons/<id>`, `#/settings/<section>`.
  */
 export type Place = {
   tab: "stories" | "story" | "library" | "discover" | "addons" | "settings";
@@ -35,4 +35,64 @@ export function go(...path: string[]): void {
 /** Goes somewhere without leaving the current place in the Back history. */
 export function swap(...path: string[]): void {
   window.location.replace(href(...path));
+}
+
+/**
+ * Handles the Android native back gesture: closes open dialogs/drawers first, then steps back
+ * through hash history or up one level, returning `false` only at the root Stories tab.
+ */
+export function handleNativeBack(): boolean {
+  const openDialog = document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  if (openDialog) {
+    const target =
+      document.activeElement instanceof HTMLElement && openDialog.contains(document.activeElement)
+        ? document.activeElement
+        : openDialog;
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        code: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    return true;
+  }
+
+  const place = parsePlace(window.location.hash);
+  if (place.tab === "stories" && place.rest.length === 0) {
+    return false;
+  }
+
+  if (place.tab === "story") {
+    swap("stories");
+    return true;
+  }
+  if (place.rest.length > 1) {
+    swap(place.tab, ...place.rest.slice(0, -1));
+    return true;
+  }
+  if (place.rest.length === 1 && place.tab === "settings") {
+    swap("settings");
+    return true;
+  }
+  if (place.rest.length === 1 && place.tab === "addons") {
+    swap("addons");
+    return true;
+  }
+  swap("stories");
+  return true;
+}
+
+declare global {
+  interface Window {
+    __innHandleBack?: () => boolean;
+  }
+}
+
+export function installNativeBackHandler(): () => void {
+  window.__innHandleBack = handleNativeBack;
+  return () => {
+    if (window.__innHandleBack === handleNativeBack) delete window.__innHandleBack;
+  };
 }

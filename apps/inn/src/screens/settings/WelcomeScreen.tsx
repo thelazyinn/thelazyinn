@@ -4,8 +4,8 @@ import { ask, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { BrandLockup } from "../../ui/brand";
-import { Button, cx, Field, TextInput, Toggle } from "../../ui/controls";
-import { Loading, Portrait } from "../../ui/layout";
+import { Button, cx, Field, TextInput } from "../../ui/controls";
+import { Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { ConnectionForm } from "./ConnectionForm";
 import { ModelPicker } from "./ModelPicker";
@@ -21,13 +21,12 @@ const readSkip = (): boolean => {
   }
 };
 
-/** Three calm steps. Each one is saved, so closing the app and coming back continues in place. */
+/** Two calm steps. Each one is saved, so closing the app and coming back continues in place. */
 export function WelcomeScreen() {
   const settings = useSettings();
   const [skipped, setSkipped] = useState(readSkip);
   if (!settings) return <Loading />;
   const step = stepFor({
-    acceptedNotice: settings.acceptedNotice,
     hasModel: settings.mainModel !== null,
     skippedConnect: skipped,
   });
@@ -41,7 +40,7 @@ export function WelcomeScreen() {
     setSkipped(true);
   };
   return (
-    <main className="flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
+    <main className="flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,var(--inn-safe-top))]">
       <div className="my-auto flex w-full max-w-md flex-col gap-6">
         <header className="flex flex-col items-center gap-3 text-center">
           <BrandLockup iconSize={34} wordmarkClass="h-5" />
@@ -65,47 +64,10 @@ export function WelcomeScreen() {
             ))}
           </div>
         </header>
-        {step === "notice" && <Notice />}
         {step === "connect" && <Connect onSkip={skip} />}
         {step === "starter" && <Starter />}
       </div>
     </main>
-  );
-}
-
-function Notice() {
-  const { attempt } = useFeedback();
-  const [agreed, setAgreed] = useState(false);
-  return (
-    <>
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">Step out of the rain</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
-          A quiet, local-first sanctuary for stories with AI characters. Everything stays on this
-          device.
-        </p>
-      </div>
-      <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4 text-[13.5px] shadow-[var(--shadow-card)]">
-        <h2 className="text-[13px] font-semibold tracking-tight text-text">Before you come in</h2>
-        <ul className="list-disc space-y-1.5 pl-4 text-text/90">
-          <li>The inn is for people aged 18 and over.</li>
-          <li>Sexual content involving minors is never allowed.</li>
-          <li>Your own stories are private and your own responsibility.</li>
-          <li>You bring your own AI service. The inn sends it only what it needs to write.</li>
-        </ul>
-        <div className="border-t border-hairline pt-2.5">
-          <Toggle label="I am 18 or older and I agree" checked={agreed} onChange={setAgreed} />
-        </div>
-      </div>
-      <Button
-        look="primary"
-        size="lg"
-        disabled={!agreed}
-        onClick={() => void attempt(() => saveSettings({ acceptedNotice: true }))}
-      >
-        Enter the Inn
-      </Button>
-    </>
   );
 }
 
@@ -178,7 +140,16 @@ function Starter() {
           have.personaId = (await ask("personas.save", { name, description: "" })).id;
         }
         if (!have.characterId) {
-          have.characterId = (await ask("characters.save", starter.character)).id;
+          let avatar: Blob | undefined;
+          try {
+            const response = await fetch(starter.avatarUrl);
+            if (response.ok) avatar = await response.blob();
+          } catch {
+            // Proceed without starter portrait if asset fetch is unavailable in tests.
+          }
+          have.characterId = (
+            await ask("characters.save", { ...starter.character, ...(avatar && { avatar }) })
+          ).id;
         }
         if (!have.chatId) {
           have.chatId = (
@@ -208,7 +179,7 @@ function Starter() {
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Starter character</legend>
-        {STARTERS.map(({ key, character, tagline }) => {
+        {STARTERS.map(({ key, character, tagline, avatarUrl }) => {
           const isSelected = chosen === key;
           return (
             <label
@@ -226,11 +197,9 @@ function Starter() {
                 onChange={() => setChosen(key)}
                 className="sr-only"
               />
-              <Portrait
-                name={character.name}
-                className="w-9 rounded-lg"
-                letterClassName="text-sm"
-              />
+              <span className="relative flex aspect-2/3 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-hairline bg-accent shadow-[var(--shadow-card)]">
+                <img src={avatarUrl} alt="" className="size-full object-cover object-top" />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-semibold text-text">{character.name}</span>
                 <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">

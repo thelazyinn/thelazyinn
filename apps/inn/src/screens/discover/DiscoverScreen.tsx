@@ -1,13 +1,17 @@
 import { Compass, Search } from "lucide-react";
 import * as m from "motion/react-m";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
-import { go } from "../../lib/nav";
+import { go, swap } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
+import { useTabSwipe } from "../../lib/useTabSwipe";
 import { Button, Choice, cx, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { useAddonList } from "../addons/addonStore";
 import { useInstaller } from "../addons/Installer";
+import { isMatureCard } from "../library/logic";
+import { DiscoverDetail } from "./DiscoverDetail";
 import { type CardData, ItemCard } from "./ItemCard";
 import {
   addedVersions,
@@ -20,6 +24,7 @@ import {
   type Registry,
   type RegistryItem,
   registryAddress,
+  thumbnailBlob,
   thumbnailUrl,
 } from "./registry";
 import { useAddToLibrary } from "./useAdd";
@@ -36,7 +41,7 @@ const KINDS: Record<string, readonly string[]> = {
 };
 const KIND_WORD: Record<string, string> = {
   character: "Character",
-  theme: "Theme",
+  theme: "Look",
   preset: "Preset",
   lorebook: "Lorebook",
   addon: "Addon",
@@ -78,28 +83,38 @@ function Policy() {
   );
 }
 
-function RegistryList({ section, query }: { section: string; query: string }) {
-  const address = registryAddress();
-  const [state, setState] = useState<{ registry?: Registry; error?: unknown }>({});
+function RegistryList({
+  address,
+  registry,
+  error,
+  onRetry,
+  section,
+  query,
+}: {
+  address: string;
+  registry?: Registry;
+  error?: unknown;
+  onRetry: () => void;
+  section: string;
+  query: string;
+}) {
   const { list } = useAddonList();
+  const settings = useSettings();
+  const showMature = settings?.showMatureContent === true;
   const { attempt } = useFeedback();
   const installer = useInstaller();
   const library = useAddToLibrary();
   const [, refresh] = useState(0);
 
-  const load = useCallback(() => {
-    setState({});
-    fetchRegistry(address).then(
-      (registry) => setState({ registry }),
-      (error) => setState({ error }),
-    );
-  }, [address]);
-  useEffect(load, [load]);
-
   const cards = useMemo<CardData[]>(() => {
     const added = addedVersions();
-    return (state.registry?.items ?? [])
-      .filter((item) => KINDS[section]?.includes(item.kind) && matches(item, query))
+    return (registry?.items ?? [])
+      .filter(
+        (item) =>
+          KINDS[section]?.includes(item.kind) &&
+          (showMature || !isMatureCard(item)) &&
+          matches(item, query),
+      )
       .map((item: RegistryItem) => {
         const have =
           item.kind === "addon" ? list?.find((a) => a.id === item.id)?.version : added[item.id];
@@ -113,6 +128,7 @@ function RegistryList({ section, query }: { section: string; query: string }) {
           mark:
             have === undefined ? undefined : isNewer(have, item.version) ? "update" : "installed",
           thumbnail: () => thumbnailUrl(address, item),
+          onOpen: () => go("discover", section, item.id),
           onAdd: async () => {
             await attempt(async () => {
               const bytes = await fetchItemFile(address, item);
@@ -125,11 +141,16 @@ function RegistryList({ section, query }: { section: string; query: string }) {
                 );
                 return;
               }
+              const avatar =
+                item.kind === "character" ? await thumbnailBlob(address, item) : undefined;
               if (
-                await library.add({
-                  name: item.file.split("/").pop() ?? item.name,
-                  content: new Blob([bytes]),
-                })
+                await library.add(
+                  {
+                    name: item.file.split("/").pop() ?? item.name,
+                    content: new Blob([bytes]),
+                  },
+                  avatar,
+                )
               ) {
                 markAdded(item.id, item.version);
                 refresh((n) => n + 1);
@@ -138,9 +159,9 @@ function RegistryList({ section, query }: { section: string; query: string }) {
           },
         };
       });
-  }, [state.registry, section, query, list, address, attempt, installer, library]);
+  }, [registry, section, query, list, address, attempt, installer, library, showMature]);
 
-  if (state.error) {
+  if (error) {
     return (
       <EmptyState
         icon={<Compass />}
@@ -148,7 +169,7 @@ function RegistryList({ section, query }: { section: string; query: string }) {
         text="The tavern board couldn't be reached. You can still import any character card or addon from your Library."
         action={
           <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" onClick={load}>
+            <Button size="sm" onClick={onRetry}>
               Try again
             </Button>
             <Button look="quiet" size="sm" onClick={() => go("library", "characters")}>
@@ -159,7 +180,7 @@ function RegistryList({ section, query }: { section: string; query: string }) {
       />
     );
   }
-  if (!state.registry) return <Loading />;
+  if (!registry) return <Loading />;
   return (
     <>
       {cards.length === 0 ? (
@@ -269,87 +290,164 @@ function CatalogList({ addonId, query }: { addonId: string; query: string }) {
   );
 }
 
-export function DiscoverScreen(_: { path: string[] }) {
+export function DiscoverScreen({ path }: { path: string[] }) {
+  const [sectionParam, itemId] = path;
+  const address = registryAddress();
+  const [registryState, setRegistryState] = useState<{ registry?: Registry; error?: unknown }>({});
+  const loadRegistry = useCallback(() => {
+    setRegistryState({});
+    fetchRegistry(address).then(
+      (registry) => setRegistryState({ registry }),
+      (error) => setRegistryState({ error }),
+    );
+  }, [address]);
+  useEffect(loadRegistry, [loadRegistry]);
+
   const { list } = useAddonList();
   const sources = (list ?? []).filter((a) => a.catalog && a.isEnabled && a.status === "running");
-  const options = [
-    ...SECTIONS,
-    ...sources.map((a) => ({ value: `source:${a.id}`, label: a.catalog ?? a.name })),
-  ];
-  const [section, setSection] = useState("characters");
+  const options = useMemo(
+    () => [
+      ...SECTIONS,
+      ...sources.map((a) => ({ value: `source:${a.id}`, label: a.catalog ?? a.name })),
+    ],
+    [sources],
+  );
+  const optionValues = useMemo(() => options.map((o) => o.value), [options]);
+  const active =
+    sectionParam && options.some((o) => o.value === sectionParam) ? sectionParam : "characters";
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
-  const source = section.startsWith("source:") ? section.slice(7) : undefined;
-  const active = options.some((o) => o.value === section) ? section : "characters";
+  const source = active.startsWith("source:") ? active.slice(7) : undefined;
+  const navRef = useRef<HTMLElement>(null);
+
+  const selectSection = useCallback((next: string) => swap("discover", next), []);
+  const swipe = useTabSwipe(optionValues, active, selectSection);
+
+  useEffect(() => {
+    const current = navRef.current?.querySelector<HTMLElement>(
+      `[data-tab="${CSS.escape(active)}"]`,
+    );
+    current?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  }, [active]);
+
+  if (itemId && !source) {
+    const item = registryState.registry?.items.find((entry) => entry.id === itemId);
+    if (registryState.error) {
+      return (
+        <Page title="Discover" onBack={() => go("discover", active)}>
+          <ErrorState error={registryState.error} onRetry={loadRegistry} />
+        </Page>
+      );
+    }
+    if (!registryState.registry) {
+      return (
+        <Page title="Discover" onBack={() => go("discover", active)}>
+          <Loading />
+        </Page>
+      );
+    }
+    if (!item) {
+      return (
+        <Page title="Not found" onBack={() => go("discover", active)}>
+          <EmptyState
+            title="Item not found"
+            text="This item is no longer listed in Discover."
+            action={
+              <Button size="sm" onClick={() => go("discover", active)}>
+                Back to Discover
+              </Button>
+            }
+          />
+        </Page>
+      );
+    }
+    return <DiscoverDetail address={address} item={item} onBack={() => go("discover", active)} />;
+  }
 
   return (
     <Page title="Discover" isWide>
-      <form
-        className="mb-5 flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setQuery(typed);
-        }}
-      >
-        {options.length <= 4 ? (
-          <nav
-            aria-label="Discover sections"
-            className="inn-scroll-x -mx-4 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
-          >
-            {options.map((option) => {
-              const isCurrent = option.value === active;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={isCurrent}
-                  onClick={() => setSection(option.value)}
-                  className={cx(
-                    "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
-                    isCurrent ? "text-text" : "text-muted hover:text-text",
-                  )}
-                >
-                  {option.label}
-                  {isCurrent && (
-                    <m.span
-                      layoutId="discover-tab-underline"
-                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                      className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                      aria-hidden
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+      <div {...swipe} className="min-h-[60dvh]">
+        <form
+          className="mb-5 flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(typed);
+          }}
+        >
+          {options.length <= 4 ? (
+            <nav
+              ref={navRef}
+              aria-label="Discover sections"
+              className="inn-scroll-x -mx-4 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
+            >
+              {options.map((option) => {
+                const isCurrent = option.value === active;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    data-tab={option.value}
+                    aria-pressed={isCurrent}
+                    onClick={() => selectSection(option.value)}
+                    className={cx(
+                      "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
+                      isCurrent ? "text-text" : "text-muted hover:text-text",
+                    )}
+                  >
+                    {option.label}
+                    {isCurrent && (
+                      <m.span
+                        layoutId="discover-tab-underline"
+                        transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                        className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                        aria-hidden
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <Choice
+              label="What to look at"
+              value={active}
+              onChange={selectSection}
+              options={options}
+            />
+          )}
+          <div className="relative max-w-md">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              aria-hidden
+            />
+            <TextInput
+              type="search"
+              aria-label="Search"
+              placeholder="Search by name, tag or author…"
+              className="pl-9"
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                if (!source) setQuery(e.target.value);
+              }}
+            />
+          </div>
+        </form>
+        {source ? (
+          <CatalogList key={source} addonId={source} query={query} />
         ) : (
-          <Choice label="What to look at" value={active} onChange={setSection} options={options} />
+          <RegistryList
+            address={address}
+            registry={registryState.registry}
+            error={registryState.error}
+            onRetry={loadRegistry}
+            section={active}
+            query={query}
+          />
         )}
-        <div className="relative max-w-md">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-            aria-hidden
-          />
-          <TextInput
-            type="search"
-            aria-label="Search"
-            placeholder="Search by name, tag or author…"
-            className="pl-9"
-            value={typed}
-            onChange={(e) => {
-              setTyped(e.target.value);
-              if (!source) setQuery(e.target.value);
-            }}
-          />
+        <div className="mt-8 flex justify-center">
+          <Policy />
         </div>
-      </form>
-      {source ? (
-        <CatalogList key={source} addonId={source} query={query} />
-      ) : (
-        <RegistryList section={active} query={query} />
-      )}
-      <div className="mt-8 flex justify-center">
-        <Policy />
       </div>
     </Page>
   );

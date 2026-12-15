@@ -12,10 +12,23 @@ type InstallPrompt = Event & { prompt: () => Promise<void> };
 
 export function AppSection() {
   const settings = useSettings();
-  const { attempt, toast } = useFeedback();
+  const { attempt, confirm, toast } = useFeedback();
   if (!settings) return <Loading />;
   const set = (changes: Parameters<typeof saveSettings>[0]) =>
     void attempt(() => saveSettings(changes));
+
+  const toggleMature = (on: boolean) =>
+    void attempt(async () => {
+      if (on) {
+        const confirmed = await confirm({
+          title: "Confirm you are 18 or older",
+          text: "Turning on mature content shows character cards tagged NSFW or 18+ in your Library. Confirm you are 18 or older to continue.",
+          yes: "I am 18 or older",
+        });
+        if (!confirmed) return;
+      }
+      await saveSettings({ showMatureContent: on });
+    });
 
   const toggleNotices = (on: boolean) =>
     void attempt(async () => {
@@ -35,6 +48,14 @@ export function AppSection() {
 
   return (
     <>
+      <Section title="Content">
+        <Toggle
+          label="Show mature (NSFW) cards"
+          help="Off by default. Hides character cards tagged NSFW or 18+ until you turn this on."
+          checked={settings.showMatureContent}
+          onChange={toggleMature}
+        />
+      </Section>
       <Section title="Notifications">
         <Toggle
           label="Tell me when a reply is ready"

@@ -1,7 +1,7 @@
 // Validates the files in source/, packs the example addon, and writes files/ and index.json.
 // Run from the repository root: node registry/build.mjs
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,11 +28,33 @@ const string = (value, name, max) =>
   typeof value === "string" && value.trim() && value.length <= max
     ? value
     : fail(`${name} is missing or too long`);
+
+const THUMB_EXTS = ["jpg", "jpeg", "png", "webp"];
+const findThumbnail = (id) => {
+  for (const ext of THUMB_EXTS) {
+    const src = join(here, "source/thumbnails", `${id}.${ext}`);
+    if (existsSync(src)) {
+      const bytes = readFileSync(src);
+      const out = `files/thumbnails/${id}.${ext}`;
+      mkdirSync(join(here, "files/thumbnails"), { recursive: true });
+      writeFileSync(join(here, out), bytes);
+      return { thumbnail: out, thumbnailSha256: sha256(bytes) };
+    }
+  }
+  return {};
+};
+
 const add = (item, bytes, folder, ext) => {
   const file = `files/${folder}/${item.id}.${ext}`;
   mkdirSync(join(here, "files", folder), { recursive: true });
   writeFileSync(join(here, file), bytes);
-  items.push({ ...item, file, sha256: sha256(bytes), size: bytes.length });
+  items.push({
+    ...item,
+    file,
+    sha256: sha256(bytes),
+    size: bytes.length,
+    ...findThumbnail(item.id),
+  });
 };
 const meta = (id, kind, name, summary, tags, version = "1.0.0") => ({
   id,
@@ -79,6 +101,26 @@ for (const name of readdirSync(join(here, "source/themes")).sort()) {
     "themes",
     "json",
   );
+}
+if (existsSync(join(here, "source/presets"))) {
+  for (const name of readdirSync(join(here, "source/presets")).sort()) {
+    const bytes = readFileSync(join(here, "source/presets", name));
+    const preset = JSON.parse(bytes);
+    if (preset.schemaVersion !== "lazyinn-preset/v1") fail(`${name} is not a preset`);
+    add(
+      meta(
+        name.replace(/\.json$/, ""),
+        "preset",
+        preset.name,
+        preset.description ?? "",
+        Array.isArray(preset.tags) ? preset.tags : ["preset"],
+        preset.version ?? "1.0.0",
+      ),
+      bytes,
+      "presets",
+      "json",
+    );
+  }
 }
 
 // The example addon: bundled with esbuild, then zipped with fixed dates so the hash stays the same.

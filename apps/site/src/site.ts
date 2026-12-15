@@ -1,11 +1,18 @@
 export const SITE = {
   name: "The Lazy Inn",
+  version: "0.1.1",
   url: "https://thelazyinn.app",
+  download: "/download",
   repo: "https://github.com/thelazyinn/thelazyinn",
   releases: "https://github.com/thelazyinn/thelazyinn/releases",
   web: "https://web.thelazyinn.app",
   sdk: "https://github.com/thelazyinn/thelazyinn/tree/main/packages/sdk",
 } as const;
+
+export const RELEASE_TAG = `v${SITE.version}`;
+export const RELEASE_URL = `${SITE.releases}/tag/${RELEASE_TAG}`;
+export const releaseAsset = (file: string): string =>
+  `${SITE.releases}/download/${RELEASE_TAG}/${file}`;
 
 export const NAV = [
   { label: "Features", href: "/features", icon: "blocks" },
@@ -14,6 +21,6 @@ export const NAV = [
 
 export const FOOTER = [
   { label: "Features", href: "/features" },
-  { label: "Download", href: SITE.releases },
+  { label: "Download", href: SITE.download },
   { label: "GitHub", href: SITE.repo },
 ] as const;

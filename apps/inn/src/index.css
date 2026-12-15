@@ -47,6 +47,8 @@
   --inn-line-height: 1.7;
   --inn-paragraph-gap: 0.75em;
   --inn-chat-width: 46rem;
+  --inn-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --inn-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 
   /* Warm tactile elevation & calibrated curves */
   --shadow-card:

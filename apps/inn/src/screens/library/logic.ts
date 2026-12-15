@@ -12,12 +12,18 @@ export const matchesQuery = (query: string, ...texts: readonly string[]): boolea
 
 type Card = { name: string; tags: readonly string[]; summary: string };
 
+const MATURE_TAGS = new Set(["nsfw", "18+", "mature", "explicit", "erotica", "adult"]);
+
+export const isMatureCard = (card: { tags: readonly string[] }): boolean =>
+  card.tags.some((tag) => MATURE_TAGS.has(tag.trim().toLowerCase()));
+
 export function filterCharacters<T extends Card>(
   list: readonly T[],
-  { query, tag }: { query: string; tag: string | null },
+  { query, tag, showMature = true }: { query: string; tag: string | null; showMature?: boolean },
 ): T[] {
   return list.filter(
     (card) =>
+      (showMature || !isMatureCard(card)) &&
       (tag === null || card.tags.includes(tag)) &&
       matchesQuery(query, card.name, card.tags.join(" "), card.summary),
   );

@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "lazyinn-preset/v1",
+  "id": "registry.hearthside-storyteller",
+  "name": "Hearthside Storyteller",
+  "version": "1.0.0",
+  "author": "THE LAZY INN",
+  "description": "Warm, unhurried literary narration focused on character voice, grounded sensory detail, and natural dialogue.",
+  "tags": ["storytelling", "literary", "cozy", "dialogue"],
+  "historyFormatting": {
+    "speakerPrefixMode": "groupOnly",
+    "speakerPrefixTemplate": "{{name}}: ",
+    "coalesceAdjacentSystem": true
+  },
+  "sections": [
+    {
+      "id": "voice",
+      "title": "Storytelling Voice",
+      "description": "Set the perspective, texture, and length of replies.",
+      "controls": [
+        {
+          "id": "pov",
+          "type": "radio",
+          "label": "Perspective",
+          "description": "How narration refers to characters.",
+          "defaultValue": "third",
+          "options": [
+            {
+              "value": "third",
+              "label": "Third Person",
+              "description": "Close third-person limited narration.",
+              "prompt": "Write in close third-person limited perspective anchored in {{char}}'s immediate senses and thoughts."
+            },
+            {
+              "value": "first",
+              "label": "First Person",
+              "description": "Direct first-person narration from the character.",
+              "prompt": "Write in first-person perspective (\"I\") directly through {{char}}'s voice and inner observations."
+            }
+          ]
+        },
+        {
+          "id": "length",
+          "type": "select",
+          "label": "Reply Length",
+          "description": "How long each turn should be.",
+          "defaultValue": "medium",
+          "options": [
+            {
+              "value": "brief",
+              "label": "Brief (1–2 paragraphs)",
+              "prompt": "Keep each reply crisp and conversational — one to two short paragraphs that leave room for back-and-forth."
+            },
+            {
+              "value": "medium",
+              "label": "Balanced (2–4 paragraphs)",
+              "prompt": "Write two to four vivid paragraphs balancing character action, setting detail, and spoken dialogue."
+            },
+            {
+              "value": "novel",
+              "label": "Novelistic (4+ paragraphs)",
+              "prompt": "Take your time with rich atmosphere, subtext, and unhurried scene beats across four or more paragraphs."
+            }
+          ]
+        },
+        {
+          "id": "noGodmodding",
+          "type": "toggle",
+          "label": "Never write for the user",
+          "description": "Keep your character's actions and words strictly yours.",
+          "defaultValue": true,
+          "prompt": "Never narrate dialogue, decisions, or internal feelings for {{user}}. Leave space for {{user}} to react."
+        }
+      ]
+    }
+  ],
+  "promptOrder": [
+    { "type": "section", "id": "voice" },
+    { "type": "slot", "slot": "character" },
+    { "type": "slot", "slot": "persona" },
+    { "type": "slot", "slot": "lorebooks" },
+    { "type": "slot", "slot": "notes" },
+    { "type": "slot", "slot": "history" }
+  ]
+}

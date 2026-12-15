@@ -293,7 +293,7 @@ export function Composer({
     <PartSlot part="chat.box" className="pointer-events-none">
       <section
         aria-label="Write a message"
-        className="pointer-events-none px-3 pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
+        className="pointer-events-none px-3 pt-10 pb-[max(0.75rem,var(--inn-safe-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
         onDrop={onDrop}
         onDragOver={(event) => event.preventDefault()}
       >

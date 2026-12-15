@@ -203,24 +203,14 @@ describe("backup text", () => {
 });
 
 describe("welcome steps", () => {
-  it("asks for the notice first", () => {
-    expect(stepFor({ acceptedNotice: false, hasModel: true, skippedConnect: true })).toBe("notice");
-  });
-
   it("continues at the connection until there is a model or it was skipped", () => {
-    expect(stepFor({ acceptedNotice: true, hasModel: false, skippedConnect: false })).toBe(
-      "connect",
-    );
-    expect(stepFor({ acceptedNotice: true, hasModel: true, skippedConnect: false })).toBe(
-      "starter",
-    );
-    expect(stepFor({ acceptedNotice: true, hasModel: false, skippedConnect: true })).toBe(
-      "starter",
-    );
+    expect(stepFor({ hasModel: false, skippedConnect: false })).toBe("connect");
+    expect(stepFor({ hasModel: true, skippedConnect: false })).toBe("starter");
+    expect(stepFor({ hasModel: false, skippedConnect: true })).toBe("starter");
   });
 
-  it("has three steps", () => {
-    expect(STEPS).toHaveLength(3);
+  it("has two steps", () => {
+    expect(STEPS).toHaveLength(2);
   });
 
   it("ships starters that are original and ready to chat", () => {

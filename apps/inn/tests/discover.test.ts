@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readPackage } from "../../../packages/core/src/addons/package";
 import { checkAddress, sha256Hex } from "../src/screens/addons/download";
 import {
   DEFAULT_REGISTRY,
@@ -80,5 +83,23 @@ describe("registry", () => {
     expect(() => checkAddress("https://user:pw@example.com/a.zip")).toThrow();
     expect(() => checkAddress("nonsense")).toThrow();
     expect(checkAddress("https://example.com/a.zip").host).toBe("example.com");
+  });
+
+  it("ships a valid registry index with thumbnails and SDK 0.3 addon manifests", () => {
+    const root = resolve(import.meta.dirname, "../../..");
+    const raw = JSON.parse(readFileSync(resolve(root, "registry/index.json"), "utf8"));
+    const registry = parseRegistry(raw);
+    expect(registry.items.length).toBeGreaterThanOrEqual(6);
+    for (const item of registry.items) {
+      expect(item.thumbnail).toBeTruthy();
+      expect(item.thumbnailSha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    const addon = registry.items.find((item) => item.kind === "addon");
+    expect(addon).toBeDefined();
+    if (!addon) throw new Error("expected addon item");
+    const bytes = new Uint8Array(readFileSync(resolve(root, "registry", addon.file)));
+    const unpacked = readPackage(bytes);
+    expect(unpacked.manifest.worksIn.length).toBeGreaterThan(0);
+    expect(unpacked.manifest.sdkVersion).toContain("0.3");
   });
 });

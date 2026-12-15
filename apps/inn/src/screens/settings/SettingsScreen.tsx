@@ -142,8 +142,10 @@ export function SettingsScreen({ path, onReplaced }: Props) {
         aria-label="Settings navigation"
         className="flex h-full w-64 shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
-        <header className="flex min-h-13 shrink-0 items-center border-b border-hairline px-4 pt-[env(safe-area-inset-top)]">
-          <h1 className="text-lg font-semibold tracking-tight md:text-xl">Settings</h1>
+        <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+          <div className="flex min-h-13 items-center px-4">
+            <h1 className="text-lg font-semibold tracking-tight md:text-xl">Settings</h1>
+          </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">{list}</div>
       </aside>
@@ -152,7 +154,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
         aria-label={shown?.label ?? "Settings"}
       >
         {shown && (
-          <header className="shrink-0 border-b border-hairline pt-[env(safe-area-inset-top)]">
+          <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
             <div className="mx-auto flex min-h-13 w-full max-w-2xl items-center gap-3 px-6">
               <h2 className="shrink-0 text-base font-semibold tracking-tight text-text">
                 {shown.label}

@@ -7,6 +7,10 @@ const config = {
   },
   plugins: {
     CapacitorSQLite: { androidIsEncryption: false },
+    SystemBars: {
+      insetsHandling: "css",
+      initialViewportFitValueHint: "cover",
+    },
   },
 };
 

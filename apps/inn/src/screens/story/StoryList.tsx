@@ -58,22 +58,24 @@ export function StoryList({ activeId }: { activeId?: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex min-h-13 shrink-0 items-center gap-1 px-3.5 pt-[env(safe-area-inset-top)]">
-        <h1 className="min-w-0 flex-1">
-          <span className="sr-only">Stories</span>
-          <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
-        </h1>
-        <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
-          <FolderCog />
-        </IconButton>
-        <IconButton
-          label="New story"
-          size="sm"
-          className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
-          onClick={() => setNew(true)}
-        >
-          <SquarePen />
-        </IconButton>
+      <header className="shrink-0 pt-[var(--inn-safe-top)]">
+        <div className="flex min-h-13 items-center gap-1 px-3.5">
+          <h1 className="min-w-0 flex-1">
+            <span className="sr-only">Stories</span>
+            <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
+          </h1>
+          <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
+            <FolderCog />
+          </IconButton>
+          <IconButton
+            label="New story"
+            size="sm"
+            className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
+            onClick={() => setNew(true)}
+          >
+            <SquarePen />
+          </IconButton>
+        </div>
       </header>
       <div className="relative px-3 pb-2">
         <Search

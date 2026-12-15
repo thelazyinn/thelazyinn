@@ -1,81 +1,142 @@
-# THE LAZY INN
+# The Lazy Inn
 
-A local-first, server-independent, extension-forward AI roleplay sanctuary for **Desktop** (Electron), **Android** (Capacitor), and **Web**.
+**One app. Any kind of story.**
 
-> *"A cozy tavern hiding an extremely powerful roleplay engine."*
+The Lazy Inn is a free and open-source app for roleplay and storytelling with AI — running on **Desktop** (macOS, Windows), **Android**, and the **Web**. Keep it as simple as a chat, or build it up into a whole game. No account needed.
 
-## What it is
+[![CI](https://github.com/thelazyinn/thelazyinn/actions/workflows/ci.yml/badge.svg)](https://github.com/thelazyinn/thelazyinn/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/thelazyinn/thelazyinn?label=release)](https://github.com/thelazyinn/thelazyinn/releases/latest)
+[![@thelazyinn/sdk on npm](https://img.shields.io/npm/v/%40thelazyinn%2Fsdk?label=%40thelazyinn%2Fsdk)](https://www.npmjs.com/package/@thelazyinn/sdk)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](./LICENSE)
+[![SDK Licence: MIT](https://img.shields.io/badge/SDK-MIT-green.svg)](./packages/sdk/LICENSE)
 
-A calm chat app for long roleplay stories. It runs on your own device, with no account and no server of ours. You bring your own AI provider key, or point it at a local model.
+**[Website](https://thelazyinn.app)** · **[Open in the browser](https://web.thelazyinn.app)** · **[Download](https://thelazyinn.app/download)** · **[Features](https://thelazyinn.app/features)** · **[Addon SDK](./packages/sdk/README.md)**
 
-## Status
+---
 
-Early. Nothing is released yet.
+## As simple as you like. As full as you want.
 
-- **Desktop** (macOS, Windows) builds and runs. Installers are unsigned, so your system will warn you.
-- **Android** builds, but it has not been tried on a real phone yet.
-- **Web** builds as an installable PWA.
-- All main screens are there, and they are new. Expect rough edges and changes.
+Some apps are easy, but leave you little to change. Others can do everything, once you've worked out how. Here you start easy, and add only what your story needs.
 
-## Features
+- **Start with a calm chat.** Open a story with a character and write. No dashboards, no clutter.
+- **Shape it with sandboxed addons.** Addons can add tools, windows, trackers, and custom visuals to the chat — or take over the view completely — with permissions you approve. **Lorebooks**, **RPG Tools**, and **Preset Smith** come built in. Remove an addon any time and your story stays.
+- **Didn't like where that went?** Swipe for another reply, or go back to any message and branch the story somewhere else. Every path is kept, and addon state like dice and trackers rolls back with it.
 
-- Stories that branch. Swipe to another reply and the story state rolls back with it.
-- Single characters, group stories with several AI characters, and several personas.
-- Your own AI keys, encrypted on the device and tied to one server. Local models work too.
-- Addons that run sandboxed, with permissions you approve. Lorebooks, RPG tools and a preset editor come with the app.
-- Presets written as portable JSON, with toggles, sliders and conditional blocks.
-- Backups you can move between devices.
-- A memory limit you set, so long stories never lose messages behind your back.
-- Desktop tray, so a reply can finish after you close the window.
-- Update checks only when you ask. Nothing downloads by itself.
+## Bring your own key
 
-## Run it
+Connect the AI service you like with your own key, and pay them directly for what you use. We don't sell credits, add fees, or set limits. Or point the app at a local model on your own computer and pay nothing.
 
-You need Node 22 or newer and pnpm 10.
+- Works with OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Mistral, Groq, xAI, and OpenAI-compatible local servers.
+- Use one model for everything, or override it per story or per character.
+- Preview roughly what a reply could cost before you send it.
+- Your keys are encrypted on your device and bound to their host. Addons cannot read them.
+
+## Your stories are none of our business
+
+We have no server that holds your stories, so there is nothing for us to read, sell, or lose. There is no account and no tracking.
+
+- **Saved on your device.** Stories, characters, personas, and presets live in local SQLite storage.
+- **Sent only to the AI you choose.** Requests go straight from your device to your chosen provider. With a local model, your story never leaves your machine.
+- **Yours to take.** Export one backup file to move stories between devices (API keys are left out of backups on purpose, so you re-enter them on a new device).
+- **Open to check.** All the code is public.
+
+## Also inside
+
+- **Your whole cast:** import character cards you already have, create multiple personas, and put several AI characters in one group story.
+- **A memory you can see:** set the context budget and inspect the exact assembled prompt — nothing is dropped behind your back.
+- **Presets without the mess:** portable JSON presets with toggles, sliders, and conditional blocks.
+- **Eight looks & three reading styles:** light and dark palettes, reading fonts, and **Bubbles**, **Novel**, or **Tavern Script** chat styles.
+- **Desktop tray:** replies can finish in the background after you close the window. Update checks run only when you ask.
+
+---
+
+## Get it
+
+The app is still early, so expect rough edges and fast changes.
+
+- **Web (PWA):** open [web.thelazyinn.app](https://web.thelazyinn.app) directly in your browser.
+- **Desktop & Android:** visit [thelazyinn.app/download](https://thelazyinn.app/download) or grab installers directly from [GitHub Releases](https://github.com/thelazyinn/thelazyinn/releases/latest) (each release includes `SHA256SUMS.txt`).
+  - **macOS (`arm64` & `x64`):** open the `.dmg` and drag to Applications. *(Optional: if macOS blocks the first launch, allow it under **System Settings → Privacy & Security → Open Anyway**.)*
+  - **Windows (`x64`):** installers are currently unsigned (if SmartScreen appears, click **More info → Run anyway**).
+  - **Android (`.apk`):** release-signed APK with sandboxed addons enabled. If Google Play Protect warns about a direct APK install, tap **More details → Install anyway**.
+
+---
+
+## Build an addon
+
+The addon SDK is published on npm under the **MIT Licence** with zero runtime dependencies:
+
+```bash
+npm install @thelazyinn/sdk
+```
+
+- Read the SDK guide in [packages/sdk/README.md](./packages/sdk/README.md).
+- Browse working examples in [packages/sdk/examples](./packages/sdk/examples) (`dice`, `mood-card`) and the first-party bundled addons in [packages/addons](./packages/addons) (`lorebooks`, `rpg-tools`, `preset-smith`), which strictly consume only `@thelazyinn/sdk`.
+
+---
+
+## Run from source
+
+Requires **Node 22+** and **pnpm 10**.
 
 ```bash
 pnpm install
-pnpm dev                                        # web, at http://localhost:1420
-pnpm build                                      # builds every package and the app
-pnpm --filter @thelazyinn/inn desktop           # desktop app, after pnpm build
+pnpm dev                                        # web app at http://localhost:1420
+pnpm --filter @thelazyinn/site dev              # website at http://localhost:4321
+pnpm build                                      # build every package and app
+pnpm --filter @thelazyinn/inn desktop           # desktop app (after pnpm build)
 ```
 
-## Build installers
+### Verify everything
 
-Run `pnpm build` first.
+```bash
+pnpm verify                                     # boundaries, lint, types, tests, build
+pnpm --filter @thelazyinn/inn e2e               # end-to-end suite (after pnpm build)
+```
+
+### Build installers locally
+
+Run `pnpm build` first:
 
 ```bash
 cd apps/inn
 pnpm exec electron-builder --mac dmg zip --arm64 --x64   # macOS
-pnpm exec electron-builder --win nsis --x64              # Windows, build this on Windows
+pnpm exec electron-builder --win nsis --x64              # Windows (build on Windows)
 ```
 
-Files go to `apps/inn/release/`. The **Build installers** GitHub Action does the same for macOS and Windows, and builds a debug-signed Android APK. You start it by hand and it publishes nothing. Android steps are in [apps/inn/README.md](./apps/inn/README.md).
+Android build instructions live in [apps/inn/README.md](./apps/inn/README.md).
 
-## Check everything
-
-```bash
-pnpm verify                        # boundary check, lint, types, tests, build
-pnpm --filter @thelazyinn/inn e2e  # the built app, end to end
-```
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) to help, and [docs/decisions.md](./docs/decisions.md) for why things are built this way.
+---
 
 ## Workspace layout
 
 ```text
 thelazyinn/
+├── apps/
+│   ├── inn/                  # React 19 + Vite + Tailwind v4 (+ Electron & Capacitor)
+│   └── site/                 # Astro static website (thelazyinn.app)
 ├── packages/
-│   ├── sdk/                  # @thelazyinn/sdk (MIT, not on npm yet)
-│   ├── core/                 # @thelazyinn/core (AGPL-3.0)
-│   ├── platform/             # @thelazyinn/platform (web, desktop and Android device layer)
-│   ├── node-host/            # @thelazyinn/node-host (desktop main process and tests)
-│   └── addons/               # bundled addons, using only the public SDK
-└── apps/
-    └── inn/                  # React 19 + Vite + Tailwind v4 (+ Electron and Capacitor)
+│   ├── sdk/                  # @thelazyinn/sdk (MIT, zero deps, published to npm)
+│   ├── core/                 # @thelazyinn/core (engine, storage, presets, addon host)
+│   ├── platform/             # @thelazyinn/platform (web, desktop & Android bridges)
+│   ├── node-host/            # @thelazyinn/node-host (desktop main process & test host)
+│   └── addons/               # bundled addons (lorebooks, rpg-tools, preset-smith)
+├── docs/                     # architecture, decisions, content policy
+└── registry/                 # curated Discover registry format & items
 ```
+
+---
+
+## Community & contributing
+
+The Lazy Inn grows with its community — you don't have to write code to help. Share presets, characters, lorebooks, or addons, report bugs, or send a pull request.
+
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Code of Conduct](./CODE_OF_CONDUCT.md)
+- [Security Policy](./SECURITY.md)
+- [Architecture](./docs/architecture.md) and [Decisions](./docs/decisions.md)
 
 ## Licence
 
-- The app and its packages: **AGPL-3.0-or-later** (see [LICENSE](./LICENSE)).
+- The app, website, and core packages: **AGPL-3.0-or-later** (see [LICENSE](./LICENSE)).
 - The addon SDK (`packages/sdk`, `@thelazyinn/sdk`): **MIT** (see [packages/sdk/LICENSE](./packages/sdk/LICENSE)).

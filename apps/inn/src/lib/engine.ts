@@ -15,8 +15,7 @@ export const engine: Engine = createEngine({
   platform,
   appVersion: __APP_VERSION__,
   bundledAddons: BUNDLED_ADDONS,
-  // Addons stay off on Android until the attack tests have passed there.
-  ...(platform.target !== "capacitor" && { sandbox: frameSandbox }),
+  sandbox: frameSandbox,
 });
 // For trying things in the console while developing. Not in the built app.
 if (import.meta.env.DEV) Object.assign(window, { ask: engine.request });

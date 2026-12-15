@@ -1,0 +1,45 @@
+name: Feature request
+description: Suggest an idea for The Lazy Inn
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The Lazy Inn keeps its core calm and focused, and relies on addons for specialized play styles.
+        Tell us what you're trying to do so we can figure out whether it belongs in core or as an addon.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or story need you ran into.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+      description: Share your proposed solution or rough sketch.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: fit
+    attributes:
+      label: Where do you think this fits best?
+      options:
+        - Core app
+        - Built-in or community addon
+        - Addon SDK capability (@thelazyinn/sdk)
+        - Website / Docs
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or extra context
+      description: Optional. Any workarounds you've tried or similar ideas.

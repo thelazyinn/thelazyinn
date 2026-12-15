@@ -2,6 +2,7 @@ import { Plus, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { Button, cx } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { CharacterEditor } from "./CharacterEditor";
@@ -20,13 +21,19 @@ export function CharactersSection({ id, sub }: Route) {
 
 function CharacterList() {
   const { pick } = useImport();
+  const settings = useSettings();
+  const showMature = settings?.showMatureContent === true;
   const { data, error, isLoading, reload } = useQuery("characters.list", undefined, ["characters"]);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
-  const tags = useMemo(() => (data ? tagsOf(data) : []), [data]);
+  const visible = useMemo(
+    () => (data ? filterCharacters(data, { query: "", tag: null, showMature }) : []),
+    [data, showMature],
+  );
+  const tags = useMemo(() => tagsOf(visible), [visible]);
   const shown = useMemo(
-    () => (data ? filterCharacters(data, { query, tag }) : []),
-    [data, query, tag],
+    () => (data ? filterCharacters(data, { query, tag, showMature }) : []),
+    [data, query, tag, showMature],
   );
 
   const create = (

@@ -23,7 +23,7 @@ export function Page({
   const width = isWide ? "max-w-5xl" : "max-w-2xl";
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
-      <header className="shrink-0 border-b border-hairline pt-[env(safe-area-inset-top)]">
+      <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
         <div className={cx("mx-auto flex min-h-13 w-full items-center gap-2 px-4 md:px-6", width)}>
           {onBack && (
             <IconButton label="Back" size="sm" className="-ml-1.5" onClick={onBack}>
