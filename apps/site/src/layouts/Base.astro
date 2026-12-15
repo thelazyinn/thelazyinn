@@ -225,16 +225,6 @@ const early = `(function(){var d=document.documentElement,t;try{t=localStorage.g
           if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
         }
       });
-
-      const iPadAsMac = navigator.maxTouchPoints > 1;
-      const onMac = /Mac/i.test(navigator.platform) && !iPadAsMac;
-      if (!onMac) {
-        for (const cta of document.querySelectorAll(".cta")) {
-          cta.querySelector('[data-cta="web"]')?.classList.add("btn-primary");
-          cta.querySelector('[data-cta="download"]')?.classList.remove("btn-primary");
-          cta.querySelector<HTMLElement>("[data-cta-note]")?.removeAttribute("hidden");
-        }
-      }
     </script>
   </body>
 </html>

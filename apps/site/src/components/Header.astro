@@ -27,7 +27,12 @@ const { current } = Astro.props;
             </a>
           ))
         }
-        <a class="btn btn-primary btn-sm" href={SITE.releases} data-cta="download">
+        <a
+          class="btn btn-primary btn-sm"
+          href={SITE.download}
+          aria-current={current === SITE.download ? "page" : undefined}
+          data-cta="download"
+        >
           <Icon name="download" />
           Download
         </a>
@@ -53,7 +58,12 @@ const { current } = Astro.props;
               </a>
             ))
           }
-          <a class="btn btn-primary" href={SITE.releases} data-cta="download">
+          <a
+            class="btn btn-primary"
+            href={SITE.download}
+            aria-current={current === SITE.download ? "page" : undefined}
+            data-cta="download"
+          >
             <Icon name="download" />
             Download
           </a>

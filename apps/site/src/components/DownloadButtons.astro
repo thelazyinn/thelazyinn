@@ -9,16 +9,7 @@ const { center = false } = Astro.props;
 
 <div class="cta">
   <div class:list={["btn-row", { center }]}>
-    <a class="btn btn-primary" href={SITE.releases} data-cta="download">Download for Mac</a>
+    <a class="btn btn-primary" href={SITE.download} data-cta="download">Download</a>
     <a class="btn" href={SITE.web} data-cta="web">Open in the browser</a>
   </div>
-  <p class="small muted cta-note" data-cta-note hidden>
-    The desktop app is Mac only for now. The browser version works on any device.
-  </p>
 </div>
-
-<style>
-  .cta-note {
-    margin-top: 0.75rem;
-  }
-</style>
