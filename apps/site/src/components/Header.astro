@@ -1,0 +1,188 @@
+---
+import { NAV, SITE } from "../site";
+import BrandIcon from "./BrandIcon.astro";
+import Icon from "./Icon.astro";
+import ThemePicker from "./ThemePicker.astro";
+import Wordmark from "./Wordmark.astro";
+
+interface Props {
+  current?: string;
+}
+const { current } = Astro.props;
+---
+
+<header class="site-header">
+  <div class="progress" aria-hidden="true"></div>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="The Lazy Inn, home" translate="no">
+      <BrandIcon size={28} />
+      <Wordmark class="wordmark" />
+    </a>
+    <div class="tools">
+      <nav class="inline" aria-label="Main">
+        {
+          NAV.map((item) => (
+            <a href={item.href} aria-current={item.href === current ? "page" : undefined}>
+              {item.label}
+            </a>
+          ))
+        }
+        <a class="btn btn-primary btn-sm" href={SITE.releases} data-cta="download">
+          <Icon name="download" />
+          Download
+        </a>
+      </nav>
+      <details class="menu" data-menu>
+        <summary aria-label="Choose a look"><i class="swatch"></i></summary>
+        <div class="panel">
+          <p class="label muted">Choose a look</p>
+          <ThemePicker />
+        </div>
+      </details>
+      <details class="menu compact" data-menu>
+        <summary aria-label="Menu">
+          <Icon class="open-icon" name="menu" />
+          <Icon class="close-icon" name="close" />
+        </summary>
+        <nav class="panel links" aria-label="Main">
+          {
+            NAV.map((item) => (
+              <a href={item.href} aria-current={item.href === current ? "page" : undefined}>
+                <Icon name={item.icon} />
+                {item.label}
+              </a>
+            ))
+          }
+          <a class="btn btn-primary" href={SITE.releases} data-cta="download">
+            <Icon name="download" />
+            Download
+          </a>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<style>
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .inline {
+    display: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-right: 0.5rem;
+  }
+  .inline a:not(.btn) {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--r-sm);
+    color: var(--inn-narration);
+    font: 500 0.9375rem / 1.4 var(--font-ui);
+    text-decoration: none;
+    transition: color 160ms var(--ease-out);
+  }
+  .inline a:not(.btn):hover,
+  .inline a[aria-current="page"] {
+    color: var(--inn-text);
+  }
+  .inline .btn {
+    gap: 0.5rem;
+    margin-left: 0.5rem;
+  }
+  @media (min-width: 48rem) {
+    .inline {
+      display: flex;
+    }
+    .compact {
+      display: none;
+    }
+  }
+  .menu {
+    position: relative;
+  }
+  summary {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--r-sm);
+    list-style: none;
+    cursor: pointer;
+    color: var(--inn-narration);
+    touch-action: manipulation;
+    transition:
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover,
+  .menu[open] summary {
+    color: var(--inn-text);
+    background: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  }
+  summary :global(.icon) {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  summary :global(.close-icon),
+  .menu[open] summary :global(.open-icon) {
+    display: none;
+  }
+  .menu[open] summary :global(.close-icon) {
+    display: block;
+  }
+  .swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--inn-bg) 50%, var(--inn-primary) 50%);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--inn-text) 30%, transparent);
+  }
+  .panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 5;
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: var(--r-md);
+    background: var(--inn-card);
+    border: 1px solid var(--inn-line);
+    box-shadow: var(--shadow-float);
+  }
+  .panel :global(.looks) {
+    display: grid;
+    grid-template-columns: repeat(4, 2.125rem);
+    gap: 0.75rem;
+  }
+  .links {
+    width: min(17rem, calc(100vw - 2rem));
+    gap: 0.25rem;
+  }
+  .links a:not(.btn) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.75rem;
+    border-radius: var(--r-sm);
+    color: var(--inn-text);
+    font: 500 1rem/1.4 var(--font-ui);
+    text-decoration: none;
+  }
+  .links a:not(.btn) :global(.icon) {
+    color: var(--inn-narration);
+  }
+  .links a:not(.btn):hover,
+  .links a[aria-current="page"] {
+    background: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  }
+  .links .btn {
+    margin-top: 0.5rem;
+    gap: 0.5rem;
+  }
+</style>

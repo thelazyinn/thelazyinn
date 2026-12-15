@@ -1,0 +1,766 @@
+---
+import DataDiagram from "../components/DataDiagram.astro";
+import DoorScene from "../components/DoorScene.astro";
+import DownloadButtons from "../components/DownloadButtons.astro";
+import Icon from "../components/Icon.astro";
+import InnScene from "../components/InnScene.astro";
+import Ornament from "../components/Ornament.astro";
+import ServiceGrid from "../components/ServiceGrid.astro";
+import Sky from "../components/Sky.astro";
+import ThemePicker from "../components/ThemePicker.astro";
+import Base from "../layouts/Base.astro";
+import { SITE } from "../site";
+
+const stops = ["Just a chat", "A little more", "Your own setup"];
+const shows = [
+  "A character and your words",
+  "A look you like, and some dice",
+  "Trackers, and notes about your world",
+];
+---
+
+<Base
+  title="The Lazy Inn: AI roleplay and stories, free and open source"
+  description="The Lazy Inn: a free, open-source app for AI roleplay and stories. Start with a simple chat, and make it anything with addons. Bring your own key. Your stories stay on your device."
+  path="/"
+>
+  <section class="hero" data-hero>
+    <Sky />
+    <div class="wrap hero-text">
+      <h1>
+        <span class="line">One app.</span>
+        <span class="line">Any kind of story.</span>
+      </h1>
+      <p class="lead">
+        <span translate="no">The&nbsp;Lazy&nbsp;Inn</span> is a free and open-source app for roleplay and
+        storytelling with AI. Keep it as simple as a chat, or build it up into a whole game.
+      </p>
+      <div class="hero-cta">
+        <DownloadButtons />
+        <p class="label muted">No account needed.</p>
+      </div>
+    </div>
+
+    <InnScene />
+
+    <div class="wrap">
+      <figure class="hero-demo">
+        <div
+          class="page"
+          role="img"
+          aria-label="A chat in The Lazy Inn. A stranger on a train platform says she knows your name."
+        >
+          <p class="story-title">The Last Train</p>
+          <div class="chat">
+            <div class="msg">
+              <span class="who">Ines</span>
+              <p>
+                <em>The platform lights hum. A woman in a grey coat looks up from the board.</em>{" "}
+                <q>You’re late. Four minutes until the last train out, and you still haven’t asked how
+                  I know your name.</q>
+              </p>
+            </div>
+            <div class="msg msg-user">
+              <span class="who">You</span>
+              <p class="bubble">Then I’m asking. How do you know it?</p>
+            </div>
+            <div class="msg">
+              <span class="who">Ines</span>
+              <p>
+                <em>She holds out a ticket. Your name is already printed on it.</em>{" "}
+                <q>Because I’ve been waiting here for you since spring.</q>
+              </p>
+            </div>
+          </div>
+          <div class="composer">
+            <span>Say something…</span>
+            <i><Icon name="send" /></i>
+          </div>
+        </div>
+        <figcaption class="label muted">From a simple chat to a story that’s all yours.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section bloom" id="simple-or-full">
+    <div class="wrap split">
+      <div class="stack" style="--gap: 2rem">
+        <div class="stack" style="--gap: 1.25rem">
+          <h2>As simple as you like. As full as you want.</h2>
+          <p class="lead">
+            Some apps are easy, but leave you little to change. Others can do everything, once
+            you’ve worked out how. Here you start easy, and add only what your story needs.
+          </p>
+        </div>
+
+        <div class="dimmer" data-slider hidden>
+          <label class="sr-only" for="stage-range">How much of the app to show</label>
+          <input id="stage-range" type="range" min="0" max="2" step="1" value="0" aria-describedby="stage-shows" />
+          <ol class="stops" aria-hidden="true">
+            {stops.map((stop) => <li>{stop}</li>)}
+          </ol>
+          <p id="stage-shows" class="label muted" aria-live="polite">
+            On the screen: <span data-shows>{shows[0]}</span>
+          </p>
+        </div>
+        <noscript><p class="label muted">All three steps are shown together.</p></noscript>
+
+        <p class="muted">
+          Addons can add to the chat, change how it looks, or replace it completely. Take one away
+          whenever you like. Your story stays.
+        </p>
+      </div>
+
+      <div class="stage" id="stage" data-step="2">
+        <div class="page" data-stage-window>
+          <p class="story-title">The Last Train</p>
+          <div class="chat">
+            <div class="msg">
+              <span class="who">Ines</span>
+              <p><q>Last call. Take the ticket, or don’t. But decide before the doors close.</q></p>
+            </div>
+            <div class="msg msg-user">
+              <span class="who">You</span>
+              <p class="bubble">I look at the ticket. Is that really my handwriting?</p>
+            </div>
+            <div class="appear" data-from="1">
+              <p class="roll">
+                <Icon name="dice" />
+                <span><strong>d20</strong> · 14 · You recognise the loop in the <em>y</em>.</span>
+                <span class="addon-name">RPG Dice &amp; Trackers</span>
+              </p>
+            </div>
+          </div>
+          <div class="tray appear" data-from="2">
+            <div class="tray-col">
+              <p class="addon-name">RPG Dice &amp; Trackers</p>
+              <div class="meter" style="--value: 1">
+                <div class="meter-head"><span>You · HP</span><span>10 / 10</span></div>
+                <div class="meter-track"><div class="meter-fill"></div></div>
+              </div>
+              <p class="label muted">Items: one ticket</p>
+            </div>
+            <div class="tray-col">
+              <p class="addon-name">Lorebooks</p>
+              <p class="label"><strong>The last train.</strong> Runs once a night. It is on no timetable.</p>
+            </div>
+          </div>
+          <div class="composer">
+            <span>Say something…</span>
+            <i><Icon name="send" /></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <Ornament />
+
+  <section class="section bloom right" id="go-back">
+    <div class="wrap split flip">
+      <div class="stack" style="--gap: 1.25rem">
+        <h2>Didn’t like where that went?</h2>
+        <p class="lead">
+          Ask for another reply, or go back to any message and take the story somewhere else. Every
+          version is kept. If you use dice and trackers, they go back too.
+        </p>
+      </div>
+
+      <div class="sheet branch" data-branch>
+        <div class="msg">
+          <span class="who">Ines</span>
+          <p>
+            <em>She presses the ticket toward you as the doors begin to chime.</em>{" "}
+            <q>Take it, or run.</q>
+          </p>
+        </div>
+        <div class="signpost" role="group" aria-label="Choose a path">
+          <button type="button" class="sign sign-right" data-path="take" aria-pressed="true">Take the ticket</button>
+          <button type="button" class="sign sign-left" data-path="run" aria-pressed="false">Run for the stairs</button>
+        </div>
+        <div aria-live="polite" class="results">
+          <div class="msg" data-result="take">
+            <span class="who">Ines</span>
+            <p>
+              <em>The paper is warm. Behind you, the platform lights go out one by one.</em>{" "}
+              <q>Good. Now we have until the doors close.</q>
+            </p>
+          </div>
+          <div class="msg" data-result="run" hidden>
+            <span class="who">Ines</span>
+            <p class="roll"><Icon name="dice" /><span><strong>d20</strong> · 4 · The stairs win.</span></p>
+            <p>
+              <em>You get three steps before a hand catches your coat.</em>{" "}
+              <q>I did say take it.</q>
+            </p>
+          </div>
+        </div>
+        <div class="meter" data-meter style="--value: 1">
+          <div class="meter-head"><span>You · HP</span><span data-hp>10 / 10</span></div>
+          <div class="meter-track"><div class="meter-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bloom" id="your-own-ai">
+    <div class="wrap split flip">
+      <div class="stack" style="--gap: 1.75rem">
+        <h2>Bring your own key.</h2>
+        <p class="lead">
+          Connect the AI service you like with your own key, and pay them directly for what you use.
+          We don’t sell credits, add fees or set limits. Or run a model on your own computer and
+          pay nothing.
+        </p>
+        <ul class="terms">
+          <li>Use one model for everything, or a different one for each story or character.</li>
+          <li>See roughly what a reply could cost before you send it.</li>
+          <li>Your key is encrypted on your device. Addons can’t read it.</li>
+        </ul>
+      </div>
+      <ServiceGrid />
+    </div>
+  </section>
+
+  <Ornament />
+
+  <section class="section bloom right" id="your-data">
+    <div class="wrap">
+      <div class="split data">
+        <div class="stack">
+          <div class="head">
+            <h2>Your stories are none of our business.</h2>
+            <p class="lead">
+              We have no server that holds your stories, so there is nothing for us to read, sell or
+              lose. There’s no account and no tracking.
+            </p>
+          </div>
+          <DataDiagram />
+        </div>
+        <ul class="terms">
+          <li><strong>Saved on your device.</strong> Everything stays where you put it.</li>
+          <li>
+            <strong>Sent only to the AI you choose.</strong> Straight from your device, not through
+            us. With a model on your own computer, your story doesn’t leave it.
+          </li>
+          <li>
+            <strong>Yours to take.</strong> One backup file holds your stories. Keep it anywhere, or
+            move it to another device.
+          </li>
+          <li>
+            <strong>Open to check.</strong> All the code is public, so you don’t have to take our
+            word for it.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section board-section" id="also-inside">
+    <div class="wrap">
+      <div class="head">
+        <h2>The rest of the good stuff.</h2>
+      </div>
+      <div class="board">
+        <article class="note n1">
+          <h3>Your whole cast.</h3>
+          <p>Import the character cards you already have, and put several in one story.</p>
+        </article>
+        <article class="note n2">
+          <h3>A memory you can see.</h3>
+          <p>
+            Know how much the AI remembers and where it starts reading. Nothing is dropped without
+            telling you.
+          </p>
+        </article>
+        <article class="note n3">
+          <h3>Presets without the mess.</h3>
+          <p>Change how the AI writes with simple switches and sliders.</p>
+        </article>
+        <article class="note n4">
+          <h3>Eight looks.</h3>
+          <p>Light, dark, and fonts made for reading. Try one on this page.</p>
+          <ThemePicker />
+        </article>
+      </div>
+      <p class="after">
+        <a class="link" href="/features">See every feature <Icon name="arrow-right" /></a>
+      </p>
+    </div>
+  </section>
+
+  <section class="section bloom" id="community">
+    <div class="wrap">
+      <div class="head">
+        <h2>Made for the community. Grows with it.</h2>
+        <p class="lead">
+          <span translate="no">The&nbsp;Lazy&nbsp;Inn</span> is open source, and every person who adds
+          something makes it better for everyone. You don’t have to write code to help.
+        </p>
+      </div>
+      <div class="roles">
+        <article>
+          <Icon name="blocks" class="role-icon" />
+          <h3>Make an addon.</h3>
+          <p>Build something new and share it from your own GitHub. It shows up in our list for everyone.</p>
+        </article>
+        <article>
+          <Icon name="page" class="role-icon" />
+          <h3>Share what you made.</h3>
+          <p>Presets, characters, looks and lorebooks are simple files. Pass them on anywhere.</p>
+        </article>
+        <article>
+          <Icon name="branch" class="role-icon" />
+          <h3>Improve the app.</h3>
+          <p>Fix a bug, suggest an idea or send a pull request. We’re glad to have it.</p>
+        </article>
+      </div>
+      <div class="btn-row after">
+        <a class="btn btn-primary" href={SITE.sdk}>Build an addon</a>
+        <a class="btn" href={SITE.repo}>See the code on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section last-call">
+    <div class="wrap stack center" style="--gap: 1.5rem">
+      <DoorScene />
+      <h2>What will you make of it?</h2>
+      <p class="lead center">Free and open source. It’s still early, so expect a few rough edges.</p>
+      <DownloadButtons center />
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    padding-top: clamp(3rem, 6vw, 5rem);
+    padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -8rem;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        52rem 30rem at 50% 62%,
+        color-mix(in oklab, var(--bloom) 17%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        90rem 20rem at 50% 82%,
+        color-mix(in oklab, var(--inn-primary) 12%, transparent),
+        transparent 70%
+      );
+  }
+  .hero > :not(.sky) {
+    position: relative;
+    z-index: 1;
+  }
+  .hero-text {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    text-align: center;
+    padding-bottom: clamp(0.5rem, 2vw, 1.5rem);
+  }
+  .hero-text .lead {
+    margin-inline: auto;
+  }
+  .line {
+    display: block;
+  }
+  .hero-cta {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+  }
+  .hero-demo {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 1rem;
+    max-width: 52rem;
+    margin: clamp(-5.5rem, -7vw, -3rem) auto 0;
+  }
+  .hero-demo figcaption {
+    text-align: center;
+  }
+
+  .dimmer {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 30rem;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 2rem;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 0.375rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--inn-text) 18%, transparent);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--inn-text) 18%, transparent);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 1.625rem;
+    height: 1.625rem;
+    margin-top: -0.625rem;
+    border-radius: 50%;
+    border: 4px solid var(--inn-bg);
+    background: var(--lamp);
+    box-shadow: 0 0 0 1px var(--inn-primary), 0 4px 8px -2px oklch(0 0 0 / 0.4);
+    appearance: none;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 50%;
+    border: 4px solid var(--inn-bg);
+    background: var(--lamp);
+    box-shadow: 0 0 0 1px var(--inn-primary), 0 4px 8px -2px oklch(0 0 0 / 0.4);
+  }
+  .stops {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font: 600 0.875rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .stops li:nth-child(2) {
+    text-align: center;
+  }
+  .stops li:last-child {
+    text-align: right;
+  }
+  .stage {
+    min-width: 0;
+  }
+  .stage .appear {
+    animation: appear 300ms var(--ease-out) both;
+  }
+  .stage[data-step="0"] [data-from],
+  .stage[data-step="1"] [data-from="2"] {
+    display: none;
+  }
+  .tray {
+    display: grid;
+    border-top: 1px solid var(--inn-hair);
+    margin: 0 clamp(1.25rem, 3vw, 2rem) 1.25rem;
+  }
+  .tray-col {
+    display: grid;
+    gap: 0.625rem;
+    align-content: start;
+    padding-block: 1rem;
+  }
+  @media (min-width: 40rem) {
+    .tray {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tray {
+      column-gap: 1.5rem;
+    }
+    .tray-col + .tray-col {
+      padding-left: 1.5rem;
+      border-left: 1px solid var(--inn-hair);
+    }
+  }
+
+  .branch {
+    display: grid;
+    gap: 1.75rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+  }
+  .signpost {
+    position: relative;
+    display: grid;
+    gap: 0.625rem;
+    padding-block: 0.25rem;
+  }
+  .signpost::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.5rem;
+    bottom: -0.75rem;
+    width: 0.75rem;
+    margin-left: -0.375rem;
+    border-radius: 0.25rem 0.25rem 0 0;
+    background: color-mix(in oklab, var(--inn-narration) 50%, var(--inn-card));
+  }
+  .sign {
+    position: relative;
+    width: 82%;
+    min-height: 3rem;
+    padding: 0.5rem 1.75rem;
+    border: 0;
+    background: color-mix(in oklab, var(--inn-text) 13%, var(--inn-card));
+    font: 600 0.9375rem/1.3 var(--font-ui);
+    transition:
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+  .sign-right {
+    translate: calc((1 - var(--s, 1)) * -60px) 0;
+    justify-self: start;
+    text-align: left;
+    clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 50%, calc(100% - 1.25rem) 100%, 0 100%);
+  }
+  .sign-left {
+    translate: calc((1 - var(--s, 1)) * 60px) 0;
+    justify-self: end;
+    text-align: right;
+    clip-path: polygon(1.25rem 0, 100% 0, 100% 100%, 1.25rem 100%, 0 50%);
+  }
+  .sign:hover {
+    background: color-mix(in oklab, var(--inn-text) 22%, var(--inn-card));
+  }
+  .sign[aria-pressed="true"] {
+    background: var(--inn-primary);
+    color: var(--inn-bg);
+  }
+  .sign:focus-visible {
+    outline: none;
+    background: var(--inn-text);
+    color: var(--inn-bg);
+  }
+  .results {
+    min-height: 9.5rem;
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+  }
+
+  .board-section {
+    isolation: isolate;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in oklab, var(--inn-text) 3.5%, transparent) 22%,
+      color-mix(in oklab, var(--inn-text) 3.5%, transparent) 78%,
+      transparent
+    );
+  }
+  .board-section::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--inn-text);
+    opacity: 0.055;
+    mask-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M36 0L72 36L36 72L0 36Z'/%3E%3Cpath d='M36 14L58 36L36 58L14 36Z'/%3E%3C/g%3E%3Ccircle cx='36' cy='36' r='3'/%3E%3Ccircle cx='0' cy='0' r='2'/%3E%3Ccircle cx='72' cy='0' r='2'/%3E%3Ccircle cx='0' cy='72' r='2'/%3E%3Ccircle cx='72' cy='72' r='2'/%3E%3C/svg%3E"),
+      linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+    mask-size: 72px 72px, 100% 100%;
+    mask-repeat: repeat, no-repeat;
+    mask-composite: intersect;
+    -webkit-mask-composite: source-in;
+  }
+  .board {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .note {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+    padding: 2rem 1.5rem 1.5rem 2rem;
+    background:
+      linear-gradient(
+        to right,
+        transparent 1.1rem,
+        color-mix(in oklab, var(--inn-primary) 30%, transparent) 1.1rem calc(1.1rem + 1px),
+        transparent calc(1.1rem + 1px)
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0 1.7rem,
+        color-mix(in oklab, var(--inn-text) 8%, transparent) 1.7rem calc(1.7rem + 1px)
+      ),
+      var(--inn-card);
+    border: 1px solid var(--inn-line);
+    box-shadow:
+      0 1px 0 oklch(1 0 0 / 0.05) inset,
+      0 10px 18px -10px oklch(0 0 0 / 0.45);
+    transform: rotate(var(--turn, 0deg));
+    translate: 0 calc((1 - var(--s, 1)) * 30px);
+    rotate: calc((1 - var(--s, 1)) * var(--wob, 3deg));
+  }
+  .n2,
+  .n4 {
+    --wob: -3deg;
+  }
+  .note::before {
+    content: "";
+    position: absolute;
+    top: 0.75rem;
+    left: 50%;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-left: -0.375rem;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--lamp), var(--inn-primary));
+    box-shadow: 0 2px 3px oklch(0 0 0 / 0.45);
+  }
+  .note h3::after {
+    content: "";
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    height: 0.5rem;
+    margin-top: 0.125rem;
+    background: var(--inn-primary);
+    opacity: 0.75;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5Q12 1 22 5T42 5T62 5T82 5T102 5T118 4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") left center / 100% 100% no-repeat;
+  }
+  .note p {
+    color: color-mix(in oklab, var(--inn-text) 74%, var(--inn-bg));
+  }
+  .n1 {
+    --turn: -1.1deg;
+  }
+  .n2 {
+    --turn: 0.9deg;
+  }
+  .n3 {
+    --turn: -0.6deg;
+  }
+  .n4 {
+    --turn: 0.5deg;
+  }
+  .n4 :global(.looks) {
+    margin-top: 0.5rem;
+  }
+  @media (min-width: 52rem) {
+    .board {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: start;
+      gap: 1.75rem;
+    }
+    .n1 {
+      grid-column: 1 / span 5;
+    }
+    .n2 {
+      grid-column: 6 / span 4;
+      margin-top: 2.5rem;
+    }
+    .n3 {
+      grid-column: 10 / span 3;
+      margin-top: 0.75rem;
+    }
+    .n4 {
+      grid-column: 3 / span 7;
+      margin-top: 0.5rem;
+    }
+  }
+  .after {
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  .roles {
+    display: grid;
+    gap: 2.5rem;
+  }
+  .roles article {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+  .roles p {
+    color: color-mix(in oklab, var(--inn-text) 74%, var(--inn-bg));
+  }
+  .roles :global(.role-icon) {
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--inn-primary);
+    translate: 0 calc((1 - var(--s, 1)) * 14px);
+    rotate: calc((1 - var(--s, 1)) * -24deg);
+  }
+  @media (min-width: 52rem) {
+    .roles {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+    }
+    .roles article {
+      padding-inline: 2rem;
+      border-left: 1px dotted var(--inn-hair);
+    }
+    .roles article:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+  .last-call {
+    background: radial-gradient(48rem 22rem at 50% 100%, var(--inn-glow), transparent 70%);
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+</style>
+
+<script>
+  const stage = document.querySelector<HTMLElement>("#stage");
+  const slider = document.querySelector<HTMLElement>("[data-slider]");
+  const range = slider?.querySelector<HTMLInputElement>("input");
+  const shown = slider?.querySelector<HTMLElement>("[data-shows]");
+  const frame = stage?.querySelector<HTMLElement>("[data-stage-window]");
+  const shows = [
+    "A character and your words",
+    "A look you like, and some dice",
+    "Trackers, and notes about your world",
+  ];
+
+  if (stage && slider && range && shown && frame) {
+    slider.hidden = false;
+    const show = () => {
+      const step = Number(range.value);
+      stage.dataset.step = String(step);
+      shown.textContent = shows[step] ?? "";
+      range.setAttribute("aria-valuetext", shows[step] ?? "");
+      if (step >= 1) frame.dataset.theme = "starlit";
+      else delete frame.dataset.theme;
+    };
+    range.addEventListener("input", show);
+    show();
+  }
+
+  const branch = document.querySelector<HTMLElement>("[data-branch]");
+  if (branch) {
+    const meter = branch.querySelector<HTMLElement>("[data-meter]");
+    const hp = branch.querySelector<HTMLElement>("[data-hp]");
+    const health: Record<string, number> = { take: 10, run: 6 };
+    for (const button of branch.querySelectorAll<HTMLButtonElement>("[data-path]")) {
+      button.addEventListener("click", () => {
+        const path = button.dataset.path ?? "take";
+        for (const other of branch.querySelectorAll<HTMLButtonElement>("[data-path]")) {
+          other.setAttribute("aria-pressed", String(other === button));
+        }
+        for (const result of branch.querySelectorAll<HTMLElement>("[data-result]")) {
+          result.hidden = result.dataset.result !== path;
+        }
+        const value = health[path] ?? 10;
+        meter?.style.setProperty("--value", String(value / 10));
+        meter?.toggleAttribute("data-low", value <= 6);
+        if (hp) hp.textContent = `${value} / 10`;
+      });
+    }
+  }
+</script>

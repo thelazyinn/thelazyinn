@@ -1,0 +1,72 @@
+---
+const services = [
+  "OpenAI",
+  "Anthropic",
+  "Gemini",
+  "OpenRouter",
+  "DeepSeek",
+  "Mistral",
+  "Groq",
+  "xAI",
+];
+const turns = [-1.6, 1.1, -0.7, 1.7, -1.2, 0.8, -1.8, 1.3];
+---
+
+<ul class="tags" aria-label="AI services you can connect">
+  {
+    services.map((name, i) => (
+      <li style={`--turn:${turns[i]}deg`}>
+        <span translate="no">{name}</span>
+      </li>
+    ))
+  }
+  <li class="local">
+    <span>A model on your computer</span>
+  </li>
+</ul>
+
+<style>
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 0.875rem;
+  }
+  .tags li {
+    translate: calc((1 - var(--s, 1)) * var(--dir, -1) * 46px) 0;
+    opacity: calc(0.2 + 0.8 * var(--s, 1));
+    transform: rotate(var(--turn, 0deg));
+    filter: drop-shadow(0 2px 2px oklch(0 0 0 / 0.2));
+  }
+  .tags li:nth-child(even) {
+    --dir: 1;
+  }
+  .tags span {
+    display: block;
+    padding: 0.8rem 1.4rem 0.8rem 2.1rem;
+    background: var(--inn-card);
+    clip-path: polygon(1.1rem 0, 100% 0, 100% 100%, 1.1rem 100%, 0 50%);
+    font: 600 1rem/1.3 var(--font-ui);
+    position: relative;
+  }
+  .tags span::before {
+    content: "";
+    position: absolute;
+    left: 0.8rem;
+    top: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-top: -0.25rem;
+    border-radius: 50%;
+    background: var(--inn-bg);
+  }
+  .tags .local {
+    --turn: 0.6deg;
+  }
+  .tags .local span {
+    background: var(--inn-primary);
+    color: var(--inn-bg);
+  }
+  .tags .local span::before {
+    background: var(--inn-bg);
+  }
+</style>

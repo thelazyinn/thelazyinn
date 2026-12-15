@@ -1,0 +1,46 @@
+<svg class="door" viewBox="0 0 160 150" width="160" height="150" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="door-glow">
+      <stop offset="0" stop-color="var(--lamp)" stop-opacity="0.55"></stop>
+      <stop offset="1" stop-color="var(--lamp)" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+  <circle cx="80" cy="96" r="76" fill="url(#door-glow)"></circle>
+  <path d="M34 150 V70 a46 46 0 0 1 92 0 V150 Z" fill="var(--wall)"></path>
+  <path d="M46 150 V72 a34 34 0 0 1 68 0 V150 Z" fill="var(--lamp)"></path>
+  <rect x="79" y="40" width="2" height="110" fill="var(--wall)" opacity="0.45"></rect>
+  <circle cx="92" cy="104" r="2.6" fill="var(--wall)"></circle>
+  <g class="hanger">
+    <path d="M92 104 v6" stroke="var(--wall)" stroke-width="1.6"></path>
+    <rect x="84" y="110" width="16" height="26" rx="3" fill="var(--wall)"></rect>
+    <circle cx="92" cy="117" r="2.2" fill="var(--lamp)"></circle>
+    <path d="M88.5 126h7" stroke="var(--lamp)" stroke-width="1.6" stroke-linecap="round"></path>
+  </g>
+  <circle cx="22" cy="78" r="6" fill="var(--lamp)"></circle>
+  <circle cx="138" cy="78" r="6" fill="var(--lamp)"></circle>
+  <path d="M22 70v-10M138 70v-10" stroke="var(--wall)" stroke-width="2"></path>
+  <rect x="38" y="146" width="84" height="4" fill="var(--ground)"></rect>
+</svg>
+
+<style>
+  .hanger {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: swing 5.5s ease-in-out infinite alternate;
+  }
+  @keyframes swing {
+    from {
+      transform: rotate(-5deg);
+    }
+    to {
+      transform: rotate(5deg);
+    }
+  }
+  .door {
+    scale: calc(0.9 + 0.1 * var(--s, 1));
+    filter: drop-shadow(0 0 calc(var(--s, 1) * 28px) color-mix(in oklab, var(--lamp) 55%, transparent));
+    margin-inline: auto;
+    width: 7.5rem;
+    height: auto;
+  }
+</style>

@@ -37,5 +37,16 @@
     "domains": {
       "react": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      // Biome reads only the frontmatter of .astro files, so it can't see names used in the markup.
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" }
+        }
+      }
+    }
+  ]
 }

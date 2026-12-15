@@ -1,0 +1,240 @@
+---
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/lora";
+import "@fontsource-variable/lora/wght-italic.css";
+import lora from "@fontsource-variable/lora/files/lora-latin-wght-normal.woff2?url";
+import jakarta from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
+import "../styles/global.css";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import { DEFAULT_CSS, THEME_CSS, THEMES } from "../data/themes";
+import { SITE } from "../site";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+}
+const { title, description, path } = Astro.props;
+const url = new URL(path, SITE.url).href;
+const slugs = JSON.stringify(THEMES.map((theme) => theme.slug));
+const early = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem("inn-theme")}catch(e){}if(${slugs}.indexOf(t)<0)t=${JSON.stringify(THEMES[0]?.slug)};d.dataset.theme=t;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("alive")})();`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="preload" href={lora} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={jakarta} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#1a1511" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="color-scheme" content="dark" />
+    <style is:inline set:html={`${DEFAULT_CSS}\n${THEME_CSS}`}></style>
+    <script is:inline set:html={early}></script>
+  </head>
+  <body>
+    <div class="aura" aria-hidden="true"></div>
+    <a class="skip" href="#main">Skip to the content</a>
+    <Header current={path} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      const root = document.documentElement;
+      const store = {
+        get: (key: string) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        },
+        set: (key: string, value: string) => {
+          try {
+            localStorage.setItem(key, value);
+          } catch {
+            // The choice still applies until the page closes.
+          }
+        },
+      };
+
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const syncThemeColor = () => {
+        if (!themeColor || !pixel) return;
+        pixel.clearRect(0, 0, 1, 1);
+        pixel.fillStyle = getComputedStyle(root).getPropertyValue("--inn-bg");
+        pixel.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0] = pixel.getImageData(0, 0, 1, 1).data;
+        themeColor.setAttribute("content", `rgb(${r} ${g} ${b})`);
+      };
+      syncThemeColor();
+
+      const looks = document.querySelectorAll<HTMLButtonElement>("[data-look]");
+      const showLook = () => {
+        for (const button of looks) {
+          button.setAttribute("aria-pressed", String(button.dataset.look === root.dataset.theme));
+        }
+      };
+      showLook();
+      for (const button of looks) {
+        button.addEventListener("click", () => {
+          const slug = button.dataset.look;
+          if (!slug) return;
+          root.dataset.theme = slug;
+          store.set("inn-theme", slug);
+          showLook();
+          syncThemeColor();
+        });
+      }
+
+      if (root.classList.contains("alive")) {
+        const aura = document.querySelector<HTMLElement>(".aura");
+        const hero = document.querySelector<HTMLElement>("[data-hero]");
+        const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+        const revealable = document.querySelectorAll<HTMLElement>(
+          ".section .head, .section .split > *, .section .board, .section .roles, .section .after, .last-call .wrap > *, .hero-demo, .group, .not-yet, .terms li",
+        );
+        const watcher = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add("in");
+              watcher.unobserve(entry.target);
+            }
+          },
+          { rootMargin: "0px 0px -8% 0px" },
+        );
+        for (const el of revealable) {
+          const index = [...(el.parentElement?.children ?? [])].indexOf(el);
+          el.style.setProperty("--rd", `${Math.min(index, 3) * 90}ms`);
+          el.classList.add("reveal");
+          watcher.observe(el);
+        }
+
+        const scene = document.querySelector<SVGElement>(".inn-scene");
+        if (scene) {
+          const lighter = new IntersectionObserver(
+            (entries) => {
+              if (!entries.some((entry) => entry.isIntersecting)) return;
+              scene.classList.add("lit");
+              lighter.disconnect();
+            },
+            { threshold: 0.8 },
+          );
+          lighter.observe(scene);
+        }
+
+        const bar = document.querySelector<HTMLElement>(".progress");
+        const tracked = new Set<HTMLElement>();
+        const tracker = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            const el = entry.target as HTMLElement;
+            if (entry.isIntersecting) tracked.add(el);
+            else tracked.delete(el);
+          }
+          wake();
+        });
+        for (const el of document.querySelectorAll<HTMLElement>(".section, .group, .not-yet")) tracker.observe(el);
+        const track = () => {
+          const view = innerHeight;
+          for (const el of tracked) {
+            const box = el.getBoundingClientRect();
+            el.style.setProperty("--p", clamp((view - box.top) / (view + box.height), 0, 1).toFixed(3));
+          }
+          if (bar) {
+            const room = document.documentElement.scrollHeight - view;
+            bar.style.transform = `scaleX(${room > 0 ? clamp(scrollY / room, 0, 1).toFixed(4) : 0})`;
+          }
+        };
+
+        let tx = 0;
+        let ty = 0;
+        let mx = 0;
+        let my = 0;
+        let sc = 0;
+        let frame = 0;
+        const paint = () => {
+          frame = 0;
+          mx += (tx - mx) * 0.08;
+          my += (ty - my) * 0.08;
+          if (hero) {
+            hero.style.setProperty("--mx", mx.toFixed(3));
+            hero.style.setProperty("--my", my.toFixed(3));
+            hero.style.setProperty("--sc", sc.toFixed(3));
+          }
+          track();
+          if (Math.abs(tx - mx) > 0.002 || Math.abs(ty - my) > 0.002) frame = requestAnimationFrame(paint);
+        };
+        const wake = () => {
+          if (!frame) frame = requestAnimationFrame(paint);
+        };
+        addEventListener(
+          "pointermove",
+          (event) => {
+            if (event.pointerType === "touch") return;
+            tx = (event.clientX / innerWidth - 0.5) * 2;
+            ty = (event.clientY / innerHeight - 0.5) * 2;
+            if (aura) {
+              aura.style.setProperty("--cx", `${event.clientX}px`);
+              aura.style.setProperty("--cy", `${event.clientY}px`);
+            }
+            wake();
+          },
+          { passive: true },
+        );
+        const onScroll = () => {
+          if (hero) sc = clamp(scrollY / Math.max(hero.offsetHeight, 1), 0, 1);
+          wake();
+        };
+        addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+      }
+
+      const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
+      for (const menu of menus) {
+        menu.addEventListener("toggle", () => {
+          if (!menu.open) return;
+          for (const other of menus) if (other !== menu) other.open = false;
+        });
+        menu.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || !menu.open) return;
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+        });
+        menu.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) menu.open = false;
+        });
+      }
+      document.addEventListener("pointerdown", (event) => {
+        for (const menu of menus) {
+          if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+        }
+      });
+
+      const iPadAsMac = navigator.maxTouchPoints > 1;
+      const onMac = /Mac/i.test(navigator.platform) && !iPadAsMac;
+      if (!onMac) {
+        for (const cta of document.querySelectorAll(".cta")) {
+          cta.querySelector('[data-cta="web"]')?.classList.add("btn-primary");
+          cta.querySelector('[data-cta="download"]')?.classList.remove("btn-primary");
+          cta.querySelector<HTMLElement>("[data-cta-note]")?.removeAttribute("hidden");
+        }
+      }
+    </script>
+  </body>
+</html>

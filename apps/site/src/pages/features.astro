@@ -1,0 +1,703 @@
+---
+import DataDiagram from "../components/DataDiagram.astro";
+import DownloadButtons from "../components/DownloadButtons.astro";
+import Group from "../components/Group.astro";
+import Icon from "../components/Icon.astro";
+import ServiceGrid from "../components/ServiceGrid.astro";
+import StoryWindows from "../components/StoryWindows.astro";
+import ThemePicker from "../components/ThemePicker.astro";
+import Base from "../layouts/Base.astro";
+import { SITE } from "../site";
+
+const groups = [
+  ["story", "Your story"],
+  ["characters", "Characters"],
+  ["long-stories", "Long stories"],
+  ["dice", "Dice and trackers"],
+  ["looks", "Looks"],
+  ["writing", "How the AI writes"],
+  ["ai", "Your own AI"],
+  ["addons", "Addons"],
+  ["private", "Private by default"],
+  ["every-day", "Every day"],
+  ["not-yet", "Not here yet"],
+] as const;
+const spend = [30, 45, 20, 60, 35, 80, 50];
+const days = ["M", "T", "W", "T", "F", "S", "S"];
+const notYet = [
+  "Automatic memory for very long stories",
+  "Voices and dictation",
+  "Pictures made by the AI",
+  "Sync between devices",
+  "The Android app. It’s built, but still needs testing on real phones.",
+];
+---
+
+<Base
+  title="Features: everything The Lazy Inn can do"
+  description="Everything The Lazy Inn can do: branching stories, group chats, dice and trackers, presets, themes, addons, your own AI key, and stories that stay on your device."
+  path="/features"
+>
+  <div class="field">
+  <div class="wrap">
+    <header class="top stack" style="--gap: 1.25rem">
+      <h1>Everything it can do.</h1>
+      <p class="lead">
+        All of this comes with the app, free, from the first start. Most of it stays out of sight
+        until you want it.
+      </p>
+      <StoryWindows />
+    </header>
+
+    <div class="layout">
+      <nav class="toc" aria-label="Feature groups" data-toc>
+        <ul>
+          {
+            groups.map(([id, label]) => (
+              <li>
+                <a href={`#${id}`}>{label}</a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <div class="groups">
+        <Group id="story" title="Write it your way." intro="Every reply is a suggestion. Keep it, change it, or try again.">
+          <li><strong>Swipe for another reply.</strong> Keep them all, and pick the one you like.</li>
+          <li><strong>Take another path.</strong> Branch from any message and move between branches whenever you want.</li>
+          <li><strong>Undo.</strong> Step back, and what you wrote returns to the message box.</li>
+          <li><strong>Edit anything.</strong> Yours or the AI’s. Fix it in place, or resend it and start a new path.</li>
+          <li><strong>Continue.</strong> Let a reply that ended too soon keep going.</li>
+          <li><strong>Write as me.</strong> Stuck? Let the AI suggest your next line, then change it before you send it.</li>
+          <li><strong>Send pictures.</strong> Show the AI a place or a face, if your model can see pictures.</li>
+          <li><strong>Nothing gets lost.</strong> If the app closes in the middle of a reply, the part you had is still there.</li>
+          <div slot="visual" class="sheet mock">
+            <p class="swipe"><Icon name="chevron-left" /><span class="nums">Reply 2 of 3</span><Icon name="chevron-right" /></p>
+            <p class="reading"><em>The doors chime twice.</em> <q>Then run, if you must. I’ll still be here.</q></p>
+            <ul class="tree">
+              <li class="here">The ticket</li>
+              <li class="branch">Branch: the stairs</li>
+              <li class="branch">Branch: wait for the next train</li>
+            </ul>
+          </div>
+        </Group>
+
+        <Group id="characters" title="Bring everyone." intro="One character or a whole crowd, yours or someone else’s.">
+          <li><strong>Character cards.</strong> Import the cards you already have, with their pictures, greetings and lore. Export yours to share.</li>
+          <li><strong>Group stories.</strong> Put several characters in one story. Choose who speaks next, or let the AI decide.</li>
+          <li><strong>A different AI for each.</strong> Give a character its own model if you like.</li>
+          <li><strong>Be anyone.</strong> Make several versions of yourself, and switch in the middle of a story.</li>
+          <li><strong>Lorebooks.</strong> Write down your world once. The right details reach the AI when they come up.</li>
+          <div slot="visual" class="page cast">
+            <p class="story-title">The Bridge</p>
+            <div class="chat">
+              <div class="cast-row">
+                <span class="avatar" style="--hue: 75">S</span>
+                <div class="msg"><span class="who">Sir Aldous</span><p><q>The bridge is held. Who goes first?</q></p></div>
+              </div>
+              <div class="cast-row">
+                <span class="avatar" style="--hue: 250">M</span>
+                <div class="msg"><span class="who">Detective Marsh</span><p><q>Nobody. The bridge is the clue.</q></p></div>
+              </div>
+              <div class="cast-row">
+                <span class="avatar" style="--hue: 180">K</span>
+                <div class="msg"><span class="who">KIT-9</span><p><q>Scan complete. Three of you are lying.</q></p></div>
+              </div>
+            </div>
+          </div>
+        </Group>
+
+        <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once. The app shows you what it still sees.">
+          <li><strong>A memory gauge.</strong> See how full the AI’s memory is, and what is filling it.</li>
+          <li><strong>A line in the story.</strong> It marks where the AI starts reading. You decide when it moves.</li>
+          <li><strong>A warning before the limit.</strong> Nothing is left out without telling you.</li>
+          <li><strong>Pinned notes.</strong> Facts you pin are always sent.</li>
+          <li><strong>Find anything.</strong> Search every story you’ve written.</li>
+          <li><strong>Keep them tidy.</strong> Folders, pins, and an archive for finished stories.</li>
+          <div slot="visual" class="sheet mock">
+            <div class="gauge">
+              <span style="--w: 12%" class="g1"></span><span style="--w: 6%" class="g2"></span><span style="--w: 58%" class="g3"></span>
+            </div>
+            <ul class="legend">
+              <li><i class="g1"></i>Instructions</li>
+              <li><i class="g2"></i>Pinned notes</li>
+              <li><i class="g3"></i>Story</li>
+              <li><i class="g4"></i>Room left</li>
+            </ul>
+            <p class="label muted line-msg">Chapter one: the platform</p>
+            <p class="cut"><span>The AI starts reading here</span></p>
+            <p class="label line-msg">Chapter two: the stairs</p>
+          </div>
+        </Group>
+
+        <Group id="dice" title="Let chance decide." intro="For when a story needs rules, not only words.">
+          <li><strong>Real dice.</strong> The app rolls them, so the AI can’t cheat.</li>
+          <li><strong>Health, items and notes.</strong> Tracked for each character, and changed by the AI or by you.</li>
+          <li><strong>It all goes back with you.</strong> Undo a turn, and the wound and the missing coin are undone too.</li>
+          <div slot="visual" class="sheet mock">
+            <p class="roll"><Icon name="dice" /><span><strong>d20</strong> · 4 · The stairs win.</span><span class="addon-name">RPG Dice &amp; Trackers</span></p>
+            <div class="meter" data-low style="--value: 0.4">
+              <div class="meter-head"><span>You · HP</span><span>4 / 10</span></div>
+              <div class="meter-track"><div class="meter-fill"></div></div>
+            </div>
+          </div>
+        </Group>
+
+        <Group id="looks" title="A chat, a novel or a script." intro="The same story, set the way you like to read." decorative={false}>
+          <li><strong>Three ways to read.</strong> Chat bubbles, novel pages or a script.</li>
+          <li><strong>Eight looks.</strong> Light and dark.</li>
+          <li><strong>Fonts for reading.</strong> Choose the font, size, spacing and width.</li>
+          <li><strong>Dialogue stands out.</strong> Speech, actions and narration each get their own style.</li>
+          <li><strong>Share a look.</strong> A theme is one small file.</li>
+          <div slot="visual" class="sheet mock" data-reader>
+            <div class="seg" role="group" aria-label="Reading style">
+              <button type="button" data-read="chat" aria-pressed="true">Chat</button>
+              <button type="button" data-read="novel" aria-pressed="false">Novel</button>
+              <button type="button" data-read="script" aria-pressed="false">Script</button>
+            </div>
+            <div class="sample" data-sample="chat">
+              <div class="msg">
+                <span class="who">Ines</span>
+                <p><em>The platform lights hum.</em> <q>You’re late.</q></p>
+              </div>
+              <div class="msg msg-user">
+                <span class="who">You</span>
+                <p class="bubble">Then I’m asking. How do you know my name?</p>
+              </div>
+            </div>
+            <div class="sample novel" data-sample="novel" hidden>
+              <p><em>The platform lights hum.</em> <q>You’re late,</q> Ines said. The woman in the grey coat did not look up from the board.</p>
+              <p>&ldquo;Then I’m asking,&rdquo; you said. &ldquo;How do you know my name?&rdquo;</p>
+            </div>
+            <div class="sample script" data-sample="script" hidden>
+              <p class="cue">Ines</p>
+              <p class="dir"><em>(The platform lights hum.)</em></p>
+              <p><q>You’re late.</q></p>
+              <p class="cue">You</p>
+              <p>Then I’m asking. How do you know my name?</p>
+            </div>
+            <ThemePicker />
+          </div>
+        </Group>
+
+        <Group id="writing" title="Simple switches. Deep control." intro="Leave it alone and it works. Open it up and everything is there.">
+          <li><strong>Presets with real controls.</strong> Change the tone, length and style with switches and sliders.</li>
+          <li><strong>Make your own.</strong> Build, copy, share and import presets.</li>
+          <li><strong>Bring old ones along.</strong> Convert presets made for other roleplay apps.</li>
+          <li><strong>See what was sent.</strong> Read exactly what the AI got, and which part came from where.</li>
+          <li><strong>Nothing is hidden.</strong> Even the app’s own built-in instructions can be read, changed and reset.</li>
+          <div slot="visual" class="sheet mock">
+            <div class="control"><span>Length</span><span class="slide"><i style="--at: 35%"></i></span></div>
+            <div class="control"><span>Describe what the room smells like</span><span class="switch on"><i></i></span></div>
+            <div class="control"><span>Keep replies in the present tense</span><span class="switch"><i></i></span></div>
+            <p class="reading label">Rain on hot stone. <em>The room smells of rain on hot stone, and of her coat.</em></p>
+          </div>
+        </Group>
+
+        <Group id="ai" title="Any AI you like." intro="Bring your own key, or run a model on your own computer.">
+          <li><strong>Connect several.</strong> Pick a main model, and a cheaper one for small jobs.</li>
+          <li><strong>Choose per story.</strong> Or per character.</li>
+          <li><strong>Know the cost.</strong> See roughly what a reply could cost, and what you’ve spent over time.</li>
+          <li><strong>Clear problems.</strong> If a connection fails, the app tells you why in plain words.</li>
+          <li><strong>Read its thinking.</strong> If the model shares it, one tap opens it. It stays out of the story.</li>
+          <div slot="visual" class="stack" style="--gap: 2rem">
+            <ServiceGrid />
+            <div class="sheet mock">
+              <p class="label muted">Spent this week (example)</p>
+              <div class="bars">
+                {spend.map((value, i) => <span style={`--h: ${value}%`}><b>{days[i]}</b></span>)}
+              </div>
+            </div>
+          </div>
+        </Group>
+
+        <Group id="addons" title="Make it something else." intro="Addons can give the AI new tools, add windows and buttons, change how the chat looks, or replace it completely.">
+          <li><strong>You see what it wants.</strong> Each addon asks in plain language before it’s installed.</li>
+          <li><strong>Your keys stay out of reach.</strong> No addon can read them.</li>
+          <li><strong>Limits on spending.</strong> An addon can’t quietly use up your AI credit.</li>
+          <li><strong>Trouble stays small.</strong> If an addon breaks, it’s switched off and your chat carries on.</li>
+          <li><strong>Install from anywhere.</strong> Add one from a file or a link.</li>
+          <li><strong>They work together.</strong> Addons can share things like health, so one can build on another.</li>
+          <div slot="after" class="btn-row">
+            <a class="btn btn-primary" href={SITE.sdk}>Build your own</a>
+          </div>
+          <div slot="visual" class="sheet mock permission">
+            <p><strong>Lorebooks</strong></p>
+            <p class="label muted">Brings in notes about your world, places and people when the story mentions them.</p>
+            <p class="label"><strong>It may</strong></p>
+            <ul class="bullets label">
+              <li>Read each story you open, and its characters</li>
+              <li>Change what the AI is told, choose who speaks, or stop a reply</li>
+              <li>Read your lorebooks</li>
+            </ul>
+            <div class="btn-row"><span class="btn btn-primary btn-sm">Add</span><span class="btn btn-sm">Cancel</span></div>
+          </div>
+        </Group>
+
+        <Group id="private" title="Yours, and only yours.">
+          <li><strong>No account, no tracking.</strong> Open the app and begin.</li>
+          <li><strong>Saved on your device.</strong> We have no server that holds your stories.</li>
+          <li><strong>Locked keys.</strong> Your AI keys are encrypted, and each one only works with the service it belongs to. Add a passphrase if you want.</li>
+          <li><strong>One backup file.</strong> Move everything except your keys to another device.</li>
+          <li><strong>Take a story with you.</strong> Save it as plain text to read anywhere.</li>
+          <div slot="visual"><DataDiagram compact /></div>
+        </Group>
+
+        <Group id="every-day" title="Small things that help.">
+          <li><strong>Close the window.</strong> On a computer, the reply finishes in the background and the app tells you when it’s ready.</li>
+          <li><strong>Shortcuts.</strong> <code>/</code> for commands, <code>#</code> for text you use often, <code>@</code> to choose who speaks.</li>
+          <li><strong>Updates when you say so.</strong> Nothing installs by itself.</li>
+          <li><strong>On your computer or in the browser.</strong> The browser version can be installed like an app.</li>
+        </Group>
+
+        <section class="not-yet" id="not-yet" aria-labelledby="not-yet-title">
+          <h2 id="not-yet-title">Still on the way.</h2>
+          <p class="lead">We’d rather tell you now than have you look for it.</p>
+          <ul class="terms">
+            {notYet.map((item) => <li>{item}</li>)}
+          </ul>
+          <p><a class="link" href={SITE.repo}>Want one of these sooner? Come and help. <Icon name="arrow-right" /></a></p>
+        </section>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <section class="section end">
+    <div class="wrap stack center" style="--gap: 1.5rem">
+      <h2>Ready when you are.</h2>
+      <DownloadButtons center />
+    </div>
+  </section>
+</Base>
+
+<style>
+  .field {
+    overflow-x: clip;
+    background:
+      radial-gradient(
+          36rem 26rem at 18% 22%,
+          color-mix(in oklab, var(--bloom) 13%, transparent),
+          transparent 70%
+        )
+        0 0 / 100% 1500px repeat-y,
+      radial-gradient(
+          34rem 24rem at 84% 70%,
+          color-mix(in oklab, var(--inn-primary) 8%, transparent),
+          transparent 70%
+        )
+        0 0 / 100% 1500px repeat-y;
+  }
+  .top {
+    padding-block: clamp(3.5rem, 8vw, 6rem) clamp(1.5rem, 3vw, 2.5rem);
+    max-width: 44rem;
+  }
+  .layout {
+    display: grid;
+    gap: 0;
+  }
+  .toc {
+    position: sticky;
+    top: 4rem;
+    z-index: 20;
+    margin-inline: calc(-1 * clamp(1.25rem, 4vw, 2rem));
+    padding: 0.625rem clamp(1.25rem, 4vw, 2rem);
+    background: var(--inn-bg);
+    border-bottom: 1px solid var(--inn-hair);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toc::-webkit-scrollbar {
+    display: none;
+  }
+  .toc ul {
+    display: flex;
+    gap: 0.5rem;
+    width: max-content;
+  }
+  .toc a {
+    display: block;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--inn-line);
+    font: 600 0.875rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+    text-decoration: none;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+  .toc a:hover {
+    color: var(--inn-text);
+  }
+  .toc a[aria-current="true"] {
+    color: var(--inn-bg);
+    background: var(--inn-primary);
+    border-color: var(--inn-primary);
+  }
+  @media (min-width: 64rem) {
+    .layout {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: start;
+    }
+    .toc {
+      top: calc(var(--header) + 2rem);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      overflow: visible;
+    }
+    .toc ul {
+      display: grid;
+      gap: 0.125rem;
+      width: auto;
+    }
+    .toc a {
+      padding: 0.45rem 0.75rem;
+      border: 0;
+      border-radius: var(--r-sm);
+    }
+    .toc a[aria-current="true"] {
+      color: var(--inn-primary);
+      background: color-mix(in oklab, var(--inn-primary) 12%, transparent);
+    }
+  }
+
+  .not-yet {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(3rem, 7vw, 5rem);
+    border-top: 1px solid var(--inn-hair);
+    max-width: 40rem;
+    scroll-margin-top: 0;
+  }
+  .not-yet h2 {
+    font-size: clamp(1.875rem, 4vw, 2.75rem);
+  }
+  .end {
+    background: radial-gradient(48rem 20rem at 50% 100%, var(--inn-glow), transparent 70%);
+  }
+  .top :global(.story-windows) {
+    margin-top: 1.5rem;
+  }
+  code {
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.375rem;
+    background: var(--inn-surface);
+    border: 1px solid var(--inn-line);
+    font-size: 0.875em;
+  }
+
+  .mock {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+  }
+  .reading {
+    font-family: var(--font-read);
+    line-height: 1.7;
+  }
+  .reading q,
+  .sample q {
+    color: var(--inn-dialogue);
+  }
+  .reading em,
+  .sample em {
+    color: var(--inn-narration);
+  }
+  .swipe {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 600 0.875rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .tree {
+    display: grid;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    border-left: 2px solid var(--inn-line);
+    margin-left: 0.4rem;
+  }
+  .tree li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .tree li::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    top: 0.7em;
+    width: 0.9rem;
+    border-top: 2px solid var(--inn-line);
+  }
+  .tree .here {
+    font-weight: 600;
+  }
+  .tree .branch {
+    color: var(--inn-narration);
+  }
+
+  .cast .chat {
+    gap: 1.25rem;
+  }
+  .cast-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: oklch(0.45 0.1 var(--hue));
+    color: oklch(0.97 0.01 var(--hue));
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .gauge {
+    display: flex;
+    height: 0.75rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in oklab, var(--inn-text) 12%, transparent);
+  }
+  .gauge span {
+    width: var(--w);
+  }
+  .g1 {
+    background: var(--inn-narration);
+  }
+  .g2 {
+    background: var(--inn-dialogue);
+  }
+  .g3 {
+    background: var(--inn-primary);
+  }
+  .g4 {
+    background: color-mix(in oklab, var(--inn-text) 12%, transparent);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    font: 500 0.875rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .legend i {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.4rem;
+    border-radius: 50%;
+  }
+  .line-msg {
+    padding-left: 0.5rem;
+  }
+  .cut {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font: 600 0.8125rem/1.4 var(--font-ui);
+    color: var(--inn-primary);
+  }
+  .cut::before,
+  .cut::after {
+    content: "";
+    flex: 1;
+    border-top: 2px dashed var(--inn-primary);
+  }
+
+  .seg {
+    display: inline-grid;
+    grid-auto-flow: column;
+    justify-self: start;
+    padding: 0.2rem;
+    border-radius: var(--r-md);
+    background: var(--inn-surface);
+    border: 1px solid var(--inn-line);
+  }
+  .seg button {
+    min-height: 2.25rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    font: 600 0.875rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+    touch-action: manipulation;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--inn-primary);
+    color: var(--inn-bg);
+  }
+  .sample {
+    display: grid;
+    gap: 0.75rem;
+    min-height: 11rem;
+    align-content: start;
+    font-family: var(--font-read);
+    line-height: 1.7;
+  }
+  .novel {
+    gap: 0;
+    font-size: 1.0625rem;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .novel p + p {
+    text-indent: 1.5em;
+  }
+  .script {
+    gap: 0.25rem;
+  }
+  .script .cue {
+    margin-top: 0.5rem;
+    text-align: center;
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .script .dir {
+    text-align: center;
+  }
+  .script p:not(.cue):not(.dir) {
+    max-width: 22rem;
+    margin-inline: auto;
+  }
+
+  .control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    font: 500 0.9375rem/1.4 var(--font-ui);
+  }
+  .slide {
+    position: relative;
+    flex: none;
+    width: 8rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--inn-text) 16%, transparent);
+  }
+  .slide i {
+    position: absolute;
+    left: var(--at);
+    top: 50%;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: var(--inn-primary);
+    transform: translate(-50%, -50%);
+  }
+  .switch {
+    position: relative;
+    flex: none;
+    width: 2.5rem;
+    height: 1.4rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--inn-text) 16%, transparent);
+  }
+  .switch i {
+    position: absolute;
+    left: 0.15rem;
+    top: 0.15rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: var(--inn-text);
+  }
+  .switch.on {
+    background: var(--inn-primary);
+  }
+  .switch.on i {
+    left: 1.25rem;
+    background: var(--inn-bg);
+  }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 6rem;
+  }
+  .bars span {
+    position: relative;
+    flex: 1;
+    height: var(--h);
+    border-radius: 0.375rem 0.375rem 0 0;
+    background: var(--inn-primary);
+  }
+  .bars b {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1.4rem;
+    text-align: center;
+    font: 600 0.8125rem/1.4 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .bars {
+    margin-bottom: 1.4rem;
+  }
+
+  .permission .bullets {
+    display: grid;
+    gap: 0.35rem;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+</style>
+
+<script>
+  const toc = document.querySelector<HTMLElement>("[data-toc]");
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-toc] a")];
+  const sections = links
+    .map((link) => document.querySelector<HTMLElement>(link.getAttribute("href") ?? ""))
+    .filter((el): el is HTMLElement => el !== null);
+  const mark = (id: string) => {
+    for (const link of links) {
+      if (link.getAttribute("href") === `#${id}`) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    const active = links.find((link) => link.getAttribute("href") === `#${id}`);
+    if (toc && active && toc.scrollWidth > toc.clientWidth) {
+      toc.scrollTo({ left: active.offsetLeft - (toc.clientWidth - active.offsetWidth) / 2, behavior: "smooth" });
+    }
+  };
+  const seen = new Map<string, number>();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        seen.set(entry.target.id, entry.isIntersecting ? entry.boundingClientRect.top : Infinity);
+      }
+      const first = sections.find((el) => (seen.get(el.id) ?? Infinity) !== Infinity);
+      if (first) mark(first.id);
+    },
+    { rootMargin: "-30% 0px -55% 0px" },
+  );
+  for (const section of sections) observer.observe(section);
+
+  const reader = document.querySelector<HTMLElement>("[data-reader]");
+  if (reader) {
+    for (const button of reader.querySelectorAll<HTMLButtonElement>("[data-read]")) {
+      button.addEventListener("click", () => {
+        const style = button.dataset.read;
+        for (const other of reader.querySelectorAll<HTMLButtonElement>("[data-read]")) {
+          other.setAttribute("aria-pressed", String(other === button));
+        }
+        for (const sample of reader.querySelectorAll<HTMLElement>("[data-sample]")) {
+          sample.hidden = sample.dataset.sample !== style;
+        }
+      });
+    }
+  }
+</script>
