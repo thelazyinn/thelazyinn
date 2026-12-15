@@ -1,6 +1,6 @@
 {
   "schemaVersion": "lazyinn-registry/v1",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-15",
   "items": [
     {
       "id": "marta-the-innkeeper",
@@ -18,7 +18,9 @@
       "license": "CC0-1.0",
       "file": "files/characters/marta-the-innkeeper.json",
       "sha256": "d37b1d139ee45d638e7b8cb82aa1bd43c65020ea6a536cc57412884b0f7b054d",
-      "size": 1126
+      "size": 1126,
+      "thumbnail": "files/thumbnails/marta-the-innkeeper.jpg",
+      "thumbnailSha256": "2a051a17909be903cec7b352d2273f2c7b3a7977f9dd5496804fdb0ddb4612ea"
     },
     {
       "id": "pip-the-lantern-keeper",
@@ -36,7 +38,9 @@
       "license": "CC0-1.0",
       "file": "files/characters/pip-the-lantern-keeper.json",
       "sha256": "e63abc83b0d29d6281e19b9cea76d1f2a01ac4899dd53878ae2923a911a7158c",
-      "size": 1156
+      "size": 1156,
+      "thumbnail": "files/thumbnails/pip-the-lantern-keeper.jpg",
+      "thumbnailSha256": "5359800c1cd419bc0b5109f37064a236d2798c391972c702ba9efecf2c5a9fd6"
     },
     {
       "id": "professor-wren",
@@ -54,7 +58,9 @@
       "license": "CC0-1.0",
       "file": "files/characters/professor-wren.json",
       "sha256": "27babd6a91d351bdbb225ccaa09700a1460d0002a31341bc6d5c333047f785c9",
-      "size": 1149
+      "size": 1149,
+      "thumbnail": "files/thumbnails/professor-wren.jpg",
+      "thumbnailSha256": "87eb959eb8528885d1d49424ea7ec5dc60988e38e9440b09e95fd63b1b796b17"
     },
     {
       "id": "lantern-green",
@@ -70,7 +76,29 @@
       "license": "CC0-1.0",
       "file": "files/themes/lantern-green.json",
       "sha256": "23a92e6b61a559f7a419e324f2153b8eea280b7a6facf224295ac02435375909",
-      "size": 832
+      "size": 832,
+      "thumbnail": "files/thumbnails/lantern-green.jpg",
+      "thumbnailSha256": "9516d7d323d2781b659b625486a71a7aa7a2af3b11ddf89ff2f0e8bdb1688380"
+    },
+    {
+      "id": "hearthside-storyteller",
+      "kind": "preset",
+      "name": "Hearthside Storyteller",
+      "author": "THE LAZY INN",
+      "summary": "Warm, unhurried literary narration focused on character voice, grounded sensory detail, and natural dialogue.",
+      "tags": [
+        "storytelling",
+        "literary",
+        "cozy",
+        "dialogue"
+      ],
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "file": "files/presets/hearthside-storyteller.json",
+      "sha256": "c5de307b09cbf3f5ce437a3ecf166f93f0e6e2bbeb14adf1151c5d15877f33f6",
+      "size": 3171,
+      "thumbnail": "files/thumbnails/hearthside-storyteller.jpg",
+      "thumbnailSha256": "a0a91968002ff2887d7fcd9c0e25ad88b1248d26b7f247724b90a0e790e4069b"
     },
     {
       "id": "com.example.dice",
@@ -86,8 +114,10 @@
       "version": "1.0.0",
       "license": "CC0-1.0",
       "file": "files/addons/com.example.dice.zip",
-      "sha256": "6d50ce4650ce6110f760760527d1b20bd59dd3c158d77fb6ef18582c3d7ec15e",
-      "size": 782
+      "sha256": "15d2d0cf3890073c30906d2981f18c4383d767470741d1815329ff6f9c2d884d",
+      "size": 801,
+      "thumbnail": "files/thumbnails/com.example.dice.jpg",
+      "thumbnailSha256": "8e8277cfdc0587d33da9c5b3192d663000652dc97a5bce21a7aa47a974a2e3f4"
     }
   ]
 }

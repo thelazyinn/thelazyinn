@@ -164,7 +164,7 @@ export function AppearanceSection() {
             );
           })}
         </div>
-        <div className="flex flex-col gap-1.5 border-t border-hairline pt-4">
+        <div className="hidden flex-col gap-1.5 border-t border-hairline pt-4 md:flex">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <span className="text-[13px] font-medium text-text">Conversation width</span>
             <span className="text-xs text-muted">How wide the reading column stretches</span>
@@ -354,37 +354,16 @@ export function AppearanceSection() {
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-text">Story typeface</span>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {READING_FONTS.map((key: ReadingFont) => {
-              const isSelected = settings.readingFont === key;
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => void set({ readingFont: key })}
-                    className={cx(
-                      "flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-[border-color,background-color] duration-150",
-                      isSelected
-                        ? "border-primary bg-primary/8"
-                        : "border-hairline bg-surface/40 hover:border-line hover:bg-accent/50",
-                    )}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span
-                        style={{ fontFamily: FONTS[key].css }}
-                        className="block truncate text-[15px] text-text"
-                      >
-                        {FONTS[key].name}
-                      </span>
-                      <span className="block text-[11px] text-muted">{FONTS[key].kind}</span>
-                    </span>
-                    {isSelected && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <Choice
+            label="Story typeface"
+            value={settings.readingFont}
+            onChange={(value) => void set({ readingFont: value as ReadingFont })}
+            options={READING_FONTS.map((key) => ({
+              value: key,
+              label: FONTS[key].name,
+              hint: FONTS[key].kind,
+            }))}
+          />
         </div>
 
         <div className="flex flex-col gap-4 border-t border-hairline pt-4">

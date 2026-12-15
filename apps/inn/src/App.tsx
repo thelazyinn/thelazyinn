@@ -2,7 +2,7 @@ import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
-import { go, href, type Place, usePlace } from "./lib/nav";
+import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { useTheme } from "./lib/theme";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
@@ -147,6 +147,7 @@ function Background() {
       ?.setCloseToTray(closeToTray)
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
+  useEffect(() => installNativeBackHandler(), []);
   useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -179,7 +180,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <nav
         aria-label="Main"
         className={cx(
-          "flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[env(safe-area-inset-bottom)] md:w-16 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:py-3",
+          "flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-16 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:py-3",
           place.tab === "story" && "hidden md:flex",
         )}
       >

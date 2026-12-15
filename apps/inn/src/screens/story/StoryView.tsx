@@ -399,69 +399,73 @@ function StoryColumn({
     >
       <div data-addon-css className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {headerHidden && (
-          <div className="flex min-h-10 shrink-0 items-center gap-2 border-b border-hairline px-2.5 pt-[env(safe-area-inset-top)]">
-            {!isWide ? (
-              <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                <ArrowLeft />
-              </IconButton>
-            ) : (
+          <div className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+            <div className="flex min-h-10 items-center gap-2 px-2.5">
+              {!isWide ? (
+                <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                  <ArrowLeft />
+                </IconButton>
+              ) : (
+                <IconButton
+                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                  size="sm"
+                  onClick={onToggleList}
+                >
+                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                </IconButton>
+              )}
+              <div className="flex-1" />
               <IconButton
-                label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
                 size="sm"
-                onClick={onToggleList}
+                onClick={() => setDetails((open) => !open)}
               >
-                {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                <PanelRight />
               </IconButton>
-            )}
-            <div className="flex-1" />
-            <IconButton
-              label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-              size="sm"
-              onClick={() => setDetails((open) => !open)}
-            >
-              <PanelRight />
-            </IconButton>
+            </div>
           </div>
         )}
         <PartSlot part="chat.header">
-          <header className="flex min-h-13 shrink-0 items-center gap-1.5 border-b border-hairline px-2.5 pt-[env(safe-area-inset-top)] md:px-3.5">
-            {!isWide && (
-              <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                <ArrowLeft />
-              </IconButton>
-            )}
-            {isWide && (
+          <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+            <div className="flex min-h-13 items-center gap-1.5 px-2.5 md:px-3.5">
+              {!isWide && (
+                <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                  <ArrowLeft />
+                </IconButton>
+              )}
+              {isWide && (
+                <IconButton
+                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                  size="sm"
+                  onClick={onToggleList}
+                >
+                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                </IconButton>
+              )}
+              <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
+                {people.slice(0, 3).map((member) => (
+                  <Portrait
+                    key={member.id}
+                    name={member.name}
+                    hash={member.avatarHash}
+                    className="w-6 rounded-md ring-2 ring-bg"
+                    letterClassName="text-[11px]"
+                  />
+                ))}
+              </div>
+              <h1 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">
+                {meta.title}
+              </h1>
               <IconButton
-                label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
                 size="sm"
-                onClick={onToggleList}
+                aria-pressed={isDetails}
+                className={cx(isDetails && "bg-accent text-text")}
+                onClick={() => setDetails((open) => !open)}
               >
-                {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                <PanelRight />
               </IconButton>
-            )}
-            <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
-              {people.slice(0, 3).map((member) => (
-                <Portrait
-                  key={member.id}
-                  name={member.name}
-                  hash={member.avatarHash}
-                  className="w-6 rounded-md ring-2 ring-bg"
-                  letterClassName="text-[11px]"
-                />
-              ))}
             </div>
-            <h1 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">
-              {meta.title}
-            </h1>
-            <IconButton
-              label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-              size="sm"
-              aria-pressed={isDetails}
-              className={cx(isDetails && "bg-accent text-text")}
-              onClick={() => setDetails((open) => !open)}
-            >
-              <PanelRight />
-            </IconButton>
           </header>
         </PartSlot>
 

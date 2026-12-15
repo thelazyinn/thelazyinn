@@ -62,6 +62,7 @@ export type DeviceSettings = {
   paragraphGap: number;
   conversationWidth: ConversationWidth;
   acceptedNotice: boolean;
+  showMatureContent: boolean;
   finishedSetup: boolean;
   lastBackupAt: number | null;
   notifyReplies: boolean;
@@ -92,7 +93,8 @@ const DEVICE: DeviceSettings = {
   lineHeight: STORY_TYPOGRAPHY_DEFAULTS.lineHeight,
   paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
   conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
-  acceptedNotice: false,
+  acceptedNotice: true,
+  showMatureContent: false,
   finishedSetup: false,
   lastBackupAt: null,
   notifyReplies: false,

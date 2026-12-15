@@ -9,6 +9,7 @@ import {
   emptyCharacter,
   filterCharacters,
   formToCharacter,
+  isMatureCard,
   move,
   tagsOf,
 } from "../src/screens/library/logic";
@@ -50,6 +51,19 @@ describe("characters", () => {
     ]);
     expect(filterCharacters(cards, { query: "knight", tag: "cozy" })).toEqual([]);
     expect(filterCharacters(cards, { query: "cozy", tag: null }).map((c) => c.id)).toEqual(["1"]);
+  });
+
+  it("hides mature-tagged cards when showMature is false", () => {
+    const noir = { id: "4", name: "Noir", tags: ["NSFW", "mystery"], summary: "Mature card" };
+    const velvet = { id: "5", name: "Velvet", tags: ["18+"], summary: "Adult card" };
+    const mixed = [...cards, noir, velvet];
+    expect(isMatureCard(cards[0] ?? noir)).toBe(false);
+    expect(isMatureCard(noir)).toBe(true);
+    expect(isMatureCard(velvet)).toBe(true);
+    expect(
+      filterCharacters(mixed, { query: "", tag: null, showMature: false }).map((c) => c.id),
+    ).toEqual(["1", "2", "3"]);
+    expect(filterCharacters(mixed, { query: "", tag: null, showMature: true })).toHaveLength(5);
   });
 
   it("lists tags, commonest first", () => {

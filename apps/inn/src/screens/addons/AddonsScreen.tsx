@@ -138,8 +138,10 @@ export function AddonsScreen({ path }: { path: string[] }) {
         aria-label="Installed addons"
         className="flex h-full w-80 shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
-        <header className="flex min-h-13 shrink-0 items-center border-b border-hairline px-4 pt-[env(safe-area-inset-top)]">
-          <h1 className="text-lg font-semibold tracking-tight md:text-xl">Addons</h1>
+        <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+          <div className="flex min-h-13 items-center px-4">
+            <h1 className="text-lg font-semibold tracking-tight md:text-xl">Addons</h1>
+          </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
           <AddonsList base="addons" selectedId={addonId} showGlobalChoosers={false} />
@@ -148,19 +150,21 @@ export function AddonsScreen({ path }: { path: string[] }) {
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Addon details">
         {isPage && addonId && pageId ? (
           <>
-            <header className="flex min-h-13 shrink-0 items-center gap-2 border-b border-hairline px-5 pt-[env(safe-area-inset-top)]">
-              <IconButton
-                label={`Back to ${addon?.name ?? "addon"}`}
-                size="sm"
-                onClick={() => go("addons", addonId)}
-              >
-                <ArrowLeft />
-              </IconButton>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-base font-semibold tracking-tight">
-                  {page?.title ?? pageId}
-                </h2>
-                {addon && <p className="truncate text-xs text-muted">{addon.name}</p>}
+            <header className="shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
+              <div className="flex min-h-13 items-center gap-2 px-5">
+                <IconButton
+                  label={`Back to ${addon?.name ?? "addon"}`}
+                  size="sm"
+                  onClick={() => go("addons", addonId)}
+                >
+                  <ArrowLeft />
+                </IconButton>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-base font-semibold tracking-tight">
+                    {page?.title ?? pageId}
+                  </h2>
+                  {addon && <p className="truncate text-xs text-muted">{addon.name}</p>}
+                </div>
               </div>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">

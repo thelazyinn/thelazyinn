@@ -147,6 +147,26 @@ const MIME: Record<string, string> = {
 };
 const thumbs = new Map<string, Promise<string | undefined>>();
 
+/** A thumbnail as a local Blob, checked by hash. */
+export async function thumbnailBlob(
+  address: string,
+  item: RegistryItem,
+): Promise<Blob | undefined> {
+  const { thumbnail, thumbnailSha256 } = item;
+  const mime = MIME[thumbnail?.split(".").pop()?.toLowerCase() ?? ""];
+  if (!thumbnail || !thumbnailSha256 || !mime) return undefined;
+  try {
+    const bytes = await fetchBytes(
+      checkAddress(resolveFile(address, thumbnail).href, isLocal),
+      1024 ** 2,
+    );
+    if ((await sha256Hex(bytes)) !== thumbnailSha256) return undefined;
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return undefined;
+  }
+}
+
 /** A thumbnail as a local picture. Fetched as bytes and checked by hash; anything else is dropped. */
 export function thumbnailUrl(address: string, item: RegistryItem): Promise<string | undefined> {
   const { thumbnail, thumbnailSha256 } = item;
@@ -155,14 +175,9 @@ export function thumbnailUrl(address: string, item: RegistryItem): Promise<strin
   const key = `${address}\n${thumbnail}`;
   let url = thumbs.get(key);
   if (!url) {
-    url = (async () => {
-      const bytes = await fetchBytes(
-        checkAddress(resolveFile(address, thumbnail).href, isLocal),
-        1024 ** 2,
-      );
-      if ((await sha256Hex(bytes)) !== thumbnailSha256) return undefined;
-      return URL.createObjectURL(new Blob([bytes], { type: mime }));
-    })().catch(() => undefined);
+    url = thumbnailBlob(address, item).then((blob) =>
+      blob ? URL.createObjectURL(blob) : undefined,
+    );
     thumbs.set(key, url);
   }
   return url;

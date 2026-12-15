@@ -1,6 +1,14 @@
 import type { CharacterFields } from "@thelazyinn/core";
+import ilsabetPortrait from "../../assets/starters/ilsabet.jpg";
+import marenPortrait from "../../assets/starters/maren.jpg";
+import wrenPortrait from "../../assets/starters/wren.jpg";
 
-export type Starter = { key: string; tagline: string; character: CharacterFields };
+export type Starter = {
+  key: string;
+  tagline: string;
+  avatarUrl: string;
+  character: CharacterFields;
+};
 
 const make = (
   fields: Partial<CharacterFields> & Pick<CharacterFields, "name">,
@@ -22,6 +30,7 @@ export const STARTERS: readonly Starter[] = [
   {
     key: "maren",
     tagline: "The innkeeper. Warm soup, quiet corners and good listening.",
+    avatarUrl: marenPortrait,
     character: make({
       name: "Maren Holloway",
       nickname: "Maren",
@@ -42,6 +51,7 @@ export const STARTERS: readonly Starter[] = [
   {
     key: "wren",
     tagline: "A travelling mapmaker with ink on her fingers and a crooked compass.",
+    avatarUrl: wrenPortrait,
     character: make({
       name: "Wren Alderscott",
       nickname: "Wren",
@@ -61,6 +71,7 @@ export const STARTERS: readonly Starter[] = [
   {
     key: "ilsabet",
     tagline: "A retired sky captain who still keeps watch for weather.",
+    avatarUrl: ilsabetPortrait,
     character: make({
       name: "Captain Ilsabet Quill",
       nickname: "Captain Quill",
