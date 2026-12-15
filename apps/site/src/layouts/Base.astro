@@ -225,6 +225,34 @@ const early = `(function(){var d=document.documentElement,t;try{t=localStorage.g
           if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
         }
       });
+
+      const ua = navigator.userAgent;
+      const plat = navigator.platform || "";
+      const isIpad = /Mac/i.test(plat) && navigator.maxTouchPoints > 1;
+      const os = /Android/i.test(ua)
+        ? "android"
+        : /iPhone|iPad|iPod/i.test(ua) || isIpad
+          ? "ios"
+          : /Win/i.test(plat) || /Windows/i.test(ua)
+            ? "windows"
+            : /Mac/i.test(plat) || /Macintosh|Mac OS X/i.test(ua)
+              ? "macos"
+              : "linux";
+      const dlLabels: Record<string, string> = {
+        macos: "Download for Mac",
+        windows: "Download for Windows",
+        android: "Download for Android",
+      };
+      const label = dlLabels[os];
+      if (label) {
+        for (const cta of document.querySelectorAll<HTMLElement>(".cta")) {
+          const text = cta.querySelector<HTMLElement>("[data-cta-label]");
+          if (text) text.textContent = label;
+          for (const icon of cta.querySelectorAll<HTMLElement>("[data-cta-icon]")) {
+            icon.hidden = icon.dataset.ctaIcon !== os;
+          }
+        }
+      }
     </script>
   </body>
 </html>
