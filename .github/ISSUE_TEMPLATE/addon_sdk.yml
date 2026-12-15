@@ -1,0 +1,36 @@
+name: Addon SDK (@thelazyinn/sdk)
+description: Report a bug or request a capability in @thelazyinn/sdk
+title: "[SDK]: "
+labels: ["area: sdk"]
+body:
+  - type: input
+    id: sdk_version
+    attributes:
+      label: SDK version
+      placeholder: "e.g. 0.3.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: SDK area
+      options:
+        - Manifest & permissions
+        - Tools & story actions
+        - Views, windows & drawing (AddonDraw / takeover)
+        - Hooks (change.*) & chat control
+        - Presets layer
+        - Shared state / addon requires
+        - TypeScript types / packaging
+        - Documentation / examples
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Describe the bug, gap, or proposed API. Include minimal code if relevant.
+    validations:
+      required: true

@@ -1,0 +1,64 @@
+name: Bug report
+description: Report something that is broken in the app or website
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! **Never paste API keys or private tokens** into an issue.
+        For security vulnerabilities, use [private vulnerability reporting](https://github.com/thelazyinn/thelazyinn/security/advisories/new) instead.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Web (web.thelazyinn.app)
+        - Desktop — macOS
+        - Desktop — Windows
+        - Android
+        - Website (thelazyinn.app)
+        - Running from source
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version / Browser / OS
+      placeholder: "e.g. v0.1.0, macOS 15.2 / Chrome 131"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs, or extra context
+      description: Optional. Make sure no API keys are visible in screenshots or console output.
