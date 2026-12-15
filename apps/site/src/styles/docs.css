@@ -11,32 +11,42 @@
   --r-lg: 1.25rem;
   --inn-danger: oklch(0.7 0.17 25);
   --sl-font: var(--font-ui);
-  --sl-nav-height: 3.75rem;
-  --sl-content-width: 46rem;
+
+  /* Layout proportions */
+  --sl-nav-height: 3.5rem;
+  --sl-nav-pad-x: 1rem;
+  --sl-nav-pad-y: 0.5rem;
+  --sl-nav-gap: 0.25rem;
+  --sl-mobile-toc-height: 2.75rem;
+  --sl-sidebar-width: 16.5rem;
+  --sl-sidebar-pad-x: 0.875rem;
+  --sl-content-width: 44rem;
+  --sl-content-pad-x: 1.25rem;
+  --sl-content-gap-y: 0.875rem;
   --sl-menu-button-size: 2.25rem;
 
-  /* Compact, readable docs type scale (Plus Jakarta Sans body + tighter headings). */
+  /* Compact, cohesive sans type scale for docs */
   --sl-text-2xs: 0.72rem;
   --sl-text-xs: 0.78125rem;
   --sl-text-sm: 0.84375rem;
   --sl-text-base: 0.9375rem;
-  --sl-text-lg: 1.03125rem;
+  --sl-text-lg: 1rem;
   --sl-text-xl: 1.125rem;
   --sl-text-2xl: 1.25rem;
-  --sl-text-3xl: 1.4375rem;
+  --sl-text-3xl: 1.5rem;
   --sl-text-4xl: 1.75rem;
-  --sl-text-5xl: 2.125rem;
+  --sl-text-5xl: 1.875rem;
   --sl-text-body: 0.9375rem;
   --sl-text-body-sm: 0.8125rem;
-  --sl-text-code: 0.84375rem;
+  --sl-text-code: 0.8125rem;
   --sl-text-code-sm: 0.78125rem;
-  --sl-text-h1: clamp(1.625rem, 3vw, 2.0625rem);
-  --sl-text-h2: clamp(1.22rem, 2vw, 1.4375rem);
-  --sl-text-h3: 1.0625rem;
-  --sl-text-h4: 0.96875rem;
-  --sl-text-h5: 0.90625rem;
+  --sl-text-h1: clamp(1.5rem, 2.6vw, 1.875rem);
+  --sl-text-h2: 1.25rem;
+  --sl-text-h3: 1.03125rem;
+  --sl-text-h4: 0.9375rem;
+  --sl-text-h5: 0.875rem;
   --sl-line-height: 1.65;
-  --sl-line-height-headings: 1.22;
+  --sl-line-height-headings: 1.25;
 
   color-scheme: dark;
 }
@@ -44,10 +54,13 @@
 @media (min-width: 50em) {
   :root {
     --sl-nav-height: 3.75rem;
-    --sl-text-h1: clamp(1.625rem, 3vw, 2.0625rem);
-    --sl-text-h2: clamp(1.22rem, 2vw, 1.4375rem);
-    --sl-text-h3: 1.0625rem;
-    --sl-text-h4: 0.96875rem;
+    --sl-nav-pad-x: 1.25rem;
+    --sl-nav-gap: 1rem;
+    --sl-content-pad-x: 2rem;
+    --sl-text-h1: 1.875rem;
+    --sl-text-h2: 1.25rem;
+    --sl-text-h3: 1.03125rem;
+    --sl-text-h4: 0.9375rem;
   }
 }
 
@@ -57,30 +70,30 @@
 ::backdrop {
   --inn-surface: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
   --inn-line: color-mix(in oklab, var(--inn-border) 58%, transparent);
-  --inn-hair: color-mix(in oklab, var(--inn-text) 12%, transparent);
+  --inn-hair: color-mix(in oklab, var(--inn-text) 10%, transparent);
   --shadow-float:
     0 1px 0 oklch(1 0 0 / 0.05) inset, 0 28px 48px -16px oklch(0 0 0 / 0.5),
     0 8px 16px -6px oklch(0 0 0 / 0.35);
 
   --sl-color-white: var(--inn-text);
   --sl-color-gray-1: color-mix(in oklab, var(--inn-text) 92%, var(--inn-bg));
-  --sl-color-gray-2: color-mix(in oklab, var(--inn-text) 80%, var(--inn-bg));
+  --sl-color-gray-2: color-mix(in oklab, var(--inn-text) 78%, var(--inn-bg));
   --sl-color-gray-3: var(--inn-narration);
   --sl-color-gray-4: color-mix(in oklab, var(--inn-narration) 70%, var(--inn-bg));
-  --sl-color-gray-5: var(--inn-border);
+  --sl-color-gray-5: color-mix(in oklab, var(--inn-border) 75%, transparent);
   --sl-color-gray-6: var(--inn-card);
   --sl-color-black: var(--inn-bg);
 
-  --sl-color-accent-low: color-mix(in oklab, var(--inn-primary) 16%, var(--inn-bg));
+  --sl-color-accent-low: color-mix(in oklab, var(--inn-primary) 15%, var(--inn-bg));
   --sl-color-accent: var(--inn-primary);
-  --sl-color-accent-high: color-mix(in oklab, var(--inn-primary) 76%, var(--inn-text));
+  --sl-color-accent-high: color-mix(in oklab, var(--inn-primary) 82%, var(--inn-text));
 
   --sl-color-text: var(--sl-color-gray-2);
   --sl-color-text-accent: var(--sl-color-accent-high);
   --sl-color-text-invert: var(--inn-bg);
   --sl-color-bg: var(--inn-bg);
   --sl-color-bg-nav: var(--inn-bg);
-  --sl-color-bg-sidebar: color-mix(in oklab, var(--inn-card) 42%, var(--inn-bg));
+  --sl-color-bg-sidebar: color-mix(in oklab, var(--inn-card) 30%, var(--inn-bg));
   --sl-color-bg-inline-code: color-mix(in oklab, var(--inn-card) 85%, var(--inn-text) 6%);
   --sl-color-bg-accent: var(--inn-primary);
   --sl-color-hairline-light: var(--inn-hair);
@@ -107,63 +120,201 @@ body {
   color: inherit;
 }
 
-/* Sans body (Plus Jakarta Sans) with compact Lora titles & section headings. */
-.sl-markdown-content {
-  font-family: var(--font-ui);
-  font-size: var(--sl-text-body);
-  line-height: var(--sl-line-height);
+/* Remove Starlight's boxed divider between the page title and intro paragraph, and align top baselines across columns. */
+main > .content-panel:first-child {
+  padding: 1.25rem var(--sl-content-pad-x) 0.25rem;
+}
+main > .content-panel + .content-panel {
+  border-top: 0;
+  padding-top: 0.375rem;
+  padding-bottom: 3rem;
+}
+@media (min-width: 50em) {
+  main > .content-panel:first-child {
+    padding-top: 1.375rem;
+    padding-bottom: 0.375rem;
+  }
 }
 
+/* Right TOC & mobile TOC refinements */
+.right-sidebar-panel {
+  padding: 1.375rem 1rem 2rem;
+}
+.right-sidebar-panel h2 {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--inn-narration);
+  margin-bottom: 0.5rem;
+}
+.right-sidebar-panel a {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+mobile-starlight-toc nav {
+  border-bottom-color: var(--inn-hair);
+}
+mobile-starlight-toc summary {
+  padding-inline: var(--sl-content-pad-x);
+  font-size: 0.8125rem;
+}
+mobile-starlight-toc .toggle {
+  border-color: var(--inn-line);
+  border-radius: var(--r-sm);
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78125rem;
+}
+
+/* Clean, unified Plus Jakarta Sans typography and grouping rhythm. */
 .content-panel h1,
-.sl-markdown-content h1,
-.sl-markdown-content h2 {
-  font-family: var(--font-read);
-  font-weight: 500;
-  text-wrap: balance;
-  letter-spacing: -0.02em;
+.sl-markdown-content {
+  font-family: var(--font-ui);
 }
 
 .content-panel h1 {
   font-size: var(--sl-text-h1);
-  line-height: 1.15;
-}
-
-.sl-markdown-content h2 {
-  font-style: italic;
-  font-size: var(--sl-text-h2);
-  line-height: 1.22;
-}
-
-.sl-markdown-content h3,
-.sl-markdown-content h4 {
-  font-family: var(--font-ui);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--inn-text);
   text-wrap: balance;
 }
 
-.sl-markdown-content h3 {
-  font-size: var(--sl-text-h3);
+.sl-markdown-content {
+  font-size: var(--sl-text-body);
+  line-height: var(--sl-line-height);
 }
 
-.sl-markdown-content h4 {
-  font-size: var(--sl-text-h4);
-}
-
-.sl-markdown-content code {
-  font-family: var(--__sl-font-mono);
-  font-size: 0.875em;
-  border-radius: 0.3rem;
-}
-
-.sl-markdown-content table {
+.sl-markdown-content :is(h2, h3, h4) {
   font-family: var(--font-ui);
-  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--inn-text);
+  text-wrap: balance;
+}
+
+.sl-markdown-content h2 {
+  font-size: var(--sl-text-h2);
+}
+
+.sl-markdown-content :not(h1, h2, h3, h4, h5, h6) + h2:not(:where(.not-content *)) {
+  margin-top: 2.25rem;
+}
+
+.sl-markdown-content :not(h1, h2, h3, h4, h5, h6) + h3:not(:where(.not-content *)) {
+  margin-top: 1.5rem;
+}
+
+/* Headings sit closer to the paragraph they introduce than to the previous section. */
+.sl-markdown-content :is(h2, h3, h4) + :not(h1, h2, h3, h4, :where(.not-content *)) {
+  margin-top: 0.625rem;
+}
+
+.sl-markdown-content ul,
+.sl-markdown-content ol {
+  padding-inline-start: 1.35rem;
+}
+
+.sl-markdown-content li + li:not(:where(.not-content *)) {
+  margin-top: 0.375rem;
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  font-family: var(--__sl-font-mono);
+  font-size: 0.85em;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.35rem;
 }
 
 .sl-markdown-content a {
   text-underline-offset: 0.22em;
   text-decoration-thickness: 1px;
+}
+
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 2px solid color-mix(in oklab, var(--inn-primary) 55%, transparent);
+  color: var(--inn-narration);
+  font-size: 0.875rem;
+}
+
+/* Tables: full width on desktop, flush-left with prose, clean scroll on phones. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  width: 100%;
+  font-family: var(--font-ui);
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  margin-block: 1rem;
+  border-collapse: collapse;
+}
+@media (min-width: 44rem) {
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    display: table;
+  }
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--inn-hair);
+  vertical-align: top;
+}
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+  padding-inline-start: 0;
+}
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding-inline-end: 0;
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--inn-narration);
+  border-bottom-color: var(--inn-line);
+  white-space: nowrap;
+}
+.sl-markdown-content td:first-child:not(:where(.not-content *)) {
+  color: var(--inn-text);
+}
+
+/* Calmer left sidebar: subtle tinted active pill instead of bright solid highlight bar. */
+.sidebar-content {
+  padding: 1.125rem var(--sl-sidebar-pad-x) 1.5rem;
+}
+.sidebar-content .large {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--inn-narration);
+  letter-spacing: 0.01em;
+}
+.sidebar-content summary {
+  padding: 0.25rem 0.5rem;
+  margin-bottom: 0.2rem;
+}
+.sidebar-content ul ul {
+  margin-top: 0.15rem;
+}
+.sidebar-content ul ul li {
+  border-inline-start-color: var(--inn-hair);
+}
+.sidebar-content ul.top-level > li + li {
+  margin-top: 1.125rem;
+}
+.sidebar-content a {
+  font-size: 0.84375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--r-sm);
+  color: color-mix(in oklab, var(--inn-text) 76%, var(--inn-bg));
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.sidebar-content a:hover {
+  color: var(--inn-text);
+  background-color: color-mix(in oklab, var(--inn-text) 6%, transparent);
+}
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background-color: color-mix(in oklab, var(--inn-primary) 15%, transparent);
+  color: var(--inn-primary);
+  font-weight: 600;
 }
 
 /* Restyle Starlight's mobile drawer toggle so it matches the quiet dark header instead of a white circle. */
@@ -184,6 +335,25 @@ button.sl-menu-button:has(~ :popover-open) {
   box-shadow: none;
 }
 
+/* Search button polish */
+site-search button[data-open-modal] {
+  border-radius: var(--r-sm);
+  border-color: var(--inn-hair);
+  background-color: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
+  font-size: 0.84375rem;
+  height: 2.125rem;
+}
+@media (max-width: 49.99rem) {
+  site-search button[data-open-modal] {
+    border-color: transparent;
+    background-color: transparent;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
 /* Expressive Code blocks match the active look's card surface and border. */
 .expressive-code {
   --ec-codeBg: color-mix(in oklab, var(--inn-card) 82%, black);
@@ -202,13 +372,13 @@ button.sl-menu-button:has(~ :popover-open) {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.125rem;
-  padding: 0 0.85rem;
-  border-radius: var(--r-md);
+  min-height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: var(--r-sm);
   border: 1px solid var(--inn-hair);
   background: transparent;
   color: var(--inn-text);
-  font: 600 0.84375rem / 1 var(--font-ui);
+  font: 600 0.8125rem / 1 var(--font-ui);
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -224,8 +394,8 @@ button.sl-menu-button:has(~ :popover-open) {
   background: color-mix(in oklab, var(--inn-primary) 86%, var(--inn-text));
 }
 .inn-docs-header .icon {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -260,9 +430,10 @@ button.sl-menu-button:has(~ :popover-open) {
 
 /* SDK version badge styling */
 .sl-badge.note {
-  background-color: color-mix(in oklab, var(--inn-primary) 18%, var(--inn-card));
-  border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
-  color: var(--inn-text);
+  background-color: color-mix(in oklab, var(--inn-primary) 16%, transparent);
+  border-color: color-mix(in oklab, var(--inn-primary) 35%, transparent);
+  color: var(--inn-primary);
+  font-size: 0.6875rem;
 }
 
 /* Ensure mobile Pagefind search dialog never overflows 320px viewports. */

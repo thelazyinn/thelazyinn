@@ -9,7 +9,11 @@ Every addon in The Lazy Inn—including the three bundled ones—is a small `.zi
 
 ## 1. Set up a project
 
-Create a new folder and install `@thelazyinn/sdk` plus a bundler such as `esbuild` (to compile TypeScript into a single `main.js` file):
+The fastest way to start is the official GitHub template repository:
+
+- Click **Use this template** on [`thelazyinn/addon-template`](https://github.com/thelazyinn/addon-template), then run `npm install && npm run build`. It comes pre-wired with TypeScript, `esbuild`, cross-platform `.zip` packaging, GitHub Releases CI, and an `AGENTS.md` for AI coding tools.
+
+Or create a folder from scratch and install `@thelazyinn/sdk` plus a bundler such as `esbuild` (to compile TypeScript into a single `main.js` file):
 
 ```bash
 mkdir pocket-dice && cd pocket-dice

@@ -67,7 +67,7 @@ The two minimal examples in [`packages/sdk/examples`](https://github.com/thelazy
 
 Users can install your addon directly in **Addons → Install from link** (pointing to a GitHub release `.zip` URL) or **Install from file**:
 
-1. Host your source in a public GitHub repository.
+1. Host your source in a public GitHub repository (if you started from [`thelazyinn/addon-template`](https://github.com/thelazyinn/addon-template), pushing a `v*` tag builds and publishes the release automatically).
 2. Attach your built `<addon-id>.zip` to a GitHub Release.
 3. Share the release download URL—anyone can paste it straight into The Lazy Inn.
 
