@@ -16,6 +16,7 @@ const ORDER = [
   "docs/addons/how-it-works",
   "docs/addons/tools-and-windows",
   "docs/addons/drawing-and-hooks",
+  "docs/addons/examples",
   "docs/addons/packaging-and-publishing",
   "docs/addons/sdk-reference",
   "docs/addons/upgrading-to-0-3",

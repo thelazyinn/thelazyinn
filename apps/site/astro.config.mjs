@@ -47,6 +47,7 @@ export default defineConfig({
             { label: "How addons work", slug: "docs/addons/how-it-works" },
             { label: "Tools, views, and windows", slug: "docs/addons/tools-and-windows" },
             { label: "Drawing, hooks, and presets", slug: "docs/addons/drawing-and-hooks" },
+            { label: "Examples cookbook", slug: "docs/addons/examples" },
             {
               label: "Packaging, testing, and sharing",
               slug: "docs/addons/packaging-and-publishing",

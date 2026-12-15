@@ -66,6 +66,65 @@ Each rule specifies `how: "before" | "after" | "wrap" | "replace" | "hide"` and 
 - **`inn.draw.marks({ when, find, onAction })`:** highlight, blur, style, tooltip, or make interactive UTF-16 ranges inside message text without altering the stored message.
 - **`chatCss` in `manifest.json`:** ship a `.css` file (requires `chat.look`). The app parses it via `CSSStyleSheet` and scopes it strictly to the chat container so it can never break app navigation or settings.
 
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    // Style assistant messages with a bundled font and a 9-slice parchment frame:
+    inn.draw.look([
+      {
+        when: { role: "assistant" },
+        look: {
+          font: "Story Serif", // Declared in manifest.fonts
+          corners: 14,
+          padding: 16,
+          frame: { asset: "assets/parchment-frame.png", slice: 24 },
+        },
+      },
+    ]);
+
+    // Wrap the latest assistant message's body without replacing it:
+    inn.draw.part("message.body", {
+      how: "wrap",
+      when: { role: "assistant", isLatest: true },
+      render() {
+        return {
+          type: "column",
+          gap: "small",
+          children: [
+            { type: "original" },
+            { type: "text", text: "Latest reply", style: "small" },
+          ],
+        };
+      },
+    });
+
+    // Blur ||spoiler|| ranges non-destructively and reveal them on tap:
+    inn.draw.marks({
+      when: { role: "assistant" },
+      find(text) {
+        const marks = [];
+        for (const match of text.matchAll(/\|\|([^|]+)\|\|/g)) {
+          const start = match.index ?? 0;
+          marks.push({
+            start,
+            end: start + match[0].length,
+            style: { blur: true, tone: "accent" as const },
+            tip: "Tap to reveal spoiler",
+            onPress: { action: "reveal", value: match[1] ?? "" },
+          });
+        }
+        return marks;
+      },
+      onAction(action) {
+        if (action.action === "reveal") inn.ui.toast(String(action.value ?? ""));
+      },
+    });
+  },
+});
+```
+
 ## Custom frames and full-stage takeover
 
 For rich interactive visuals—such as 3D dice, maps, character sheets, or a visual-novel stage—declare a frame in `manifest.json`:
@@ -122,3 +181,65 @@ For direct chat actions (`chat.control` / `story.write`), use `inn.chat.send`, `
 - **`inn.prompt.inject(handler)`** (needs `prompt`): return `PromptInjection[]` anchored at `{ zone: "staticPrefix" }`, `{ zone: "beforeHistory" }`, `{ zone: "inHistory", depth }`, or `{ zone: "postHistory" }`. Place stable instructions in `staticPrefix` to maximize provider prompt-cache hits.
 - **`inn.preset.extend(addition)`** (needs `prompt`): layer new sections, controls, prompt blocks, placement rules (`places`), dynamic `fill(story, values)` blocks, or `lines` edits (`append` | `prepend` | `replace` | `hide`) onto the active preset—without duplicating or overwriting the user’s preset file. Addon-added control/block IDs are automatically prefixed with `<addonId>/<id>`.
 - **Slots (`inn.slots`):** implement `inn.slots.memory(provider)` (requires `slots: ["memory"]`) to replace built-in long-story memory, or `inn.slots.catalog(provider)` (requires `slots: ["catalog"]`) to add a new source to **Discover**.
+
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    // 1. Cache-friendly prompt injection:
+    inn.prompt.inject((story) => [
+      {
+        id: "narration-rules",
+        anchor: { zone: "staticPrefix" },
+        content: "Keep sensory details crisp and stay in character.",
+        priority: 80,
+      },
+      {
+        id: "scene-reminder",
+        anchor: { zone: "inHistory", depth: 2 },
+        content: `Current scene mood: ${story.state.get<string>() ?? "calm"}.`,
+        maxTokens: 120,
+      },
+    ]);
+
+    // 2. Extend every preset with a toggle + dynamic prompt block:
+    inn.preset.extend({
+      id: "noir-extension",
+      sections: [
+        {
+          id: "noir",
+          title: "Noir atmosphere",
+          controls: [
+            {
+              id: "rain",
+              type: "toggle",
+              label: "Always raining",
+              defaultValue: true,
+              prompt: "A steady night rain taps against the windows.",
+            },
+          ],
+        },
+      ],
+      blocks: [
+        {
+          id: "weather-note",
+          name: "Weather note",
+          prompt: "",
+        },
+      ],
+      places: {
+        rain: { at: "beforeStory" },
+        "weather-note": { depth: 1 },
+      },
+      fill(_story, values) {
+        return {
+          "weather-note": values.rain ? "Mention the rain subtly when the scene shifts." : "",
+        };
+      },
+    });
+  },
+});
+```
+
+See full examples of `inn.change.*` hooks, `inn.chat.*` controls, `takeover` + `frame.spot`, `inn.library`, and `inn.slots` in the [SDK 0.3.0 Examples cookbook](/docs/addons/examples).

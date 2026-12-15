@@ -61,6 +61,83 @@ inn.tools.add({
 - **Interoperability:** set `othersMayChange: true` if other addons are allowed to adjust your tool’s description, arguments, or result via `inn.change.tools` / `toolCall` / `toolResult`.
 - **Schema rule:** JSON Schema `pattern` is disallowed in `parameters` (to prevent regex DoS).
 
+Here is a tool that uses custom interactive `display`, saves an image via `inn.pictures.add`, and finishes slower work asynchronously via `later`:
+
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    inn.tools.add({
+      name: "sketch_scene",
+      othersMayChange: true,
+      parameters: {
+        type: "object",
+        properties: {
+          subject: { type: "string", description: "What to sketch" },
+        },
+        required: ["subject"],
+        additionalProperties: false,
+      },
+      display: {
+        render(call) {
+          if (call.status === "running" || call.status === "starting") {
+            return {
+              type: "progress",
+              text: call.progress?.text ?? "Sketching…",
+              fraction: call.progress?.fraction,
+            };
+          }
+          return {
+            type: "card",
+            title: String(call.args.subject ?? "Sketch"),
+            children: [
+              { type: "text", text: call.result?.text ?? "" },
+              ...(call.result?.pictures?.length
+                ? [{ type: "gallery" as const, pictures: call.result.pictures }]
+                : []),
+              {
+                type: "button",
+                label: "Save copy",
+                look: "quiet",
+                onPress: { action: "save" },
+              },
+            ],
+          };
+        },
+        async onAction(action, _story, call) {
+          const pic = call.result?.pictures?.[0];
+          if (action.action === "save" && pic) {
+            await inn.ui.saveFile({ name: "sketch.png", picture: pic });
+            inn.ui.toast("Saved sketch.");
+          }
+        },
+      },
+      async execute(args, _story, run) {
+        const subject = String(args.subject ?? "tavern");
+        run.report({ text: `Queueing ${subject}…`, fraction: 0.25 });
+
+        return {
+          // The AI gets this immediately so the reply doesn't block.
+          text: `Started sketching "${subject}".`,
+          // When this resolves, the app swaps in the final text and picture.
+          later: (async () => {
+            const res = await inn.net.fetch("https://api.example.com/sketch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              secretHeaders: { Authorization: "sketch_api_key" },
+              body: JSON.stringify({ subject }),
+            });
+            const pic = await inn.pictures.add(res.bytes(), "image/png", subject);
+            return { text: `Finished sketch of ${subject}.`, pictures: [pic] };
+          })(),
+        };
+      },
+    });
+  },
+});
+```
+
 ## Building views (`View`)
 
 `View` objects are plain JSON trees rendered natively by The Lazy Inn, so they automatically match all 8 looks, fonts, dark/light modes, and mobile layouts—no HTML or CSS required.
@@ -121,3 +198,42 @@ If a tool tries to auto-open a window during an AI reply and the user hasn’t e
 - **Slash commands:** `inn.commands.add({ name, description, usage, execute })` (can return `{ text?, view? }`; presses inside saved views go to `inn.ui.onMessageAction`).
 - **Settings:** `inn.settings.define(fields)` supports `text`, `longText`, `number`, `toggle`, `choice`, `secret`, and `server`. Add `perStory: true` on non-secret/non-server fields to expose them in each story’s **Add-ons** tab with per-story overrides.
 - **Standalone pages:** include `"page"` in `manifest.json`’s `worksIn` and call `inn.pages.add({ id, title, icon, render, onAction })` (or `frame: "my-frame"`) to add a dedicated workspace under the **Addons** tab—just like the bundled **Preset Smith** addon (`thelazyinn.preset-smith`).
+
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    // General + per-story + secret + user-entered server settings:
+    inn.settings.define([
+      { kind: "toggle", name: "autoRoll", label: "Auto-roll on combat", value: true, perStory: true },
+      { kind: "number", name: "bonus", label: "Default modifier", value: 0, min: -10, max: 10, perStory: true },
+      { kind: "secret", name: "sketch_api_key", label: "Sketch API key", host: "api.example.com" },
+      { kind: "server", name: "localEndpoint", label: "Home server URL" },
+    ]);
+
+    // Button in the composer tray + button in each message's overflow menu:
+    inn.ui.button({
+      id: "open-sheet",
+      place: "tray",
+      label: "Party sheet",
+      icon: "lucide:scroll-text",
+      onPress: async () => {
+        await inn.ui.open("party-sheet", undefined, { as: "floating", remember: true, width: 380 });
+      },
+    });
+
+    inn.ui.button({
+      id: "bookmark-msg",
+      place: "message.menu",
+      label: "Bookmark moment",
+      icon: "lucide:bookmark",
+      onPress(story) {
+        if (story.messageId) inn.ui.toast(`Bookmarked ${story.messageId}`);
+      },
+    });
+  },
+});
+```
+
+See more interactive form views, `action.inputs`, and standalone pages in the [SDK 0.3.0 Examples cookbook](/docs/addons/examples).
