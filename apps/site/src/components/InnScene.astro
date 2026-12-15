@@ -1,0 +1,160 @@
+---
+import BrandIcon from "./BrandIcon.astro";
+import Win from "./Win.astro";
+
+let seed = 23;
+const rand = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+const flies = Array.from({ length: 16 }, () => ({
+  x: Math.round(90 + rand() * 1020),
+  y: Math.round(505 + rand() * 78),
+  r: Math.round((1.4 + rand() * 1.4) * 10) / 10,
+  d: Math.round((5 + rand() * 6) * 10) / 10,
+  o: Math.round(rand() * 80) / 10,
+  dx: Math.round(rand() * 24 - 12),
+  dy: Math.round(rand() * 18 - 12),
+}));
+---
+
+<svg
+  class="inn-scene"
+  viewBox="0 0 1200 600"
+  preserveAspectRatio="xMidYMax slice"
+  role="img"
+  aria-label="An inn at night. Every window is lit with a different story: a train, a tower, a starship, a detective's lens, a sailing boat and a key."
+>
+  <defs>
+    <radialGradient id="lamp-glow">
+      <stop offset="0" stop-color="var(--lamp)" stop-opacity="0.5"></stop>
+      <stop offset="1" stop-color="var(--lamp)" stop-opacity="0"></stop>
+    </radialGradient>
+    <linearGradient id="ground-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--ground)" stop-opacity="0"></stop>
+      <stop offset="0.22" stop-color="var(--ground)" stop-opacity="0.9"></stop>
+      <stop offset="1" stop-color="var(--ground)" stop-opacity="0"></stop>
+    </linearGradient>
+  </defs>
+
+  <g class="px" style="--dx: 6; --dy: 3; --sy: 26">
+  <path
+    d="M0 470 C150 415 300 440 450 455 C620 472 760 405 950 438 C1060 458 1130 448 1200 428 V600 H0 Z"
+    fill="var(--hill-far)"></path>
+  </g>
+
+  <g class="px" style="--dx: 22; --dy: 6; --sy: -12">
+  <g fill="var(--pine)">
+    <path d="M120 520 L150 430 L180 520 Z"></path>
+    <path d="M132 470 L152 400 L172 470 Z"></path>
+    <path d="M60 530 L82 470 L104 530 Z"></path>
+    <path d="M1030 520 L1062 420 L1094 520 Z"></path>
+    <path d="M1043 466 L1064 392 L1085 466 Z"></path>
+    <path d="M1110 535 L1134 470 L1158 535 Z"></path>
+  </g>
+  </g>
+
+  <g class="px" style="--dx: 11; --dy: 4; --sy: 12">
+  <g class="building">
+    <path d="M250 520 V372 H430 V520 Z" fill="var(--wall)"></path>
+    <path d="M236 374 L340 300 L444 374 Z" fill="var(--roof)"></path>
+    <path d="M770 520 V392 H950 V520 Z" fill="var(--wall)"></path>
+    <path d="M756 394 L860 326 L964 394 Z" fill="var(--roof)"></path>
+    <path d="M430 520 V300 H770 V520 Z" fill="var(--wall)"></path>
+    <rect x="690" y="206" width="30" height="70" fill="var(--roof)"></rect>
+    <path d="M408 302 L600 186 L792 302 Z" fill="var(--roof)"></path>
+    <path
+      d="M705 196 C690 170 725 160 710 134 C700 114 724 104 716 82"
+      fill="none"
+      stroke="var(--smoke)"
+      stroke-width="5"
+      stroke-linecap="round"
+      class="smoke"></path>
+  </g>
+
+  <g class="win" style="--i: 6">
+    <circle cx="600" cy="256" r="50" fill="url(#lamp-glow)" class="win-glow"></circle>
+    <g transform="translate(575 231)">
+      <BrandIcon size={50} tone="window" />
+    </g>
+    <circle cx="600" cy="256" r="25" fill="none" class="win-frame"></circle>
+  </g>
+
+  <Win x={470} y={346} kind="train" i={0} />
+  <Win x={686} y={346} kind="tower" i={1} />
+  <Win x={274} y={416} kind="ship" i={2} />
+  <Win x={362} y={416} kind="lens" i={3} />
+  <Win x={794} y={434} kind="boat" i={4} />
+  <Win x={882} y={434} kind="key" i={5} />
+
+  <g class="win" style="--i: 7">
+    <circle cx="600" cy="480" r="90" fill="url(#lamp-glow)" class="win-glow"></circle>
+    <path d="M568 520 V474 a32 32 0 0 1 64 0 V520 Z" class="win-lamp"></path>
+    <path d="M568 520 V474 a32 32 0 0 1 64 0 V520" fill="none" class="win-frame"></path>
+    <rect x="598.5" y="442" width="3" height="78" fill="var(--wall)" opacity="0.5"></rect>
+    <circle cx="548" cy="470" r="6" class="win-lamp"></circle>
+    <circle cx="652" cy="470" r="6" class="win-lamp"></circle>
+  </g>
+
+  </g>
+
+  <g class="px" style="--dx: 14; --dy: 5; --sy: 4">
+    <rect x="-40" y="520" width="1280" height="80" fill="url(#ground-fade)"></rect>
+    <path d="M572 520 H628 L720 600 H480 Z" fill="var(--road)" opacity="0.7"></path>
+    <g class="flies">
+      {
+        flies.map((f) => (
+          <g class="fly" style={`--dx:${f.dx}px;--dy:${f.dy}px;animation-duration:${f.d}s;animation-delay:-${f.o}s`}>
+            <circle cx={f.x} cy={f.y} r={f.r * 4} fill="url(#lamp-glow)"></circle>
+            <circle cx={f.x} cy={f.y} r={f.r} fill="var(--lamp)"></circle>
+          </g>
+        ))
+      }
+    </g>
+  </g>
+</svg>
+
+<style>
+  .inn-scene {
+    display: block;
+    width: 100%;
+    height: clamp(17rem, 46vw, 37.5rem);
+    margin-top: calc(-1 * clamp(2rem, 6vw, 5rem));
+    overflow: visible;
+    mask-image:
+      linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
+      linear-gradient(to bottom, transparent, #000 14%, #000 66%, transparent);
+    mask-composite: intersect;
+    -webkit-mask-composite: source-in;
+  }
+  .px {
+    transform: translate(
+      calc(var(--mx, 0) * var(--dx) * 1px),
+      calc(var(--my, 0) * var(--dy) * 1px + var(--sc, 0) * var(--sy) * 1px)
+    );
+  }
+  .fly {
+    opacity: 0;
+    animation: firefly 8s ease-in-out infinite;
+  }
+  .alive .inn-scene:not(.lit) .fly {
+    animation: none;
+  }
+  @keyframes firefly {
+    0%,
+    100% {
+      opacity: 0;
+      transform: translate(0, 0);
+    }
+    20%,
+    70% {
+      opacity: 1;
+    }
+    50% {
+      transform: translate(var(--dx), var(--dy));
+    }
+  }
+  .smoke {
+    animation: drift 7s ease-in-out infinite;
+  }
+</style>

@@ -1,0 +1,117 @@
+---
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+---
+
+<figure class:list={["diagram", { compact }]}>
+  <div class="diagram-row">
+    <div class="node node-device">
+      <p class="node-title">Your device</p>
+      <ul class="pills">
+        <li>Stories</li>
+        <li>Characters</li>
+        <li>Keys</li>
+      </ul>
+    </div>
+    <div class="wire" aria-hidden="true"></div>
+    <div class="node">
+      <p class="node-title">The AI you picked</p>
+      <p class="node-sub">Gets only what a reply needs</p>
+    </div>
+  </div>
+  <div class="node node-us">
+    <p class="node-title">Us</p>
+    <p class="node-sub">No line goes here</p>
+  </div>
+  <figcaption class="sr-only">
+    A drawing of your device holding your stories, characters and keys, with one line to the AI service you picked.
+    A separate box named Us has no line to it at all.
+  </figcaption>
+</figure>
+
+<style>
+  .diagram {
+    display: grid;
+    gap: 1rem;
+  }
+  .diagram-row {
+    display: grid;
+    gap: 0;
+    align-items: stretch;
+  }
+  .node {
+    display: grid;
+    align-content: center;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--inn-line);
+    background: var(--inn-card);
+  }
+  .node-device {
+    border-color: color-mix(in oklab, var(--inn-primary) 45%, var(--inn-border));
+  }
+  .node-us {
+    border-style: dashed;
+    background: transparent;
+    justify-items: start;
+  }
+  .node-title {
+    font: 600 1.125rem/1.3 var(--font-read);
+  }
+  .node-sub {
+    font: 400 0.9375rem/1.5 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font: 500 0.875rem/1.5 var(--font-ui);
+    color: var(--inn-narration);
+  }
+  .wire {
+    position: relative;
+    transform-origin: top;
+    scale: 1 var(--s, 1);
+    width: 2px;
+    height: 2.5rem;
+    margin-inline: auto;
+    background: var(--inn-primary);
+  }
+  .wire::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -1px;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-right: 2px solid var(--inn-primary);
+    border-bottom: 2px solid var(--inn-primary);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .compact .node {
+    padding: 0.9rem 1rem;
+  }
+  @media (min-width: 40rem) {
+    .diagram-row {
+      grid-template-columns: 1fr 4.5rem 1fr;
+    }
+    .wire {
+      width: auto;
+      height: 2px;
+      margin: auto 0;
+      transform-origin: left;
+      scale: var(--s, 1) 1;
+    }
+    .wire::after {
+      left: auto;
+      right: -1px;
+      bottom: auto;
+      top: 50%;
+      transform: translateY(-50%) rotate(-45deg);
+    }
+  }
+</style>

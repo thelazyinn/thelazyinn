@@ -13,6 +13,8 @@
     "apps/inn/src",
     "apps/inn/vite.config.ts",
     "apps/inn/electron",
+    "apps/site/src/site.ts",
+    "apps/site/src/data",
     "scripts/tests"
   ]
 }

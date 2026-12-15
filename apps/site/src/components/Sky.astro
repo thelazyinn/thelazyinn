@@ -1,0 +1,80 @@
+---
+let seed = 11;
+const rand = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+const layers = [
+  { depth: 6, count: 34, size: [1, 1.8] },
+  { depth: 14, count: 20, size: [1.6, 2.4] },
+  { depth: 26, count: 9, size: [2.2, 3.2] },
+].map((layer, index) => ({
+  ...layer,
+  index,
+  stars: Array.from({ length: layer.count }, () => ({
+    x: Math.round(rand() * 1000) / 10,
+    y: Math.round(rand() * 760) / 10,
+    s: Math.round((layer.size[0] + rand() * (layer.size[1] - layer.size[0])) * 10) / 10,
+    d: Math.round((3 + rand() * 5) * 10) / 10,
+    o: Math.round(rand() * 60) / 10,
+  })),
+}));
+---
+
+<div class="sky" aria-hidden="true">
+  {
+    layers.map((layer) => (
+      <div class="sky-layer" style={`--dx: ${layer.depth}; --dy: ${layer.depth * 0.6}; --sy: ${layer.depth * 3}`}>
+        {layer.stars.map((star) => (
+          <i
+            class:list={{ tw: layer.index > 0 }}
+            style={`left:${star.x}%;top:${star.y}%;width:${star.s}px;height:${star.s}px;animation-duration:${star.d}s;animation-delay:-${star.o}s`}
+          />
+        ))}
+      </div>
+    ))
+  }
+  <div class="moon-wrap" style="--dx: 18; --dy: 10; --sy: 60">
+    <span class="moon"></span>
+  </div>
+</div>
+
+<style>
+  .sky {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 62%, transparent);
+  }
+  .sky-layer,
+  .moon-wrap {
+    position: absolute;
+    inset: 0;
+    transform: translate(
+      calc(var(--mx, 0) * var(--dx) * 1px),
+      calc(var(--my, 0) * var(--dy) * 1px + var(--sc, 0) * var(--sy) * 1px)
+    );
+  }
+  i {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--star);
+    opacity: 0.8;
+  }
+  i.tw {
+    animation: twinkle 5s ease-in-out infinite;
+  }
+  .moon {
+    position: absolute;
+    right: clamp(1.5rem, 11vw, 11rem);
+    top: clamp(0.75rem, 8vw, 8rem);
+    width: clamp(2.75rem, 5vw, 4.25rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow:
+      inset -0.8rem 0.3rem 0 0 var(--moon),
+      0 0 3.5rem 0.2rem color-mix(in oklab, var(--bloom) 30%, transparent);
+    transform: rotate(-18deg);
+  }
+</style>

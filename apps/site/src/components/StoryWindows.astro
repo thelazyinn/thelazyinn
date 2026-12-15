@@ -1,0 +1,34 @@
+---
+import Win from "./Win.astro";
+---
+
+<svg
+  class="story-windows"
+  viewBox="0 0 720 130"
+  role="img"
+  aria-label="Six lit windows, each showing a different story: a train, a tower, a starship, a detective's lens, a sailing boat and a key."
+>
+  <defs>
+    <radialGradient id="lamp-glow">
+      <stop offset="0" stop-color="var(--lamp)" stop-opacity="0.5"></stop>
+      <stop offset="1" stop-color="var(--lamp)" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+  <path d="M0 130 V34 L360 6 L720 34 V130 Z" fill="var(--wall)"></path>
+  <path d="M0 34 L360 6 L720 34" fill="none" stroke="var(--roof)" stroke-width="6" stroke-linejoin="round"></path>
+  <Win x={53} y={46} kind="train" i={0} />
+  <Win x={168} y={46} kind="tower" i={1} />
+  <Win x={283} y={46} kind="ship" i={2} />
+  <Win x={393} y={46} kind="lens" i={3} />
+  <Win x={508} y={46} kind="boat" i={4} />
+  <Win x={623} y={46} kind="key" i={5} />
+</svg>
+
+<style>
+  .story-windows {
+    width: 100%;
+    max-width: 44rem;
+    height: auto;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+</style>

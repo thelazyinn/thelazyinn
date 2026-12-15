@@ -1,0 +1,19 @@
+---
+import { THEMES } from "../data/themes";
+---
+
+<div class="looks" role="group" aria-label="Choose a look">
+  {
+    THEMES.map((theme) => (
+      <button
+        type="button"
+        class="look"
+        data-look={theme.slug}
+        aria-pressed="false"
+        aria-label={theme.name}
+        title={theme.name}
+        style={`--sw-bg:${theme.dark.bg};--sw-primary:${theme.dark.primary}`}
+      />
+    ))
+  }
+</div>
