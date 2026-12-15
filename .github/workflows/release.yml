@@ -77,6 +77,8 @@ jobs:
             apps/inn/release/*.dmg
             apps/inn/release/*.zip
             apps/inn/release/*.exe
+            apps/inn/release/*.blockmap
+            apps/inn/release/latest.yml
           if-no-files-found: error
 
   android:

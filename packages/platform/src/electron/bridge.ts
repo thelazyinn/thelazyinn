@@ -185,6 +185,9 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
     desktop: {
       setCloseToTray: (on) => call("desktop:setCloseToTray", on),
       checkForUpdate: () => call("desktop:checkForUpdate"),
+      installUpdate: (update) => call("desktop:installUpdate", update),
+      quitAndInstall: () => call("desktop:quitAndInstall"),
+      onUpdateProgress: (listener) => api.onUpdateProgress?.(listener) ?? (() => {}),
       openExternal: (url) => call("desktop:openExternal", url),
     },
   };

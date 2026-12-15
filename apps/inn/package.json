@@ -48,6 +48,7 @@
     "capacitor-stream-http": "0.2.2",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
+    "electron-updater": "^6.8.11",
     "embla-carousel-react": "^8.6.0",
     "lucide-react": "1.91.0",
     "motion": "^15.0.2",

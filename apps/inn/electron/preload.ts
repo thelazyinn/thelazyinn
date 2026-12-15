@@ -1,3 +1,4 @@
+import type { UpdateProgress } from "@thelazyinn/platform";
 import type { DesktopApi, DesktopFetchEvent } from "@thelazyinn/platform/electron";
 import { contextBridge, ipcRenderer } from "electron";
 
@@ -15,6 +16,8 @@ const allowed = new Set([
   "freeSpace",
   "desktop:setCloseToTray",
   "desktop:checkForUpdate",
+  "desktop:installUpdate",
+  "desktop:quitAndInstall",
   "desktop:openExternal",
 ]);
 
@@ -39,6 +42,11 @@ const api: DesktopApi = {
   },
   onDbClosed(listener) {
     ipcRenderer.on("db:closed", () => listener());
+  },
+  onUpdateProgress(listener) {
+    const handler = (_event: unknown, progress: UpdateProgress) => listener(progress);
+    ipcRenderer.on("update:progress", handler);
+    return () => ipcRenderer.removeListener("update:progress", handler);
   },
 };
 

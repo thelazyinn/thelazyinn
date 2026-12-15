@@ -1,4 +1,4 @@
-import type { StreamFetchRequest } from "../types.js";
+import type { StreamFetchRequest, UpdateProgress } from "../types.js";
 
 /** One event of a streamed response sent from the main process to the window. */
 export type DesktopFetchEvent =
@@ -22,6 +22,7 @@ export type DesktopApi = {
   onDbClosed(listener: () => void): void;
   /** Calls back with each story a clicked notification asked for, including ones from before. */
   onNotificationOpened(listener: (chatId: string) => void): void;
+  onUpdateProgress?(listener: (progress: UpdateProgress) => void): () => void;
 };
 
 export const DESKTOP_CHANNELS = [
@@ -38,6 +39,8 @@ export const DESKTOP_CHANNELS = [
   "freeSpace",
   "desktop:setCloseToTray",
   "desktop:checkForUpdate",
+  "desktop:installUpdate",
+  "desktop:quitAndInstall",
   "desktop:openExternal",
 ] as const;
 export type DesktopChannel = (typeof DESKTOP_CHANNELS)[number];

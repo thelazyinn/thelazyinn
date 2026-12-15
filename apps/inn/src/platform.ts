@@ -25,6 +25,7 @@ export function choosePlatform(): PlatformBridge {
       stream: registerPlugin<CapacitorPlugins["stream"]>("StreamHttp"),
       foreground: registerPlugin<CapacitorPlugins["foreground"]>("ForegroundService"),
       notifications: registerPlugin<CapacitorPlugins["notifications"]>("LocalNotifications"),
+      updater: registerPlugin<NonNullable<CapacitorPlugins["updater"]>>("InnUpdater"),
       http: CapacitorHttp,
       convertFileSrc: (uri) => Capacitor.convertFileSrc(uri),
     });

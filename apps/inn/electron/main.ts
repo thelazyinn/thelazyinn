@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { dirname, join, normalize, relative, sep } from "node:path";
+import { basename, dirname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   freeSpaceAt,
@@ -8,6 +8,7 @@ import {
   nodeStreamFetch,
   nodeVault,
 } from "@thelazyinn/node-host";
+import type { UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
 import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
 import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
 import {
@@ -28,9 +29,10 @@ import {
   type UtilityProcess,
   utilityProcess,
 } from "electron";
+import electronUpdater from "electron-updater";
 import rootPackage from "../../../package.json";
 import { closeAction, trayWanted } from "./tray.js";
-import { checkForUpdate, checkReleaseUrl, checkWebUrl } from "./update.js";
+import { checkForUpdate, checkReleaseUrl, checkWebUrl, downloadAndVerifyAsset } from "./update.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_ORIGIN = "app://inn";
@@ -289,9 +291,63 @@ function registerHandlers(): void {
     closeToTray = on === true;
     syncTray();
   });
+  const sendUpdateProgress = (progress: UpdateProgress) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("update:progress", progress);
+    }
+  };
+  let winUpdaterReady = false;
+
   handle("desktop:checkForUpdate", () =>
-    checkForUpdate(rootPackage.repository.url, app.getVersion()),
+    checkForUpdate(rootPackage.repository.url, app.getVersion(), fetch, {
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+    }),
   );
+  handle("desktop:installUpdate", async (_e, update: UpdateInfo) => {
+    if (update.mode === "auto-restart" && process.platform === "win32" && app.isPackaged) {
+      const { autoUpdater } = electronUpdater;
+      autoUpdater.autoDownload = false;
+      autoUpdater.autoInstallOnAppQuit = true;
+      autoUpdater.removeAllListeners("download-progress");
+      autoUpdater.on("download-progress", (info) => {
+        sendUpdateProgress({
+          stage: "downloading",
+          percent: Math.min(99, Math.round(info.percent)),
+        });
+      });
+      await autoUpdater.checkForUpdates();
+      await autoUpdater.downloadUpdate();
+      winUpdaterReady = true;
+      sendUpdateProgress({ stage: "ready", percent: 100 });
+      return "ready";
+    }
+    if (!update.assetUrl || !update.assetName) {
+      await shell.openExternal(checkReleaseUrl(update.url));
+      return "opened";
+    }
+    const safeName = basename(update.assetName);
+    const dest = join(app.getPath("downloads"), safeName);
+    const savedPath = await downloadAndVerifyAsset(
+      update.assetUrl,
+      dest,
+      update.sha256,
+      sendUpdateProgress,
+    );
+    const openError = await shell.openPath(savedPath);
+    if (openError) throw new Error(`[STORAGE_UNAVAILABLE] Couldn't open ${safeName}: ${openError}`);
+    sendUpdateProgress({ stage: "opened", percent: 100, message: safeName });
+    return "opened";
+  });
+  handle("desktop:quitAndInstall", async () => {
+    if (winUpdaterReady && process.platform === "win32" && app.isPackaged) {
+      stopping = true;
+      for (const entry of fetches.values()) entry.controller.abort();
+      await db.stop();
+      electronUpdater.autoUpdater.quitAndInstall(false, true);
+    }
+  });
   handle("desktop:openExternal", (_e, url: string) => shell.openExternal(checkReleaseUrl(url)));
   handle("notifications", () => (Notification.isSupported() ? "granted" : "unsupported"));
   handle("saveFile", async (_e, name: string, bytes: Uint8Array) => {

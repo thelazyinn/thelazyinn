@@ -99,6 +99,22 @@ export type AddonSecretsBridge = {
 
 export type PermissionAnswer = "granted" | "denied" | "unsupported" | "unknown";
 
+export type UpdateInfo = {
+  version: string;
+  url: string;
+  mode?: "auto-restart" | "open-installer" | "android-apk" | "external";
+  assetUrl?: string;
+  assetName?: string;
+  sha256?: string;
+  checksumUrl?: string;
+};
+
+export type UpdateProgress = {
+  stage: "downloading" | "verifying" | "ready" | "opened" | "error";
+  percent?: number;
+  message?: string;
+};
+
 export type PlatformBridge = {
   target: RuntimeTarget;
   db: DatabaseBridge;
@@ -119,7 +135,19 @@ export type PlatformBridge = {
   freeSpace(): Promise<number | undefined>;
   desktop?: {
     setCloseToTray(on: boolean): Promise<void>;
-    checkForUpdate(): Promise<{ version: string; url: string } | null>;
+    checkForUpdate(): Promise<UpdateInfo | null>;
+    installUpdate(update: UpdateInfo): Promise<"ready" | "opened">;
+    quitAndInstall(): Promise<void>;
+    onUpdateProgress(listener: (progress: UpdateProgress) => void): () => void;
     openExternal(url: string): Promise<void>;
+  };
+  android?: {
+    installApk(options: {
+      url: string;
+      fileName: string;
+      sha256?: string;
+      checksumUrl?: string;
+    }): Promise<"installing" | "permission-requested">;
+    onUpdateProgress(listener: (progress: UpdateProgress) => void): () => void;
   };
 };

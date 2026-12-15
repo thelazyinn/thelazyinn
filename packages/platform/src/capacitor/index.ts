@@ -10,7 +10,7 @@ import type { StreamHttpPlugin } from "capacitor-stream-http";
 import { DbHostCore } from "../db-host.js";
 import { createFileVault } from "../file-vault.js";
 import { createPageBridge } from "../page-bridge.js";
-import type { PermissionAnswer, PlatformBridge } from "../types.js";
+import type { PermissionAnswer, PlatformBridge, UpdateProgress } from "../types.js";
 import { pickFilesWithInput } from "../web/dom.js";
 import { createCapacitorDbFiles } from "./database.js";
 import {
@@ -23,6 +23,19 @@ import { createAddonSend, createStreamSend } from "./net.js";
 
 export { createCapacitorDbFiles };
 
+export type InnUpdaterPlugin = {
+  installApk(options: {
+    url: string;
+    fileName: string;
+    sha256?: string;
+    checksumUrl?: string;
+  }): Promise<{ status: "installing" | "permission-requested" }>;
+  addListener(
+    event: "progress",
+    listener: (progress: UpdateProgress) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+};
+
 export type CapacitorPlugins = {
   sqlite: CapacitorSQLitePlugin;
   filesystem: FilesystemPlugin;
@@ -30,6 +43,7 @@ export type CapacitorPlugins = {
   http: typeof CapacitorHttp;
   foreground: ForegroundServicePlugin;
   notifications: LocalNotificationsPlugin;
+  updater?: InnUpdaterPlugin;
   convertFileSrc: ConvertFileSrc;
 };
 
@@ -132,5 +146,17 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
       return "saved";
     },
     freeSpace: async () => undefined,
+    ...(plugins.updater && {
+      android: {
+        async installApk(options) {
+          const result = await plugins.updater?.installApk(options);
+          return result?.status ?? "installing";
+        },
+        onUpdateProgress(listener) {
+          const handle = plugins.updater?.addListener("progress", listener);
+          return () => void handle?.then((h) => h.remove());
+        },
+      },
+    }),
   };
 }

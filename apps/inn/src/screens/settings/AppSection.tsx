@@ -1,4 +1,4 @@
-import { Download, HardDrive, RefreshCw } from "lucide-react";
+import { Download, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { platform } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
@@ -6,7 +6,7 @@ import { Button, Toggle } from "../../ui/controls";
 import { Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { formatBytes } from "./backupText";
-import { openPage } from "./services";
+import { UpdateCheck } from "./UpdateCheck";
 
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
@@ -88,42 +88,6 @@ export function AppSection() {
       {platform.target === "web" && <InstallHint />}
       <Space />
     </>
-  );
-}
-
-function UpdateCheck() {
-  const { attempt } = useFeedback();
-  const [isBusy, setIsBusy] = useState(false);
-  const [found, setFound] = useState<{ version: string; url: string } | null>();
-  const check = async () => {
-    setIsBusy(true);
-    await attempt(async () => setFound(await platform.desktop?.checkForUpdate()));
-    setIsBusy(false);
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <Button className="self-start" isBusy={isBusy} onClick={() => void check()}>
-        <RefreshCw className="size-4" aria-hidden />
-        Check for updates
-      </Button>
-      {found === null && (
-        <p role="status" className="text-sm text-muted">
-          You have the newest version.
-        </p>
-      )}
-      {found && (
-        <p role="status" className="text-sm">
-          Version {found.version} is ready.{" "}
-          <button
-            type="button"
-            onClick={() => openPage(found.url)}
-            className="text-primary underline"
-          >
-            See what's new and download it
-          </button>
-        </p>
-      )}
-    </div>
   );
 }
 
