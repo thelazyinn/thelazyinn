@@ -25,10 +25,11 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
-import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
+import { Button, Choice, cx, IconButton, Range, Segments, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
+import { canVibrate } from "../story/haptics";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
@@ -227,6 +228,14 @@ export function AppearanceSection() {
           <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
         </div>
         <StreamRevealPreview mode={settings.streamReveal} chatStyle={settings.chatStyle} />
+        {canVibrate() && (
+          <Toggle
+            label="Vibration"
+            help="A light tap when you hold a message, and while a reply is being written."
+            checked={settings.haptics}
+            onChange={(on) => void set({ haptics: on })}
+          />
+        )}
       </Section>
 
       <Section title="Color theme">

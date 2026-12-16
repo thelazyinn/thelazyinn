@@ -162,14 +162,22 @@ export type MenuItem =
   | undefined;
 
 /** A popover menu anchored to a trigger element. `children` must be a single interactive element. */
-export function Menu({ children, items }: { children: ReactNode; items: readonly MenuItem[] }) {
+export function Menu({
+  children,
+  items,
+  align = "end",
+}: {
+  children: ReactNode;
+  items: readonly MenuItem[];
+  align?: "start" | "end";
+}) {
   const highlightId = useId();
   const trigger = isValidElement(children) ? (children as ReactElement) : undefined;
   return (
     <BMenu.Root>
       <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
       <BMenu.Portal>
-        <BMenu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
+        <BMenu.Positioner align={align} sideOffset={4} collisionPadding={8} className="z-50">
           <BMenu.Popup className="inn-popover isolate max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
             {items.map((item, index) => {
               if (!item) return null;

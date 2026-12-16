@@ -13,23 +13,29 @@ type Props = {
   onChange: (value: ModelRef | null) => void;
   emptyLabel: string;
   id?: string;
+  /** A small borderless trigger for a header, showing only the model's name. */
+  compact?: { fallback: ModelRef | null };
 };
 
 const same = (a: ModelRef | null, b: ModelRef) =>
   a !== null && a.connectionId === b.connectionId && a.modelId === b.modelId;
 
 /** A button that opens a searchable list of models, grouped by connection. */
-export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
+export function ModelPicker({ value, onChange, emptyLabel, id, compact }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [opens, setOpens] = useState(0);
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
   const { data: models } = useQuery(
     "models.list",
-    value ? { connectionId: value.connectionId } : null,
+    (value ?? compact?.fallback)
+      ? { connectionId: (value ?? compact?.fallback)?.connectionId ?? "" }
+      : null,
     ["models"],
   );
+  const inUse = value ?? compact?.fallback ?? null;
   const connection = connections?.find((row) => row.id === value?.connectionId);
-  const listed = models?.find((row) => row.id === value?.modelId);
+  const listed = models?.find((row) => row.id === inUse?.modelId);
+  const shortName = inUse ? (listed ? modelName(listed) : inUse.modelId) : "Choose a model";
   const label = value
     ? `${listed ? modelName(listed) : value.modelId}${connection ? ` · ${connection.name}` : ""}`
     : emptyLabel;
@@ -39,14 +45,24 @@ export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
       <button
         type="button"
         id={id}
+        aria-label={compact ? `Model for this story: ${shortName}. Change` : undefined}
         onClick={() => {
           setOpens((count) => count + 1);
           setIsOpen(true);
         }}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base md:min-h-8 md:text-[13px]"
+        className={
+          compact
+            ? "relative inline-flex min-w-0 max-w-44 items-center gap-1 rounded-lg max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text md:h-8 md:px-2"
+            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base md:min-h-8 md:text-[13px]"
+        }
       >
-        <span className={cx("truncate", !value && "text-muted")}>{label}</span>
-        <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
+        <span className={cx("truncate", !value && !compact && "text-muted")}>
+          {compact ? shortName : label}
+        </span>
+        <ChevronDown
+          className={cx("shrink-0", compact ? "size-3" : "size-4 text-muted")}
+          aria-hidden
+        />
       </button>
       {opens > 0 && (
         <Picker

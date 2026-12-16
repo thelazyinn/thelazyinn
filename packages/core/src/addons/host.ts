@@ -825,6 +825,7 @@ export class Addons implements AddonPort {
         ),
         looks: manifest.worksIn.includes("story") ? (registered?.looks ?? []) : [],
         marks: manifest.worksIn.includes("story") ? (registered?.marks ?? []) : [],
+        glances: manifest.worksIn.includes("story") ? (registered?.glances ?? []) : [],
         panels: registered?.panels ?? [],
         pages: registered?.pages ?? [],
         fields: registered?.fields ?? [],

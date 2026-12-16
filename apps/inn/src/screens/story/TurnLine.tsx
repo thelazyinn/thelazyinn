@@ -1,6 +1,9 @@
+import type { CastMember } from "@thelazyinn/core";
 import { ask } from "../../lib/engine";
 import { Button } from "../../ui/controls";
+import { Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { InkDots } from "./MessageParts";
 import type { TurnInfo } from "./useStory";
 
 function words(turn: TurnInfo, speaker: string | undefined): string {
@@ -23,17 +26,44 @@ function words(turn: TurnInfo, speaker: string | undefined): string {
   }
 }
 
-/** Calm shimmering status line while a reply is underway. */
+/** Stands where the reply will appear until the reply itself does, then steps aside. */
 export function TurnLine({
   chatId,
   turn,
-  speaker,
+  member,
+  hasReply,
 }: {
   chatId: string;
   turn: TurnInfo;
-  speaker: string | undefined;
+  member: CastMember | undefined;
+  hasReply: boolean;
 }) {
   const { attempt } = useFeedback();
+  const speaker = member?.name;
+  const isAfterwards = turn.stage === "saving" || turn.stage === "addons";
+  if (hasReply && !isAfterwards) return null;
+  if (!isAfterwards && member) {
+    return (
+      <div role="status" className="relative flex items-start py-1 font-sans md:gap-3">
+        {member && (
+          <Portrait
+            name={member.name}
+            hash={member.avatarHash}
+            className="inn-breathing w-6 rounded-md max-md:absolute max-md:top-1 max-md:left-0 max-md:aspect-square md:mt-4.5 md:w-9 md:rounded-lg"
+            letterClassName="text-xs"
+          />
+        )}
+        <div className="min-w-0">
+          <span className="inn-shimmer mb-0.5 block px-0.5 text-xs font-medium max-md:mb-1 max-md:pl-8 max-md:leading-6">
+            {words(turn, speaker)}
+          </span>
+          <div className="inline-flex min-h-11 items-center rounded-2xl rounded-tl-sm border border-hairline bg-card px-4 shadow-[var(--shadow-card)]">
+            <InkDots />
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       role="status"

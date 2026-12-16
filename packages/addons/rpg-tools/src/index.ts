@@ -16,6 +16,7 @@ import {
   applySharedHpChange,
   type Change,
   changeItem,
+  cleanText,
   isEmpty,
   parseTrackers,
   removeCharacter,
@@ -26,7 +27,15 @@ import {
   type Trackers,
   upgradeTrackers,
 } from "./tracker.js";
-import { cardView, diceView, panelView, rollView } from "./views.js";
+import {
+  changedView,
+  diceView,
+  dieTone,
+  glanceView,
+  panelView,
+  rolledView,
+  rollView,
+} from "./views.js";
 
 const MODES: readonly string[] = ["normal", "advantage", "disadvantage"];
 
@@ -57,17 +66,40 @@ function save(inn: Inn, story: Story, change: Change): ToolResult {
   return { text: change.text };
 }
 
-function describeChange(inn: Inn, story: Story, change: Change, meterName?: string): ToolResult {
+function describeChange(
+  inn: Inn,
+  story: Story,
+  change: Change,
+  changed: { meter: string; before: Trackers } | { note: string; text: string },
+): ToolResult {
   const result = save(inn, story, change);
   if (!change.ok) return result;
-  const meter = change.character.meters.find(
-    (m) => m.name.toLowerCase() === meterName?.toLowerCase(),
-  );
+  const { name } = change.character;
+  if ("note" in changed) {
+    return {
+      ...result,
+      data: {
+        character: name,
+        note: { label: cleanText(changed.note, 40), text: cleanText(changed.text, 200) },
+      },
+    };
+  }
+  const wanted = cleanText(changed.meter, 40).toLowerCase();
+  const isThis = (m: { name: string }) => m.name.toLowerCase() === wanted;
+  const meter = change.character.meters.find(isThis);
+  const before = changed.before.characters.find((c) => c.name === name)?.meters.find(isThis);
   return {
     ...result,
     data: {
-      character: change.character.name,
-      ...(meter && { meter: { name: meter.name, value: meter.value, max: meter.max } }),
+      character: name,
+      ...(meter && {
+        meter: {
+          name: meter.name,
+          value: meter.value,
+          max: meter.max,
+          ...(before && before.value !== meter.value && { before: before.value }),
+        },
+      }),
     },
   };
 }
@@ -79,7 +111,7 @@ function runRoll(notation: string, mode: RollMode, reason: string): ToolResult &
   const line = describeRoll(result);
   return {
     text: reason ? `${reason}: ${line}` : line,
-    data: { total: result.total, line },
+    data: { total: result.total, line, tone: dieTone(result), ...(reason && { reason }) },
     view: rollView(result, reason),
   };
 }
@@ -88,7 +120,10 @@ function updateTracker(inn: Inn, args: JsonObject, story: Story): ToolResult {
   const who = text(args.character);
   const note = text(args.note);
   const trackers = readTrackers(story);
-  if (note) return describeChange(inn, story, setFact(trackers, who, note, text(args.text)));
+  if (note) {
+    const said = text(args.text);
+    return describeChange(inn, story, setFact(trackers, who, note, said), { note, text: said });
+  }
 
   const meter = text(args.meter);
   const value = amount(args.set);
@@ -108,7 +143,7 @@ function updateTracker(inn: Inn, args: JsonObject, story: Story): ToolResult {
     change = addToMeter(change?.ok ? change.trackers : trackers, who, meter, delta);
   }
   return change
-    ? describeChange(inn, story, change, meter)
+    ? describeChange(inn, story, change, { meter, before: trackers })
     : { text: "Nothing to change.", isError: true };
 }
 
@@ -129,13 +164,22 @@ function modifyInventory(inn: Inn, args: JsonObject, story: Story): ToolResult {
   );
   const result = save(inn, story, change);
   if (!change.ok) return result;
-  return { ...result, data: { text: change.text } };
+  return {
+    ...result,
+    data: {
+      text: change.text,
+      character: change.character.name,
+      item: cleanText(args.item, 40),
+      delta: action === "add" ? count : -count,
+    },
+  };
 }
 
 const tools = (inn: Inn, enabled: Tool["isEnabled"]): Tool[] => [
   {
     name: "roll_dice",
     isEnabled: enabled,
+    display: { render: (call) => rolledView(call.result?.data) },
     parameters: {
       type: "object",
       properties: {
@@ -174,6 +218,7 @@ const tools = (inn: Inn, enabled: Tool["isEnabled"]): Tool[] => [
   {
     name: "update_tracker",
     isEnabled: enabled,
+    display: { render: (call) => changedView(call.result?.data, call.result?.text) },
     parameters: {
       type: "object",
       properties: {
@@ -195,6 +240,7 @@ const tools = (inn: Inn, enabled: Tool["isEnabled"]): Tool[] => [
   {
     name: "modify_inventory",
     isEnabled: enabled,
+    display: { render: (call) => changedView(call.result?.data, call.result?.text) },
     parameters: {
       type: "object",
       properties: {
@@ -234,7 +280,7 @@ export default defineAddon({
       );
       if (!change?.ok) return undefined;
       persistTrackers(inn, story, change.trackers);
-      inn.draw.refresh("chat.belowHeader");
+      inn.draw.refresh();
       return sharedHp(change.trackers);
     });
 
@@ -304,14 +350,12 @@ export default defineAddon({
       ];
     });
 
-    inn.draw.part("chat.belowHeader", {
-      how: "after",
-      render: (story) => cardView(readTrackers(story)),
-      onAction: (action) => {
-        if (action.action === "openTrackers") {
-          void inn.ui.open("trackers", null, { as: "side", remember: true });
-        }
-      },
+    inn.ui.glance({
+      id: "trackers",
+      title: "Trackers",
+      icon: "lucide:heart-pulse",
+      render: (story) => glanceView(readTrackers(story)),
+      onAction: () => void inn.ui.open("trackers", null, { as: "side", remember: true }),
     });
 
     inn.ui.button({
@@ -417,7 +461,7 @@ export default defineAddon({
           const line = `${notation} = ${rolled}`;
           inn.ui.close("dice", {
             text: reason ? `${reason}: ${line}` : line,
-            data: { total: rolled, line, manual: true },
+            data: { total: rolled, line, manual: true, ...(reason && { reason }) },
           });
           return;
         }

@@ -8,7 +8,7 @@ const ROUND = 2 * Math.PI * RADIUS;
 export const fillOf = (memory: Memory): number =>
   Math.min(1, Math.max(0, memory.total / Math.max(1, memory.limit - memory.reserve)));
 
-/** Quiet context-memory ring with subtle percentage readout on desktop. Tap for breakdown. */
+/** Quiet context-memory ring. Tap for the breakdown. */
 export function MemoryGauge({
   memory,
   error,
@@ -39,7 +39,7 @@ export function MemoryGauge({
       title={label}
       aria-label={label}
       className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-accent/80",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent/80 md:size-8",
         tone,
       )}
     >
@@ -67,7 +67,6 @@ export function MemoryGauge({
           />
         )}
       </svg>
-      {memory && <span className="hidden font-medium tabular-nums sm:inline">{pct}%</span>}
     </button>
   );
 }

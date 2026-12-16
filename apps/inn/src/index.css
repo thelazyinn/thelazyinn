@@ -302,6 +302,25 @@
   transition-duration: 0ms;
 }
 
+.inn-glance[data-starting-style],
+.inn-glance[data-ending-style] {
+  transform: scale(0.4);
+}
+.inn-glance button {
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+.inn-glance button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.inn-glance :is(p, span, h3, h4, dt, dd) {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .inn-dialog {
   transition:
     opacity 240ms var(--ease-out-quint),
@@ -393,6 +412,145 @@
   .inn-drawer-popup,
   .inn-toast {
     transition-duration: 1ms;
+  }
+}
+
+.inn-composer {
+  position: relative;
+  isolation: isolate;
+  transition: border-color 200ms var(--ease-out-quint);
+}
+.inn-composer:focus-within {
+  border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
+}
+.inn-composer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 2px 26px 0 color-mix(in oklab, var(--inn-primary) 26%, transparent);
+  transition: opacity 500ms var(--ease-out-quint);
+}
+.inn-composer[data-busy]::after {
+  opacity: 0.6;
+}
+
+/* The textarea grows to fit its words and an ordinary div does the scrolling, focused or not. */
+.inn-grow {
+  display: grid;
+}
+.inn-grow::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+.inn-grow > textarea,
+.inn-grow::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: 5px 0.375rem;
+  font-family: var(--inn-reading);
+  font-size: 1rem;
+  line-height: 1.625;
+}
+@media (min-width: 48rem) {
+  .inn-grow > textarea,
+  .inn-grow::after {
+    padding-block: 3px;
+  }
+}
+
+.inn-ink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.25rem;
+}
+.inn-ink i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--inn-primary);
+  opacity: 0.55;
+}
+
+@media (hover: none) {
+  .inn-holdable {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .inn-holdable :is(textarea, input) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inn-composer[data-busy]::after {
+    animation: inn-ember 3.2s ease-in-out infinite;
+  }
+  .inn-shimmer-icon {
+    mask-image: linear-gradient(110deg, #000 35%, rgb(0 0 0 / 0.28) 50%, #000 65%);
+    mask-size: 220% 100%;
+    animation: inn-shimmer-icon 2.1s linear infinite;
+  }
+  .inn-ink i {
+    animation: inn-ink 1.25s ease-in-out infinite;
+  }
+  .inn-ink i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .inn-ink i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  .inn-breathing {
+    animation: inn-breathe 2.4s ease-in-out infinite;
+  }
+}
+@keyframes inn-ember {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes inn-shimmer-icon {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: -100% 0;
+  }
+}
+@keyframes inn-ink {
+  0%,
+  65%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+}
+@keyframes inn-breathe {
+  0%,
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--inn-primary) 0%, transparent);
+  }
+  50% {
+    scale: 1.045;
+    box-shadow: 0 0 14px 1px color-mix(in oklab, var(--inn-primary) 38%, transparent);
   }
 }
 

@@ -1,8 +1,8 @@
-import type { JsonObject, Tone, View } from "@thelazyinn/sdk";
+import type { JsonObject, JsonValue, Tone, View } from "@thelazyinn/sdk";
 import { describeRoll, type Roll } from "./dice.js";
 import { type Character, isEmpty, type Meter, type Trackers } from "./tracker.js";
 
-function dieTone(result: Roll): Tone {
+export function dieTone(result: Roll): Tone {
   const d20 = result.terms.find((term) => term.label.endsWith("d20") && term.kept.length === 1);
   if (d20?.kept[0] === 20) return "good";
   if (d20?.kept[0] === 1) return "danger";
@@ -16,6 +16,92 @@ export function rollView(result: Roll, reason: string): View {
   ];
   if (reason) children.unshift({ type: "text", text: reason, style: "heading" });
   return { type: "column", children };
+}
+
+/** How a finished roll looks in the chat, from what was saved with the call. */
+export function rolledView(data: JsonValue | undefined): View | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  const { total, line, reason, tone } = data as JsonObject;
+  if (typeof total !== "number") return null;
+  const children: View[] = [
+    {
+      type: "badge",
+      text: String(total),
+      tone: tone === "good" || tone === "danger" ? tone : "accent",
+    },
+  ];
+  if (typeof line === "string" && line) children.push({ type: "text", text: line, style: "muted" });
+  if (typeof reason === "string" && reason) {
+    children.unshift({ type: "text", text: reason, style: "heading" });
+  }
+  return { type: "column", children };
+}
+
+/** What a tracker or inventory call changed, from what was saved with the call. */
+export function changedView(data: JsonValue | undefined, saved?: string): View | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  const { character, meter, note, item, delta, text } = data as JsonObject;
+  const say = (line: string): View => ({ type: "text", text: line });
+  if (typeof character !== "string") return typeof text === "string" ? say(`🎒 ${text}`) : null;
+  if (typeof meter === "object" && meter !== null && !Array.isArray(meter)) {
+    const { name, value, max, before } = meter as JsonObject;
+    if (typeof name !== "string" || typeof value !== "number") return null;
+    const icon = /^(hp|health)$/i.test(name) ? "❤️" : "📊";
+    const from = typeof before === "number" ? `${before} → ` : "";
+    const of = typeof max === "number" ? `/${max}` : "";
+    return say(`${icon} ${character} ${name} ${from}${value}${of}`);
+  }
+  if (typeof note === "object" && note !== null && !Array.isArray(note)) {
+    const { label, text: fact } = note as JsonObject;
+    if (typeof label !== "string" || typeof fact !== "string") return null;
+    return say(fact ? `📝 ${character} · ${label}: ${fact}` : `📝 ${character} · ${label} removed`);
+  }
+  if (typeof item === "string" && typeof delta === "number") {
+    const count = Math.abs(delta) > 1 ? `${Math.abs(delta)} × ` : "";
+    return say(`🎒 ${character} · ${delta > 0 ? "Added" : "Removed"}: ${count}${item}`);
+  }
+  // Note calls saved by older versions kept only the character.
+  return saved ? say(`📝 ${saved}`) : null;
+}
+
+export function glanceView(trackers: Trackers): View | null {
+  if (isEmpty(trackers)) return null;
+  const children: View[] = [];
+  for (const character of trackers.characters) {
+    // A view may have 500 parts at most. The panel behind Edit has the rest.
+    if (children.length > 300) {
+      children.push({ type: "text", text: "More in Edit", style: "muted" });
+      break;
+    }
+    children.push({ type: "text", text: character.name, style: "heading" });
+    children.push(...character.meters.map((meter) => meterView(meter)));
+    for (const fact of character.facts) {
+      children.push({ type: "text", text: `📝 ${fact.label}: ${fact.text}`, style: "small" });
+    }
+    const count = character.items.length;
+    if (count > 0) {
+      children.push({
+        type: "text",
+        text: `🎒 ${count} ${count === 1 ? "item" : "items"}`,
+        style: "muted",
+      });
+    }
+    for (const item of character.items) {
+      children.push({
+        type: "text",
+        text: item.count === 1 ? item.name : `${item.name} × ${item.count}`,
+        style: "small",
+      });
+    }
+  }
+  children.push({
+    type: "button",
+    label: "Edit",
+    icon: "lucide:pencil",
+    look: "quiet",
+    onPress: { action: "openTrackers" },
+  });
+  return { type: "column", gap: "small", children };
 }
 
 function meterTone(meter: Meter): Tone | undefined {
@@ -41,33 +127,6 @@ export function meterView(meter: Meter, label = meter.name): View {
 
 export function changeView(character: Character, text: string, meter?: Meter): View {
   return meter ? meterView(meter, `${character.name} ${meter.name}`) : { type: "text", text };
-}
-
-const MAX_CARD_CHARACTERS = 3;
-const MAX_CARD_METERS = 4;
-
-export function cardView(trackers: Trackers): View | null {
-  if (isEmpty(trackers)) return null;
-  const chips: View[] = [];
-  for (const character of trackers.characters
-    .filter((c) => c.meters.length > 0)
-    .slice(0, MAX_CARD_CHARACTERS)) {
-    const firstMeter = character.meters[0];
-    const tone = firstMeter ? meterTone(firstMeter) : undefined;
-    chips.push({
-      type: "badge",
-      text: `${character.name}: ${character.meters
-        .slice(0, MAX_CARD_METERS)
-        .map((m) => `${m.name} ${m.value}${m.max === null ? "" : `/${m.max}`}`)
-        .join(" · ")}`,
-      ...(tone ? { tone } : {}),
-    });
-  }
-  if (chips.length === 0) return null;
-  return {
-    type: "row",
-    children: [...chips, button("Edit", "openTrackers", {})],
-  };
 }
 
 export function diceView(input: { notation: string; mode: string; reason: string }): View {

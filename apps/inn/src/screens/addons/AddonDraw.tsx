@@ -181,6 +181,28 @@ export function useHasPartRules(part: Part, when?: WhenTarget): boolean {
   }, [ctx, part, when]);
 }
 
+export function usePartRuleMatcher(part: Part): (when: WhenTarget) => boolean {
+  const ctx = useStoryDraw();
+  return (when) =>
+    ctx?.activeAddons.some((addon) =>
+      addon.parts.some((rule) => rule.part === part && matchesWhen(rule.when, when)),
+    ) ?? false;
+}
+
+export function useIsAddonOnHere(): (addonId: string) => boolean {
+  const ctx = useStoryDraw();
+  return (addonId) => !ctx?.drawData?.disabledAddonIds.includes(addonId);
+}
+
+export function useIsPartReplaced(part: Part): boolean {
+  const ctx = useStoryDraw();
+  return useMemo(
+    () =>
+      ctx ? classifyParts(ctx.activeAddons, part, undefined, true).replacedBy !== undefined : false,
+    [ctx, part],
+  );
+}
+
 export function useIsPartHidden(part: Part, when?: WhenTarget): boolean {
   const ctx = useStoryDraw();
   return useMemo(() => {

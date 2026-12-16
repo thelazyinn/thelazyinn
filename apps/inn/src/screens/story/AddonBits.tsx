@@ -1,4 +1,4 @@
-import { LayoutGrid } from "lucide-react";
+import { Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ask, useIsWide } from "../../lib/engine";
 import { Button, IconButton } from "../../ui/controls";
@@ -61,7 +61,7 @@ export function AddonTray({ chatId }: { chatId: string }) {
     return (
       <Menu items={buttons.map((button) => asItem(button, chatId))}>
         <IconButton label="Story addons" size="sm">
-          <LayoutGrid />
+          <Puzzle />
         </IconButton>
       </Menu>
     );
@@ -70,7 +70,7 @@ export function AddonTray({ chatId }: { chatId: string }) {
   return (
     <>
       <IconButton label="Story addons" size="sm" onClick={() => setOpen(true)}>
-        <LayoutGrid />
+        <Puzzle />
       </IconButton>
       <Sheet isOpen={isOpen} onClose={() => setOpen(false)} title="Addons">
         <ul className="flex flex-col gap-1.5">

@@ -47,7 +47,7 @@ description: Concise reference for every export in @thelazyinn/sdk 0.3.0.
 | **`chat`** | `current`, `send`, `reply`, `regenerate`, `continue`, `stop`, `undo`, `writeAsMe`, `skipAddons`, `page`, `message`, `versions`, `add`, `edit`, `delete`, `chooseVersion`, `restore`, `composer.{get,set,insert,focus}`, `cast.{add,remove,replace,reorder,update,setPersona}`, `options.{get,set,models}`, `notes.{list,save,delete}`, `memory.{measure,setStart}`, `lastPrompt`, `scrollTo`, `openDrawer` |
 | **`change`** | `message`, `speaker`, `prompt`, `tools`, `toolCall`, `toolResult`, `liveText`, `reply`, `afterReply` |
 | **`draw`** | `part(part, rule)`, `look(rules)`, `marks({ when?, find, onAction? })`, `takeover({ frame, title, keepBox? })`, `refresh(part?)` |
-| **`ui`** | `panel`, `open(id, data?, options?)`, `close(id, answer?)`, `button`, `onMessageAction`, `toast`, `saveFile` |
+| **`ui`** | `panel`, `glance` (a quick look behind one shared button above the message box), `open(id, data?, options?)`, `close(id, answer?)`, `button`, `onMessageAction`, `toast`, `saveFile` |
 | **`frames`** | `post(frame, data, copy?)`, `onMessage(frame, handler)` |
 | **`tools`** | `add({ name, parameters, isEnabled?, othersMayChange?, display?, execute })` |
 | **`commands`** | `add({ name, description, usage?, execute })` |
