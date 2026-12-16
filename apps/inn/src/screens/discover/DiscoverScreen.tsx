@@ -1,11 +1,10 @@
 import { Compass, Search } from "lucide-react";
-import * as m from "motion/react-m";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { useTabSwipe } from "../../lib/useTabSwipe";
-import { Button, Choice, cx, TextInput } from "../../ui/controls";
+import { Button, Choice, cx, TAB_BAR, Tab, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { useAddonList } from "../addons/addonStore";
@@ -368,7 +367,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
     <Page title="Discover" isWide>
       <div {...swipe} className="min-h-[60dvh]">
         <form
-          className="mb-5 flex flex-col gap-3"
+          className="mb-6 flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(typed);
@@ -378,32 +377,21 @@ export function DiscoverScreen({ path }: { path: string[] }) {
             <nav
               ref={navRef}
               aria-label="Discover sections"
-              className="inn-scroll-x -mx-4 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
+              className={cx(TAB_BAR, "overflow-x-auto [scrollbar-width:none]")}
             >
               {options.map((option) => {
                 const isCurrent = option.value === active;
                 return (
-                  <button
+                  <Tab
                     key={option.value}
-                    type="button"
+                    layoutId="discover-tab-underline"
+                    isCurrent={isCurrent}
                     data-tab={option.value}
                     aria-pressed={isCurrent}
                     onClick={() => selectSection(option.value)}
-                    className={cx(
-                      "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
-                      isCurrent ? "text-text" : "text-muted hover:text-text",
-                    )}
                   >
                     {option.label}
-                    {isCurrent && (
-                      <m.span
-                        layoutId="discover-tab-underline"
-                        transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                        className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                        aria-hidden
-                      />
-                    )}
-                  </button>
+                  </Tab>
                 );
               })}
             </nav>

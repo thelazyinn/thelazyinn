@@ -17,6 +17,7 @@ import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, cx, IconButton } from "../../ui/controls";
 import { ErrorState, Loading, Page, Portrait } from "../../ui/layout";
+import { Unfold } from "../../ui/motion";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown, resolvePreviewMacros } from "../../ui/RichMarkdown";
 import { useExport } from "./common";
@@ -146,11 +147,11 @@ export function CharacterView({ id }: { id: string }) {
             letterClassName="text-5xl"
           />
           <div className="min-w-0 w-full">
-            <h2 className="text-2xl font-semibold tracking-tight text-balance">{character.name}</h2>
+            <h2 className="text-[28px]/[1.15] font-semibold tracking-tight text-balance">
+              {character.name}
+            </h2>
             {character.nickname && (
-              <p className="mt-0.5 text-[13.5px] text-muted">
-                Called “{character.nickname}” in stories
-              </p>
+              <p className="mt-1 text-sm text-muted">Called “{character.nickname}” in stories</p>
             )}
           </div>
           {character.tags.length > 0 && (
@@ -180,7 +181,7 @@ export function CharacterView({ id }: { id: string }) {
         {/* Right Reading Column (~65ch comfortable measure) */}
         <div className="flex min-w-0 max-w-2xl flex-col gap-5">
           {character.creatorNotes.trim() && (
-            <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3.5 text-[13.5px] text-text/90">
+            <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
               <p className="mb-1.5 text-xs font-semibold text-muted">Creator notes</p>
               <RichMarkdown text={format(character.creatorNotes)} mode="notes" />
             </div>
@@ -351,7 +352,7 @@ function Accordion({
         onClick={() => setOpen((was) => !was)}
         className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-accent/45"
       >
-        <span className="text-[13.5px] font-semibold text-text">{title}</span>
+        <span className="text-sm font-semibold text-text">{title}</span>
         <ChevronDown
           className={cx(
             "size-4 shrink-0 text-muted transition-transform duration-150",
@@ -360,7 +361,9 @@ function Accordion({
           aria-hidden
         />
       </button>
-      {open && <div className="px-4 pt-0.5 pb-4">{children}</div>}
+      <Unfold isOpen={open}>
+        <div className="px-4 pt-0.5 pb-4">{children}</div>
+      </Unfold>
     </div>
   );
 }

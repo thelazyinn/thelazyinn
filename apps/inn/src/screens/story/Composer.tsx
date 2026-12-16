@@ -370,7 +370,7 @@ export function Composer({
               aria-controls={isMenuOpen ? listId : undefined}
               aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
               enterKeyHint={isWide ? "send" : "enter"}
-              className="block max-h-52 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 font-reading text-base leading-relaxed text-text outline-none placeholder:text-muted/60 md:text-[15px]"
+              className="block max-h-52 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 font-reading text-base leading-relaxed text-text outline-none placeholder:text-muted/60"
               onChange={(event) => {
                 setText(event.target.value);
                 setCaret(event.target.selectionStart);
@@ -424,7 +424,7 @@ export function Composer({
                   <Avatar
                     name={me?.name ?? "You"}
                     hash={me?.avatarHash}
-                    className="size-5 text-[10px]"
+                    className="size-5 text-[11px]"
                   />
                   <span className="max-w-24 truncate">{me?.name ?? "You"}</span>
                   <ChevronDown className="size-3 opacity-70" aria-hidden />
@@ -488,7 +488,7 @@ function SpeakerButton({
         name={member.name}
         hash={member.avatarHash}
         className="w-4.5 rounded-full aspect-square"
-        letterClassName="text-[10px]"
+        letterClassName="text-[11px]"
       />
       <span className="max-w-24 truncate">{member.name}</span>
     </button>

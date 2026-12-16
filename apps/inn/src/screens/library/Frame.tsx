@@ -1,9 +1,8 @@
 import { Upload } from "lucide-react";
-import * as m from "motion/react-m";
 import { type ReactNode, useEffect, useRef } from "react";
 import { href, swap } from "../../lib/nav";
 import { useTabSwipe } from "../../lib/useTabSwipe";
-import { Button, cx } from "../../ui/controls";
+import { Button, cx, TAB_BAR, Tab } from "../../ui/controls";
 import { Page } from "../../ui/layout";
 import { useImport } from "./Importer";
 
@@ -57,31 +56,21 @@ export function Frame({
         <nav
           ref={navRef}
           aria-label="Library shelves"
-          className="inn-scroll-x -mx-4 mb-5 flex gap-1 border-b border-hairline px-4 md:mx-0 md:px-0"
+          className={cx(TAB_BAR, "mb-6 overflow-x-auto [scrollbar-width:none]")}
         >
           {SECTIONS.map(({ id, label }) => {
             const isCurrent = id === section;
             return (
-              <a
+              <Tab
                 key={id}
+                layoutId="library-tab-underline"
+                isCurrent={isCurrent}
                 href={href("library", id)}
                 data-tab={id}
                 aria-current={isCurrent ? "page" : undefined}
-                className={cx(
-                  "relative flex min-h-10 shrink-0 items-center px-3 pb-2 text-[13.5px] font-medium transition-colors md:min-h-9",
-                  isCurrent ? "text-text" : "text-muted hover:text-text",
-                )}
               >
                 {label}
-                {isCurrent && (
-                  <m.span
-                    layoutId="library-tab-underline"
-                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                    aria-hidden
-                  />
-                )}
-              </a>
+              </Tab>
             );
           })}
         </nav>

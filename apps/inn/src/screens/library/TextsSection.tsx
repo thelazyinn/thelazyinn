@@ -53,10 +53,10 @@ function TextList() {
               <li key={one.id}>
                 <a
                   href={href("library", "texts", one.id)}
-                  className="flex min-h-16 flex-col justify-center rounded-2xl border border-line bg-card px-4 py-3 transition hover:border-primary"
+                  className="flex min-h-16 flex-col justify-center rounded-2xl border border-line bg-card px-4 py-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
                 >
-                  <span className="truncate font-medium">#{one.name}</span>
-                  <span className="line-clamp-2 text-sm text-muted">{one.text}</span>
+                  <span className="truncate text-sm font-medium">#{one.name}</span>
+                  <span className="line-clamp-2 text-xs text-muted">{one.text}</span>
                 </a>
               </li>
             ))}

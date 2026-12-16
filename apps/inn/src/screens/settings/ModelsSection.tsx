@@ -62,7 +62,9 @@ export function ModelsSection() {
         {target ? (
           <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
         ) : (
-          <p className="text-[13.5px] text-muted">Choose a model to change its settings.</p>
+          <p className="text-[13px] leading-snug text-muted">
+            Choose a model to change its settings.
+          </p>
         )}
       </Section>
     </>
@@ -89,7 +91,7 @@ function Setting({
     <div className="flex flex-col gap-2 border-t border-hairline pt-4 first:border-0 first:pt-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-text">{label}</p>
+          <p className="text-[13px] font-medium text-text">{label}</p>
           <p className="mt-0.5 text-[13px] leading-snug text-muted">{help}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

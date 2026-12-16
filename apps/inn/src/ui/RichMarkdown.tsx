@@ -137,7 +137,7 @@ const NOTES_COMPONENTS: Components = {
     <h3 className="mt-3 mb-1.5 text-base font-semibold tracking-tight first:mt-0">{children}</h3>
   ),
   h2: ({ children }) => (
-    <h4 className="mt-2.5 mb-1 text-[15px] font-semibold tracking-tight first:mt-0">{children}</h4>
+    <h4 className="mt-2.5 mb-1 text-sm font-semibold tracking-tight first:mt-0">{children}</h4>
   ),
   h3: ({ children }) => <h5 className="mt-2 mb-1 text-sm font-semibold first:mt-0">{children}</h5>,
   h4: ({ children }) => (

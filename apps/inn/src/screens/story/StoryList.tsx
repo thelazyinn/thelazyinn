@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useEngineEvent, useQuery } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
 import { BrandLockup } from "../../ui/brand";
-import { Button, cx, IconButton, TextInput } from "../../ui/controls";
+import { Button, Chip, cx, IconButton, TextInput } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
+import { SlidingPill } from "../../ui/motion";
 import { Menu } from "../../ui/overlays";
 import { FoldersSheet } from "./FoldersSheet";
 import { formatWhen, plainPreview } from "./format";
@@ -86,7 +87,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
           type="search"
           aria-label="Search stories"
           placeholder="Search stories…"
-          className="h-9 border-hairline bg-surface/80 pr-8 pl-8 text-[13.5px] md:h-8.5 md:text-[13px]"
+          className="border-hairline bg-surface/80 pr-8 pl-8 md:text-[13px]"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -104,15 +105,13 @@ export function StoryList({ activeId }: { activeId?: string }) {
       {!query && (
         <div role="toolbar" aria-label="Show" className="inn-scroll-x flex gap-1 px-3 pb-2">
           {chips.map((chip) => (
-            <button
+            <Chip
               key={chip.filter.kind === "folder" ? chip.filter.id : chip.filter.kind}
-              type="button"
-              aria-pressed={isSame(chip.filter, filter)}
+              isOn={isSame(chip.filter, filter)}
               onClick={() => choose(chip.filter)}
-              className="min-h-7.5 shrink-0 rounded-full border border-hairline px-2.5 text-xs font-medium text-muted transition-[background-color,color,border-color] duration-150 hover:text-text aria-pressed:border-primary/50 aria-pressed:bg-primary/12 aria-pressed:text-text"
             >
               {chip.label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
@@ -142,7 +141,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
                 }
               />
             )}
-            <ul className="flex flex-col gap-0.5">
+            <ul className="isolate flex flex-col gap-0.5">
               {shown?.chats.map((chat) => (
                 <StoryRow
                   key={chat.id}
@@ -193,10 +192,13 @@ function StoryRow({
         href={storyHref(chat.id)}
         aria-current={isActive ? "page" : undefined}
         className={cx(
-          "flex min-h-14.5 items-center gap-2.5 rounded-xl py-2 pr-9 pl-2 transition-[background-color] duration-150 hover:bg-accent/55",
-          isActive && "bg-accent/90 shadow-[inset_0_1px_0_oklch(1_0_0/0.04)]",
+          "flex min-h-14.5 items-center gap-2.5 rounded-xl py-2 pr-9 pl-2 transition-[background-color] duration-150",
+          !isActive && "hover:bg-accent/55 active:bg-accent",
         )}
       >
+        {isActive && (
+          <SlidingPill layoutId="inn-story-list" className="-z-10 rounded-xl bg-primary/12" />
+        )}
         <AvatarStack avatars={chat.avatars} title={chat.title} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5">
@@ -204,14 +206,14 @@ function StoryRow({
             {chat.isArchived && (
               <Archive className="size-3 shrink-0 text-muted" aria-label="Archived" />
             )}
-            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-text">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
               {chat.title}
             </span>
             <time className="shrink-0 text-[11px] text-muted/85 tabular-nums">
               {formatWhen(chat.lastActivityAt)}
             </time>
           </span>
-          <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+          <span className="mt-0.5 block truncate text-xs text-muted">
             {chat.isReplying ? (
               <span className="inn-shimmer font-medium">Writing…</span>
             ) : (
@@ -239,7 +241,7 @@ function AvatarStack({ avatars, title }: { avatars: ChatSummary["avatars"]; titl
       <Portrait
         name={first?.name ?? title}
         hash={first?.hash}
-        className="w-7.5 rounded-md"
+        className="w-7.5"
         letterClassName="text-xs"
       />
     );
@@ -282,15 +284,15 @@ function SearchResults({
             type="button"
             onClick={() => go("story", hit.chatId)}
             aria-current={hit.chatId === activeId ? "page" : undefined}
-            className="flex min-h-13 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/60 aria-[current=page]:bg-accent"
+            className="flex min-h-13 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/60 aria-[current=page]:bg-primary/12"
           >
             <span className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{hit.title}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{hit.title}</span>
               <time className="shrink-0 text-[11px] text-muted tabular-nums">
                 {formatWhen(hit.createdAt)}
               </time>
             </span>
-            {hit.text && <span className="line-clamp-2 text-[12.5px] text-muted">{hit.text}</span>}
+            {hit.text && <span className="line-clamp-2 text-xs text-muted">{hit.text}</span>}
           </button>
         </li>
       ))}

@@ -130,7 +130,7 @@ function BackRow({ onBack, title }: { onBack: () => void; title: string }) {
       <IconButton label="Back to all addons" onClick={onBack}>
         <ArrowLeft />
       </IconButton>
-      <h3 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h3>
+      <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h3>
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function AddonDetail({
     <div>
       {hasHeader && <BackRow onBack={back} title={addon.name} />}
       <Section>
-        <p className="text-sm text-muted">
+        <p className="text-[13px] leading-snug text-muted">
           Version {addon.version}
           {manifest.author && ` by ${manifest.author}`}
           {manifest.license && `, ${manifest.license}`}
@@ -271,7 +271,7 @@ export function AddonDetail({
           </p>
         )}
         {lines.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-[13px] leading-snug text-muted">
             Nothing beyond adding buttons and panels. It can't read your stories.
           </p>
         ) : (
@@ -350,7 +350,7 @@ export function AddonDetail({
         </Section>
       )}
       {addon.isBundled && (
-        <p className="px-1 text-sm text-muted">
+        <p className="px-1 text-[13px] leading-snug text-muted">
           This addon comes with the app. You can turn it off above.
         </p>
       )}

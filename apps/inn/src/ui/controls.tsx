@@ -1,6 +1,7 @@
 import { Select as BSelect } from "@base-ui/react/select";
 import { Slider as BSlider } from "@base-ui/react/slider";
 import { Switch as BSwitch } from "@base-ui/react/switch";
+import { Tooltip as BTooltip } from "@base-ui/react/tooltip";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
@@ -9,9 +10,10 @@ import { SlidingPill } from "./motion";
 export const cx = (...names: (string | false | null | undefined)[]): string =>
   names.filter(Boolean).join(" ");
 
-type Look = "primary" | "soft" | "quiet" | "danger";
+type Look = "primary" | "tint" | "soft" | "quiet" | "danger";
 const LOOKS: Record<Look, string> = {
-  primary: "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)] hover:opacity-92",
+  primary: "bg-primary text-on-primary shadow-[inset_0_1px_0_var(--inn-edge)] hover:opacity-92",
+  tint: "bg-primary/12 text-primary hover:bg-primary/20",
   soft: "bg-accent text-text hover:brightness-110",
   quiet: "text-text hover:bg-accent/70",
   danger: "text-danger hover:bg-danger/10",
@@ -21,8 +23,8 @@ type ButtonSize = "xs" | "sm" | "md" | "lg";
 const BUTTON_SIZES: Record<ButtonSize, string> = {
   xs: "min-h-8 gap-1.5 rounded-lg px-2.5 text-xs md:min-h-7 [&_svg]:size-3.5",
   sm: "min-h-10 gap-1.5 rounded-lg px-3 text-[13px] md:min-h-8 [&_svg]:size-4",
-  md: "min-h-11 gap-2 rounded-xl px-3.5 text-sm md:min-h-9 [&_svg]:size-4",
-  lg: "min-h-12 gap-2 rounded-xl px-5 text-[15px] md:min-h-10.5 [&_svg]:size-4.5",
+  md: "min-h-11 gap-2 rounded-xl px-4 text-sm md:min-h-9 [&_svg]:size-4",
+  lg: "min-h-12 gap-2 rounded-xl px-6 text-sm md:min-h-10.5 [&_svg]:size-4.5",
 };
 
 export function Button({
@@ -40,7 +42,7 @@ export function Button({
       {...rest}
       disabled={disabled || isBusy}
       className={cx(
-        "inline-flex items-center justify-center font-medium transition-[background-color,color,border-color,opacity,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
+        "inline-flex items-center justify-center font-medium transition-[background-color,color,border-color,opacity,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
         BUTTON_SIZES[size],
         LOOKS[look],
         className,
@@ -59,7 +61,7 @@ const ICON_SIZES: Record<IconSize, string> = {
   md: "size-10 rounded-xl md:size-9 [&_svg]:size-[18px]",
 };
 
-/** A button with only an icon. `label` is used for accessibility and hover tooltip. */
+/** A button with only an icon. `label` is its accessible name and its tooltip. */
 export function IconButton({
   label,
   size = "md",
@@ -67,22 +69,90 @@ export function IconButton({
   ...rest
 }: ComponentProps<"button"> & { label: string; size?: IconSize }) {
   return (
+    <BTooltip.Root>
+      <BTooltip.Trigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            {...rest}
+            className={cx(
+              "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] duration-150 hover:bg-accent/80 hover:text-text active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
+              ICON_SIZES[size],
+              className,
+            )}
+          />
+        }
+      />
+      <BTooltip.Portal>
+        <BTooltip.Positioner sideOffset={6} collisionPadding={8} className="z-[60]">
+          <BTooltip.Popup className="inn-popover pointer-events-none max-w-64 rounded-lg border border-hairline bg-card px-2 py-1 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)]">
+            {label}
+          </BTooltip.Popup>
+        </BTooltip.Positioner>
+      </BTooltip.Portal>
+    </BTooltip.Root>
+  );
+}
+
+/** Makes tooltips wait before the first one and follow at once for its neighbours. */
+export const Tooltips = ({ children }: { children: ReactNode }) => (
+  <BTooltip.Provider delay={400}>{children}</BTooltip.Provider>
+);
+
+/** The track that holds `Tab`s or segments. */
+export const TAB_BAR = "flex gap-1 rounded-xl border border-hairline bg-surface p-1";
+
+const tabClass = (isCurrent: boolean) =>
+  cx(
+    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-[color] duration-150 md:min-h-8",
+    isCurrent ? "text-text" : "text-muted hover:text-text",
+  );
+
+const tabFace = (isCurrent: boolean, layoutId: string, children: ReactNode) => (
+  <>
+    {isCurrent && <SlidingPill layoutId={layoutId} className="bg-primary/12" />}
+    <span className="relative z-10">{children}</span>
+  </>
+);
+
+type TabProps = { isCurrent: boolean; layoutId: string } & (
+  | ({ href: string } & ComponentProps<"a">)
+  | ({ href?: undefined } & ComponentProps<"button">)
+);
+
+/** One tab inside a `TAB_BAR`. */
+export function Tab({ isCurrent, layoutId, ...rest }: TabProps) {
+  return rest.href !== undefined ? (
+    <a {...rest} className={tabClass(isCurrent)}>
+      {tabFace(isCurrent, layoutId, rest.children)}
+    </a>
+  ) : (
+    <button type="button" {...rest} className={tabClass(isCurrent)}>
+      {tabFace(isCurrent, layoutId, rest.children)}
+    </button>
+  );
+}
+
+/** A filter for a list, such as All or Archived. */
+export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boolean }) {
+  return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      aria-pressed={isOn}
       {...rest}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] duration-150 hover:bg-accent/80 hover:text-text active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100",
-        ICON_SIZES[size],
-        className,
+        "relative min-h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition-[background-color,color,border-color,transform] duration-150 after:absolute after:inset-x-0 after:-inset-y-1.5 active:scale-[0.97] md:after:inset-y-0",
+        isOn
+          ? "border-primary/50 bg-primary/12 text-text"
+          : "border-hairline text-muted hover:bg-accent/45 hover:text-text",
       )}
     />
   );
 }
 
 const FIELD =
-  "w-full rounded-xl border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] duration-150 focus:border-primary disabled:opacity-50 md:text-sm";
+  "w-full rounded-xl border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] duration-150 focus:border-primary disabled:opacity-40 md:text-[13px]";
 
 export function Field({
   label,
@@ -99,7 +169,7 @@ export function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-text">
+      <label htmlFor={id} className="text-[13px] font-medium text-text">
         {label}
       </label>
       {children(id)}
@@ -115,7 +185,7 @@ export function Field({
 }
 
 export const TextInput = ({ className, ...rest }: ComponentProps<"input">) => (
-  <input type="text" {...rest} className={cx(FIELD, "h-11 md:h-9", className)} />
+  <input type="text" {...rest} className={cx(FIELD, "h-11 md:h-8", className)} />
 );
 
 export const TextArea = ({ className, ...rest }: ComponentProps<"textarea">) => (
@@ -141,7 +211,7 @@ export function Toggle({
   return (
     <div className="flex min-h-10 items-center justify-between gap-4">
       <label htmlFor={id} className={isLabelHidden ? "sr-only" : "min-w-0 flex-1 cursor-pointer"}>
-        <span className="text-sm font-medium text-text">{label}</span>
+        <span className="text-[13px] font-medium text-text">{label}</span>
         {help && <span className="mt-0.5 block text-[13px] leading-snug text-muted">{help}</span>}
       </label>
       <BSwitch.Root
@@ -149,9 +219,9 @@ export function Toggle({
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-150 data-[checked]:bg-primary disabled:opacity-45"
+        className="group/switch inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-200 data-[checked]:bg-primary disabled:opacity-40"
       >
-        <BSwitch.Thumb className="block size-5 rounded-full bg-text shadow-xs transition-[transform,background-color] duration-150 data-[checked]:translate-x-5 data-[checked]:bg-on-primary" />
+        <BSwitch.Thumb className="block h-5 w-5 rounded-full bg-text shadow-xs transition-[translate,width,background-color] duration-[280ms] ease-[cubic-bezier(0.34,1.4,0.64,1)] group-active/switch:w-6.5 data-[checked]:translate-x-5 data-[checked]:bg-on-primary data-[checked]:group-active/switch:translate-x-3.5 motion-reduce:transition-none" />
       </BSwitch.Root>
     </div>
   );
@@ -176,6 +246,7 @@ export function Choice({
   label?: string;
   disabled?: boolean;
 }) {
+  const highlightId = useId();
   const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
   return (
     <BSelect.Root
@@ -189,24 +260,32 @@ export function Choice({
       <BSelect.Trigger
         id={id}
         aria-label={label}
-        className={cx(FIELD, "flex h-11 items-center justify-between gap-2 text-left md:h-9")}
+        className={cx(FIELD, "flex h-11 items-center justify-between gap-2 text-left md:h-8")}
       >
         <span className="min-w-0 flex-1 truncate">
           <BSelect.Value placeholder={placeholder} />
         </span>
-        <BSelect.Icon className="shrink-0 text-muted">
+        <BSelect.Icon className="shrink-0 text-muted transition-transform duration-200 data-[popup-open]:rotate-180 motion-reduce:transition-none">
           <ChevronDown className="size-4" aria-hidden />
         </BSelect.Icon>
       </BSelect.Trigger>
       <BSelect.Portal>
         <BSelect.Positioner sideOffset={4} alignItemWithTrigger={false} className="z-50">
           <BSelect.Popup className="inn-popover max-h-(--available-height) min-w-(--anchor-width) max-w-[min(28rem,90vw)] overflow-hidden rounded-xl border border-hairline bg-card shadow-[var(--shadow-float)] outline-none">
-            <BSelect.List className="max-h-72 overflow-y-auto p-1">
+            <BSelect.List className="relative isolate max-h-72 overflow-y-auto p-1">
               {options.map((option) => (
                 <BSelect.Item
                   key={option.value}
                   value={option.value}
-                  className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent md:min-h-8.5"
+                  className="relative flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none md:min-h-8 md:text-[13px]"
+                  render={(props, state) => (
+                    <div {...props}>
+                      {state.highlighted && (
+                        <SlidingPill layoutId={highlightId} className="-z-10" />
+                      )}
+                      {props.children}
+                    </div>
+                  )}
                 >
                   <span className="min-w-0 flex-1">
                     <BSelect.ItemText>{option.label}</BSelect.ItemText>
@@ -265,7 +344,7 @@ export function Range({
           <BSlider.Indicator className="rounded-full bg-primary" />
           <BSlider.Thumb
             aria-label={label}
-            className="size-4.5 rounded-full border-2 border-primary bg-bg shadow-xs transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="size-4.5 rounded-full border-2 border-primary bg-bg shadow-xs transition-[scale] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-115 data-[dragging]:scale-135 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
         </BSlider.Track>
       </BSlider.Control>
@@ -287,28 +366,19 @@ export function Segments({
 }) {
   const layoutId = useId();
   return (
-    <fieldset className="flex gap-1 rounded-xl border border-hairline bg-surface p-1">
+    <fieldset className={TAB_BAR}>
       <legend className="sr-only">{label}</legend>
-      {options.map((option) => {
-        const isSelected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={isSelected}
-            onClick={() => onChange(option.value)}
-            className={cx(
-              "relative min-h-9 flex-1 rounded-lg px-3 text-[13px] font-medium transition-[color] duration-150 md:min-h-8",
-              isSelected ? "text-text" : "text-muted hover:text-text",
-            )}
-          >
-            {isSelected && (
-              <SlidingPill layoutId={layoutId} className="bg-card shadow-[var(--shadow-card)]" />
-            )}
-            <span className="relative z-10">{option.label}</span>
-          </button>
-        );
-      })}
+      {options.map((option) => (
+        <Tab
+          key={option.value}
+          layoutId={layoutId}
+          isCurrent={option.value === value}
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </Tab>
+      ))}
     </fieldset>
   );
 }

@@ -80,7 +80,7 @@ function AddonPageBody({ addonId, pageId }: { addonId: string; pageId: string })
     const { title, help } = describeError(state.error);
     return (
       <div className="flex flex-col items-start gap-2">
-        <p className="font-medium">{title}</p>
+        <p className="text-sm font-medium">{title}</p>
         {help && <p className="text-sm text-muted">{help}</p>}
         <Button onClick={() => void load()}>Try again</Button>
       </div>
@@ -140,7 +140,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center px-4">
-            <h1 className="text-lg font-semibold tracking-tight md:text-xl">Addons</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Addons</h1>
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">

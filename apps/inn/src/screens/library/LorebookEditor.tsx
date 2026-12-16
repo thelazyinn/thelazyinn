@@ -137,7 +137,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </>
       }
     >
-      <p className="mb-4 px-1 text-sm text-muted">
+      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
         Lorebooks are sent to the AI by the Lorebooks addon. If you turn that addon off, they stay
         here but aren't used.
       </p>
@@ -198,7 +198,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </Field>
       </Section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="flex-1 px-1 text-sm font-semibold text-muted">
+        <h2 className="flex-1 px-1 text-[13px] font-semibold text-text">
           Entries ({form.entries.length})
         </h2>
         <Button onClick={add}>
@@ -223,7 +223,10 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         {shown.map((entry) => {
           const isOpen = open.has(entry.uid);
           return (
-            <li key={entry.uid} className="rounded-2xl border border-line bg-card">
+            <li
+              key={entry.uid}
+              className="rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
+            >
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -241,10 +244,10 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">
+                  <span className="block truncate text-sm font-medium">
                     {entry.name || "Untitled entry"}
                   </span>
-                  <span className="block truncate text-sm text-muted">
+                  <span className="block truncate text-xs text-muted">
                     {entry.isAlways ? "Always on" : entry.keys.join(", ") || "No keywords"}
                   </span>
                 </span>
@@ -288,7 +291,7 @@ function NumberInput({
       inputMode="numeric"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-11 w-32 rounded-xl border border-line bg-bg px-3 text-base md:h-10 md:text-sm"
+      className="h-11 w-32 rounded-xl border border-line bg-bg px-3 text-base md:h-8 md:text-[13px]"
     />
   );
 }
@@ -363,7 +366,7 @@ function Picker({
         ) : !items ? (
           <Loading />
         ) : items.length === 0 ? (
-          <p className="py-2 text-sm text-muted">{empty}</p>
+          <p className="py-2 text-[13px] leading-snug text-muted">{empty}</p>
         ) : (
           items.map((item) => (
             <Toggle

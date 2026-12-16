@@ -177,14 +177,14 @@ export function AppearanceSection() {
                 className={cx(
                   "flex flex-col rounded-xl border p-2.5 text-left transition-[border-color,background-color] duration-150",
                   isChosen
-                    ? "border-primary bg-primary/8"
+                    ? "border-primary bg-primary/8 ring-1 ring-primary"
                     : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
                 )}
               >
                 <ChatStyleSketch style={option.id} />
                 <div className="mt-2.5 flex items-center gap-1.5">
                   {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                  <span className="text-[13.5px] font-semibold text-text">{option.name}</span>
+                  <span className="text-sm font-semibold text-text">{option.name}</span>
                 </div>
                 <span className="mt-0.5 text-xs leading-snug text-muted">{option.hint}</span>
               </button>
@@ -246,7 +246,7 @@ export function AppearanceSection() {
                   className={cx(
                     "flex flex-col rounded-xl border p-2 transition-[border-color,background-color] duration-150",
                     isChosen
-                      ? "border-primary bg-primary/8"
+                      ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/40 hover:border-line",
                   )}
                 >

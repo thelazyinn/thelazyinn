@@ -9,6 +9,8 @@ import {
   type ReactElement,
   type ReactNode,
   useContext,
+  useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -16,6 +18,7 @@ import {
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import { Button, cx, IconButton } from "./controls";
+import { SlidingPill } from "./motion";
 
 /**
  * Responsive surface: swipe-to-dismiss bottom drawer on phones (with Android virtual keyboard
@@ -43,24 +46,28 @@ export function Sheet({
   children?: ReactNode;
 }) {
   const isDesktop = useIsWide();
+  // A sheet that mounts already open would otherwise skip its entry animation.
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => setIsMounted(true), []);
+  const open = isOpen && isMounted;
 
   if (!isDesktop) {
     return (
-      <BDrawer.Root open={isOpen} onOpenChange={(open) => !open && onClose()} swipeDirection="down">
+      <BDrawer.Root open={open} onOpenChange={(open) => !open && onClose()} swipeDirection="down">
         <BDrawer.VirtualKeyboardProvider>
           <BDrawer.Portal>
-            <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/55" />
+            <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
             <BDrawer.Viewport className="fixed inset-0 z-40 flex items-end">
               <BDrawer.Popup
                 className={cx(
-                  "inn-drawer-popup flex w-full flex-col rounded-t-2xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none",
+                  "inn-drawer-popup flex w-full flex-col rounded-t-3xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none",
                   isTall ? "h-[92dvh]" : "max-h-[90dvh]",
                 )}
               >
                 <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
                   <span className="h-1 w-9 rounded-full bg-line" />
                 </div>
-                <header className="flex items-center gap-2 py-1 pr-2 pl-5">
+                <header className="flex items-center gap-2 py-1 pr-2 pl-4">
                   <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
                     {title}
                   </BDrawer.Title>
@@ -72,16 +79,16 @@ export function Sheet({
                     }
                   />
                 </header>
-                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
                   {description && (
-                    <BDrawer.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
+                    <BDrawer.Description className="mb-4 text-sm text-muted">
                       {description}
                     </BDrawer.Description>
                   )}
                   {children}
                 </BDrawer.Content>
                 {footer && (
-                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
+                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3">
                     {footer}
                   </footer>
                 )}
@@ -94,12 +101,13 @@ export function Sheet({
   }
 
   return (
-    <BDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <BDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <BDialog.Portal>
-        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-black/50" />
+        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
           className={cx(
-            "inn-dialog fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
+            "fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
+            side ? "inn-dialog-side" : "inn-dialog",
             side
               ? "inset-y-0 right-0 w-96 rounded-none border-y-0 border-r-0"
               : cx(
@@ -108,8 +116,8 @@ export function Sheet({
                 ),
           )}
         >
-          <header className="flex items-center gap-2 border-b border-hairline py-2.5 pr-2.5 pl-5">
-            <BDialog.Title className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
+          <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
+            <BDialog.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
               {title}
             </BDialog.Title>
             <BDialog.Close
@@ -120,16 +128,16 @@ export function Sheet({
               }
             />
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
             {description && (
-              <BDialog.Description className="mb-4 text-[13.5px] leading-relaxed text-muted">
+              <BDialog.Description className="mb-4 text-sm text-muted">
                 {description}
               </BDialog.Description>
             )}
             {children}
           </div>
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-6 py-3">
               {footer}
             </footer>
           )}
@@ -155,13 +163,14 @@ export type MenuItem =
 
 /** A popover menu anchored to a trigger element. `children` must be a single interactive element. */
 export function Menu({ children, items }: { children: ReactNode; items: readonly MenuItem[] }) {
+  const highlightId = useId();
   const trigger = isValidElement(children) ? (children as ReactElement) : undefined;
   return (
     <BMenu.Root>
       <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
       <BMenu.Portal>
         <BMenu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
-          <BMenu.Popup className="inn-popover max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
+          <BMenu.Popup className="inn-popover isolate max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
             {items.map((item, index) => {
               if (!item) return null;
               if (item === "line") {
@@ -176,8 +185,16 @@ export function Menu({ children, items }: { children: ReactNode; items: readonly
                   disabled={item.isDisabled}
                   onClick={item.onSelect}
                   className={cx(
-                    "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-accent md:min-h-8.5 [&_svg]:size-4 [&_svg]:shrink-0",
+                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 md:min-h-8 md:text-[13px] [&_svg]:size-4 [&_svg]:shrink-0",
                     item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+                  )}
+                  render={(props, state) => (
+                    <div {...props}>
+                      {state.highlighted && (
+                        <SlidingPill layoutId={highlightId} className="-z-10" />
+                      )}
+                      {props.children}
+                    </div>
                   )}
                 >
                   {item.icon}

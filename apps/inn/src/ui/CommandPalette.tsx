@@ -167,7 +167,7 @@ export function CommandPalette() {
   return (
     <BDialog.Root open={open} onOpenChange={setOpen}>
       <BDialog.Portal>
-        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-50 bg-black/50" />
+        <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-50 bg-scrim" />
         <BDialog.Popup
           initialFocus={inputRef}
           className="inn-dialog fixed top-[16vh] left-1/2 z-50 flex max-h-[68dvh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-float)] outline-none"

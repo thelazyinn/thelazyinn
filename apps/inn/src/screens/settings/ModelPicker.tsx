@@ -21,6 +21,7 @@ const same = (a: ModelRef | null, b: ModelRef) =>
 /** A button that opens a searchable list of models, grouped by connection. */
 export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const [opens, setOpens] = useState(0);
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
   const { data: models } = useQuery(
     "models.list",
@@ -38,14 +39,19 @@ export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
       <button
         type="button"
         id={id}
-        onClick={() => setIsOpen(true)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line bg-bg px-3 text-left text-base md:min-h-10 md:text-sm"
+        onClick={() => {
+          setOpens((count) => count + 1);
+          setIsOpen(true);
+        }}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base md:min-h-8 md:text-[13px]"
       >
         <span className={cx("truncate", !value && "text-muted")}>{label}</span>
         <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
       </button>
-      {isOpen && (
+      {opens > 0 && (
         <Picker
+          key={opens}
+          isOpen={isOpen}
           value={value}
           emptyLabel={emptyLabel}
           onClose={() => setIsOpen(false)}
@@ -60,11 +66,13 @@ export function ModelPicker({ value, onChange, emptyLabel, id }: Props) {
 }
 
 function Picker({
+  isOpen,
   value,
   emptyLabel,
   onPick,
   onClose,
 }: {
+  isOpen: boolean;
   value: ModelRef | null;
   emptyLabel: string;
   onPick: (value: ModelRef | null) => void;
@@ -98,7 +106,7 @@ function Picker({
   };
 
   return (
-    <Sheet isOpen onClose={onClose} title="Choose a model" isWide>
+    <Sheet isOpen={isOpen} onClose={onClose} title="Choose a model" isWide>
       {error ? (
         <ErrorState error={error} onRetry={() => void reload()} />
       ) : !connections ? (
@@ -228,7 +236,7 @@ function Row({
       aria-current={isChosen ? "true" : undefined}
       className={cx(
         "flex min-h-11 w-full items-start gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent",
-        isChosen && "bg-accent",
+        isChosen && "bg-primary/12",
       )}
     >
       <span className="min-w-0 flex-1">

@@ -54,13 +54,13 @@ function PersonaList() {
           <li key={persona.id}>
             <a
               href={href("library", "personas", persona.id)}
-              className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 transition hover:border-primary"
+              className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
             >
               <Avatar name={persona.name} hash={persona.avatarHash} className="size-12" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{persona.name}</span>
+                <span className="block truncate text-sm font-medium">{persona.name}</span>
                 {persona.description && (
-                  <span className="line-clamp-1 text-sm text-muted">{persona.description}</span>
+                  <span className="line-clamp-1 text-xs text-muted">{persona.description}</span>
                 )}
               </span>
               {settings?.defaultPersonaId === persona.id && (

@@ -103,7 +103,7 @@ export function EntryEditor({
                 onChange={(event) =>
                   onChange({ priority: Number.parseInt(event.target.value, 10) || 0 })
                 }
-                className="h-11 w-28 rounded-xl border border-line bg-bg px-3 text-base md:h-10 md:text-sm"
+                className="h-11 w-28 rounded-xl border border-line bg-bg px-3 text-base md:h-8 md:text-[13px]"
               />
             )}
           </Field>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useIsWide } from "../../lib/engine";
 import { LazyInnIcon } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
+import { SidePanel } from "../../ui/motion";
 import { StoryList } from "./StoryList";
 import { StoryView } from "./StoryView";
 
@@ -32,14 +33,14 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
   if (!isWide) return storyId ? view : <StoryList />;
   return (
     <div className="flex h-full min-h-0 bg-bg">
-      {(isListOpen || !storyId) && (
+      <SidePanel isOpen={isListOpen || !storyId} side="left">
         <aside
           aria-label="Your stories"
           className="h-full w-74 shrink-0 border-r border-hairline bg-sidebar"
         >
           <StoryList activeId={storyId} />
         </aside>
-      )}
+      </SidePanel>
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Story">
         {view || (
           <>

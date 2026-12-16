@@ -220,7 +220,7 @@ export function DiscoverDetail({
             {item.author && <p className="text-sm text-muted">By {item.author}</p>}
           </div>
           {item.summary && (
-            <p className="text-[14px] leading-relaxed text-text/90 text-pretty">{item.summary}</p>
+            <p className="text-sm leading-relaxed text-text/90 text-pretty">{item.summary}</p>
           )}
           {item.tags.length > 0 && (
             <ul className="flex flex-wrap gap-1.5 pt-0.5">
@@ -260,19 +260,17 @@ export function DiscoverDetail({
           )}
           {preview.description && (
             <Section title="Description">
-              <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-text/90">
-                {preview.description}
-              </p>
+              <p className="whitespace-pre-wrap text-sm text-text/90">{preview.description}</p>
             </Section>
           )}
           {preview.personality && (
             <Section title="Personality">
-              <p className="text-[13.5px] leading-relaxed text-text/90">{preview.personality}</p>
+              <p className="text-sm text-text/90">{preview.personality}</p>
             </Section>
           )}
           {preview.scenario && (
             <Section title="Scenario">
-              <p className="text-[13.5px] leading-relaxed text-text/90">{preview.scenario}</p>
+              <p className="text-sm text-text/90">{preview.scenario}</p>
             </Section>
           )}
         </>

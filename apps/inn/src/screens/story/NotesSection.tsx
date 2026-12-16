@@ -14,7 +14,7 @@ export function NotesSection({ chatId, notes }: { chatId: string; notes: StoryMe
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
+      <p className="text-[13px] leading-snug text-muted">
         The AI reads these with every message. Use them for things it must not forget.
       </p>
       <ul className="flex flex-col gap-3">

@@ -47,7 +47,9 @@ export function PresetControls({
   const extraSwitches = (switches ?? []).filter((s) => !shownAddonSwitches.has(s.addonId));
 
   if (sections.length === 0 && extraSwitches.length === 0) {
-    return <p className="text-sm text-muted">This preset has no settings of its own.</p>;
+    return (
+      <p className="text-[13px] leading-snug text-muted">This preset has no settings of its own.</p>
+    );
   }
   return (
     <div className="flex flex-col gap-3">
@@ -58,7 +60,7 @@ export function PresetControls({
           <details
             key={section.id}
             open={!section.collapsedByDefault}
-            className="group rounded-2xl border border-line bg-card"
+            className="group rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
           >
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
               <ChevronRight
@@ -67,7 +69,7 @@ export function PresetControls({
               />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{section.title}</span>
+                  <span className="text-sm font-semibold">{section.title}</span>
                   {owner && (
                     <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-muted">
                       {owner.name}
@@ -75,7 +77,9 @@ export function PresetControls({
                   )}
                 </span>
                 {section.description && (
-                  <span className="block text-sm text-muted">{section.description}</span>
+                  <span className="block text-[13px] leading-snug text-muted">
+                    {section.description}
+                  </span>
                 )}
               </span>
               {addonSwitch && onToggleAddon && (
@@ -166,7 +170,7 @@ export function PresetControls({
           {extraSwitches.map((sw) => (
             <div
               key={sw.addonId}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2.5"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2 shadow-[var(--shadow-card)]"
             >
               <div className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{sw.addonName}</span>
@@ -219,11 +223,13 @@ function ControlView({
     );
   }
   const label = (
-    <label htmlFor={id} className="text-sm font-medium">
+    <label htmlFor={id} className="text-[13px] font-medium">
       {control.label}
     </label>
   );
-  const help = control.description && <p className="text-sm text-muted">{control.description}</p>;
+  const help = control.description && (
+    <p className="text-[13px] leading-snug text-muted">{control.description}</p>
+  );
   switch (control.type) {
     case "select":
       return (
@@ -245,7 +251,7 @@ function ControlView({
     case "radio":
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-sm font-medium">{control.label}</legend>
+          <legend className="text-[13px] font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -264,7 +270,7 @@ function ControlView({
       const chosen = texts(value);
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-sm font-medium">{control.label}</legend>
+          <legend className="text-[13px] font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -304,7 +310,7 @@ function ControlView({
                     onChange(Math.min(control.max, Math.max(control.min, next)));
                   }
                 }}
-                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base md:h-9 md:text-sm"
+                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base md:h-8 md:text-[13px]"
               />
               {control.unit && <span className="text-sm text-muted">{control.unit}</span>}
             </span>
@@ -382,7 +388,7 @@ function OptionRow({
     <label
       className={cx(
         "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2",
-        checked ? "border-primary bg-accent" : "border-line",
+        checked ? "border-primary bg-primary/12" : "border-line",
       )}
     >
       <input
@@ -390,11 +396,11 @@ function OptionRow({
         name={name}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-1 size-4 accent-(--inn-primary)"
+        className="inn-check mt-0.5"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{label}</span>
-        {hint && <span className="block text-sm text-muted">{hint}</span>}
+        <span className="block text-[13px] font-medium">{label}</span>
+        {hint && <span className="block text-xs leading-snug text-muted">{hint}</span>}
       </span>
     </label>
   );

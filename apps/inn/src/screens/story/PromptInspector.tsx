@@ -99,7 +99,9 @@ export function PromptInspector({
       </ol>
       {presetNotices.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold text-text">Preset changes skipped or moved</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-text">
+            Preset changes skipped or moved
+          </h3>
           <ul className="flex flex-col gap-2">
             {presetNotices.map((notice, index) => (
               <li
@@ -114,7 +116,7 @@ export function PromptInspector({
       )}
       {removedParts.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold text-text">Removed by addons</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-text">Removed by addons</h3>
           <ol className="flex flex-col gap-2">
             {removedParts.map((part) => (
               <li

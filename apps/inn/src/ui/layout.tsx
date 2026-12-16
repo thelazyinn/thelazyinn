@@ -32,7 +32,7 @@ export function Page({
           )}
           <h1
             className={cx(
-              "min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-balance md:text-xl",
+              "min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-balance",
               hideTitle && "sr-only",
             )}
           >
@@ -42,7 +42,7 @@ export function Page({
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={cx("mx-auto w-full px-4 pt-5 pb-12 md:px-6", width)}>{children}</div>
+        <div className={cx("mx-auto w-full px-4 pt-6 pb-12 md:px-6", width)}>{children}</div>
       </div>
     </div>
   );
@@ -62,12 +62,8 @@ export function Section({
 }) {
   return (
     <section className="mb-6 last:mb-0">
-      {title && (
-        <h2 className="mb-1.5 px-0.5 text-[13.5px] font-semibold tracking-tight text-text">
-          {title}
-        </h2>
-      )}
-      {help && <p className="mb-2.5 px-0.5 text-[13px] leading-snug text-muted">{help}</p>}
+      {title && <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-text">{title}</h2>}
+      {help && <p className="mb-3 px-0.5 text-[13px] leading-snug text-muted">{help}</p>}
       <div
         className={cx(
           "flex flex-col gap-4",
@@ -93,17 +89,15 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
       {icon && (
         <div className="mb-1 flex size-12 items-center justify-center rounded-2xl border border-hairline bg-surface text-muted [&_svg]:size-5">
           {icon}
         </div>
       )}
       <h2 className="text-base font-semibold tracking-tight text-text">{title}</h2>
-      {text && (
-        <p className="max-w-sm text-[13.5px] leading-relaxed text-muted text-pretty">{text}</p>
-      )}
-      {action && <div className="mt-1.5">{action}</div>}
+      {text && <p className="max-w-sm text-sm text-muted text-pretty">{text}</p>}
+      {action && <div className="mt-1">{action}</div>}
     </div>
   );
 }

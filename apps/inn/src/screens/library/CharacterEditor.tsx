@@ -133,7 +133,7 @@ function Editor({
         </Button>
       }
     >
-      <p className="mb-4 px-1 text-sm text-muted">
+      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
         Write {"{{char}}"} for this character’s name and {"{{user}}"} for the player’s name. The app
         fills them in.
       </p>
@@ -259,7 +259,9 @@ function Editor({
         help="Notes about the world that join the story when they come up. They apply to every story with this character."
       >
         {books.length === 0 ? (
-          <p className="text-sm text-muted">You have no lorebooks yet. Make one in the Library.</p>
+          <p className="text-[13px] leading-snug text-muted">
+            You have no lorebooks yet. Make one in the Library.
+          </p>
         ) : (
           books.map((book) => (
             <Toggle
@@ -278,8 +280,10 @@ function Editor({
           ))
         )}
       </Section>
-      <details className="mb-6 rounded-2xl border border-line bg-card">
-        <summary className="min-h-12 cursor-pointer px-4 py-3 font-semibold">Advanced</summary>
+      <details className="mb-6 rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+        <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">
+          Advanced
+        </summary>
         <div className="flex flex-col gap-4 px-4 pb-4">
           <TextField
             label="Instructions for the AI"

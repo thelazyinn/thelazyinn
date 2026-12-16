@@ -15,9 +15,9 @@ import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
 import { LazyInnIcon } from "./ui/brand";
 import { CommandPalette } from "./ui/CommandPalette";
-import { Button, cx } from "./ui/controls";
+import { Button, cx, Tooltips } from "./ui/controls";
 import { EmptyState, Loading } from "./ui/layout";
-import { MotionRoot } from "./ui/motion";
+import { MotionRoot, SlidingPill } from "./ui/motion";
 import { FeedbackProvider } from "./ui/overlays";
 
 type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
@@ -76,20 +76,22 @@ export function App() {
 
   return (
     <MotionRoot>
-      {state.status === "ready" ? (
-        <Ready
-          key={opened}
-          onReplaced={(result) => {
-            setState(result);
-            setOpened((count) => count + 1);
-          }}
-        />
-      ) : (
-        <main className="relative flex h-dvh items-center justify-center bg-bg">
-          <div className="inn-drag absolute inset-x-0 top-0 h-11" aria-hidden />
-          <Closed state={state} onStart={start} />
-        </main>
-      )}
+      <Tooltips>
+        {state.status === "ready" ? (
+          <Ready
+            key={opened}
+            onReplaced={(result) => {
+              setState(result);
+              setOpened((count) => count + 1);
+            }}
+          />
+        ) : (
+          <main className="relative flex h-dvh items-center justify-center bg-bg">
+            <div className="inn-drag absolute inset-x-0 top-0 h-11" aria-hidden />
+            <Closed state={state} onStart={start} />
+          </main>
+        )}
+      </Tooltips>
     </MotionRoot>
   );
 }
@@ -208,7 +210,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <nav
         aria-label="Main"
         className={cx(
-          "inn-drag flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[86px] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:pt-[max(0.75rem,var(--inn-mac-controls-top))] md:pb-3",
+          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[86px] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:pt-[max(0.75rem,var(--inn-mac-controls-top))] md:pb-3",
           place.tab === "story" && "hidden md:flex",
         )}
       >
@@ -230,14 +232,18 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               href={href(tab)}
               aria-current={isActive ? "page" : undefined}
               className={cx(
-                "flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
-                isActive
-                  ? "text-primary md:bg-accent/80"
-                  : "text-muted hover:text-text md:hover:bg-accent/45",
+                isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}
             >
-              <Icon className="size-[19px]" aria-hidden />
+              {isActive && (
+                <SlidingPill
+                  layoutId="inn-rail"
+                  className="-z-10 rounded-xl bg-primary/12 max-md:hidden"
+                />
+              )}
+              <Icon className="size-5" aria-hidden />
               <span>{label}</span>
             </a>
           );

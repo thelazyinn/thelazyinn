@@ -462,19 +462,19 @@ function StoryColumn({
                     key={member.id}
                     name={member.name}
                     hash={member.avatarHash}
-                    className="w-6 rounded-md ring-2 ring-bg"
+                    className="w-6 rounded-lg ring-2 ring-bg"
                     letterClassName="text-[11px]"
                   />
                 ))}
               </div>
-              <h1 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">
+              <h1 className="min-w-0 flex-1 truncate px-1 text-base font-semibold tracking-tight">
                 {meta.title}
               </h1>
               <IconButton
                 label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
                 size="sm"
                 aria-pressed={isDetails}
-                className={cx(isDetails && "bg-accent text-text")}
+                className={cx(isDetails && "bg-primary/12 text-primary")}
                 onClick={() => setDetails((open) => !open)}
               >
                 <PanelRight />

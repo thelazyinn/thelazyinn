@@ -81,8 +81,8 @@ function Connect({ onSkip }: { onSkip: () => void }) {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Connect an AI</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+        <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">Connect an AI</h1>
+        <p className="mt-2 text-sm text-muted text-pretty">
           Pick an AI service you use, paste your key, and we'll test it locally.
         </p>
       </div>
@@ -173,8 +173,8 @@ function Starter() {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Meet someone</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+        <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">Meet someone</h1>
+        <p className="mt-2 text-sm text-muted text-pretty">
           Pick a companion to start with. You can edit them or bring your own cards anytime.
         </p>
       </div>
@@ -187,7 +187,9 @@ function Starter() {
               key={key}
               className={cx(
                 "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
-                isSelected ? "border-primary bg-primary/8" : "border-hairline hover:border-line",
+                isSelected
+                  ? "border-primary bg-primary/8 ring-1 ring-primary"
+                  : "border-hairline hover:border-line",
               )}
             >
               <input
@@ -202,10 +204,8 @@ function Starter() {
                 <img src={avatarUrl} alt="" className="size-full object-cover object-top" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-text">{character.name}</span>
-                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">
-                  {tagline}
-                </span>
+                <span className="block text-sm font-semibold text-text">{character.name}</span>
+                <span className="mt-0.5 block text-xs text-muted">{tagline}</span>
               </span>
               <span
                 className={cx(

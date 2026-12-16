@@ -264,7 +264,7 @@ export function useInstaller(): {
           value={link ?? ""}
           onChange={(e) => setLink(e.target.value)}
         />
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-[13px] leading-snug text-muted">
           In a browser, the other server has to allow this. If it doesn't, download the file and add
           it as a file.
         </p>

@@ -17,7 +17,7 @@ export function TriggerMenu({
   onPick: (option: TriggerOption) => void;
 }) {
   return (
-    <div className="absolute inset-x-3 bottom-full z-20 mb-1 overflow-hidden rounded-xl border border-line bg-card shadow-xl md:right-auto md:w-96">
+    <div className="absolute inset-x-3 bottom-full z-20 mb-1 overflow-hidden rounded-xl border border-line bg-card shadow-[var(--shadow-float)] md:right-auto md:w-96">
       <p className="px-3 pt-2 pb-1 text-xs font-medium text-muted">{title}</p>
       <div id={id} role="listbox" aria-label={title} className="max-h-56 overflow-y-auto p-1">
         {options.map((option, index) => (

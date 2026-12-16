@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
-import { Button, cx } from "../../ui/controls";
+import { Button, Chip } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { CharacterEditor } from "./CharacterEditor";
 import { CharacterView } from "./CharacterView";
@@ -66,23 +66,12 @@ function CharacterList() {
     body = (
       <>
         {tags.length > 0 && (
-          <fieldset className="inn-scroll-x -mx-4 mb-4 flex gap-1.5 px-4 md:mx-0 md:px-0">
+          <fieldset className="inn-scroll-x -mx-4 mb-4 flex gap-2 px-4 md:mx-0 md:px-0">
             <legend className="sr-only">Filter by tag</legend>
             {[null, ...tags].map((name) => (
-              <button
-                key={name ?? "all"}
-                type="button"
-                aria-pressed={tag === name}
-                onClick={() => setTag(name)}
-                className={cx(
-                  "min-h-7.5 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors",
-                  tag === name
-                    ? "border-primary/50 bg-primary/12 text-text"
-                    : "border-hairline text-muted hover:text-text",
-                )}
-              >
+              <Chip key={name ?? "all"} isOn={tag === name} onClick={() => setTag(name)}>
                 {name ?? "All"}
-              </button>
+              </Chip>
             ))}
           </fieldset>
         )}
@@ -150,11 +139,9 @@ function CharacterCard({
         letterClassName="text-4xl"
       />
       <span className="min-w-0 px-0.5">
-        <span className="block truncate text-[14px] font-medium text-text">{name}</span>
+        <span className="block truncate text-sm font-medium text-text">{name}</span>
         {summary && (
-          <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-muted">
-            {summary}
-          </span>
+          <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">{summary}</span>
         )}
       </span>
     </a>

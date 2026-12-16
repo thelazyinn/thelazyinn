@@ -376,7 +376,7 @@ export const MessageItem = memo(function MessageItem({
                     name={name}
                     hash={member?.avatarHash}
                     className="w-5 rounded"
-                    letterClassName="text-[10px]"
+                    letterClassName="text-[11px]"
                   />
                 )}
               </PartSlot>
@@ -422,7 +422,7 @@ export const MessageItem = memo(function MessageItem({
               <Portrait
                 name={name}
                 hash={member?.avatarHash}
-                className="mt-0.5 w-7 rounded-md"
+                className="mt-0.5 w-7"
                 letterClassName="text-xs"
               />
             )}

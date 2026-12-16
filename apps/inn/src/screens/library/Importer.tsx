@@ -154,7 +154,7 @@ export function DropZone({
     >
       {children}
       {isOver && (
-        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-bg/90 text-lg font-semibold">
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-bg/90 text-base font-semibold">
           <FileUp className="size-8 text-primary" aria-hidden />
           Drop to add to your library
         </div>
