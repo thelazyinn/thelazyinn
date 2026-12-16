@@ -479,14 +479,16 @@ export function useStreamReveal(
     }
     return {
       shownText: text,
-      activeReveal: settling === "paragraph" ? "paragraph" : "instant",
+      activeReveal: settling === "paragraph" || wasStreamingRef.current ? "paragraph" : "instant",
       hasPendingParagraph: false,
       staticWords: 0,
     };
   }
 
   const safeCount = Math.min(shownCount, text.length);
-  const stillAnimating = isStreaming || safeCount < text.length || settling === "smooth";
+  // `settling` is only set in an effect, so the ref covers the render where streaming ends.
+  const stillAnimating =
+    isStreaming || safeCount < text.length || settling === "smooth" || wasStreamingRef.current;
   return {
     shownText: stillAnimating ? text.slice(0, safeCount) : text,
     activeReveal: stillAnimating ? "smooth" : "instant",
