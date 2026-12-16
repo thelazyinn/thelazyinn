@@ -27,6 +27,10 @@ importers:
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1)
 
   apps/inn:
+    dependencies:
+      '@capawesome/capacitor-haptics':
+        specifier: 0.3.0
+        version: 0.3.0(@capacitor/core@9.2.0)
     devDependencies:
       '@base-ui/react':
         specifier: ^1.9.0
@@ -1223,6 +1227,11 @@ packages:
     resolution: {integrity: sha512-q1LaZQ5K2cu2IXjbabwssF+RpUBikLxkOHYS69ahXz6a1kIsr2jC4RU1bwAEBTopRz0ccgfai0dSSTdqbtEwhw==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
+
+  '@capawesome/capacitor-haptics@0.3.0':
+    resolution: {integrity: sha512-niSPzAOUdf0hn4b5/bvbw4eRVZjGEiYDM9l5aHPEuvDUpgeZYhwY74UmdvHiAxfleffm93Xlyg71ekFZcc5+OQ==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@capsizecss/unpack@4.0.1':
     resolution: {integrity: sha512-CuNiSqg7+e1cO/GjffyMOm5Tt2jUF9CWHHnvQ/UkqvtkGfHdgwEC0wpmq7fkN3gxwpRnrAN0WzO3vREKmNolMQ==}
@@ -6868,6 +6877,10 @@ snapshots:
   '@capacitor/synapse@1.0.4': {}
 
   '@capawesome-team/capacitor-android-foreground-service@8.1.0(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
+
+  '@capawesome/capacitor-haptics@0.3.0(@capacitor/core@9.2.0)':
     dependencies:
       '@capacitor/core': 9.2.0
 

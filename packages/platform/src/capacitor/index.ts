@@ -23,6 +23,24 @@ import { createAddonSend, createStreamSend } from "./net.js";
 
 export { createCapacitorDbFiles };
 
+/** The part of `@capawesome/capacitor-haptics` the app uses. */
+type Tap = { type: "TICK" | "CLICK"; scale: number; delay: number };
+
+export type HapticsPlugin = {
+  playAndroidComposition(options: { primitives: Tap[] }): Promise<void>;
+};
+
+/** How long a pulse would run the motor picks how strong its tap is. */
+function tapsFor(pattern: readonly number[]): Tap[] {
+  return pattern.flatMap((on, index): Tap[] => {
+    if (index % 2 === 1) return [];
+    const delay = pattern[index - 1] ?? 0;
+    return on >= 10
+      ? [{ type: "CLICK", scale: Math.min(1, 0.55 + (on - 10) * 0.08), delay }]
+      : [{ type: "TICK", scale: Math.min(1, 0.25 + on * 0.08), delay }];
+  });
+}
+
 export type InnUpdaterPlugin = {
   installApk(options: {
     url: string;
@@ -44,6 +62,7 @@ export type CapacitorPlugins = {
   foreground: ForegroundServicePlugin;
   notifications: LocalNotificationsPlugin;
   updater?: InnUpdaterPlugin;
+  haptics?: HapticsPlugin;
   convertFileSrc: ConvertFileSrc;
 };
 
@@ -146,6 +165,13 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
       return "saved";
     },
     freeSpace: async () => undefined,
+    ...(plugins.haptics && {
+      haptics: {
+        play: (pattern) =>
+          plugins.haptics?.playAndroidComposition({ primitives: tapsFor(pattern) }) ??
+          Promise.resolve(),
+      },
+    }),
     ...(plugins.updater && {
       android: {
         async installApk(options) {

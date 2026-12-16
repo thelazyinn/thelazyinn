@@ -65,7 +65,7 @@ export type DeviceSettings = {
   paragraphGap: number;
   conversationWidth: ConversationWidth;
   streamReveal: StreamReveal;
-  haptics: boolean;
+  vibration: "off" | "subtle" | "organic";
   acceptedNotice: boolean;
   showMatureContent: boolean;
   finishedSetup: boolean;
@@ -99,7 +99,7 @@ const DEVICE: DeviceSettings = {
   paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
   conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
   streamReveal: "smooth",
-  haptics: true,
+  vibration: "organic",
   acceptedNotice: true,
   showMatureContent: false,
   finishedSetup: false,

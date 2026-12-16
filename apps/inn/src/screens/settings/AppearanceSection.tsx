@@ -2,6 +2,7 @@ import type {
   ChatStyle,
   ConversationWidth,
   ReadingFont,
+  Settings,
   StreamReveal,
   UiScale,
 } from "@thelazyinn/core";
@@ -25,7 +26,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
-import { Button, Choice, cx, IconButton, Range, Segments, Toggle } from "../../ui/controls";
+import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
@@ -232,12 +233,19 @@ export function AppearanceSection() {
 
       {canVibrate() && (
         <Section title="Vibration">
-          <Toggle
-            label="Vibrate"
-            help="Feel replies as they're written, and a tap when you hold a message."
-            checked={settings.haptics}
-            onChange={(on) => void set({ haptics: on })}
-          />
+          <div className="flex flex-col gap-2">
+            <Segments
+              label="Vibration"
+              value={settings.vibration}
+              onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "subtle", label: "Subtle" },
+                { value: "organic", label: "Organic" },
+              ]}
+            />
+            <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
+          </div>
         </Section>
       )}
 
@@ -471,6 +479,12 @@ export function AppearanceSection() {
     </>
   );
 }
+
+const VIBRATION_HINTS: Record<Settings["vibration"], string> = {
+  off: "Your phone stays still.",
+  subtle: "A tick when a reply starts and a tap when it's done.",
+  organic: "Light taps that follow the words as they're written.",
+};
 
 function StreamRevealPreview({ mode, chatStyle }: { mode: StreamReveal; chatStyle: ChatStyle }) {
   const reducedMotion = useReducedMotion();
