@@ -2,6 +2,7 @@ import type { StoredMessage } from "@thelazyinn/core";
 import { useEffect, useRef } from "react";
 import { useSettings } from "../../lib/settings";
 import { textOf } from "./actions";
+import { beatFor } from "./beats";
 import { isDraftTurn, type TurnInfo } from "./useStory";
 
 export const canVibrate = (): boolean =>
@@ -9,9 +10,9 @@ export const canVibrate = (): boolean =>
   typeof navigator.vibrate === "function" &&
   window.matchMedia("(hover: none)").matches;
 
-function buzz(ms: number) {
+function buzz(pattern: number | number[]) {
   if (!canVibrate() || document.hidden) return;
-  navigator.vibrate(ms);
+  navigator.vibrate(pattern);
 }
 
 export function useBuzz(): (ms: number) => void {
@@ -21,46 +22,52 @@ export function useBuzz(): (ms: number) => void {
   };
 }
 
-const CHARS_PER_TICK = 18;
-const MIN_GAP = 90;
+const ALREADY_THERE = 80;
 
-/** A slow pulse while the AI thinks, then ticks that speed up and slow down with its writing. */
+/** Beats in step with the words as they appear on screen, so it lands with the blur. */
+export function useRevealHaptics(shownText: string, isLive: boolean): void {
+  const isOn = useSettings()?.haptics ?? false;
+  const state = useRef<{ length: number; step: number; until: number; weight: number }>(null);
+
+  useEffect(() => {
+    state.current ??= {
+      length: shownText.length > ALREADY_THERE ? shownText.length : 0,
+      step: 0,
+      until: 0,
+      weight: 0,
+    };
+    const now = performance.now();
+    const current = state.current;
+    if (!isOn || !isLive || shownText.length <= current.length) {
+      current.length = shownText.length;
+      return;
+    }
+    const beat = beatFor(shownText.slice(current.length), current.step);
+    current.length = shownText.length;
+    if (!beat || (now < current.until && beat.weight <= current.weight)) return;
+    buzz(beat.pattern);
+    current.step += 1;
+    current.weight = beat.weight;
+    current.until = now + beat.pattern.reduce((sum, ms) => sum + ms, 0) + beat.rest;
+  }, [isOn, isLive, shownText]);
+}
+
+const HEARTBEAT = [6, 130, 3];
+
+/** A quiet heartbeat while the AI thinks, until its first words arrive. */
 export function useReplyHaptics(messages: StoredMessage[], turn: TurnInfo | null): void {
   const isOn = useSettings()?.haptics ?? false;
   const reply = messages.find((message) => message.status === "streaming");
-  const length = reply ? textOf(reply).length : 0;
-  const isWorking =
-    turn !== null && !isDraftTurn(turn) && turn.stage !== "addons" && turn.stage !== "saving";
-  const isThinking = isWorking && length === 0;
-  const replyId = reply?.id;
-  const last = useRef({ id: replyId, length, at: 0, wasWorking: false });
+  const isThinking =
+    turn !== null &&
+    !isDraftTurn(turn) &&
+    turn.stage !== "addons" &&
+    turn.stage !== "saving" &&
+    (!reply || textOf(reply).length === 0);
 
   useEffect(() => {
     if (!isOn || !isThinking) return;
-    const timer = setInterval(() => buzz(4), 1100);
+    const timer = setInterval(() => buzz(HEARTBEAT), 2200);
     return () => clearInterval(timer);
   }, [isOn, isThinking]);
-
-  useEffect(() => {
-    const state = last.current;
-    // Words that were already there, such as a reply being continued, aren't new writing.
-    if (state.id !== replyId || !isOn) {
-      state.id = replyId;
-      state.length = length;
-      return;
-    }
-    const grown = length - state.length;
-    if (grown < 0) state.length = length;
-    if (!isOn || grown < CHARS_PER_TICK) return;
-    const now = performance.now();
-    if (now - state.at < MIN_GAP) return;
-    state.length = length;
-    state.at = now;
-    buzz(Math.min(14, 5 + Math.round(grown / 12)));
-  }, [isOn, length, replyId]);
-
-  useEffect(() => {
-    if (isOn && last.current.wasWorking && !isWorking) buzz(16);
-    last.current.wasWorking = isWorking;
-  }, [isOn, isWorking]);
 }

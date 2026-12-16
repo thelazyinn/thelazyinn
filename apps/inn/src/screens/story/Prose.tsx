@@ -3,6 +3,7 @@ import { memo } from "react";
 import { useSettings } from "../../lib/settings";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import type { ResolvedMark } from "../addons/AddonDraw";
+import { useRevealHaptics } from "./haptics";
 import { InkDots } from "./MessageParts";
 import { useStreamReveal } from "./streamReveal";
 
@@ -28,6 +29,7 @@ export const Prose = memo(function Prose({
     isStreaming,
     revealMode ?? savedReveal,
   );
+  useRevealHaptics(shownText, isStreaming);
 
   if (!shownText && (isStreaming || hasPendingParagraph)) {
     return <InkDots />;

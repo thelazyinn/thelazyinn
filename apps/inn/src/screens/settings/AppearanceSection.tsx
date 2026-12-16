@@ -228,15 +228,18 @@ export function AppearanceSection() {
           <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
         </div>
         <StreamRevealPreview mode={settings.streamReveal} chatStyle={settings.chatStyle} />
-        {canVibrate() && (
+      </Section>
+
+      {canVibrate() && (
+        <Section title="Vibration">
           <Toggle
-            label="Vibration"
-            help="A light tap when you hold a message, and while a reply is being written."
+            label="Vibrate"
+            help="Feel replies as they're written, and a tap when you hold a message."
             checked={settings.haptics}
             onChange={(on) => void set({ haptics: on })}
           />
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section title="Color theme">
         {error ? (
