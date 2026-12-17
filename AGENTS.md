@@ -34,13 +34,11 @@ When sources conflict, follow this strict order:
 
 ---
 
-## 3. Independent Review (Goldfish)
+## 3. Independent Review (Goldfish & CodeRabbit)
 
-- The main agent does the work itself. Delegate only when the output would flood its context.
-- **When:** before locking a public contract, and before signing off security-sensitive code, database schema or migration changes, or a large diff. Skip it for routine changes.
-- **How:** use a fresh agent with no conversation history, given *only* the document or diff and its referenced source material, to find missing assumptions, unclear requirements, and implementation risks.
-- **Paraphrase First:** for documents, require two headings (`What this proposes` and `How the existing system works, per this document`, 2–5 sentences each). A wrong paraphrase is a finding.
-- Check each finding against the code before acting on it; a reviewer without context can be wrong.
+- **Goldfish (in-session):** The main agent does the work itself; delegate only when output would flood its context. Run a fresh contextless agent (never a fork), given *only* the document or diff and its referenced sources, before locking a public contract and before signing off security-sensitive code, database schema/migration changes, or a large diff (skip for routine changes). For documents, require `What this proposes` and `How the existing system works, per this document` (2–5 sentences each; a wrong paraphrase is a finding). Check every finding against the code before acting.
+- **CodeRabbit pre-PR CLI (optional):** `pnpm verify` is the local gate; run `coderabbit review --agent` selectively on non-trivial diffs before opening a PR (respect the post-trial 3/hr CLI limit—never re-run CLI for incremental PR follow-ups).
+- **CodeRabbit on GitHub PRs:** Open WIP PRs as **Drafts** (`drafts: false` skips them) and mark **Ready for review** for the initial PR review (on `<10`-star public repos after the trial, click **Trigger review** or comment `@coderabbitai review` if held for manual trigger). `.coderabbit.yaml` pauses after that initial review (`auto_pause_after_reviewed_commits: 1`); batch follow-up fixes (~5–6 commits), then comment `@coderabbitai review` (or `@coderabbitai full review` after rebases/squashes) on the PR—or trigger manually from GitHub anytime. Keep `CI / verify`, not `CodeRabbit`, as the required check.
 
 ---
 
