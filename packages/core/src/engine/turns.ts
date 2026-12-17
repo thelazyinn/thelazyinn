@@ -656,6 +656,8 @@ export class Turns {
     addonId?: string;
     signal?: AbortSignal;
     maxTokens?: number;
+    /** Sent after the text, for models that can see. */
+    pictures?: readonly { data: string; mimeType: string }[];
   }): Promise<string> {
     const ready = await this.ai.ready(input.ref);
     const signal = input.signal ?? new AbortController().signal;
@@ -665,7 +667,18 @@ export class Turns {
       ready,
       { maxTokens, temperature: input.purpose === "addon" ? undefined : 0.3 },
       input.system,
-      [{ role: "user", content: input.text, timestamp: 0 }],
+      [
+        {
+          role: "user",
+          content: input.pictures?.length
+            ? [
+                { type: "text", text: input.text },
+                ...input.pictures.map((picture) => ({ type: "image" as const, ...picture })),
+              ]
+            : input.text,
+          timestamp: 0,
+        },
+      ],
       signal,
     );
     await this.store.batch([

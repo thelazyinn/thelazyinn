@@ -790,3 +790,101 @@ describe("looks, and trying a painter", () => {
     expect((await usageRows()).at(-1)).toMatchObject({ purpose: "picture", outcome: "complete" });
   });
 });
+
+describe("a new character from pictures", () => {
+  it("writes the story fields from the pictures and the user's words", async () => {
+    const { ai, engine } = await rig();
+    const one = await engine.request("files.add", { file: avatar(1) });
+    const two = await engine.request("files.add", { file: avatar(2) });
+    ai.next([
+      `Here: ${JSON.stringify({
+        description: " {{char}} keeps the lighthouse. ",
+        personality: "Patient",
+        scenario: "A storm",
+        greeting: "*waves* Hello, {{user}}.",
+        exampleDialogue: "<START>",
+        looks: "Grey coat",
+        tags: ["sea", 3, " quiet "],
+      })}`,
+    ]);
+    const draft = await engine.request("pictures.draftCharacter", {
+      name: "Ada",
+      details: "A lighthouse keeper",
+      setting: "A rocky coast",
+      pictures: [one.hash, two.hash],
+      model: null,
+    });
+    expect(draft).toEqual({
+      description: "{{char}} keeps the lighthouse.",
+      personality: "Patient",
+      scenario: "A storm",
+      greeting: "*waves* Hello, {{user}}.",
+      exampleDialogue: "<START>",
+      looks: "Grey coat",
+      tags: ["sea", "quiet"],
+    });
+    const content = ai.requests.at(-1)?.body.messages.at(-1)?.content as unknown as {
+      type: string;
+      text?: string;
+    }[];
+    expect(content.filter((part) => part.type !== "text")).toHaveLength(2);
+    expect(content[0]?.text).toContain("A rocky coast");
+    ai.next(["no json here"]);
+    await expect(
+      engine.request("pictures.draftCharacter", {
+        name: "Ada",
+        details: "",
+        setting: "",
+        pictures: [],
+        model: null,
+      }),
+    ).rejects.toMatchObject({ code: "PICTURE_WRITER_FAILED" });
+    await expect(
+      engine.request("pictures.draftCharacter", {
+        name: " ",
+        details: "",
+        setting: "",
+        pictures: [],
+        model: null,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+  });
+
+  it("paints a portrait for an unsaved character from the uploaded pictures", async () => {
+    const { ai, engine, canned, paintWith, sent, store } = await rig();
+    const one = await engine.request("files.add", { file: avatar(1) });
+    await paintWith(
+      "google-generative-ai",
+      "https://generativelanguage.googleapis.com/v1beta",
+      "g",
+    );
+    ai.next([WRITTEN()]);
+    canned.push(
+      reply({
+        candidates: [
+          { content: { parts: [{ inlineData: { mimeType: "image/png", data: B64 } }] } },
+        ],
+      }),
+    );
+    const { hash } = await engine.request("pictures.paintCharacter", {
+      name: "Ada",
+      description: "A lighthouse keeper",
+      looks: "Grey coat",
+      scenario: "A rocky coast",
+      references: [one.hash],
+    });
+    expect(String(ai.requests.at(-1)?.body.messages.at(-1)?.content)).toContain("Grey coat");
+    expect(body(sent[0] as StreamFetchRequest).contents[0].parts).toHaveLength(2);
+    expect(await store.one("SELECT hash FROM files WHERE hash = ?", [hash])).toEqual({ hash });
+    expect(await store.all("SELECT id FROM pictures")).toEqual([]);
+    await expect(
+      engine.request("pictures.paintCharacter", {
+        name: "Ada",
+        description: "",
+        looks: "",
+        scenario: "",
+        references: ["f".repeat(64)],
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});

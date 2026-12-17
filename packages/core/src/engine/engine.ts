@@ -412,6 +412,10 @@ export function createEngine(options: EngineOptions) {
     "pictures.draftLooks": (input: Parameters<PictureStudio["draftLooks"]>[0]) =>
       on().studio.draftLooks(input),
     "pictures.try": (_: undefined) => on().studio.try(),
+    "pictures.draftCharacter": (input: Parameters<PictureStudio["draftCharacter"]>[0]) =>
+      on().studio.draftCharacter(input),
+    "pictures.paintCharacter": (input: Parameters<PictureStudio["paintCharacter"]>[0]) =>
+      on().studio.paintCharacter(input),
     "pictures.usePortrait": (input: Parameters<PictureStudio["usePortrait"]>[0]) =>
       on().studio.usePortrait(input),
 
