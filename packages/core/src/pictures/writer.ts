@@ -29,7 +29,10 @@ const PORTRAIT_TASK =
   "Describe a portrait of the one person listed: head and shoulders, a calm background, nothing else going on.";
 
 /** The first complete JSON object in the text, even when it's wrapped in other words. */
-export function firstJsonObject(text: string): Record<string, unknown> | undefined {
+export function firstJsonObject(
+  text: string,
+  accept: (value: Record<string, unknown>) => boolean = () => true,
+): Record<string, unknown> | undefined {
   for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
     let depth = 0;
     let inString = false;
@@ -45,7 +48,12 @@ export function firstJsonObject(text: string): Record<string, unknown> | undefin
         if (depth === 0) {
           try {
             const value: unknown = JSON.parse(text.slice(start, at + 1));
-            if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+            if (
+              typeof value === "object" &&
+              value !== null &&
+              !Array.isArray(value) &&
+              accept(value as Record<string, unknown>)
+            ) {
               return value as Record<string, unknown>;
             }
           } catch {
@@ -125,7 +133,7 @@ export function builtinSceneWriter(deps: { store: Store; ai: Ai; turns: Turns })
         signal,
         maxTokens: ANSWER_ROOM,
       });
-      const answer = firstJsonObject(said);
+      const answer = firstJsonObject(said, (value) => typeof value.prompt === "string");
       const prompt = typeof answer?.prompt === "string" ? answer.prompt.trim() : "";
       if (!answer || !prompt) {
         throw new EngineError(

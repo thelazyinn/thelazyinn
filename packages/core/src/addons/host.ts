@@ -42,7 +42,7 @@ import {
 import { readSettings } from "../engine/settings.js";
 import type { AddonPort, AddonTurn, OpenReply, Turns, TurnTool } from "../engine/turns.js";
 import { sha256Hex, storeFile } from "../library/characters.js";
-import type { PictureStudio } from "../pictures/studio.js";
+import { LIMIT as PICTURE_LIMIT, type PictureStudio } from "../pictures/studio.js";
 import type { Painter, PictureRequest, Scene, SceneWriter } from "../pictures/types.js";
 import { resolvePresetControlValues } from "../presets/assembler.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
@@ -134,8 +134,7 @@ const LIMIT = {
   screen: 10_000,
   press: 120_000,
   catalog: 30_000,
-  pictureWrite: 120_000,
-  picturePaint: 300_000,
+  ...PICTURE_LIMIT,
 };
 
 /** Kept for the app itself. Addons can't use keys that start with `$`. */

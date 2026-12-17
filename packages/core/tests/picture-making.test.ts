@@ -23,7 +23,7 @@ const WRITTEN = (more = {}) =>
   JSON.stringify({ prompt: "Mira by the window", leaveOut: "text", people: ["Mira"], ...more });
 const avatar = (seed: number) => new Blob([new Uint8Array([...PNG, seed])], { type: "image/png" });
 
-type Canned = Response | ((request: StreamFetchRequest) => Response);
+type Canned = Response | ((request: StreamFetchRequest) => Response | Promise<Response>);
 
 async function rig() {
   const ai = await fakeAi();
@@ -227,6 +227,9 @@ describe("the scene writer", () => {
     expect(firstJsonObject('x {"a": "}"} y {"b": 1}')).toEqual({ a: "}" });
     expect(firstJsonObject('{broken {"ok": true}')).toEqual({ ok: true });
     expect(firstJsonObject("none")).toBeUndefined();
+    expect(
+      firstJsonObject('{"people": []} then {"prompt": "p"}', (value) => "prompt" in value),
+    ).toEqual({ prompt: "p" });
   });
 });
 
@@ -635,6 +638,53 @@ describe("choosing a painter", () => {
       await expect(paint(references)).rejects.toMatchObject({ code: "INVALID" });
     }
     expect(sent).toHaveLength(0);
+  });
+
+  it("keeps no picture for a message deleted while it was painted, and checks the request", async () => {
+    const { engine, store, canned, story, paintWith } = await rig();
+    const { chatId, messageId } = await story();
+    await paintWith(
+      "google-generative-ai",
+      "https://generativelanguage.googleapis.com/v1beta",
+      "g",
+    );
+    canned.push(async () => {
+      await engine.request("messages.delete", { chatId, messageId });
+      return reply({
+        candidates: [
+          { content: { parts: [{ inlineData: { mimeType: "image/png", data: B64 } }] } },
+        ],
+      });
+    });
+    await expect(
+      engine.request("pictures.paint", {
+        request: REQUEST,
+        purpose: "moment",
+        chatId,
+        messageId,
+        madeBy: "ai",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await store.all("SELECT 1 FROM pictures")).toEqual([]);
+    await expect(
+      engine.request("pictures.paint", {
+        request: REQUEST,
+        purpose: "moment",
+        chatId,
+        messageId,
+        madeBy: "user",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const next = await story();
+    await expect(
+      engine.request("pictures.paint", {
+        request: { ...REQUEST, size: "huge" as "square" },
+        purpose: "moment",
+        chatId: next.chatId,
+        messageId: next.messageId,
+        madeBy: "user",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("needs a real message or subject to paint for", async () => {

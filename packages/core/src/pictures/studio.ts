@@ -26,6 +26,7 @@ import type {
 import { builtinSceneWriter } from "./writer.js";
 
 export const LIMIT = { pictureWrite: 120_000, picturePaint: 300_000 };
+const SIZE_NAMES: readonly string[] = ["square", "portrait", "landscape"];
 
 const CHOOSE_PAINTER = "Choose a picture service in Settings \u2192 Pictures";
 const TRY_REQUEST: PictureRequest = {
@@ -278,7 +279,7 @@ export class PictureStudio {
       }
       if (isMoment) {
         const message = await this.store.one(
-          "SELECT 1 AS x FROM messages WHERE chatId = ? AND id = ?",
+          "SELECT 1 AS x FROM messages WHERE chatId = ? AND id = ? AND isDeleted = 0",
           [input.chatId as string, input.messageId as string],
         );
         if (!message) throw new EngineError("NOT_FOUND", "The message doesn't exist");
@@ -289,7 +290,17 @@ export class PictureStudio {
         ]);
         if (!exists) throw new EngineError("NOT_FOUND", "The character or persona doesn't exist");
       }
-      const { references } = input.request;
+      const { references, prompt, size } = input.request;
+      if (
+        typeof prompt !== "string" ||
+        !prompt.trim() ||
+        prompt.length > 8_000 ||
+        !SIZE_NAMES.includes(size) ||
+        !Array.isArray(references) ||
+        references.some((hash) => typeof hash !== "string")
+      ) {
+        throw new EngineError("INVALID", "The picture description isn't complete");
+      }
       if (references.length > MAX_REFERENCES) {
         throw new EngineError("INVALID", "A picture can use at most four reference pictures");
       }
@@ -311,9 +322,11 @@ export class PictureStudio {
       await this.store.batch([
         saved.statement,
         {
+          // The message may have been deleted while the picture was being painted.
           sql: `INSERT INTO pictures (id, hash, chatId, messageId, characterId, personaId, kind, madeBy, requestJson,
                   writerId, painterId, modelId, width, height, createdAt)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                WHERE ?16 IS NULL OR EXISTS (SELECT 1 FROM messages WHERE id = ?16 AND isDeleted = 0)`,
           params: [
             id,
             saved.hash,
@@ -330,9 +343,13 @@ export class PictureStudio {
             made.width ?? null,
             made.height ?? null,
             this.store.now(),
+            isMoment ? (input.messageId as string) : null,
           ],
         },
       ]);
+      if (!(await this.store.one("SELECT 1 AS x FROM pictures WHERE id = ?", [id]))) {
+        throw new EngineError("NOT_FOUND", "The message was deleted while the picture was made");
+      }
       this.events.changed("pictures", id);
       this.stage(jobId, input, "done");
       return await this.one(id);

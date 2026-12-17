@@ -303,6 +303,7 @@ async function readOwnOrAllowedPicture(
     (await context.host.store.one(
       `SELECT 1 FROM characters WHERE avatarHash = ?1
        UNION SELECT 1 FROM personas WHERE avatarHash = ?1
+       UNION SELECT 1 FROM chat_participants WHERE avatarHash = ?1
        UNION SELECT 1 FROM pictures WHERE hash = ?1 AND kind = 'portrait'`,
       [hash],
     ));
