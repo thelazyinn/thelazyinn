@@ -18,6 +18,7 @@ import {
 import { OwnPanel, type SpotId, type SpotRect } from "../addons/OwnPanel";
 import { ROOM_FOR_DOCK_AND_DETAILS } from "../addons/windowLogic";
 import { bubbleSlot, dockSlot } from "../addons/windowSlots";
+import { PictureSheet } from "../pictures/PictureSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
@@ -55,6 +56,7 @@ export function StoryView({
   const [restored, setRestored] = useState<Restored>();
   const [peeked, setPeeked] = useState<CastMember>();
   const [isPeeking, setPeeking] = useState(false);
+  const [illustrating, setIllustrating] = useState<string>();
   useReplyHaptics(messages, turn);
   const [scrollToEnd, setScrollToEnd] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<{ messageId: string; seq: number } | null>(null);
@@ -160,6 +162,7 @@ export function StoryView({
         setPeeked(member);
         setPeeking(true);
       },
+      illustrate: (message) => setIllustrating(message.id),
       continueReply: (message) =>
         run(() => ask("turn.continue", { chatId: now().chatId, messageId: message.id })),
       setStart: (message) =>
@@ -305,6 +308,11 @@ export function StoryView({
           onInspect={() => setInspecting(true)}
         />
         <CharacterPeek member={peeked} isOpen={isPeeking} onClose={() => setPeeking(false)} />
+        <PictureSheet
+          target={{ purpose: "moment", chatId, messageId: illustrating }}
+          isOpen={illustrating !== undefined}
+          onClose={() => setIllustrating(undefined)}
+        />
         <PromptInspector
           isOpen={isInspecting}
           onClose={() => setInspecting(false)}

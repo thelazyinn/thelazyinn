@@ -2,6 +2,7 @@ import type { StoredMessage } from "@thelazyinn/core";
 import {
   Copy,
   Flag,
+  ImagePlus,
   MoreHorizontal,
   Pencil,
   Play,
@@ -11,6 +12,8 @@ import {
   Undo2,
   UserRound,
 } from "lucide-react";
+import { go } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { cx, IconButton } from "../../ui/controls";
 import { Menu, type MenuItem, Sheet } from "../../ui/overlays";
 import { useAddonItems } from "./AddonBits";
@@ -41,6 +44,7 @@ export function useMessageMenuItems({
   const isStreaming = message.status === "streaming";
   const hasText = textOf(message).length > 0;
   const addonItems = useAddonItems("message.menu", actions.chatId, message.id);
+  const hasPainter = useSettings()?.picturePainter != null;
   return [
     hasText && { label: "Copy", icon: <Copy />, onSelect: () => actions.copy(message) },
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
@@ -84,6 +88,20 @@ export function useMessageMenuItems({
         isDisabled: isBusy || isStreaming,
         onSelect: () => actions.continueReply(message),
       },
+    hasText &&
+      !isStreaming &&
+      (hasPainter
+        ? {
+            label: "Illustrate this moment",
+            icon: <ImagePlus />,
+            onSelect: () => actions.illustrate(message),
+          }
+        : {
+            label: "Illustrate this moment",
+            icon: <ImagePlus />,
+            hint: "Choose a painter in Settings first",
+            onSelect: () => go("settings", "pictures"),
+          }),
     ...addonItems,
     "line",
     isStart

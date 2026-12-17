@@ -3,6 +3,7 @@ import { ArrowDown, Flag } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { Button, cx } from "../../ui/controls";
+import { MessagePicturesProvider } from "../pictures/MessagePictures";
 import type { Other } from "./MessageActions";
 import { MessageItem } from "./MessageItem";
 import type { SendingMessage } from "./useStory";
@@ -84,6 +85,7 @@ export function MessageList({
     }
   };
 
+  const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
   const lastId = messages.at(-1)?.id;
   const lastUserId = messages.findLast((message) => message.role === "user")?.id;
   return (
@@ -103,27 +105,29 @@ export function MessageList({
               </Button>
             </div>
           )}
-          {messages.map((message) => (
-            <div key={message.id} data-message-id={message.id}>
-              {message.id === contextStartId && (
-                <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
-                  <span className="h-px flex-1 bg-hairline" />
-                  <Flag className="size-3.5" aria-hidden />
-                  The AI starts reading here
-                  <span className="h-px flex-1 bg-hairline" />
-                </p>
-              )}
-              <MessageItem
-                message={message}
-                member={message.participantId ? members.get(message.participantId) : undefined}
-                isLast={message.id === lastId}
-                isLastUser={message.id === lastUserId}
-                isBusy={isBusy}
-                isStart={message.id === contextStartId}
-                others={writers}
-              />
-            </div>
-          ))}
+          <MessagePicturesProvider messageIds={messageIds}>
+            {messages.map((message) => (
+              <div key={message.id} data-message-id={message.id}>
+                {message.id === contextStartId && (
+                  <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
+                    <span className="h-px flex-1 bg-hairline" />
+                    <Flag className="size-3.5" aria-hidden />
+                    The AI starts reading here
+                    <span className="h-px flex-1 bg-hairline" />
+                  </p>
+                )}
+                <MessageItem
+                  message={message}
+                  member={message.participantId ? members.get(message.participantId) : undefined}
+                  isLast={message.id === lastId}
+                  isLastUser={message.id === lastUserId}
+                  isBusy={isBusy}
+                  isStart={message.id === contextStartId}
+                  others={writers}
+                />
+              </div>
+            ))}
+          </MessagePicturesProvider>
           {sending && (
             <article className="flex flex-col items-end opacity-75" aria-label="Sending message">
               <div className="max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]">

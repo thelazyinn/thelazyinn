@@ -17,6 +17,7 @@ import {
   type WhenTarget,
 } from "../addons/AddonDraw";
 import { AddonView } from "../addons/AddonView";
+import { MessagePictures } from "../pictures/MessagePictures";
 import { Activity, useIsDrawnTool } from "./Activity";
 import { AddonButtons } from "./AddonBits";
 import { textOf, useActions } from "./actions";
@@ -263,6 +264,7 @@ export const MessageItem = memo(function MessageItem({
 
   const extras = (
     <>
+      <MessagePictures chatId={actions.chatId} messageId={message.id} />
       {!isStreaming && (
         <div className="font-sans">
           <PartSlot part="message.footer" when={whenTarget} messageId={message.id} lazy />

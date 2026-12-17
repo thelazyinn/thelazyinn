@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
 import { ChipInput } from "./ChipInput";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
@@ -147,6 +148,7 @@ function Editor({
           onChange={(picture) => change({ picture })}
           shape="portrait"
         />
+        {id && <MakePortrait characterId={id} />}
         <Field
           label="Name"
           error={showErrors && !form.name.trim() ? "A character needs a name." : undefined}
@@ -197,6 +199,13 @@ function Editor({
           value={form.looks}
           onChange={(looks) => change({ looks })}
           maxLength={MAX_LOOKS}
+          action={
+            <DraftLooks
+              name={form.name}
+              description={form.description}
+              onDrafted={(looks) => change({ looks })}
+            />
+          }
         />
         <TextField
           label="Personality"
@@ -324,6 +333,7 @@ function TextField({
   onChange,
   rows = 4,
   maxLength,
+  action,
 }: {
   label: string;
   help?: string;
@@ -331,17 +341,21 @@ function TextField({
   onChange: (value: string) => void;
   rows?: number;
   maxLength?: number;
+  action?: ReactNode;
 }) {
   return (
     <Field label={label} help={help}>
       {(fieldId) => (
-        <TextArea
-          id={fieldId}
-          value={value}
-          rows={rows}
-          maxLength={maxLength}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <>
+          <TextArea
+            id={fieldId}
+            value={value}
+            rows={rows}
+            maxLength={maxLength}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          {action}
+        </>
       )}
     </Field>
   );

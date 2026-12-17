@@ -7,6 +7,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
 import { Frame, type Route } from "./Frame";
@@ -205,6 +206,7 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
           onChange={(picture) => change({ picture })}
           shape="round"
         />
+        {persona && <MakePortrait personaId={persona.id} />}
         <Field
           label="Name"
           error={showErrors && !form.name.trim() ? "A persona needs a name." : undefined}
@@ -239,12 +241,19 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
         </Field>
         <Field label="Looks" help="How you look, for pictures. Optional.">
           {(fieldId) => (
-            <TextArea
-              id={fieldId}
-              value={form.looks}
-              maxLength={MAX_LOOKS}
-              onChange={(event) => change({ looks: event.target.value })}
-            />
+            <>
+              <TextArea
+                id={fieldId}
+                value={form.looks}
+                maxLength={MAX_LOOKS}
+                onChange={(event) => change({ looks: event.target.value })}
+              />
+              <DraftLooks
+                name={form.name}
+                description={form.description}
+                onDrafted={(looks) => change({ looks })}
+              />
+            </>
           )}
         </Field>
         <Toggle
