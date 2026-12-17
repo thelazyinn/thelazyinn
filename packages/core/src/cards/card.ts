@@ -181,6 +181,12 @@ export function cardLooks(data: Json): string {
   return isObject(lazyinn) ? str(lazyinn.looks).slice(0, MAX_CARD_LOOKS) : "";
 }
 
+/** True when the card was created or tidied for The Lazy Inn. */
+export function cardIsOptimized(data: Json): boolean {
+  const lazyinn = isObject(data.extensions) ? data.extensions.lazyinn : undefined;
+  return isObject(lazyinn) && lazyinn.optimized === 1;
+}
+
 /** Cards come from strangers: a looks text that isn't text, or is too long, is cut back. */
 function limitLooks(data: Json): void {
   const extensions = data.extensions;

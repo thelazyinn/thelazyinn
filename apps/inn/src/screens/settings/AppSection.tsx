@@ -55,6 +55,12 @@ export function AppSection() {
           checked={settings.showMatureContent}
           onChange={toggleMature}
         />
+        <Toggle
+          label="Auto-load external images in cards"
+          help="Off by default. Shows HTTPS images embedded in character cards and opening greetings automatically instead of asking first. Loading an external image tells that host your IP address."
+          checked={settings.autoLoadCardImages}
+          onChange={(on) => set({ autoLoadCardImages: on })}
+        />
       </Section>
       <Section title="Notifications">
         <Toggle

@@ -25,6 +25,7 @@
   --inn-dialogue: oklch(0.84 0.12 75);
   --inn-narration: oklch(0.68 0.03 60);
   --inn-danger: oklch(0.7 0.17 25);
+  --inn-ok: oklch(0.72 0.14 150);
 
   /* Derived atmospheric surface ladder (dark default) */
   --inn-sidebar: color-mix(in oklab, var(--inn-bg) 86%, black);
@@ -71,6 +72,7 @@
 
 :root[data-mode="light"] {
   --inn-danger: oklch(0.5 0.19 27);
+  --inn-ok: oklch(0.46 0.14 152);
   --inn-sidebar: color-mix(in oklab, var(--inn-bg) 96%, black);
   --inn-surface: color-mix(in oklab, var(--inn-card) 65%, var(--inn-bg));
   --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 11%, var(--inn-card));
@@ -124,6 +126,7 @@
   --color-dialogue: var(--inn-dialogue);
   --color-narration: var(--inn-narration);
   --color-danger: var(--inn-danger);
+  --color-ok: var(--inn-ok);
   --color-scrim: var(--inn-scrim);
   --color-bubble-user: var(--inn-bubble-user);
   --color-bubble-user-line: var(--inn-bubble-user-line);

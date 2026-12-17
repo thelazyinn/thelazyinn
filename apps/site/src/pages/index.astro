@@ -264,7 +264,10 @@ const shows = [
       <div class="board">
         <article class="note n1">
           <h3>Your whole cast.</h3>
-          <p>Import the character cards you already have, and put several in one story.</p>
+          <p>
+            Import the character cards you already have, tidy them up, and put several in one
+            story.
+          </p>
         </article>
         <article class="note n2">
           <h3>A memory you can see.</h3>
@@ -281,6 +284,13 @@ const shows = [
           <h3>Eight looks.</h3>
           <p>Light, dark, and fonts made for reading. Try one on this page.</p>
           <ThemePicker />
+        </article>
+        <article class="note n5">
+          <h3>Pictures, when you want one.</h3>
+          <p>
+            Illustrate a moment, or paint a portrait for a character. You pick the painter, and
+            nothing is made until you ask.
+          </p>
         </article>
       </div>
       <p class="after">
@@ -604,6 +614,9 @@ const shows = [
   .n4 {
     --wob: -3deg;
   }
+  .n5 {
+    --turn: -0.8deg;
+  }
   .note::before {
     content: "";
     position: absolute;
@@ -663,8 +676,12 @@ const shows = [
       margin-top: 0.75rem;
     }
     .n4 {
-      grid-column: 3 / span 7;
+      grid-column: 2 / span 6;
       margin-top: 0.5rem;
+    }
+    .n5 {
+      grid-column: 8 / span 4;
+      margin-top: 2rem;
     }
   }
   .after {

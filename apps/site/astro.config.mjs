@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "The Lazy Inn",
-      description: "Documentation for using The Lazy Inn and building addons with SDK 0.3.0.",
+      description: "Documentation for using The Lazy Inn and building addons with SDK 0.4.0.",
       favicon: "/favicon.ico",
       credits: false,
       customCss: ["./src/styles/docs.css"],
@@ -27,8 +27,10 @@ export default defineConfig({
           label: "Using the app",
           items: [
             { label: "Getting started", slug: "docs/guide/getting-started" },
+            { label: "Writing a story", slug: "docs/guide/writing-a-story" },
             { label: "Connecting an AI service", slug: "docs/guide/connecting-ai" },
             { label: "Using a local model", slug: "docs/guide/local-models" },
+            { label: "Making pictures", slug: "docs/guide/pictures" },
             { label: "Backups and moving devices", slug: "docs/guide/backups-and-devices" },
             {
               label: "Importing cards & presets",
@@ -41,7 +43,7 @@ export default defineConfig({
         },
         {
           label: "Building addons",
-          badge: { text: "SDK 0.3", variant: "note" },
+          badge: { text: "SDK 0.4", variant: "note" },
           items: [
             { label: "Build an addon in 10 minutes", slug: "docs/addons/quickstart" },
             { label: "How addons work", slug: "docs/addons/how-it-works" },

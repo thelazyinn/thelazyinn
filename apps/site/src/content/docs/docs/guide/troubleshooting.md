@@ -48,8 +48,20 @@ In **Settings → Connections → Your keys are locked**, click **I forgot it**.
 
 ## An addon says “Needs an update” or “Needs your approval”
 
-- **Needs an update:** the addon was built for an older SDK version (such as SDK `0.2`). Your addon’s saved data is kept safe; install a version updated for SDK `0.3.0`.
+- **Needs an update:** the addon was built for an older SDK version (such as SDK `0.2`). Your addon’s saved data is kept safe; install a version updated for SDK `0.3` or `0.4`.
 - **Needs your approval:** either the addon was restored from a backup or an update requested new permissions/hosts/tools. Open the **Addons** tab, review what changed, and approve it to resume.
+
+## A picture won’t paint
+
+- **No painter set:** open **Settings → Pictures**, choose a painter, and use **Try it** to check the connection.
+- **The painter has no references:** only some models accept reference pictures (`gpt-image` edits and Gemini do). Others paint from the description alone.
+- **A link from the provider is refused:** a picture returned as a link must be on a public `https` address, and downloads are capped at 40 MB.
+- **A picture you were making disappeared:** if you delete its message before it finishes, the picture is not stored.
+- **Starting a character from pictures fails:** the model you use for helper tasks must be able to see pictures.
+
+## A picture in a card shows a placeholder
+
+Pictures in card text are not loaded until you tap them, because loading one contacts the host that serves it. Tap the placeholder to load it, use **Retry** or **Open link** if it fails, or turn on **Settings → This app → Content** to load card pictures automatically. Only `https` pictures can be shown.
 
 ## Something else went wrong?
 

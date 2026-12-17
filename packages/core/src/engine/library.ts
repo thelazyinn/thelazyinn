@@ -1,6 +1,7 @@
 import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
 import type { By, PresetControlValues, PresetV1 } from "@thelazyinn/sdk";
 import {
+  cardIsOptimized,
   cardLooks,
   type LorebookData,
   MAX_CARD_LOOKS,
@@ -42,7 +43,11 @@ export type CharacterFields = {
   tags: string[];
   looks: string;
 };
-export type Character = CharacterFields & { id: string; avatarHash: string | null };
+export type Character = CharacterFields & {
+  id: string;
+  avatarHash: string | null;
+  isOptimized: boolean;
+};
 export type Persona = {
   id: string;
   name: string;
@@ -180,22 +185,31 @@ export class Library {
       postHistoryInstructions: str(data.post_history_instructions),
       creatorNotes: str(data.creator_notes),
       looks: cardLooks(data),
+      isOptimized: cardIsOptimized(data),
     };
   }
 
   /** Saves the fields the editor shows and keeps everything else the card had. */
-  async saveCharacter(input: CharacterFields & { id?: string; avatar?: Blob | null }) {
+  async saveCharacter(
+    input: CharacterFields & {
+      id?: string;
+      copyFromId?: string;
+      avatar?: Blob | null;
+      isOptimized?: boolean;
+    },
+  ) {
     const name = input.name.trim();
     if (!name) throw new EngineError("INVALID", "A character needs a name");
     const { store } = this;
     const now = store.now();
-    const old = input.id
+    const sourceId = input.id ?? input.copyFromId;
+    const old = sourceId
       ? await store.one<{ cardJson: string; avatarHash: string | null }>(
           "SELECT cardJson, avatarHash FROM characters WHERE id = ?",
-          [input.id],
+          [sourceId],
         )
       : undefined;
-    if (input.id && !old) throw new EngineError("NOT_FOUND", "The character doesn't exist");
+    if (sourceId && !old) throw new EngineError("NOT_FOUND", "The character doesn't exist");
     const card = (
       old ? JSON.parse(old.cardJson) : { spec: "chara_card_v2", spec_version: "2.0", data: {} }
     ) as { data: Record<string, unknown> };
@@ -205,8 +219,14 @@ export class Library {
     if (looks.length > MAX_CARD_LOOKS) {
       throw new EngineError("INVALID", `Looks can be at most ${MAX_CARD_LOOKS} characters`);
     }
-    const { looks: _oldLooks, ...otherLazyinn } = lazyinn;
-    const nextLazyinn = looks ? { ...otherLazyinn, looks } : otherLazyinn;
+    const { looks: _oldLooks, optimized: oldOptimized, ...otherLazyinn } = lazyinn;
+    const optimized =
+      input.isOptimized === undefined ? oldOptimized : input.isOptimized ? 1 : undefined;
+    const nextLazyinn = {
+      ...otherLazyinn,
+      ...(looks && { looks }),
+      ...(optimized === 1 && { optimized: 1 }),
+    };
     const { lazyinn: _oldLazyinn, ...otherExtensions } = extensions;
     const nextExtensions =
       Object.keys(nextLazyinn).length > 0
@@ -251,6 +271,17 @@ export class Library {
         sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
         params: [name, avatarHash, now, id],
       });
+    } else if (input.copyFromId) {
+      const links = await store.all<{ lorebookId: string; isFromCard: number }>(
+        "SELECT lorebookId, isFromCard FROM lorebook_links WHERE characterId = ?",
+        [input.copyFromId],
+      );
+      for (const link of links) {
+        statements.push({
+          sql: "INSERT INTO lorebook_links (id, lorebookId, characterId, isFromCard, createdAt) VALUES (?, ?, ?, ?, ?)",
+          params: [store.id(), link.lorebookId, id, link.isFromCard, now],
+        });
+      }
     }
     await store.batch(statements);
     this.events.changed("characters", id);

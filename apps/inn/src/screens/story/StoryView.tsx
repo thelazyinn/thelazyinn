@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight } from "lucide-react";
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
@@ -30,6 +30,7 @@ import { useReplyHaptics } from "./haptics";
 import { MemoryGauge } from "./MemoryGauge";
 import { MemorySheet } from "./MemorySheet";
 import { MessageList } from "./MessageList";
+import { OpeningSheet } from "./OpeningSheet";
 import { PromptInspector } from "./PromptInspector";
 import { ReplyProblem } from "./ReplyProblem";
 import { TurnLine } from "./TurnLine";
@@ -425,6 +426,7 @@ function StoryColumn({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const composerWrapRef = useRef<HTMLDivElement>(null);
+  const [isOpening, setOpening] = useState(false);
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
   const headerReplaced = useIsPartReplaced("chat.header");
@@ -782,10 +784,26 @@ function StoryColumn({
                         >
                           Write my first line for me
                         </Button>
+                        <Button size="sm" onClick={() => setOpening(true)}>
+                          <Wand2 aria-hidden />
+                          Create or generate an opening
+                        </Button>
                       </div>
                     }
                   />
                 )}
+                {story.messages.length === 1 &&
+                  !story.hasOlder &&
+                  story.messages[0]?.role === "assistant" &&
+                  !turn &&
+                  !sending && (
+                    <div className="flex justify-center pt-1 font-sans">
+                      <Button size="sm" look="tint" onClick={() => setOpening(true)}>
+                        <Wand2 aria-hidden />
+                        Write a new opening
+                      </Button>
+                    </div>
+                  )}
                 {turn && !isDraftTurn(turn) && (
                   <PartSlot part="reply.waiting" when={turnWhen}>
                     <TurnLine
@@ -812,6 +830,13 @@ function StoryColumn({
                   </div>
                 )}
               </MessageList>
+              <OpeningSheet
+                chatId={chatId}
+                cast={meta.cast}
+                hasExisting={story.messages.length > 0}
+                isOpen={isOpening}
+                onClose={() => setOpening(false)}
+              />
               <div
                 ref={composerWrapRef}
                 className="pointer-events-none absolute inset-x-0 bottom-0 z-10"

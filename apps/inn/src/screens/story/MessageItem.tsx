@@ -816,6 +816,9 @@ function Parts({
             <Prose
               key={key}
               text={part.text}
+              allowImages={
+                message.role === "assistant" && message.parentMessageId === null && !isStreaming
+              }
               isStreaming={isStreaming && isLastPart}
               marks={partMarks}
               chatId={chatId}

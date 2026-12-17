@@ -41,6 +41,15 @@ Once a connection is saved, open **Settings → Models**:
 - **Helper model** — an optional cheaper or faster model used by addons (like Preset Smith or background helpers) when they call `inn.ai.ask({ model: "helper" })`.
 - **Thinking level** — for reasoning-capable models, pick how much thinking budget to allow (and override it per story inside the story drawer).
 
+## Models for pictures
+
+If you want to make pictures, open **Settings → Pictures** and choose a **painter** and, if you like, a separate **scene writer**. Both use the usual model picker over the connections you already have.
+
+- **Painters:** any OpenAI-style images service (`gpt-image`, DALL·E, or a compatible server) and Gemini image models.
+- **Scene writer:** if you don’t choose one, the app uses your helper model, then your main model.
+
+See [Making pictures](/docs/guide/pictures) for how a picture is made and what it costs.
+
 ## How your API keys are protected
 
 - **Encrypted at rest:** API keys are stored encrypted on your device and never leave your machine except as the auth header sent straight to the provider you configured.

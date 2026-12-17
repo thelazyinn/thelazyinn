@@ -8,6 +8,7 @@ type Name =
   | "blocks"
   | "page"
   | "branch"
+  | "list"
   | "download"
   | "menu"
   | "close";
@@ -22,6 +23,7 @@ const { name, class: className } = Astro.props;
   {name === "arrow-right" && <path d="M5 12h14M13 6l6 6-6 6" />}
   {name === "download" && <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />}
   {name === "menu" && <path d="M4 7h16M4 12h16M4 17h16" />}
+  {name === "list" && <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />}
   {name === "close" && <path d="M6 6l12 12M18 6L6 18" />}
   {name === "chevron-left" && <path d="M15 5l-7 7 7 7" />}
   {name === "chevron-right" && <path d="M9 5l7 7-7 7" />}

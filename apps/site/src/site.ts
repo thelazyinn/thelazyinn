@@ -1,6 +1,6 @@
 export const SITE = {
   name: "The Lazy Inn",
-  version: "0.1.2",
+  version: "0.2.0",
   url: "https://thelazyinn.app",
   download: "/download",
   repo: "https://github.com/thelazyinn/thelazyinn",
@@ -17,12 +17,14 @@ export const releaseAsset = (file: string): string =>
 export const NAV = [
   { label: "Features", href: "/features", icon: "blocks" },
   { label: "Docs", href: "/docs", icon: "page" },
+  { label: "Changelog", href: "/changelog", icon: "list" },
   { label: "GitHub", href: SITE.repo, icon: "branch" },
 ] as const;
 
 export const FOOTER = [
   { label: "Features", href: "/features" },
   { label: "Docs", href: "/docs" },
+  { label: "Changelog", href: "/changelog" },
   { label: "Download", href: SITE.download },
   { label: "GitHub", href: SITE.repo },
 ] as const;

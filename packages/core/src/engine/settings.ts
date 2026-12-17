@@ -76,6 +76,7 @@ export type DeviceSettings = {
   vibration: "off" | "subtle" | "organic";
   acceptedNotice: boolean;
   showMatureContent: boolean;
+  autoLoadCardImages: boolean;
   finishedSetup: boolean;
   lastBackupAt: number | null;
   notifyReplies: boolean;
@@ -115,6 +116,7 @@ const DEVICE: DeviceSettings = {
   vibration: "organic",
   acceptedNotice: true,
   showMatureContent: false,
+  autoLoadCardImages: false,
   finishedSetup: false,
   lastBackupAt: null,
   notifyReplies: false,

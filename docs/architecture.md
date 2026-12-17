@@ -79,12 +79,13 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 - `chat_participants` — One roster for people and characters, with a saved name and picture, turn order, mute, and an optional model. Switching persona adds a participant, so old messages keep their speaker.
 - `messages` — The branching tree (`parentMessageId`). Swipes and edited resends are siblings. `status` is `streaming`, `complete`, `stopped`, or `failed`. `partsJson` holds text, pictures, thinking, and tool calls. Each message remembers the child last open under it (`lastChildId`) and where the AI starts reading (`contextStartId`).
 - `message_files`, `message_search` — Pictures used by messages, and the full-text search index.
+- `pictures` — Pictures made in stories or for portraits (schema version 4). `chats.aiPictures` is the per-story switch that lets the story AI make them, and it is off by default.
 - `node_state` — Addon state per message, so undo, swipes, and branches roll it back.
 - `chat_notes`, `drafts`, `sent_prompts` — Pinned notes, unsent text, and the exact prompt of each story's latest reply.
 
 **Library**
 - `characters` — CCv2/CCv3 cards. A card's built-in lorebook becomes a linked lorebook on import and returns to the card on export.
-- `personas`, `presets`, `themes`, `saved_texts`.
+- `personas`, `presets`, `themes`, `saved_texts`. Personas have a `looks` field.
 - `lorebooks`, `lorebook_entries`, `lorebook_links` — Global, or linked to stories and characters.
 - `files` — Pictures and addon packages, stored outside the database by `sha256` hash.
 
@@ -183,7 +184,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **Hooks & Presets:** tools, `change.*` hooks, `prompt.inject`, `preset.extend`, slash commands, `shared` values (`allowChanges`/`offer`), and typed events. Each has a time limit; failed hooks don't stop the reply, and mistakes are surfaced cleanly.
 - **Interface & Drawing:** composer tray buttons (`place: "tray"`), story drawing parts (`draw.part`, `draw.look`, `draw.marks` + `chatCss` within scoped shadows), app-drawn windows (`ui.panel` + `ui.open`), and top-level add-on pages (`pages.add`) are described as data (`View`) and drawn by the app so they match light/dark themes across phone, tablet, and desktop. Each shows the add-on's name.
 - **Self-drawn frames & takeovers (`draw.takeover`, `frames`):** run in visible sandboxed frames with theme & spot support (including crash recovery back to standard chat). Because browsers can't block DNS lookups inside an HTML frame, the install screen warns when an add-on both reads story/library data and declares frames or network access.
-- **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one. `STTProvider`, `TTSProvider`, `ImageProvider`, and `SyncAdapter` follow with their features.
+- **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one, and the `image` slot added in SDK 0.4 (scene writers and painters, chosen separately and appended to the built-in lists). `STTProvider`, `TTSProvider`, and `SyncAdapter` follow with their features.
 
 **Status:** built for the web and desktop, with attack tests in `apps/inn/e2e`. On Android addons stay off until the same tests pass on a phone.
 
@@ -211,7 +212,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **Sync** arrives as a `SyncAdapter` addon. It may use the user's own cloud storage, a hosted service, or both. Version one only keeps its data ready for it.
 - Devices share data through sync. There is no device pairing or remote control.
 - **Story memory** condenses or recalls older scenes automatically. It works from the stored messages, so it can be added to existing stories.
-- Voice, scene images, long-term character memory, and multiplayer rooms build on the slots and participant model above.
+- Voice, long-term character memory, and multiplayer rooms build on the slots and participant model above. Scene images shipped with the `image` slot.
 
 ---
 

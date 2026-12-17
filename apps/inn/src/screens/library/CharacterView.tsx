@@ -1,5 +1,7 @@
+import type { RewritableField } from "@thelazyinn/core";
 import useEmblaCarousel from "embla-carousel-react";
 import {
+  BadgeCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,9 +12,11 @@ import {
   MessageCircle,
   MoreHorizontal,
   Pencil,
+  Sparkles,
   Trash2,
+  Wand2,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, cx, IconButton } from "../../ui/controls";
@@ -21,6 +25,7 @@ import { Unfold } from "../../ui/motion";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown, resolvePreviewMacros } from "../../ui/RichMarkdown";
 import { LooksPanel } from "../pictures/Looks";
+import { CleanupSheet, RewriteSheet } from "./CardAssistSheets";
 import { useExport } from "./common";
 import { copyName, storiesUsing } from "./logic";
 
@@ -31,6 +36,8 @@ export function CharacterView({ id }: { id: string }) {
   const { attempt, confirm, toast } = useFeedback();
   const exportItem = useExport();
   const [showRaw, setShowRaw] = useState(false);
+  const [isCleaning, setCleaning] = useState(false);
+  const [rewriting, setRewriting] = useState<RewritableField>();
 
   if (error) {
     return (
@@ -111,6 +118,11 @@ export function CharacterView({ id }: { id: string }) {
                 icon: <Pencil />,
                 onSelect: () => go("library", "characters", id, "edit"),
               },
+              {
+                label: "Tidy up card",
+                icon: <Sparkles />,
+                onSelect: () => setCleaning(true),
+              },
               { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
               "line",
               ...(character.avatarHash
@@ -148,15 +160,25 @@ export function CharacterView({ id }: { id: string }) {
             letterClassName="text-5xl"
           />
           <div className="min-w-0 w-full">
-            <h2 className="text-[28px]/[1.15] font-semibold tracking-tight text-balance">
-              {character.name}
+            <h2 className="inline-flex max-w-full items-center gap-1.5 text-[28px]/[1.15] font-semibold tracking-tight text-balance">
+              <span className="min-w-0">{character.name}</span>
+              {character.isOptimized && (
+                <span
+                  role="img"
+                  title="Tidied for The Lazy Inn"
+                  aria-label="Tidied for The Lazy Inn"
+                  className="inline-flex shrink-0 text-ok"
+                >
+                  <BadgeCheck className="size-5" aria-hidden />
+                </span>
+              )}
             </h2>
             {character.nickname && (
               <p className="mt-1 text-sm text-muted">Called “{character.nickname}” in stories</p>
             )}
           </div>
           {character.tags.length > 0 && (
-            <ul className="flex flex-wrap justify-center gap-1.5 lg:justify-start">
+            <ul className="flex flex-wrap justify-center gap-1.5 lg:max-h-20 lg:w-full lg:content-start lg:justify-start lg:overflow-y-auto lg:pr-1">
               {character.tags.map((tag) => (
                 <li
                   key={tag}
@@ -176,6 +198,12 @@ export function CharacterView({ id }: { id: string }) {
               <Pencil aria-hidden />
               Edit character
             </Button>
+            {!character.isOptimized && (
+              <Button onClick={() => setCleaning(true)} className="lg:w-full">
+                <Sparkles aria-hidden />
+                Tidy up
+              </Button>
+            )}
           </div>
         </aside>
 
@@ -184,25 +212,50 @@ export function CharacterView({ id }: { id: string }) {
           {character.creatorNotes.trim() && (
             <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
               <p className="mb-1.5 text-xs font-semibold text-muted">Creator notes</p>
-              <RichMarkdown text={format(character.creatorNotes)} mode="notes" />
+              <RichMarkdown
+                text={format(character.creatorNotes)}
+                mode="notes"
+                allowImages={!showRaw}
+              />
             </div>
           )}
 
           {character.greetings.length > 0 && (
-            <GreetingsCarousel greetings={character.greetings.map(format)} />
+            <GreetingsCarousel greetings={character.greetings.map(format)} allowImages={!showRaw} />
           )}
 
           <div className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-card)]">
             {character.description.trim() && (
-              <Accordion title="Description" defaultOpen>
+              <Accordion
+                title="Description"
+                defaultOpen
+                action={
+                  <IconButton
+                    label="Rewrite description"
+                    size="xs"
+                    onClick={() => setRewriting("description")}
+                  >
+                    <Wand2 />
+                  </IconButton>
+                }
+              >
                 <RichMarkdown
                   text={format(character.description)}
                   mode="notes"
+                  allowImages={!showRaw}
                   className="text-sm text-text/90"
                 />
               </Accordion>
             )}
-            <Accordion title="Looks" defaultOpen>
+            <Accordion
+              title="Looks"
+              defaultOpen
+              action={
+                <IconButton label="Rewrite looks" size="xs" onClick={() => setRewriting("looks")}>
+                  <Wand2 />
+                </IconButton>
+              }
+            >
               <LooksPanel
                 person={{
                   characterId: id,
@@ -213,27 +266,69 @@ export function CharacterView({ id }: { id: string }) {
                 }}
               />
             </Accordion>
-            {character.scenario.trim() && (
-              <Accordion title="Scenario" defaultOpen>
+            <Accordion
+              title="Scenario"
+              defaultOpen={Boolean(character.scenario.trim())}
+              action={
+                <IconButton
+                  label="Rewrite scenario"
+                  size="xs"
+                  onClick={() => setRewriting("scenario")}
+                >
+                  <Wand2 />
+                </IconButton>
+              }
+            >
+              {character.scenario.trim() ? (
                 <RichMarkdown
                   text={format(character.scenario)}
                   mode="notes"
+                  allowImages={!showRaw}
                   className="text-sm text-text/90"
                 />
-              </Accordion>
-            )}
+              ) : (
+                <p className="text-[13px] text-muted">No scenario written yet.</p>
+              )}
+            </Accordion>
             {character.personality.trim() && (
-              <Accordion title="Personality">
+              <Accordion
+                title="Personality"
+                action={
+                  <IconButton
+                    label="Rewrite personality"
+                    size="xs"
+                    onClick={() => setRewriting("personality")}
+                  >
+                    <Wand2 />
+                  </IconButton>
+                }
+              >
                 <RichMarkdown
                   text={format(character.personality)}
                   mode="notes"
+                  allowImages={!showRaw}
                   className="text-sm text-text/90"
                 />
               </Accordion>
             )}
             {character.exampleDialogue.trim() && (
-              <Accordion title="Example dialogue">
-                <RichMarkdown text={format(character.exampleDialogue)} mode="prose" />
+              <Accordion
+                title="Example dialogue"
+                action={
+                  <IconButton
+                    label="Rewrite example dialogue"
+                    size="xs"
+                    onClick={() => setRewriting("exampleDialogue")}
+                  >
+                    <Wand2 />
+                  </IconButton>
+                }
+              >
+                <RichMarkdown
+                  text={format(character.exampleDialogue)}
+                  mode="prose"
+                  allowImages={!showRaw}
+                />
               </Accordion>
             )}
             {character.systemPrompt.trim() && (
@@ -257,11 +352,23 @@ export function CharacterView({ id }: { id: string }) {
           </div>
         </div>
       </div>
+      <CleanupSheet character={character} isOpen={isCleaning} onClose={() => setCleaning(false)} />
+      <RewriteSheet
+        character={character}
+        field={rewriting}
+        onClose={() => setRewriting(undefined)}
+      />
     </Page>
   );
 }
 
-function GreetingsCarousel({ greetings }: { greetings: string[] }) {
+function GreetingsCarousel({
+  greetings,
+  allowImages,
+}: {
+  greetings: string[];
+  allowImages: boolean;
+}) {
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: false, align: "start" });
   const [selected, setSelected] = useState(0);
 
@@ -319,7 +426,7 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: greetings can repeat
             <div key={index} className="min-w-0 shrink-0 basis-full">
               <div className="rounded-lg border border-hairline bg-surface/65 px-4 py-3">
-                <RichMarkdown text={text} mode="prose" />
+                <RichMarkdown text={text} mode="prose" allowImages={allowImages} />
               </div>
             </div>
           ))}
@@ -349,30 +456,35 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
 function Accordion({
   title,
   defaultOpen = false,
+  action,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
-  children: React.ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-accent/45"
-      >
-        <span className="text-sm font-semibold text-text">{title}</span>
-        <ChevronDown
-          className={cx(
-            "size-4 shrink-0 text-muted transition-transform duration-150",
-            open && "rotate-180",
-          )}
-          aria-hidden
-        />
-      </button>
+      <div className="flex items-center transition-colors hover:bg-accent/45">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+          className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pl-4 pr-2 text-left"
+        >
+          <span className="text-sm font-semibold text-text">{title}</span>
+          <ChevronDown
+            className={cx(
+              "size-4 shrink-0 text-muted transition-transform duration-150",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+        {action && <div className="shrink-0 pr-2.5">{action}</div>}
+      </div>
       <Unfold isOpen={open}>
         <div className="px-4 pt-0.5 pb-4">{children}</div>
       </Unfold>
