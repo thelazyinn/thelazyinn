@@ -26,8 +26,6 @@ Useful smaller commands:
 
 - Run `pnpm verify`. CI runs the same command.
 - Keep the change to one thing. Every changed line should trace to what the pull request says it does.
-- Open work-in-progress pull requests as **Drafts**; mark **Ready for review** for the initial CodeRabbit PR review (or comment `@coderabbitai review` on the PR).
-- Batch follow-up changes (~5–6 commits) instead of triggering on every push, then comment `@coderabbitai review` on the pull request for an incremental pass.
 - Add or update a test. For a bug, write the test first and see it fail.
 - Tests must not use the internet or a paid AI service. Use the fake providers.
 - Do not turn off lint or type rules to get a green check. Fix the code.
