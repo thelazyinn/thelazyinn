@@ -1,3 +1,4 @@
+import { Check, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, cx } from "../../ui/controls";
 
@@ -7,14 +8,17 @@ export type CardData = {
   author: string;
   summary: string;
   tags: string[];
-  meta: string;
+  /** Shown when a tab mixes item kinds (e.g. Look, Preset, Lorebook). */
+  kindLabel?: string;
   mark?: "installed" | "update" | undefined;
   thumbnail: () => Promise<string | undefined>;
   onOpen?: () => void;
   onAdd: () => Promise<void>;
 };
 
-export function ItemCard({ card }: { card: CardData }) {
+export type CardLayout = "grid" | "list";
+
+export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: CardLayout }) {
   const [picture, setPicture] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
   useEffect(() => {
@@ -24,73 +28,123 @@ export function ItemCard({ card }: { card: CardData }) {
       wanted = false;
     };
   }, [card]);
+
   const label = card.mark === "installed" ? "Added" : card.mark === "update" ? "Update" : "Add";
+  const byline = [card.kindLabel, card.author].filter(Boolean).join(" · ");
+  const add = async () => {
+    setIsBusy(true);
+    try {
+      await card.onAdd();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+  const icon = isBusy ? (
+    <LoaderCircle className="size-4 animate-spin" aria-hidden />
+  ) : card.mark === "installed" ? (
+    <Check className="size-4" aria-hidden />
+  ) : card.mark === "update" ? (
+    <RefreshCw className="size-3.5" aria-hidden />
+  ) : (
+    <Plus className="size-4" aria-hidden />
+  );
+
+  if (layout === "grid") {
+    return (
+      <li className="group relative flex flex-col gap-2">
+        <div
+          className={cx(
+            "relative flex aspect-2/3 w-full items-center justify-center overflow-hidden rounded-2xl border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-4xl font-semibold text-primary shadow-[var(--shadow-card)] transition-[border-color,transform] duration-150",
+            card.onOpen && "group-hover:-translate-y-0.5 group-hover:border-primary/60",
+          )}
+        >
+          {picture ? (
+            <img src={picture} alt="" className="size-full object-cover object-top" />
+          ) : (
+            <span aria-hidden>{[...card.name][0]}</span>
+          )}
+          <button
+            type="button"
+            disabled={card.mark === "installed" || isBusy}
+            onClick={() => void add()}
+            aria-label={`${label} ${card.name}`}
+            title={label}
+            className={cx(
+              "absolute right-2 bottom-2 z-10 inline-flex size-8 items-center justify-center rounded-lg border shadow-[var(--shadow-float)] backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 active:scale-90 disabled:active:scale-100",
+              card.mark === "installed"
+                ? "border-primary/30 bg-card/90 text-primary"
+                : "border-hairline bg-card/90 text-text hover:border-primary/50 hover:bg-card hover:text-primary",
+            )}
+          >
+            {icon}
+          </button>
+        </div>
+        <div className="min-w-0 px-0.5">
+          {card.onOpen ? (
+            <button
+              type="button"
+              onClick={card.onOpen}
+              className="block w-full truncate text-left text-sm font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
+            >
+              {card.name}
+            </button>
+          ) : (
+            <h3 className="truncate text-sm font-semibold text-text">{card.name}</h3>
+          )}
+          {byline && <p className="mt-0.5 truncate text-xs text-muted">{byline}</p>}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li
       className={cx(
-        "flex gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[border-color] duration-150",
+        "group relative flex gap-3.5 rounded-2xl border border-line bg-card p-2 shadow-[var(--shadow-card)] transition-[border-color] duration-150",
         card.onOpen && "hover:border-primary/50",
       )}
     >
-      <button
-        type="button"
-        disabled={!card.onOpen}
-        onClick={card.onOpen}
-        aria-label={`View details for ${card.name}`}
-        className={cx(
-          "flex aspect-2/3 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-hairline bg-accent font-reading text-xl font-semibold text-primary",
-          !card.onOpen && "cursor-default",
-        )}
-      >
+      <div className="flex aspect-2/3 w-28 shrink-0 self-start items-center justify-center overflow-hidden rounded-lg border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-3xl font-semibold text-primary sm:w-32">
         {picture ? (
           <img src={picture} alt="" className="size-full object-cover object-top" />
         ) : (
           <span aria-hidden>{[...card.name][0]}</span>
         )}
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col py-0.5 pr-1">
         {card.onOpen ? (
           <button
             type="button"
             onClick={card.onOpen}
-            className="text-left font-semibold text-text hover:text-primary"
+            className="line-clamp-1 text-left text-[15px] leading-snug font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
           >
             {card.name}
           </button>
         ) : (
-          <h3 className="font-semibold">{card.name}</h3>
+          <h3 className="line-clamp-1 text-[15px] leading-snug font-semibold text-text">
+            {card.name}
+          </h3>
         )}
-        <p className="text-xs text-muted">
-          {card.author && `${card.author} · `}
-          {card.meta}
-        </p>
-        {card.summary && <p className="line-clamp-3 text-sm text-text/90">{card.summary}</p>}
-        {card.tags.length > 0 && (
-          <p className="truncate text-xs text-muted">{card.tags.join(" · ")}</p>
+        {byline && <p className="mt-0.5 truncate text-xs text-muted">{byline}</p>}
+        {card.summary && (
+          <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-text/85">
+            {card.summary}
+          </p>
         )}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1.5">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+          <p className="min-w-0 truncate text-xs text-muted">{card.tags.slice(0, 3).join(" · ")}</p>
           <Button
-            size="sm"
+            size="xs"
             look={card.mark === "installed" ? "quiet" : "tint"}
             disabled={card.mark === "installed"}
             isBusy={isBusy}
-            onClick={async () => {
-              setIsBusy(true);
-              try {
-                await card.onAdd();
-              } finally {
-                setIsBusy(false);
-              }
-            }}
+            onClick={() => void add()}
             aria-label={`${label} ${card.name}`}
+            className="relative z-10 shrink-0"
           >
+            {!isBusy && icon}
             {label}
           </Button>
-          {card.onOpen && (
-            <Button size="sm" look="quiet" onClick={card.onOpen}>
-              Details
-            </Button>
-          )}
         </div>
       </div>
     </li>

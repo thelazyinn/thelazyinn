@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
+import { go } from "../../lib/nav";
 import { Button, Choice, IconButton } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
@@ -62,7 +63,7 @@ export function CastSection({
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-2">
         {people.map((member, index) => (
-          <li key={member.id} className="rounded-xl border border-hairline bg-card/70 p-2.5">
+          <li key={member.id} className="rounded-2xl border border-hairline bg-card/70 p-2">
             <div className="flex items-center gap-2.5">
               <Portrait
                 name={member.name}
@@ -158,7 +159,13 @@ export function CastSection({
         <Plus aria-hidden /> Add a character
       </Button>
       <div className="flex flex-col gap-1.5 pt-1">
-        <span className="text-xs font-medium text-muted">You are</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted">You are</span>
+          <Button look="quiet" size="xs" onClick={() => go("library", "personas", "new")}>
+            <Plus aria-hidden />
+            New persona
+          </Button>
+        </div>
         <Choice
           label="Your persona in this story"
           value={me?.personaId ?? NONE}

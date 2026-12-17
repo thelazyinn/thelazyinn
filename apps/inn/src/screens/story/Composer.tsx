@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
+import { go } from "../../lib/nav";
 import { cx, IconButton } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
@@ -454,6 +455,12 @@ export function Composer({
                           ask("cast.setPersona", { chatId, personaId: persona.id }),
                         ),
                     })),
+                    "line",
+                    {
+                      label: "New persona",
+                      icon: <Plus />,
+                      onSelect: () => go("library", "personas", "new"),
+                    },
                   ]}
                 >
                   <button

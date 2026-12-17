@@ -186,7 +186,7 @@ function Starter() {
             <label
               key={key}
               className={cx(
-                "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
+                "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-2 pr-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
                 isSelected
                   ? "border-primary bg-primary/8 ring-1 ring-primary"
                   : "border-hairline hover:border-line",

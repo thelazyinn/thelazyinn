@@ -177,7 +177,7 @@ export function AppearanceSection() {
                 aria-pressed={isChosen}
                 onClick={() => set({ chatStyle: option.id })}
                 className={cx(
-                  "flex flex-col rounded-xl border p-2.5 text-left transition-[border-color,background-color] duration-150",
+                  "flex flex-col rounded-2xl border p-2 text-left transition-[border-color,background-color] duration-150",
                   isChosen
                     ? "border-primary bg-primary/8 ring-1 ring-primary"
                     : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
@@ -264,7 +264,7 @@ export function AppearanceSection() {
                 <li
                   key={row.id}
                   className={cx(
-                    "flex flex-col rounded-xl border p-2 transition-[border-color,background-color] duration-150",
+                    "flex flex-col rounded-2xl border p-2 transition-[border-color,background-color] duration-150",
                     isChosen
                       ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/40 hover:border-line",

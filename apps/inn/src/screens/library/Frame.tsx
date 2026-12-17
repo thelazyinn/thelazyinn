@@ -21,10 +21,12 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 export function Frame({
   section,
   actions,
+  showImport = true,
   children,
 }: {
   section: SectionId;
   actions?: ReactNode;
+  showImport?: boolean;
   children: ReactNode;
 }) {
   const { pick, isBusy } = useImport();
@@ -43,13 +45,17 @@ export function Frame({
       title="Library"
       isWide
       actions={
-        <>
-          <Button look="quiet" size="sm" onClick={pick} isBusy={isBusy}>
-            <Upload aria-hidden />
-            Import
-          </Button>
-          {actions}
-        </>
+        showImport || actions ? (
+          <>
+            {showImport && (
+              <Button look="quiet" size="sm" onClick={pick} isBusy={isBusy}>
+                <Upload aria-hidden />
+                Import
+              </Button>
+            )}
+            {actions}
+          </>
+        ) : undefined
       }
     >
       <div {...swipe} className="min-h-[60dvh]">

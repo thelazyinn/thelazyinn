@@ -53,7 +53,8 @@ export function StoryView({
   const story = useStory(chatId);
   const { meta, messages, turn, outcome, sending } = story;
   const [isDetails, setDetails] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"story" | "addons">("story");
+  const [drawerTab, setDrawerTab] = useState<"story" | "preset">("story");
+  const [focusAddons, setFocusAddons] = useState(0);
   const [isMemory, setMemory] = useState(false);
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
@@ -214,7 +215,8 @@ export function StoryView({
   useEngineEvent("ui", (event) => {
     if (event.chatId !== chatId) return;
     if (event.kind === "openDrawer") {
-      setDrawerTab(event.tab);
+      setDrawerTab("story");
+      if (event.tab === "addons") setFocusAddons((n) => n + 1);
       setDetails(true);
     } else if (event.kind === "scrollTo") {
       if (event.messageId === "latest") setScrollToEnd((n) => n + 1);
@@ -314,6 +316,7 @@ export function StoryView({
           onClose={() => setDetails(false)}
           tab={drawerTab}
           onTabChange={setDrawerTab}
+          focusAddons={focusAddons}
           chatId={chatId}
           meta={meta}
           isBusy={isBusy}
@@ -425,7 +428,7 @@ function StoryColumn({
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
   const headerReplaced = useIsPartReplaced("chat.header");
-  const tray = <AddonTray chatId={chatId} />;
+  const tray = <AddonTray chatId={chatId} onPick={() => setDetails(false)} />;
   const boxTray = headerReplaced && !headerHidden ? tray : null;
   const { showError } = useFeedback();
   const lastRole = last?.role;

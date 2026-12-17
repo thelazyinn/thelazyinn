@@ -280,8 +280,8 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
 
   const count = greetings.length;
   return (
-    <section className="rounded-2xl border border-hairline bg-card p-4 shadow-[var(--shadow-card)]">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <section className="rounded-2xl border border-hairline bg-card p-2 shadow-[var(--shadow-card)]">
+      <div className="mb-2 flex items-center justify-between gap-2 px-2 pt-1">
         <div>
           <h3 className="text-[13px] font-semibold tracking-tight text-text">
             {count === 1 ? "Opening greeting" : `Opening greetings (${selected + 1} / ${count})`}
@@ -318,7 +318,7 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
           {greetings.map((text, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: greetings can repeat
             <div key={index} className="min-w-0 shrink-0 basis-full">
-              <div className="rounded-xl border border-hairline bg-surface/65 px-4 py-3">
+              <div className="rounded-lg border border-hairline bg-surface/65 px-4 py-3">
                 <RichMarkdown text={text} mode="prose" />
               </div>
             </div>
@@ -326,7 +326,7 @@ function GreetingsCarousel({ greetings }: { greetings: string[] }) {
         </div>
       </div>
       {count > 1 && (
-        <div className="mt-2.5 flex justify-center gap-1.5">
+        <div className="mt-2 flex justify-center gap-1.5 pb-1">
           {greetings.map((_, index) => (
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: dot indicator per slide

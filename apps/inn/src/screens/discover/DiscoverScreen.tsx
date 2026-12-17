@@ -1,17 +1,17 @@
-import { Compass, Search } from "lucide-react";
+import { Compass, LayoutGrid, List, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { useTabSwipe } from "../../lib/useTabSwipe";
-import { Button, Choice, cx, TAB_BAR, Tab, TextInput } from "../../ui/controls";
+import { Button, Choice, cx, IconButton, TAB_BAR, Tab, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { useAddonList } from "../addons/addonStore";
 import { useInstaller } from "../addons/Installer";
 import { isMatureCard } from "../library/logic";
 import { DiscoverDetail } from "./DiscoverDetail";
-import { type CardData, ItemCard } from "./ItemCard";
+import { type CardData, type CardLayout, ItemCard } from "./ItemCard";
 import {
   addedVersions,
   fetchItemFile,
@@ -27,6 +27,20 @@ import {
   thumbnailUrl,
 } from "./registry";
 import { useAddToLibrary } from "./useAdd";
+
+const LAYOUT_STORAGE_KEY = "lazyinn.discover.layout";
+const listClass = (layout: CardLayout) =>
+  layout === "grid"
+    ? "grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+    : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-3";
+
+function loadLayout(): CardLayout {
+  try {
+    return localStorage.getItem(LAYOUT_STORAGE_KEY) === "list" ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+}
 
 const SECTIONS = [
   { value: "characters", label: "Characters" },
@@ -89,6 +103,7 @@ function RegistryList({
   onRetry,
   section,
   query,
+  layout,
 }: {
   address: string;
   registry?: Registry;
@@ -96,6 +111,7 @@ function RegistryList({
   onRetry: () => void;
   section: string;
   query: string;
+  layout: CardLayout;
 }) {
   const { list } = useAddonList();
   const settings = useSettings();
@@ -123,7 +139,7 @@ function RegistryList({
           author: item.author,
           summary: item.summary,
           tags: item.tags,
-          meta: `${KIND_WORD[item.kind]} · v${item.version}${item.license ? ` · ${item.license}` : ""}`,
+          kindLabel: section === "more" ? KIND_WORD[item.kind] : undefined,
           mark:
             have === undefined ? undefined : isNewer(have, item.version) ? "update" : "installed",
           thumbnail: () => thumbnailUrl(address, item),
@@ -188,9 +204,9 @@ function RegistryList({
           text={query ? "Nothing matches your search." : "This shelf is empty for now."}
         />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className={listClass(layout)}>
           {cards.map((card) => (
-            <ItemCard key={card.key} card={card} />
+            <ItemCard key={card.key} card={card} layout={layout} />
           ))}
         </ul>
       )}
@@ -200,7 +216,15 @@ function RegistryList({
   );
 }
 
-function CatalogList({ addonId, query }: { addonId: string; query: string }) {
+function CatalogList({
+  addonId,
+  query,
+  layout,
+}: {
+  addonId: string;
+  query: string;
+  layout: CardLayout;
+}) {
   const { attempt } = useFeedback();
   const library = useAddToLibrary();
   const [page, setPage] = useState(0);
@@ -227,7 +251,7 @@ function CatalogList({ addonId, query }: { addonId: string; query: string }) {
             author: item.author ?? "",
             summary: item.summary ?? "",
             tags: [],
-            meta: KIND_WORD[item.kind] ?? item.kind,
+            kindLabel: KIND_WORD[item.kind] ?? item.kind,
             thumbnail: async () => {
               const t = item.thumbnail;
               if (!t) return undefined;
@@ -265,9 +289,9 @@ function CatalogList({ addonId, query }: { addonId: string; query: string }) {
       {state.items.length === 0 ? (
         <EmptyState title="Nothing found" text="Try other words." />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className={listClass(layout)}>
           {state.items.map((card) => (
-            <ItemCard key={card.key} card={card} />
+            <ItemCard key={card.key} card={card} layout={layout} />
           ))}
         </ul>
       )}
@@ -316,6 +340,15 @@ export function DiscoverScreen({ path }: { path: string[] }) {
     sectionParam && options.some((o) => o.value === sectionParam) ? sectionParam : "characters";
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
+  const [layout, setLayoutState] = useState<CardLayout>(loadLayout);
+  const setLayout = (next: CardLayout) => {
+    setLayoutState(next);
+    try {
+      localStorage.setItem(LAYOUT_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage quota errors cleanly.
+    }
+  };
   const source = active.startsWith("source:") ? active.slice(7) : undefined;
   const navRef = useRef<HTMLElement>(null);
 
@@ -403,26 +436,51 @@ export function DiscoverScreen({ path }: { path: string[] }) {
               options={options}
             />
           )}
-          <div className="relative max-w-md">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-              aria-hidden
-            />
-            <TextInput
-              type="search"
-              aria-label="Search"
-              placeholder="Search by name, tag or author…"
-              className="pl-9"
-              value={typed}
-              onChange={(e) => {
-                setTyped(e.target.value);
-                if (!source) setQuery(e.target.value);
-              }}
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 max-w-md flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
+              <TextInput
+                type="search"
+                aria-label="Search"
+                placeholder="Search by name, tag or author…"
+                className="pl-9"
+                value={typed}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  if (!source) setQuery(e.target.value);
+                }}
+              />
+            </div>
+            <fieldset
+              aria-label="View layout"
+              className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1"
+            >
+              <IconButton
+                label="Grid view"
+                size="sm"
+                aria-pressed={layout === "grid"}
+                className={cx(layout === "grid" && "bg-primary/12 text-primary")}
+                onClick={() => setLayout("grid")}
+              >
+                <LayoutGrid />
+              </IconButton>
+              <IconButton
+                label="List view"
+                size="sm"
+                aria-pressed={layout === "list"}
+                className={cx(layout === "list" && "bg-primary/12 text-primary")}
+                onClick={() => setLayout("list")}
+              >
+                <List />
+              </IconButton>
+            </fieldset>
           </div>
         </form>
         {source ? (
-          <CatalogList key={source} addonId={source} query={query} />
+          <CatalogList key={source} addonId={source} query={query} layout={layout} />
         ) : (
           <RegistryList
             address={address}
@@ -431,6 +489,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
             onRetry={loadRegistry}
             section={active}
             query={query}
+            layout={layout}
           />
         )}
         <div className="mt-8 flex justify-center">
