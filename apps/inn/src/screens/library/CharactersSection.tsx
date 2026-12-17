@@ -1,4 +1,4 @@
-import { Plus, User } from "lucide-react";
+import { ImagePlus, Plus, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
@@ -9,11 +9,13 @@ import { CharacterEditor } from "./CharacterEditor";
 import { CharacterView } from "./CharacterView";
 import { SearchBox } from "./common";
 import { Frame, type Route } from "./Frame";
+import { FromPictures } from "./FromPictures";
 import { useImport } from "./Importer";
 import { filterCharacters, tagsOf } from "./logic";
 
 export function CharactersSection({ id, sub }: Route) {
   if (id === "new") return <CharacterEditor />;
+  if (id === "from-pictures") return <FromPictures />;
   if (id && sub === "edit") return <CharacterEditor id={id} />;
   if (id) return <CharacterView id={id} />;
   return <CharacterList />;
@@ -42,6 +44,12 @@ function CharacterList() {
       New
     </Button>
   );
+  const fromPictures = (
+    <Button size="sm" onClick={() => go("library", "characters", "from-pictures")}>
+      <ImagePlus aria-hidden />
+      From pictures
+    </Button>
+  );
 
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
@@ -53,8 +61,9 @@ function CharacterList() {
         title="No characters yet"
         text="Create one from scratch, or drop a character card PNG or JSON file here."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {create}
+            {fromPictures}
             <Button size="sm" onClick={pick}>
               Import
             </Button>
@@ -105,7 +114,17 @@ function CharacterList() {
   }
 
   return (
-    <Frame section="characters" actions={data && data.length > 0 ? create : undefined}>
+    <Frame
+      section="characters"
+      actions={
+        data && data.length > 0 ? (
+          <>
+            {fromPictures}
+            {create}
+          </>
+        ) : undefined
+      }
+    >
       {data && data.length > 0 && (
         <div className="mb-3 flex max-w-md">
           <SearchBox value={query} onChange={setQuery} label="Search characters…" />

@@ -1,4 +1,4 @@
-import type { Character, CharacterFields } from "@thelazyinn/core";
+import type { Character, CharacterDraft, CharacterFields } from "@thelazyinn/core";
 
 export const copyName = (name: string): string => `${name} (copy)`;
 
@@ -56,6 +56,20 @@ export const emptyCharacter = (): CharacterForm => ({
   tags: [],
   picture: undefined,
 });
+
+export function draftToForm(name: string, draft: CharacterDraft): CharacterForm {
+  return {
+    ...emptyCharacter(),
+    name: name.trim(),
+    description: draft.description,
+    personality: draft.personality,
+    scenario: draft.scenario,
+    greetings: [draft.greeting],
+    exampleDialogue: draft.exampleDialogue,
+    looks: draft.looks,
+    tags: [...draft.tags],
+  };
+}
 
 export function characterToForm(character: Character): CharacterForm {
   const { id: _id, avatarHash: _avatarHash, ...fields } = character;

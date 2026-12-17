@@ -6,6 +6,7 @@ import { importAll, placeOf } from "../src/screens/library/importing";
 import {
   characterToForm,
   copyName,
+  draftToForm,
   emptyCharacter,
   filterCharacters,
   formToCharacter,
@@ -117,6 +118,29 @@ describe("characters", () => {
       greetings: [],
     };
     expect(characterToForm({ ...fields, id: "1", avatarHash: null }).greetings).toEqual([""]);
+  });
+
+  it("turns a drafted character into an editor form", () => {
+    const form = draftToForm("  Mira ", {
+      description: "A baker in a quiet town.",
+      personality: "Warm and stubborn.",
+      scenario: "Dawn in the bakery.",
+      greeting: "*She dusts flour off her hands.*",
+      exampleDialogue: "<START>\n{{user}}: Hi\n{{char}}: Morning.",
+      looks: "Red hair, green eyes, linen apron.",
+      tags: ["cozy", "fantasy"],
+    });
+    expect(form).toEqual({
+      ...emptyCharacter(),
+      name: "Mira",
+      description: "A baker in a quiet town.",
+      personality: "Warm and stubborn.",
+      scenario: "Dawn in the bakery.",
+      greetings: ["*She dusts flour off her hands.*"],
+      exampleDialogue: "<START>\n{{user}}: Hi\n{{char}}: Morning.",
+      looks: "Red hair, green eyes, linen apron.",
+      tags: ["cozy", "fantasy"],
+    });
   });
 
   it("names copies and moves items", () => {
