@@ -101,9 +101,9 @@ describe("characters", () => {
 
   it("keeps looks when a character opens in the form", () => {
     const { picture: _picture, ...fields } = { ...emptyCharacter(), looks: "Tall, grey cloak" };
-    expect(characterToForm({ ...fields, id: "1", avatarHash: null }).looks).toBe(
-      "Tall, grey cloak",
-    );
+    expect(
+      characterToForm({ ...fields, id: "1", avatarHash: null, isOptimized: false }).looks,
+    ).toBe("Tall, grey cloak");
   });
 
   it("opens a character without greetings with one empty greeting", () => {
@@ -117,7 +117,9 @@ describe("characters", () => {
       avatarHash: null,
       greetings: [],
     };
-    expect(characterToForm({ ...fields, id: "1", avatarHash: null }).greetings).toEqual([""]);
+    expect(
+      characterToForm({ ...fields, id: "1", avatarHash: null, isOptimized: false }).greetings,
+    ).toEqual([""]);
   });
 
   it("turns a drafted character into an editor form", () => {

@@ -17,6 +17,7 @@ import {
   startupCleanup,
   systemClock,
 } from "../db/store.js";
+import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
 import {
@@ -188,6 +189,9 @@ export function createEngine(options: EngineOptions) {
 
     "chats.list": (input: Parameters<Chats["list"]>[0]) => on().chats.list(input),
     "chats.create": (input: Parameters<Chats["create"]>[0]) => on().chats.create(input),
+    "chats.addOpening": (input: Parameters<Chats["addOpening"]>[0]) => on().chats.addOpening(input),
+    "chats.draftOpening": (input: Parameters<Turns["draftOpening"]>[0]) =>
+      on().turns.draftOpening(input),
     "chats.open": (input: { id: string }) => on().chats.open(input.id),
     "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
     "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
@@ -249,6 +253,10 @@ export function createEngine(options: EngineOptions) {
     "characters.save": (input: Parameters<Library["saveCharacter"]>[0]) =>
       on().library.saveCharacter(input),
     "characters.delete": (input: { id: string }) => on().library.deleteCharacter(input.id),
+    "characters.cleanup": (input: Parameters<typeof cleanupCharacter>[1]) =>
+      cleanupCharacter(on(), input),
+    "characters.rewriteField": (input: Parameters<typeof rewriteCharacterField>[1]) =>
+      rewriteCharacterField(on(), input),
     "personas.list": (_: undefined) => on().library.personas(),
     "personas.save": (input: Parameters<Library["savePersona"]>[0]) =>
       on().library.savePersona(input),

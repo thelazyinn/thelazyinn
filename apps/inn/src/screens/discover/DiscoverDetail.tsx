@@ -254,7 +254,7 @@ export function DiscoverDetail({
           {preview.greeting && (
             <Section title="Opening greeting">
               <div className="rounded-xl bg-bg p-3.5">
-                <RichMarkdown text={preview.greeting} mode="prose" />
+                <RichMarkdown text={preview.greeting} mode="prose" allowImages />
               </div>
             </Section>
           )}

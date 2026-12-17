@@ -5,6 +5,7 @@ import type { Store } from "../db/store.js";
 import { createChat, deleteChat } from "../stories/chats.js";
 import { exportStory, type StoryExportFormat } from "../stories/export.js";
 import {
+  addMessage,
   deleteMessage,
   editMessage,
   readBranch,
@@ -181,6 +182,48 @@ export class Chats {
       if (chosen) await selectMessage(this.store, id, chosen.id);
     }
     this.events.changed("chats", id);
+    return { id };
+  }
+
+  /** Adds a new root opening message (as a swipeable sibling when a greeting already exists). */
+  async addOpening(input: {
+    chatId: string;
+    text: string;
+    speakerId?: string | null;
+  }): Promise<{ id: string }> {
+    this.idle(input.chatId);
+    const raw = input.text.trim();
+    if (!raw) throw new EngineError("INVALID", "Write an opening first");
+    const branch = await readBranch(this.store, input.chatId, { limit: 2 });
+    if (
+      branch.hasOlder ||
+      branch.messages.length > 1 ||
+      (branch.messages.length === 1 && branch.messages[0]?.role !== "assistant")
+    ) {
+      throw new EngineError("INVALID", "A new opening can only be added before the story begins");
+    }
+    const cast = await readCast(this.store, input.chatId);
+    const present = cast.filter((m) => m.leftAt === null);
+    const speaker =
+      (input.speakerId ? present.find((m) => m.id === input.speakerId && m.kind === "ai") : null) ??
+      present.find((m) => m.kind === "ai");
+    const human = present.find((m) => m.kind === "human");
+    const text = fillNames(raw, {
+      char: speaker?.name ?? "Narrator",
+      user: human?.name ?? "You",
+    });
+    const id = await addMessage(
+      this.store,
+      input.chatId,
+      {
+        role: "assistant",
+        participantId: speaker?.id ?? null,
+        parts: [{ type: "text", text }],
+        status: "complete",
+      },
+      { parentId: null },
+    );
+    this.events.changed("messages", input.chatId);
     return { id };
   }
 

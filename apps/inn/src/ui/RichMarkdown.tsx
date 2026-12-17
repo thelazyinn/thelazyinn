@@ -1,16 +1,19 @@
-import type { StreamReveal } from "@thelazyinn/core";
+import { normalizeCardImages, type StreamReveal } from "@thelazyinn/core";
 import type { Tone } from "@thelazyinn/sdk";
+import { ImageIcon, ImageOff } from "lucide-react";
 import { memo, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remend from "remend";
 import { ask, platform } from "../lib/engine";
+import { go } from "../lib/nav";
+import { useSettings } from "../lib/settings";
 import type { ResolvedMark } from "../screens/addons/AddonDraw";
 import { remarkDialogue } from "../screens/story/dialogue";
 import { remarkMarks } from "../screens/story/marks";
 import { remarkWordReveal } from "../screens/story/streamReveal";
-import { cx } from "./controls";
+import { Button, cx } from "./controls";
 import { useFeedback } from "./overlays";
 
 const PROSE_PLUGINS = [remarkGfm, remarkBreaks, remarkDialogue];
@@ -234,6 +237,88 @@ function MarkSpan({
   );
 }
 
+function httpsHostOf(src: string): string | null {
+  try {
+    const parsed = new URL(src);
+    return parsed.protocol === "https:" ? parsed.host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** HTTPS card image with opt-in click-to-load placeholder, click-to-expand view, and error fallback. */
+function ExternalImage({ src, alt }: { src: string; alt?: string }) {
+  const autoLoad = useSettings()?.autoLoadCardImages ?? false;
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [isBig, setBig] = useState(false);
+  const host = httpsHostOf(src);
+  if (!host) return null;
+
+  if (!autoLoad && !loaded) {
+    return (
+      <span className="my-2 flex max-w-sm flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5 font-sans not-italic">
+        <ImageIcon className="size-4 shrink-0 text-muted" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-text">External image</span>
+          <span className="block truncate text-xs text-muted">{host}</span>
+          <button
+            type="button"
+            onClick={() => go("settings", "app")}
+            className="mt-0.5 block text-left text-[11px] text-muted underline decoration-line underline-offset-2 transition-colors hover:text-text"
+          >
+            Auto-load in Settings → This app
+          </button>
+        </span>
+        <Button size="xs" look="tint" onClick={() => setLoaded(true)}>
+          Load image
+        </Button>
+      </span>
+    );
+  }
+
+  if (failed) {
+    return (
+      <span className="my-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-3 py-2 font-sans text-xs not-italic text-muted">
+        <ImageOff className="size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0">Couldn't load image from {host}.</span>
+        <button
+          type="button"
+          onClick={() => setFailed(false)}
+          className="text-primary underline decoration-primary/45 underline-offset-2 hover:decoration-primary"
+        >
+          Retry
+        </button>
+        <button
+          type="button"
+          onClick={() => openExternal(src)}
+          className="text-primary underline decoration-primary/45 underline-offset-2 hover:decoration-primary"
+        >
+          Open link
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setBig((was) => !was)}
+      aria-label={isBig ? "Make the picture smaller" : "Show the picture larger"}
+      className="my-2 block max-w-full overflow-hidden rounded-xl border border-hairline bg-surface"
+    >
+      <img
+        src={src}
+        alt={alt?.trim() || "Image from card"}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={cx("max-w-full object-contain", isBig ? "max-h-[80dvh]" : "max-h-64")}
+      />
+    </button>
+  );
+}
+
 /**
  * Safe, GFM-capable Markdown renderer for both roleplay prose (`mode="prose"`) and card/note
  * documentation (`mode="notes"`). Auto-heals incomplete syntax while streaming via `remend`.
@@ -241,6 +326,7 @@ function MarkSpan({
 export const RichMarkdown = memo(function RichMarkdown({
   text,
   mode = "notes",
+  allowImages = false,
   isStreaming = false,
   reveal = "instant",
   staticWords = 0,
@@ -251,6 +337,8 @@ export const RichMarkdown = memo(function RichMarkdown({
 }: {
   text: string;
   mode?: "prose" | "notes";
+  /** Opt-in for static card content and opening greetings. Never enable for addons or AI replies. */
+  allowImages?: boolean;
   isStreaming?: boolean;
   reveal?: StreamReveal;
   staticWords?: number;
@@ -260,10 +348,10 @@ export const RichMarkdown = memo(function RichMarkdown({
   className?: string;
 }) {
   const isLiveReveal = mode === "prose" && reveal !== "instant";
-  const content = useMemo(
-    () => (isStreaming || reveal === "smooth" ? remend(text) : text),
-    [text, isStreaming, reveal],
-  );
+  const content = useMemo(() => {
+    const base = isStreaming || reveal === "smooth" ? remend(text) : text;
+    return allowImages && !isStreaming ? normalizeCardImages(base) : base;
+  }, [text, isStreaming, reveal, allowImages]);
   const plugins = useMemo(() => {
     if (mode !== "prose") return NOTES_PLUGINS;
     if (reveal === "smooth") {
@@ -279,19 +367,25 @@ export const RichMarkdown = memo(function RichMarkdown({
 
   const components = useMemo((): Components => {
     const base = mode === "prose" ? PROSE_COMPONENTS : NOTES_COMPONENTS;
-    if (!marks || marks.length === 0) return base;
+    if (!allowImages && (!marks || marks.length === 0)) return base;
     return {
       ...base,
-      "inn-mark": ({ children, ...rest }: Record<string, unknown>) => {
-        const index = Number(rest["data-mark"]);
-        return (
-          <MarkSpan mark={marks[index]} chatId={chatId} messageId={messageId}>
-            {children as React.ReactNode}
-          </MarkSpan>
-        );
-      },
+      ...(allowImages && {
+        img: ({ src, alt }) => (src ? <ExternalImage key={src} src={src} alt={alt} /> : null),
+      }),
+      ...(marks &&
+        marks.length > 0 && {
+          "inn-mark": ({ children, ...rest }: Record<string, unknown>) => {
+            const index = Number(rest["data-mark"]);
+            return (
+              <MarkSpan mark={marks[index]} chatId={chatId} messageId={messageId}>
+                {children as React.ReactNode}
+              </MarkSpan>
+            );
+          },
+        }),
     } as Components;
-  }, [mode, marks, chatId, messageId]);
+  }, [mode, allowImages, marks, chatId, messageId]);
 
   return (
     <div
@@ -304,7 +398,7 @@ export const RichMarkdown = memo(function RichMarkdown({
     >
       <Markdown
         remarkPlugins={plugins}
-        disallowedElements={NO_PICTURES}
+        disallowedElements={allowImages ? undefined : NO_PICTURES}
         urlTransform={urlTransform}
         components={components}
       >

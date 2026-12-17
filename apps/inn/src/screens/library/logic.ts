@@ -72,7 +72,7 @@ export function draftToForm(name: string, draft: CharacterDraft): CharacterForm 
 }
 
 export function characterToForm(character: Character): CharacterForm {
-  const { id: _id, avatarHash: _avatarHash, ...fields } = character;
+  const { id: _id, avatarHash: _avatarHash, isOptimized: _isOptimized, ...fields } = character;
   return {
     ...fields,
     greetings: fields.greetings.length > 0 ? fields.greetings : [""],

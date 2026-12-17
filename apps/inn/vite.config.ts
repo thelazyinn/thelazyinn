@@ -23,7 +23,7 @@ const CONTENT_SECURITY_POLICY = [
   "frame-src 'none'",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
+  "img-src 'self' blob: data: https:",
   "font-src 'self' blob:",
   "media-src 'self' blob:",
   "connect-src 'self' https: http: ws: wss:",

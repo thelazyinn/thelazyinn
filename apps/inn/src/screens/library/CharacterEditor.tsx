@@ -117,7 +117,12 @@ function Editor({
     setIsSaving(true);
     const savedId = { current: id ?? "" };
     const done = await attempt(async () => {
-      savedId.current = (await ask("characters.save", formToCharacter(form, id))).id;
+      savedId.current = (
+        await ask("characters.save", {
+          ...formToCharacter(form, id),
+          ...(pending && !id && { isOptimized: true }),
+        })
+      ).id;
       for (const book of books) {
         const wasLinked = initial.bookIds.includes(book.id);
         if (wasLinked === draft.bookIds.includes(book.id)) continue;

@@ -10,6 +10,7 @@ import { useStreamReveal } from "./streamReveal";
 /** Roleplay message prose: *actions* quiet, “dialogue” coloured, full GFM, auto-healed while streaming. */
 export const Prose = memo(function Prose({
   text,
+  allowImages = false,
   isStreaming = false,
   revealMode,
   marks,
@@ -17,6 +18,7 @@ export const Prose = memo(function Prose({
   messageId,
 }: {
   text: string;
+  allowImages?: boolean;
   isStreaming?: boolean;
   revealMode?: StreamReveal;
   marks?: ResolvedMark[];
@@ -40,6 +42,7 @@ export const Prose = memo(function Prose({
       <RichMarkdown
         text={shownText}
         mode="prose"
+        allowImages={allowImages}
         isStreaming={isStreaming}
         reveal={activeReveal}
         staticWords={staticWords}

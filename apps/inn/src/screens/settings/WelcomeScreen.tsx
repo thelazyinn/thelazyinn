@@ -149,7 +149,11 @@ function Starter() {
             // Proceed without starter portrait if asset fetch is unavailable in tests.
           }
           have.characterId = (
-            await ask("characters.save", { ...starter.character, ...(avatar && { avatar }) })
+            await ask("characters.save", {
+              ...starter.character,
+              isOptimized: true,
+              ...(avatar && { avatar }),
+            })
           ).id;
         }
         if (!have.chatId) {

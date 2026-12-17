@@ -41,6 +41,7 @@ export type {
 export * from "./engine/settings.js";
 export type { Purpose } from "./engine/turns.js";
 export * from "./ids.js";
+export * from "./library/assist.js";
 export * from "./library/characters.js";
 export * from "./pictures/index.js";
 export * from "./presets/assembler.js";
