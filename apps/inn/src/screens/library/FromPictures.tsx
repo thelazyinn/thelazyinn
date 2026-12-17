@@ -71,7 +71,7 @@ export function FromPictures() {
     });
     setIsBusy(false);
     if (!ok || !created.current) return;
-    setPending({ form: created.current, pictures, setting });
+    setPending({ form: created.current, pictures });
     go("library", "characters", "new");
   };
 

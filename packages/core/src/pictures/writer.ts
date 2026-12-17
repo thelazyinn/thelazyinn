@@ -27,6 +27,8 @@ Reply with one JSON object and nothing else:
 
 const PORTRAIT_TASK =
   "Describe a portrait of the one person listed: head and shoulders, a calm background, nothing else going on.";
+const PORTRAIT_IN_SETTING_TASK =
+  "Describe a portrait of the one person listed, framed to fit the setting in the notes.";
 
 /** The first complete JSON object in the text, even when it's wrapped in other words. */
 export function firstJsonObject(
@@ -75,7 +77,11 @@ export function writerText(scene: Scene, room: number, scale = 1): string {
     looks: person.looks.trim() || person.description.trim().slice(0, SLICE_OF_DESCRIPTION),
   }));
   const head = [
-    scene.purpose === "portrait" ? PORTRAIT_TASK : "Describe the moment of the last message.",
+    scene.purpose === "portrait"
+      ? scene.notes.length > 0
+        ? PORTRAIT_IN_SETTING_TASK
+        : PORTRAIT_TASK
+      : "Describe the moment of the last message.",
     `Picture shape: ${SHAPES[scene.size]}`,
     ...(scene.style.trim() ? [`Art style: ${JSON.stringify(scene.style.trim())}`] : []),
     `People:\n${JSON.stringify(people, null, 1)}`,

@@ -2,7 +2,6 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { ask, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
-import { useSettings } from "../../lib/settings";
 import { Button, Field, IconButton, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
@@ -164,14 +163,22 @@ function Editor({
           shape="portrait"
         />
         {pending && pending.pictures.length > 0 && (
-          <PendingPictures
-            pictures={pending.pictures}
-            setting={pending.setting}
-            form={form}
-            onPick={(picture) => change({ picture })}
+          <PendingPictures pictures={pending.pictures} onPick={(picture) => change({ picture })} />
+        )}
+        {id ? (
+          <MakePortrait characterId={id} />
+        ) : (
+          <MakePortrait
+            draft={{
+              name: form.name,
+              description: form.description,
+              looks: form.looks,
+              scenario: form.scenario,
+              references: pending?.pictures ?? [],
+            }}
+            onPicked={(picture) => change({ picture })}
           />
         )}
-        {id && <MakePortrait characterId={id} />}
         <Field
           label="Name"
           error={showErrors && !form.name.trim() ? "A character needs a name." : undefined}
@@ -351,78 +358,38 @@ function Editor({
 
 function PendingPictures({
   pictures,
-  setting,
-  form,
   onPick,
 }: {
   pictures: readonly string[];
-  setting: string;
-  form: CharacterForm;
   onPick: (picture: Blob) => void;
 }) {
-  const settings = useSettings();
   const { attempt } = useFeedback();
-  const [isPainting, setIsPainting] = useState(false);
 
   const pick = (hash: string) =>
     attempt(async () => {
       onPick(await ask("files.get", { hash }));
     });
 
-  const paint = async () => {
-    setIsPainting(true);
-    await attempt(async () => {
-      const { hash } = await ask("pictures.paintCharacter", {
-        name: form.name,
-        description: form.description,
-        looks: form.looks,
-        scenario: setting,
-        references: [...pictures],
-      });
-      onPick(await ask("files.get", { hash }));
-    });
-    setIsPainting(false);
-  };
-
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[13px] font-medium text-text">Use one of your pictures</p>
       <div className="flex flex-wrap items-center gap-2">
         {pictures.map((hash) => (
-          <PendingThumb
-            key={hash}
-            hash={hash}
-            disabled={isPainting}
-            onClick={() => void pick(hash)}
-          />
+          <PendingThumb key={hash} hash={hash} onClick={() => void pick(hash)} />
         ))}
-        {settings?.picturePainter != null && (
-          <Button size="sm" isBusy={isPainting} onClick={() => void paint()}>
-            Paint one from them
-          </Button>
-        )}
       </div>
     </div>
   );
 }
 
-function PendingThumb({
-  hash,
-  disabled,
-  onClick,
-}: {
-  hash: string;
-  disabled: boolean;
-  onClick: () => void;
-}) {
+function PendingThumb({ hash, onClick }: { hash: string; onClick: () => void }) {
   const url = usePicture(hash);
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
       aria-label="Use this picture"
-      className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+      className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
     >
       {url && <img src={url} alt="" className="size-full object-cover object-top" />}
     </button>

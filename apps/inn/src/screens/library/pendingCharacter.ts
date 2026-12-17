@@ -3,7 +3,6 @@ import type { CharacterForm } from "./logic";
 export type PendingCharacter = {
   form: CharacterForm;
   pictures: string[];
-  setting: string;
 };
 
 let pending: PendingCharacter | undefined;

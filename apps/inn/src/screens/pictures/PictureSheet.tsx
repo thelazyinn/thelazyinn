@@ -1,4 +1,4 @@
-import type { EngineEvents, PictureRequest, StoredPicture } from "@thelazyinn/core";
+import type { EngineEvents, PictureRequest } from "@thelazyinn/core";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, useEngineEvent, usePicture } from "../../lib/engine";
@@ -7,12 +7,21 @@ import { Button, cx, Field, Segments, TextArea } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { SIZES, type Stage, setReference, stageText } from "./logic";
 
+export type PortraitDraft = {
+  name: string;
+  description: string;
+  looks: string;
+  scenario: string;
+  references: string[];
+};
+
 export type PictureTarget = {
   purpose: "moment" | "portrait";
   chatId?: string;
   messageId?: string;
   characterId?: string;
   personaId?: string;
+  draft?: PortraitDraft;
 };
 
 type Draft = {
@@ -25,7 +34,7 @@ type Phase =
   | { kind: "draftFailed"; error: unknown }
   | { kind: "ready"; error?: unknown }
   | { kind: "painting" }
-  | { kind: "made"; picture: StoredPicture };
+  | { kind: "made"; hash: string; id?: string };
 
 const NOTHING: Draft = {
   request: { prompt: "", leaveOut: "", size: "portrait", references: [] },
@@ -43,21 +52,34 @@ export function PictureSheet({
   target,
   isOpen,
   onClose,
+  onPicked,
 }: {
   target: PictureTarget;
   isOpen: boolean;
   onClose: () => void;
+  onPicked?: (picture: Blob) => void;
 }) {
   if (!isOpen) return null;
-  return <Open target={target} onClose={onClose} />;
+  return <Open target={target} onClose={onClose} onPicked={onPicked} />;
 }
 
-function Open({ target, onClose }: { target: PictureTarget; onClose: () => void }) {
+function Open({
+  target,
+  onClose,
+  onPicked,
+}: {
+  target: PictureTarget;
+  onClose: () => void;
+  onPicked?: (picture: Blob) => void;
+}) {
   const { attempt, toast } = useFeedback();
   const [phase, setPhase] = useState<Phase>({ kind: "drafting" });
   const [draft, setDraft] = useState<Draft>(NOTHING);
   const [stage, setStage] = useState<Stage>();
   const run = useRef(0);
+  const draftRef = useRef(target.draft);
+  draftRef.current = target.draft;
+  const draftKey = target.draft ? JSON.stringify(target.draft) : "";
   const isPortrait = target.purpose === "portrait";
 
   const write = useCallback(async () => {
@@ -65,20 +87,30 @@ function Open({ target, onClose }: { target: PictureTarget; onClose: () => void 
     const mine = run.current;
     setPhase({ kind: "drafting" });
     try {
-      const next = await ask("pictures.draft", {
-        purpose: target.purpose,
-        chatId: target.chatId,
-        messageId: target.messageId,
-        characterId: target.characterId,
-        personaId: target.personaId,
-      });
+      const next =
+        draftKey && draftRef.current
+          ? await ask("pictures.draftPortrait", draftRef.current)
+          : await ask("pictures.draft", {
+              purpose: target.purpose,
+              chatId: target.chatId,
+              messageId: target.messageId,
+              characterId: target.characterId,
+              personaId: target.personaId,
+            });
       if (mine !== run.current) return;
       setDraft(next);
       setPhase({ kind: "ready" });
     } catch (error) {
       if (mine === run.current) setPhase({ kind: "draftFailed", error });
     }
-  }, [target.purpose, target.chatId, target.messageId, target.characterId, target.personaId]);
+  }, [
+    target.purpose,
+    target.chatId,
+    target.messageId,
+    target.characterId,
+    target.personaId,
+    draftKey,
+  ]);
 
   useEffect(() => {
     void write();
@@ -98,8 +130,14 @@ function Open({ target, onClose }: { target: PictureTarget; onClose: () => void 
     setPhase({ kind: "painting" });
     setStage("painting");
     try {
+      const request = { ...draft.request, prompt: draft.request.prompt.trim() };
+      if (draftRef.current) {
+        const { hash } = await ask("pictures.paintCharacter", { request });
+        setPhase({ kind: "made", hash });
+        return;
+      }
       const picture = await ask("pictures.paint", {
-        request: { ...draft.request, prompt: draft.request.prompt.trim() },
+        request,
         purpose: target.purpose,
         chatId: target.chatId,
         messageId: target.messageId,
@@ -107,20 +145,24 @@ function Open({ target, onClose }: { target: PictureTarget; onClose: () => void 
         personaId: target.personaId,
         madeBy: "user",
       });
-      if (isPortrait) setPhase({ kind: "made", picture });
+      if (isPortrait) setPhase({ kind: "made", hash: picture.hash, id: picture.id });
       else onClose();
     } catch (error) {
       setPhase({ kind: "ready", error });
     }
   };
 
-  const setAsPicture = (picture: StoredPicture) =>
+  const setAsPicture = (made: { hash: string; id?: string }) =>
     attempt(async () => {
-      await ask("pictures.usePortrait", {
-        id: picture.id,
-        characterId: target.characterId,
-        personaId: target.personaId,
-      });
+      if (made.id) {
+        await ask("pictures.usePortrait", {
+          id: made.id,
+          characterId: target.characterId,
+          personaId: target.personaId,
+        });
+      } else {
+        onPicked?.(await ask("files.get", { hash: made.hash }));
+      }
       toast("Picture set");
       onClose();
     });
@@ -135,7 +177,7 @@ function Open({ target, onClose }: { target: PictureTarget; onClose: () => void 
         <Button size="sm" onClick={() => setPhase({ kind: "ready" })}>
           Make another
         </Button>
-        <Button look="primary" size="sm" onClick={() => void setAsPicture(phase.picture)}>
+        <Button look="primary" size="sm" onClick={() => void setAsPicture(phase)}>
           Use as picture
         </Button>
       </>
@@ -184,7 +226,7 @@ function Open({ target, onClose }: { target: PictureTarget; onClose: () => void 
             </Button>
           </Problem>
         )}
-        {phase.kind === "made" && <Result picture={phase.picture} />}
+        {phase.kind === "made" && <Result hash={phase.hash} />}
         {(phase.kind === "ready" || phase.kind === "painting") && (
           <>
             {phase.kind === "ready" && phase.error !== undefined && <Problem error={phase.error} />}
@@ -341,8 +383,8 @@ function Reference({
   );
 }
 
-function Result({ picture }: { picture: StoredPicture }) {
-  const url = usePicture(picture.hash);
+function Result({ hash }: { hash: string }) {
+  const url = usePicture(hash);
   return url ? (
     <img
       src={url}

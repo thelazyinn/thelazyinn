@@ -31,6 +31,23 @@ import { builtinSceneWriter, firstJsonObject } from "./writer.js";
 export const LIMIT = { pictureWrite: 120_000, picturePaint: 300_000 };
 const SIZE_NAMES: readonly string[] = ["square", "portrait", "landscape"];
 
+function validateRequest(request: PictureRequest): void {
+  const { references, prompt, size } = request;
+  if (
+    typeof prompt !== "string" ||
+    !prompt.trim() ||
+    prompt.length > 8_000 ||
+    !SIZE_NAMES.includes(size) ||
+    !Array.isArray(references) ||
+    references.some((hash) => typeof hash !== "string")
+  ) {
+    throw new EngineError("INVALID", "The picture description isn't complete");
+  }
+  if (references.length > MAX_REFERENCES) {
+    throw new EngineError("INVALID", "A picture can use at most four reference pictures");
+  }
+}
+
 /** The story fields the AI writes for a new character. */
 export type CharacterDraft = {
   description: string;
@@ -321,20 +338,8 @@ export class PictureStudio {
         ]);
         if (!exists) throw new EngineError("NOT_FOUND", "The character or persona doesn't exist");
       }
-      const { references, prompt, size } = input.request;
-      if (
-        typeof prompt !== "string" ||
-        !prompt.trim() ||
-        prompt.length > 8_000 ||
-        !SIZE_NAMES.includes(size) ||
-        !Array.isArray(references) ||
-        references.some((hash) => typeof hash !== "string")
-      ) {
-        throw new EngineError("INVALID", "The picture description isn't complete");
-      }
-      if (references.length > MAX_REFERENCES) {
-        throw new EngineError("INVALID", "A picture can use at most four reference pictures");
-      }
+      validateRequest(input.request);
+      const { references } = input.request;
       const allowed = await portraitHashes(this.store, input);
       if (references.some((hash) => !allowed.has(hash))) {
         throw new EngineError(
@@ -469,24 +474,32 @@ export class PictureStudio {
     };
   }
 
-  /** A portrait for a character that isn't saved yet, from their words and the user's pictures. Keeps only the file. */
-  async paintCharacter(input: {
+  private async requireFiles(hashes: readonly string[]): Promise<void> {
+    for (const hash of hashes) {
+      if (!(await this.store.one("SELECT 1 AS x FROM files WHERE hash = ?", [hash]))) {
+        throw new EngineError("NOT_FOUND", "A reference picture is missing");
+      }
+    }
+  }
+
+  /** Writes a portrait description for a character that isn't saved yet. Nothing is saved. */
+  async draftPortrait(input: {
     name: string;
     description: string;
     looks: string;
     scenario: string;
     references: string[];
-  }): Promise<{ hash: string }> {
-    for (const hash of input.references) {
-      if (!(await this.store.one("SELECT 1 AS x FROM files WHERE hash = ?", [hash]))) {
-        throw new EngineError("NOT_FOUND", "A reference picture is missing");
-      }
+  }): Promise<{ request: PictureRequest; references: { hash: string; name: string }[] }> {
+    if (input.references.length > MAX_REFERENCES) {
+      throw new EngineError("INVALID", "A picture can use at most four reference pictures");
     }
+    await this.requireFiles(input.references);
     const settings = await readSettings(this.store);
     const writer = this.writers.find((w) => w.id === settings.pictureWriter);
     if (!writer) {
       throw new EngineError("NOT_FOUND", "The picture writer chosen in Settings isn't available");
     }
+    const name = input.name.trim();
     const scene: Scene = {
       purpose: "portrait",
       chatId: null,
@@ -495,7 +508,7 @@ export class PictureStudio {
         {
           id: "character:new",
           kind: "character",
-          name: input.name.trim(),
+          name,
           isUser: false,
           description: input.description,
           looks: input.looks,
@@ -509,19 +522,31 @@ export class PictureStudio {
       size: "portrait",
       wish: null,
     };
-    const writeSignal = AbortSignal.timeout(LIMIT.pictureWrite);
+    const signal = AbortSignal.timeout(LIMIT.pictureWrite);
     let written: PictureRequest;
     try {
-      written = await writer.write(scene, writeSignal);
+      written = await writer.write(scene, signal);
     } catch (error) {
-      throw this.asFailure(error, writeSignal, "picture writer");
+      throw this.asFailure(error, signal, "picture writer");
     }
     const allowed = (await this.allowance(settings)) || 0;
-    const { made } = await this.makePicture(
-      { ...written, size: "portrait", references: input.references.slice(0, allowed) },
-      settings,
-      {},
-    );
+    const hashes = input.references.slice(0, allowed);
+    const label = name || "Reference";
+    return {
+      request: { ...written, size: "portrait", references: hashes },
+      references: hashes.map((hash, index) => ({
+        hash,
+        name: hashes.length === 1 ? label : `${label} ${index + 1}`,
+      })),
+    };
+  }
+
+  /** Paints a portrait request for a character that isn't saved yet. Keeps only the file. */
+  async paintCharacter(input: { request: PictureRequest }): Promise<{ hash: string }> {
+    validateRequest(input.request);
+    await this.requireFiles(input.request.references);
+    const settings = await readSettings(this.store);
+    const { made } = await this.makePicture(input.request, settings, {});
     const saved = await this.saveBytes(made);
     await this.store.batch([saved.statement]);
     return { hash: saved.hash };

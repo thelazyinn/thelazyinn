@@ -81,11 +81,15 @@ export function createEngine(options: EngineOptions) {
     return parts;
   };
 
+  let starting: Promise<StartResult> | undefined;
+  let started: StartResult | undefined;
+
   const close = async () => {
     const old = parts;
     await old?.turns.stopAll();
     old?.addons.stopAll();
     parts = undefined;
+    started = undefined;
   };
   events.on("changed", ({ what, by }) => {
     const actor = by ?? { kind: "user" as const };
@@ -105,50 +109,68 @@ export function createEngine(options: EngineOptions) {
     if (!parts) return;
     parts.addons.stopAll();
     parts = undefined;
+    started = undefined;
     events.emit("released", { reason: "closed" });
   });
 
   const start = async (takeOver = false): Promise<StartResult> => {
-    await close();
-    let opened: Awaited<ReturnType<typeof openStore>>;
-    try {
-      opened = await openStore(platform.db, { takeOver });
-    } catch (error) {
-      return { status: "failed", message: toEngineError(error).message };
-    }
-    if (opened.status === "failed") return { status: "failed", message: opened.message };
-    if (opened.status !== "ready") return { status: opened.status };
-    const store = new Store(platform.db, clock);
-    const ai = new Ai(store, platform);
-    const library = new Library(store, platform, events, pictures);
-    const turns = new Turns(store, platform, ai, events);
-    const chats = new Chats(store, events, turns, library);
-    const studio = new PictureStudio(store, platform, events, pictures, ai, turns);
-    const addons = new Addons(
-      store,
-      platform,
-      events,
-      library,
-      turns,
-      options.bundledAddons ?? [],
-      options.sandbox,
-    );
-    turns.addons = addons;
-    turns.studio = studio;
-    chats.addons = addons;
-    addons.chats = chats;
-    addons.studio = studio;
-    try {
-      const startup = await startupCleanup(store, platform.files);
-      await library.seed();
-      await addons.seed();
-      const settings = await readSettings(store);
-      parts = { store, ai, turns, library, chats, addons, studio };
-      void addons.startAll().catch(() => undefined);
-      return { status: "ready", persistent: opened.persistent, startup, settings };
-    } catch (error) {
-      return { status: "failed", message: toEngineError(error).message };
-    }
+    if (!takeOver && started) return started;
+    if (!takeOver && starting) return starting;
+    const run = (async (): Promise<StartResult> => {
+      await starting?.catch(() => undefined);
+      if (!takeOver && started) return started;
+      await close();
+      let opened: Awaited<ReturnType<typeof openStore>>;
+      try {
+        opened = await openStore(platform.db, { takeOver });
+      } catch (error) {
+        return { status: "failed", message: toEngineError(error).message };
+      }
+      if (opened.status === "failed") return { status: "failed", message: opened.message };
+      if (opened.status !== "ready") return { status: opened.status };
+      const store = new Store(platform.db, clock);
+      const ai = new Ai(store, platform);
+      const library = new Library(store, platform, events, pictures);
+      const turns = new Turns(store, platform, ai, events);
+      const chats = new Chats(store, events, turns, library);
+      const studio = new PictureStudio(store, platform, events, pictures, ai, turns);
+      const addons = new Addons(
+        store,
+        platform,
+        events,
+        library,
+        turns,
+        options.bundledAddons ?? [],
+        options.sandbox,
+      );
+      turns.addons = addons;
+      turns.studio = studio;
+      chats.addons = addons;
+      addons.chats = chats;
+      addons.studio = studio;
+      try {
+        const startup = await startupCleanup(store, platform.files);
+        await library.seed();
+        await addons.seed();
+        const settings = await readSettings(store);
+        parts = { store, ai, turns, library, chats, addons, studio };
+        void addons.startAll().catch(() => undefined);
+        const result: StartResult = {
+          status: "ready",
+          persistent: opened.persistent,
+          startup,
+          settings,
+        };
+        started = result;
+        return result;
+      } catch (error) {
+        return { status: "failed", message: toEngineError(error).message };
+      }
+    })().finally(() => {
+      if (starting === run) starting = undefined;
+    });
+    starting = run;
+    return run;
   };
 
   const saveSettings = async (changes: Partial<Settings>) => {
@@ -414,6 +436,8 @@ export function createEngine(options: EngineOptions) {
     "pictures.try": (_: undefined) => on().studio.try(),
     "pictures.draftCharacter": (input: Parameters<PictureStudio["draftCharacter"]>[0]) =>
       on().studio.draftCharacter(input),
+    "pictures.draftPortrait": (input: Parameters<PictureStudio["draftPortrait"]>[0]) =>
+      on().studio.draftPortrait(input),
     "pictures.paintCharacter": (input: Parameters<PictureStudio["paintCharacter"]>[0]) =>
       on().studio.paintCharacter(input),
     "pictures.usePortrait": (input: Parameters<PictureStudio["usePortrait"]>[0]) =>

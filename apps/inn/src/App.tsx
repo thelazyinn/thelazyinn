@@ -1,6 +1,6 @@
 import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
@@ -29,19 +29,24 @@ if (typeof document !== "undefined" && platform.desktop && platform.desktop.titl
 export function App() {
   const [state, setState] = useState<State>({ status: "opening" });
   const [opened, setOpened] = useState(0);
+  const startRun = useRef(0);
 
   const start = useCallback(async (takeOver = false) => {
+    const mine = ++startRun.current;
     setState({ status: "opening" });
     try {
       let result = await ask(takeOver ? "app.takeOver" : "app.start");
       // Brief grace retry on normal startup avoids flashing "inUse" while a previous tab reloads.
-      if (!takeOver && result.status === "inUse") {
+      if (!takeOver && result.status === "inUse" && mine === startRun.current) {
         await new Promise((resolve) => setTimeout(resolve, 350));
+        if (mine !== startRun.current) return;
         result = await ask("app.start");
       }
-      setState(result);
+      if (mine === startRun.current) setState(result);
     } catch (error) {
-      setState({ status: "failed", message: toError(error).message });
+      if (mine === startRun.current) {
+        setState({ status: "failed", message: toError(error).message });
+      }
     }
   }, []);
 
@@ -69,9 +74,13 @@ export function App() {
 
   useEffect(() => {
     void start();
-    return engine.on("released", ({ reason }) =>
+    const off = engine.on("released", ({ reason }) =>
       setState({ status: reason === "takenOver" ? "moved" : "closed" }),
     );
+    return () => {
+      startRun.current += 1;
+      off();
+    };
   }, [start]);
 
   return (

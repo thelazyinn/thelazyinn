@@ -850,15 +850,33 @@ describe("a new character from pictures", () => {
     ).rejects.toMatchObject({ code: "INVALID" });
   });
 
-  it("paints a portrait for an unsaved character from the uploaded pictures", async () => {
+  it("drafts and paints a portrait for an unsaved character from the uploaded pictures", async () => {
     const { ai, engine, canned, paintWith, sent, store } = await rig();
     const one = await engine.request("files.add", { file: avatar(1) });
+    const two = await engine.request("files.add", { file: avatar(2) });
     await paintWith(
       "google-generative-ai",
       "https://generativelanguage.googleapis.com/v1beta",
       "g",
     );
     ai.next([WRITTEN()]);
+    const drafted = await engine.request("pictures.draftPortrait", {
+      name: "Ada",
+      description: "A lighthouse keeper",
+      looks: "Grey coat",
+      scenario: "A storm on a rocky coast",
+      references: [one.hash, two.hash],
+    });
+    const prompt = String(ai.requests.at(-1)?.body.messages.at(-1)?.content);
+    expect(prompt).toContain("Grey coat");
+    expect(prompt).toContain("A storm on a rocky coast");
+    expect(prompt).not.toContain("calm background");
+    expect(drafted.request.size).toBe("portrait");
+    expect(drafted.request.references).toEqual([one.hash, two.hash]);
+    expect(drafted.references).toEqual([
+      { hash: one.hash, name: "Ada 1" },
+      { hash: two.hash, name: "Ada 2" },
+    ]);
     canned.push(
       reply({
         candidates: [
@@ -867,23 +885,19 @@ describe("a new character from pictures", () => {
       }),
     );
     const { hash } = await engine.request("pictures.paintCharacter", {
-      name: "Ada",
-      description: "A lighthouse keeper",
-      looks: "Grey coat",
-      scenario: "A rocky coast",
-      references: [one.hash],
+      request: { ...drafted.request, references: [one.hash] },
     });
-    expect(String(ai.requests.at(-1)?.body.messages.at(-1)?.content)).toContain("Grey coat");
     expect(body(sent[0] as StreamFetchRequest).contents[0].parts).toHaveLength(2);
     expect(await store.one("SELECT hash FROM files WHERE hash = ?", [hash])).toEqual({ hash });
     expect(await store.all("SELECT id FROM pictures")).toEqual([]);
     await expect(
       engine.request("pictures.paintCharacter", {
-        name: "Ada",
-        description: "",
-        looks: "",
-        scenario: "",
-        references: ["f".repeat(64)],
+        request: { ...drafted.request, prompt: "   " },
+      }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    await expect(
+      engine.request("pictures.paintCharacter", {
+        request: { ...drafted.request, references: ["f".repeat(64)] },
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
