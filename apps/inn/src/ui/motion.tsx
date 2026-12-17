@@ -1,4 +1,4 @@
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { AnimatePresence, domMax, LazyMotion, MotionConfig, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 import { cx } from "./controls";
@@ -14,15 +14,64 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shared-element sliding pill indicator for segmented controls and tabs. */
+/** For anything that slides or settles into place without having been thrown. */
+export const settle = { type: "spring", duration: 0.35, bounce: 0 } as const;
+
+/** Shared-element sliding pill indicator for tabs and segmented controls. */
 export function SlidingPill({ layoutId, className }: { layoutId: string; className?: string }) {
   return (
     <m.span
       layoutId={layoutId}
-      transition={{ type: "spring", stiffness: 480, damping: 36, mass: 0.7 }}
+      transition={settle}
       className={cx("pointer-events-none absolute inset-0 rounded-lg bg-accent", className)}
       aria-hidden
     />
+  );
+}
+
+/** Grows and shrinks its content as a fold opens and closes. */
+export function Unfold({ isOpen, children }: { isOpen: boolean; children: ReactNode }) {
+  return (
+    <AnimatePresence initial={false}>
+      {isOpen && (
+        <m.div
+          initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+          animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
+          exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+          transition={settle}
+        >
+          {children}
+        </m.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** A docked side panel that slides its column open and closed. */
+export function SidePanel({
+  isOpen,
+  side,
+  children,
+}: {
+  isOpen: boolean;
+  side: "left" | "right";
+  children: ReactNode;
+}) {
+  const isReduced = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {isOpen && (
+        <m.div
+          initial={{ width: 0 }}
+          animate={{ width: "auto" }}
+          exit={{ width: 0 }}
+          transition={isReduced ? { duration: 0 } : settle}
+          className={cx("flex h-full shrink-0 overflow-hidden", side === "left" && "justify-end")}
+        >
+          {children}
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }
 

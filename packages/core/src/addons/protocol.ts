@@ -389,6 +389,10 @@ export const RegisteredSchema = z.object({
   looks: z.array(z.object({ when: whenSchema.optional(), look: lookSchema })).max(40),
   marks: z.array(z.object({ id, when: whenSchema.optional() })).max(20),
   takeover: z.object({ frame: id, title: text(60).min(1), keepBox: z.boolean() }).nullable(),
+  glances: z
+    .array(z.object({ id, title: text(60).min(1), icon }))
+    .max(5)
+    .default([]),
   panels: z.array(z.object({ id, title: text(60).min(1), icon })).max(20),
   pages: z
     .array(

@@ -86,7 +86,7 @@ export function UsageSection() {
           </dl>
         )}
         {total && (total.unknownCost ?? 0) > 0 && total.requests > 0 && (
-          <p className="text-sm text-muted">
+          <p className="text-[13px] leading-snug text-muted">
             {total.unknownCost} {total.unknownCost === 1 ? "request has" : "requests have"} no known
             price, so the cost above may be higher. Add a price in Models if you know it.
           </p>
@@ -291,7 +291,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-bg p-3">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
+      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

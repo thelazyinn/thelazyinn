@@ -105,6 +105,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   const buttons: Button[] = [];
   const parts: { part: Part; rule: PartRule }[] = [];
   const panels: Panel[] = [];
+  const glances: Parameters<Inn["ui"]["glance"]>[0][] = [];
   const pages: Page[] = [];
   const sharedValues = new Map<string, JsonValue>();
   const storySharedValues = new Map<string, Map<string, JsonValue>>();
@@ -207,6 +208,10 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     ui: {
       panel: (panel) => {
         panels.push(panel);
+        return none();
+      },
+      glance: (glance) => {
+        glances.push(glance);
         return none();
       },
       open: async (id, data, winOptions) => {
@@ -387,6 +392,11 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       const found = parts.find((item) => item.part === name && item.rule.how !== "hide");
       if (!found || found.rule.how === "hide") throw new Error(`part "${name}" was not registered`);
       return found.rule;
+    },
+    glance: (id: string) => {
+      const glance = glances.find((item) => item.id === id);
+      if (!glance) throw new Error(`glance "${id}" was not registered`);
+      return glance;
     },
     panel: (id: string) => {
       const panel = panels.find((item) => item.id === id);

@@ -1,19 +1,30 @@
-import type { StoredMessage } from "@thelazyinn/core";
+import type { CastMember, StoredMessage } from "@thelazyinn/core";
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
 import { swap } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { Button, cx, IconButton } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { PartSlot, StoryDrawProvider, useIsPartHidden, useStoryDraw } from "../addons/AddonDraw";
+import {
+  PartSlot,
+  StoryDrawProvider,
+  useIsPartHidden,
+  useIsPartReplaced,
+  useStoryDraw,
+} from "../addons/AddonDraw";
 import { OwnPanel, type SpotId, type SpotRect } from "../addons/OwnPanel";
 import { ROOM_FOR_DOCK_AND_DETAILS } from "../addons/windowLogic";
 import { bubbleSlot, dockSlot } from "../addons/windowSlots";
+import { ModelPicker } from "../settings/ModelPicker";
+import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
-import { Composer } from "./Composer";
+import { CharacterPeek } from "./CharacterPeek";
+import { Composer, type Restored } from "./Composer";
 import { DetailsDrawer } from "./DetailsDrawer";
+import { useReplyHaptics } from "./haptics";
 import { MemoryGauge } from "./MemoryGauge";
 import { MemorySheet } from "./MemorySheet";
 import { MessageList } from "./MessageList";
@@ -21,7 +32,7 @@ import { PromptInspector } from "./PromptInspector";
 import { ReplyProblem } from "./ReplyProblem";
 import { TurnLine } from "./TurnLine";
 import { useMemory } from "./useMemory";
-import { useStory } from "./useStory";
+import { isDraftTurn, useStory } from "./useStory";
 
 export function StoryView({
   chatId,
@@ -41,6 +52,10 @@ export function StoryView({
   const [isMemory, setMemory] = useState(false);
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
+  const [restored, setRestored] = useState<Restored>();
+  const [peeked, setPeeked] = useState<CastMember>();
+  const [isPeeking, setPeeking] = useState(false);
+  useReplyHaptics(messages, turn);
   const [scrollToEnd, setScrollToEnd] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<{ messageId: string; seq: number } | null>(null);
   const [takeoverProblem, setTakeoverProblem] = useState<string | null>(null);
@@ -128,6 +143,23 @@ export function StoryView({
       restore: (message) =>
         run(() => ask("messages.restore", { chatId: now().chatId, messageId: message.id })),
       regenerate,
+      takeBack: () =>
+        run(async () => {
+          const taken = now().story.messages.findLast((message) => message.role === "user");
+          await ask("turn.undo", { chatId: now().chatId });
+          if (!taken) return;
+          setRestored((before) => ({
+            seq: (before?.seq ?? 0) + 1,
+            text: textOf(taken),
+            files: taken.parts.flatMap((part) =>
+              part.type === "image" ? [{ hash: part.hash, mimeType: part.mimeType }] : [],
+            ),
+          }));
+        }),
+      peek: (member) => {
+        setPeeked(member);
+        setPeeking(true);
+      },
       continueReply: (message) =>
         run(() => ask("turn.continue", { chatId: now().chatId, messageId: message.id })),
       setStart: (message) =>
@@ -233,6 +265,15 @@ export function StoryView({
             onOpenMemory={() => setMemory(true)}
             takeoverProblem={takeoverProblem}
             onTakeoverProblem={setTakeoverProblem}
+            restored={restored}
+            onRestore={(text) =>
+              setRestored((before) => ({
+                seq: (before?.seq ?? 0) + 1,
+                text,
+                files: [],
+                onlyIfEmpty: true,
+              }))
+            }
           />
         </StoryDrawProvider>
         <div
@@ -263,6 +304,7 @@ export function StoryView({
           error={memoryError}
           onInspect={() => setInspecting(true)}
         />
+        <CharacterPeek member={peeked} isOpen={isPeeking} onClose={() => setPeeking(false)} />
         <PromptInspector
           isOpen={isInspecting}
           onClose={() => setInspecting(false)}
@@ -302,7 +344,11 @@ function StoryColumn({
   onOpenMemory,
   takeoverProblem,
   onTakeoverProblem,
+  restored,
+  onRestore,
 }: {
+  restored: Restored | undefined;
+  onRestore: (text: string) => void;
   chatId: string;
   meta: NonNullable<ReturnType<typeof useStory>["meta"]>;
   story: ReturnType<typeof useStory>;
@@ -336,6 +382,30 @@ function StoryColumn({
   const composerWrapRef = useRef<HTMLDivElement>(null);
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
+  const headerReplaced = useIsPartReplaced("chat.header");
+  const tray = <AddonTray chatId={chatId} />;
+  const boxTray = headerReplaced && !headerHidden ? tray : null;
+  const { showError } = useFeedback();
+  const lastRole = last?.role;
+  const reported = useRef<typeof outcome>(null);
+  useEffect(() => {
+    if (reported.current === outcome) return;
+    reported.current = outcome;
+    // A failure after the user's message, or inside a reply, is shown in the chat itself.
+    if (outcome?.error && !outcome.messageId && lastRole !== "user") showError(outcome.error);
+  }, [outcome, lastRole, showError]);
+  const mainModel = useSettings()?.mainModel ?? null;
+  const firstPerson = people.find((member) => !member.isMuted);
+  const names = people.map((member) => member.name).join(", ");
+  const castLine = names === meta.title ? "" : names;
+  const modelChip = (
+    <ModelPicker
+      value={meta.model}
+      emptyLabel="Use my main model"
+      compact={{ fallback: mainModel }}
+      onChange={(model) => void attempt(() => ask("chats.update", { id: chatId, model }))}
+    />
+  );
   const takeover = draw?.drawData?.takeover.active ?? null;
   const isTakeoverActive = takeover !== null && takeoverProblem === null;
   const [spots, setSpots] = useState<Partial<Record<SpotId, SpotRect | null>>>({});
@@ -422,6 +492,7 @@ function StoryColumn({
                 </IconButton>
               )}
               <div className="flex-1" />
+              {tray}
               <IconButton
                 label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
                 size="sm"
@@ -458,23 +529,42 @@ function StoryColumn({
               )}
               <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
                 {people.slice(0, 3).map((member) => (
-                  <Portrait
+                  <button
                     key={member.id}
-                    name={member.name}
-                    hash={member.avatarHash}
-                    className="w-6 rounded-md ring-2 ring-bg"
-                    letterClassName="text-[11px]"
-                  />
+                    type="button"
+                    aria-label={`Look at ${member.name}`}
+                    disabled={!member.characterId}
+                    onClick={() => actions.peek(member)}
+                    className="rounded-lg transition-transform duration-200 enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+                  >
+                    <Portrait
+                      name={member.name}
+                      hash={member.avatarHash}
+                      className="w-6 rounded-lg ring-2 ring-bg"
+                      letterClassName="text-[11px]"
+                    />
+                  </button>
                 ))}
               </div>
-              <h1 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">
-                {meta.title}
-              </h1>
+              <div className="flex min-w-0 flex-1 flex-col justify-center px-1">
+                <h1 className="truncate text-sm font-semibold tracking-tight">{meta.title}</h1>
+                <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
+                  {castLine && <span className="min-w-0 truncate">{castLine}</span>}
+                  {!isWide && (
+                    <>
+                      {castLine && <span aria-hidden>·</span>}
+                      {modelChip}
+                    </>
+                  )}
+                </div>
+              </div>
+              {isWide && modelChip}
+              {tray}
               <IconButton
                 label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
                 size="sm"
                 aria-pressed={isDetails}
-                className={cx(isDetails && "bg-accent text-text")}
+                className={cx(isDetails && "bg-primary/12 text-primary")}
                 onClick={() => setDetails((open) => !open)}
               >
                 <PanelRight />
@@ -583,8 +673,12 @@ function StoryColumn({
                     lastReply={lastReply}
                     seesPictures={memory?.seesPictures ?? null}
                     showAboveBox={!spots.aboveBox}
+                    restored={restored}
                     gauge={
-                      <MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />
+                      <>
+                        {boxTray}
+                        <MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />
+                      </>
                     }
                     onSent={() => setScrollToEnd((n) => n + 1)}
                   />
@@ -610,12 +704,54 @@ function StoryColumn({
                   await attempt(() => story.loadOlder());
                 }}
               >
-                {story.messages.length === 0 && !turn && (
-                  <EmptyState title="A blank page" text="Write the first move below to begin." />
+                {story.messages.length === 0 && !turn && !sending && (
+                  <EmptyState
+                    title="A blank page"
+                    text="Write the first move below, or start from one of these."
+                    action={
+                      <div className="flex flex-col items-stretch gap-2 font-sans">
+                        {firstPerson && (
+                          <Button
+                            size="sm"
+                            look="tint"
+                            onClick={() =>
+                              void attempt(() =>
+                                ask("turn.reply", { chatId, speakerId: firstPerson.id }),
+                              )
+                            }
+                          >
+                            Let {firstPerson.name} speak first
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          look="tint"
+                          onClick={() => onRestore("*I look around.* Where are we?")}
+                        >
+                          Ask where we are
+                        </Button>
+                        <Button
+                          size="sm"
+                          look="tint"
+                          onClick={() => void attempt(() => ask("turn.writeAsMe", { chatId }))}
+                        >
+                          Write my first line for me
+                        </Button>
+                      </div>
+                    }
+                  />
                 )}
-                {turn && (
+                {turn && !isDraftTurn(turn) && (
                   <PartSlot part="reply.waiting" when={turnWhen}>
-                    <TurnLine chatId={chatId} turn={turn} speaker={speaker?.name} />
+                    <TurnLine
+                      chatId={chatId}
+                      turn={turn}
+                      member={speaker}
+                      hasReply={story.messages.some(
+                        (message) =>
+                          message.id === turn.messageId && message.status === "streaming",
+                      )}
+                    />
                   </PartSlot>
                 )}
                 {!turn && outcome?.error && !failedInMessage && last?.role === "user" && (
@@ -642,7 +778,13 @@ function StoryColumn({
                   turn={turn}
                   lastReply={lastReply}
                   seesPictures={memory?.seesPictures ?? null}
-                  gauge={<MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />}
+                  gauge={
+                    <>
+                      {boxTray}
+                      <MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />
+                    </>
+                  }
+                  restored={restored}
                   onSent={() => setScrollToEnd((n) => n + 1)}
                 />
               </div>

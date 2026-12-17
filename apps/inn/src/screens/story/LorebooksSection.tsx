@@ -11,7 +11,7 @@ export function LorebooksSection({ chatId }: { chatId: string }) {
   if (books.error) return <ErrorState error={books.error} onRetry={() => void books.reload()} />;
   if (!books.data?.length) {
     return (
-      <p className="text-sm text-muted">
+      <p className="text-[13px] leading-snug text-muted">
         You have no lorebooks yet. A lorebook holds facts about your world that the AI reads when
         they come up.{" "}
         <a className="text-primary underline" href={href("library", "lorebooks")}>

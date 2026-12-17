@@ -165,7 +165,7 @@ function MoveSheet({ story, onClose }: { story?: StoryRef; onClose: () => void }
               type="button"
               onClick={() => void move(folder.id)}
               aria-current={folder.id === story?.folderId}
-              className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-medium"
+              className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-accent aria-[current=true]:bg-primary/12 aria-[current=true]:font-medium"
             >
               {folder.name}
             </button>

@@ -1,4 +1,4 @@
-import type { StoredMessage } from "@thelazyinn/core";
+import type { CastMember, StoredMessage } from "@thelazyinn/core";
 import { createContext, useContext } from "react";
 import type { ErrorAction } from "../../lib/errors";
 
@@ -9,6 +9,8 @@ export type StoryActions = {
   edit: (message: StoredMessage, text: string, resend: boolean) => Promise<boolean>;
   remove: (message: StoredMessage) => void;
   restore: (message: StoredMessage) => void;
+  takeBack: () => void;
+  peek: (member: CastMember) => void;
   regenerate: (message: StoredMessage, speakerId?: string) => void;
   continueReply: (message: StoredMessage) => void;
   setStart: (message: StoredMessage | null) => void;

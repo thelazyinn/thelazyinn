@@ -1,7 +1,17 @@
 import type { Action, JsonValue, Tone, View } from "@thelazyinn/sdk";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { ask } from "../../lib/engine";
-import { Button, Choice, cx, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
+import {
+  Button,
+  Choice,
+  cx,
+  Field,
+  TAB_BAR,
+  Tab,
+  TextArea,
+  TextInput,
+  Toggle,
+} from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import { AddonIcon } from "./addonIcon";
@@ -97,28 +107,24 @@ function AddonImage({
 
 function TabsNode({ tabs, ctx }: { tabs: { label: string; children: View[] }[]; ctx: Context }) {
   const [active, setActive] = useState(0);
+  const layoutId = useId();
   const current = tabs[active] ?? tabs[0];
   if (!current) return null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-1 border-b border-line pb-1.5" role="tablist">
+      <div className={cx(TAB_BAR, "flex-wrap")} role="tablist">
         {tabs.map((tab, index) => (
-          <button
+          <Tab
             // biome-ignore lint/suspicious/noArrayIndexKey: tab labels can repeat
             key={index}
-            type="button"
+            layoutId={layoutId}
+            isCurrent={index === active}
             role="tab"
             aria-selected={index === active}
             onClick={() => setActive(index)}
-            className={cx(
-              "rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
-              index === active
-                ? "bg-primary text-on-primary"
-                : "text-muted hover:bg-accent hover:text-text",
-            )}
           >
             {tab.label}
-          </button>
+          </Tab>
         ))}
       </div>
       <div className="flex flex-col gap-2">
@@ -211,7 +217,7 @@ function Input({ input, ctx }: { input: InputView; ctx: Context }) {
                 <input
                   id={id}
                   type="file"
-                  className="text-sm file:mr-3 file:min-h-9 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:text-text"
+                  className="text-[13px] file:mr-3 file:min-h-8 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:text-text"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return set(null);

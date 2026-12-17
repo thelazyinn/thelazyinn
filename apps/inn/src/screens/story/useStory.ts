@@ -5,8 +5,16 @@ import { applyReplyPiece, type ReplyPiece } from "./streaming";
 
 export type Opened = RequestResult<"chats.open">;
 export type StoryMeta = Omit<Opened, "messages" | "hasOlder" | "contextStartId">;
-export type TurnInfo = { turnId: string; stage: TurnStage; speakerId?: string; messageId?: string };
+export type TurnInfo = {
+  turnId: string;
+  stage: TurnStage;
+  speakerId?: string;
+  messageId?: string;
+  isDraft?: boolean;
+};
 export type Outcome = { status: "failed" | "stopped"; error?: EngineErrorData; messageId?: string };
+/** A turn that writes into the message box: nobody from the cast speaks and no message is made. */
+export const isDraftTurn = (turn: TurnInfo | null): boolean => turn?.isDraft === true;
 type Page = { messages: StoredMessage[]; hasOlder: boolean; contextStartId: string | null };
 
 export type SendingMessage = {
@@ -160,6 +168,7 @@ export function useStory(chatId: string) {
       stage: event.stage,
       speakerId: event.speakerId ?? old?.speakerId,
       messageId: event.messageId ?? old?.messageId,
+      isDraft: event.isDraft,
     }));
   });
 

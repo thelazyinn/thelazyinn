@@ -1,13 +1,15 @@
 import type { CastMember, ChatStyle, StoredMessage } from "@thelazyinn/core";
 import type { Action, Look, View } from "@thelazyinn/sdk";
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { Button, cx, TextArea } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
+import { Sheet } from "../../ui/overlays";
 import {
   PartSlot,
   type ResolvedMark,
+  useHasPartRules,
   useIsNear,
   useIsPartHidden,
   useMessageMarks,
@@ -15,17 +17,21 @@ import {
   type WhenTarget,
 } from "../addons/AddonDraw";
 import { AddonView } from "../addons/AddonView";
+import { Activity, useIsDrawnTool } from "./Activity";
 import { AddonButtons } from "./AddonBits";
 import { textOf, useActions } from "./actions";
+import { type Held, HoldMenu } from "./HoldMenu";
+import { useBuzz } from "./haptics";
 import {
   MessageActionSheet,
   MessageActions,
   type Other,
   useMessageMenuItems,
 } from "./MessageActions";
-import { Picture, Thinking } from "./MessageParts";
+import { InkDots, Picture } from "./MessageParts";
 import { Prose } from "./Prose";
 import { ReplyProblem } from "./ReplyProblem";
+import { segmentsOf } from "./segments";
 import { ToolPill } from "./ToolPill";
 import { Versions } from "./Versions";
 
@@ -34,12 +40,39 @@ export type MessageProps = {
   member: CastMember | undefined;
   /** The last message of the story. */
   isLast: boolean;
+  isLastUser: boolean;
   isBusy: boolean;
   isStart: boolean;
   others: Other[];
 };
 
 const SWIPE = 70;
+const HOLD_AFTER = 450;
+const HOLD_SLACK = 10;
+
+let slide: { id: string; from: number; height: number; at: number } | null = null;
+
+function useVersionSlide(id: string) {
+  useLayoutEffect(() => {
+    const hint = slide;
+    if (!hint || hint.id !== id || Date.now() - hint.at > 3000) return;
+    slide = null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const row = document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    row?.animate(
+      [
+        {
+          opacity: 0,
+          transform: `translateX(${hint.from * 28}px)`,
+          height: `${hint.height}px`,
+          overflow: "clip",
+        },
+        { opacity: 1, transform: "none", height: `${row.offsetHeight}px`, overflow: "clip" },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  }, [id]);
+}
 
 const WIDTH_BUBBLE: Record<NonNullable<Look["width"]>, string> = {
   narrow: "max-w-[min(72%,40ch)]",
@@ -51,11 +84,17 @@ export const MessageItem = memo(function MessageItem({
   message,
   member,
   isLast,
+  isLastUser,
   isBusy,
   isStart,
   others,
 }: MessageProps) {
   const actions = useActions();
+  const buzz = useBuzz();
+  const [held, setHeld] = useState<Held | null>(null);
+  const [isSelecting, setSelecting] = useState(false);
+  const closeHold = useCallback(() => setHeld(null), []);
+  useVersionSlide(message.id);
   const chatStyle: ChatStyle = useSettings()?.chatStyle ?? "bubbles";
   const [isEditing, setEditing] = useState(false);
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
@@ -67,6 +106,8 @@ export const MessageItem = memo(function MessageItem({
   const name = addon?.name ?? member?.name ?? (isUser ? "You" : "Narrator");
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const didHold = useRef(false);
+  useEffect(() => () => clearTimeout(longPressTimer.current), []);
   const canSwipe = message.versionCount > 1 || isLatestReply;
 
   const whenTarget = useMemo<WhenTarget>(
@@ -82,6 +123,7 @@ export const MessageItem = memo(function MessageItem({
 
   const look = useResolvedLook(whenTarget);
   const actionsHidden = useIsPartHidden("message.actions", whenTarget);
+  const isBodyDrawn = useHasPartRules("message.body", whenTarget);
   const plainText = textOf(message);
   const marks = useMessageMarks({
     text: plainText,
@@ -95,12 +137,32 @@ export const MessageItem = memo(function MessageItem({
     actions,
     isBusy,
     isLatest: isLast,
+    isLastUser,
     isStart,
     others,
     onEdit: () => setEditing(true),
   });
 
-  const pick = (index: number) => actions.pick(message, index);
+  const pick = (index: number) => {
+    const id = message.versionIds[index];
+    const row = document.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(message.id)}"]`,
+    );
+    if (id && row) {
+      slide = {
+        id,
+        from: index > message.versionIndex ? 1 : -1,
+        height: row.offsetHeight,
+        at: Date.now(),
+      };
+    }
+    actions.pick(message, index);
+  };
+  const canContinue = isLatestReply && message.status === "complete" && plainText.length > 0;
+  const peek = member?.characterId ? () => actions.peek(member) : undefined;
+  const activity = !isEditing && (
+    <Activity message={message} chatId={actions.chatId} whenTarget={whenTarget} />
+  );
   const onTouchEnd = (event: React.TouchEvent) => {
     clearTimeout(longPressTimer.current);
     const from = swipe.current;
@@ -140,37 +202,62 @@ export const MessageItem = memo(function MessageItem({
     </PartSlot>
   );
 
-  const footer = !isEditing && (
+  // An addon that draws the message body gets the whole reply in one piece.
+  const reply =
+    isUser || isEditing || isBodyDrawn ? null : (
+      <Reply
+        message={message}
+        chatId={actions.chatId}
+        isStreaming={isStreaming}
+        whenTarget={whenTarget}
+        marks={marks}
+        look={look}
+        isBubble={chatStyle === "bubbles"}
+      />
+    );
+
+  const hasFooterRow = canSwipe && !isStreaming;
+  const messageActions = (className?: string) => (
+    <PartSlot part="message.actions" when={whenTarget} messageId={message.id} lazy>
+      <MessageActions
+        message={message}
+        actions={actions}
+        isBusy={isBusy}
+        isLatest={isLast}
+        isLastUser={isLastUser}
+        isStart={isStart}
+        others={others}
+        onEdit={() => setEditing(true)}
+        className={className}
+      />
+    </PartSlot>
+  );
+  const footer = isEditing ? null : !hasFooterRow ? (
+    <div className="relative z-10 h-0 font-sans">
+      <div className="absolute -top-2.5 right-2">
+        {messageActions(
+          "rounded-lg border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
+        )}
+      </div>
+    </div>
+  ) : (
     <div
       className={cx(
         "mt-0.5 flex min-h-7 items-center gap-2 font-sans",
         chatStyle === "bubbles" && isUser ? "justify-end" : "justify-between",
       )}
     >
-      {canSwipe && !isStreaming ? (
-        <PartSlot part="message.versions" when={whenTarget} messageId={message.id} lazy>
-          <Versions
-            index={message.versionIndex}
-            count={message.versionCount}
-            canWriteNew={isLatestReply}
-            isDisabled={isBusy}
-            onPick={pick}
-          />
-        </PartSlot>
-      ) : chatStyle !== "bubbles" || !isUser ? (
-        <span />
-      ) : null}
-      <PartSlot part="message.actions" when={whenTarget} messageId={message.id} lazy>
-        <MessageActions
-          message={message}
-          actions={actions}
-          isBusy={isBusy}
-          isLatest={isLast}
-          isStart={isStart}
-          others={others}
-          onEdit={() => setEditing(true)}
+      <PartSlot part="message.versions" when={whenTarget} messageId={message.id} lazy>
+        <Versions
+          index={message.versionIndex}
+          count={message.versionCount}
+          canWriteNew={isLatestReply}
+          isDisabled={isBusy}
+          onPick={pick}
+          onContinue={canContinue ? () => actions.continueReply(message) : undefined}
         />
       </PartSlot>
+      {messageActions()}
     </div>
   );
 
@@ -203,19 +290,56 @@ export const MessageItem = memo(function MessageItem({
       const touch = event.touches[0];
       swipe.current =
         touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-      if (actionsHidden && touch && event.touches.length === 1) {
-        clearTimeout(longPressTimer.current);
-        longPressTimer.current = setTimeout(() => setMenuSheetOpen(true), 520);
-      }
+      clearTimeout(longPressTimer.current);
+      didHold.current = false;
+      const target = event.target as Element;
+      if (
+        !touch ||
+        event.touches.length !== 1 ||
+        isEditing ||
+        isStreaming ||
+        target.closest("button, a, input, textarea, summary, iframe, [role=dialog]")
+      )
+        return;
+      const article = event.currentTarget as HTMLElement;
+      longPressTimer.current = setTimeout(() => {
+        const element =
+          target.closest<HTMLElement>("[data-hold]") ??
+          article.querySelector<HTMLElement>("[data-hold]") ??
+          article;
+        didHold.current = true;
+        swipe.current = null;
+        buzz(12);
+        setHeld({ element, rect: element.getBoundingClientRect(), alignEnd: isUser });
+      }, HOLD_AFTER);
     },
-    onTouchMove: () => clearTimeout(longPressTimer.current),
-    onTouchEnd,
-    onContextMenu: actionsHidden
-      ? (event: React.MouseEvent) => {
-          event.preventDefault();
-          setMenuSheetOpen(true);
-        }
-      : undefined,
+    onTouchMove: (event: React.TouchEvent) => {
+      const from = swipe.current;
+      const touch = event.touches[0];
+      if (from && touch && Math.hypot(touch.clientX - from.x, touch.clientY - from.y) < HOLD_SLACK)
+        return;
+      clearTimeout(longPressTimer.current);
+    },
+    onTouchCancel: () => {
+      clearTimeout(longPressTimer.current);
+      swipe.current = null;
+      didHold.current = false;
+    },
+    onTouchEnd: (event: React.TouchEvent) => {
+      if (didHold.current) {
+        didHold.current = false;
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
+      onTouchEnd(event);
+    },
+    onContextMenu: (event: React.MouseEvent) => {
+      const isTouch = window.matchMedia("(hover: none)").matches;
+      if (isTouch && !isEditing) return event.preventDefault();
+      if (!actionsHidden) return;
+      event.preventDefault();
+      setMenuSheetOpen(true);
+    },
   };
 
   const wrapperAttrs = useMemo(
@@ -248,12 +372,12 @@ export const MessageItem = memo(function MessageItem({
           ref={rootRef}
           aria-label={`${name}, message`}
           style={touchStyle}
-          className={cx("group flex flex-col items-end", alignClass)}
+          className={cx("inn-holdable group flex flex-col items-end", alignClass)}
           {...touchHandlers}
         >
           <div
             className={cx(
-              "flex max-w-[min(86%,54ch)] items-end gap-2",
+              "flex max-w-[min(94%,54ch)] items-end gap-2 md:max-w-[min(86%,54ch)]",
               look.width === "full" && "w-full max-w-full",
               boxWidthClass,
             )}
@@ -274,6 +398,7 @@ export const MessageItem = memo(function MessageItem({
                 </div>
               )}
               <div
+                data-hold
                 style={look.boxStyle}
                 className={cx(
                   "rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
@@ -290,7 +415,7 @@ export const MessageItem = memo(function MessageItem({
                 <Avatar
                   name={name}
                   hash={member?.avatarHash}
-                  className="mb-7.5 hidden size-7 text-xs sm:flex"
+                  className={cx("hidden size-7 text-xs sm:flex", hasFooterRow ? "mb-7.5" : "mb-1")}
                 />
               </PartSlot>
             )}
@@ -303,28 +428,43 @@ export const MessageItem = memo(function MessageItem({
           ref={rootRef}
           aria-label={`${name}, message`}
           style={touchStyle}
-          className={cx("group flex items-start gap-2.5 md:gap-3", alignClass)}
+          className={cx("inn-holdable group relative flex items-start md:gap-3", alignClass)}
           {...touchHandlers}
         >
           {look.showPortrait && (
             <PartSlot part="message.portrait" when={whenTarget} messageId={message.id} lazy>
-              <Portrait
+              <Peekable
                 name={name}
-                hash={member?.avatarHash}
-                className="mt-4.5 w-8 rounded-lg md:w-9"
-                letterClassName="text-xs md:text-sm"
-              />
+                onPeek={peek}
+                className="max-md:absolute max-md:top-0 max-md:left-0 md:mt-4.5"
+              >
+                <Portrait
+                  name={name}
+                  hash={member?.avatarHash}
+                  className={cx(
+                    "w-6 rounded-md max-md:aspect-square md:w-9 md:rounded-lg",
+                    isStreaming && "inn-breathing",
+                  )}
+                  letterClassName="text-xs md:text-sm"
+                />
+              </Peekable>
             </PartSlot>
           )}
           <div
             className={cx(
-              "min-w-0 max-w-[min(90%,62ch)] flex-1",
-              look.width === "full" && "max-w-full",
+              "min-w-0 flex-1 md:max-w-[min(90%,62ch)]",
+              look.showPortrait && !look.showName && message.status !== "stopped" && "max-md:pt-7",
+              look.width === "full" && "md:max-w-full",
               boxWidthClass,
             )}
           >
             {(look.showName || message.status === "stopped") && (
-              <div className="mb-0.5 flex items-center gap-2 px-0.5 font-sans">
+              <div
+                className={cx(
+                  "mb-0.5 flex items-center gap-2 px-0.5 font-sans",
+                  look.showPortrait && "max-md:mb-1 max-md:min-h-6 max-md:pl-8",
+                )}
+              >
                 {look.showName && (
                   <PartSlot part="message.name" when={whenTarget} messageId={message.id} lazy>
                     <span className="text-xs font-semibold text-muted">{name}</span>
@@ -337,12 +477,14 @@ export const MessageItem = memo(function MessageItem({
                 )}
               </div>
             )}
-            <div
-              style={look.boxStyle}
-              className="rounded-2xl rounded-tl-sm border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]"
-            >
-              {body}
-            </div>
+            {reply ?? (
+              <>
+                {activity}
+                <div data-hold style={look.boxStyle} className={cx(BUBBLE, "rounded-tl-sm")}>
+                  {body}
+                </div>
+              </>
+            )}
             {footer}
             {extras}
           </div>
@@ -357,7 +499,7 @@ export const MessageItem = memo(function MessageItem({
         aria-label={`${name}, message`}
         style={touchStyle || look.boxStyle ? { ...touchStyle, ...look.boxStyle } : undefined}
         className={cx(
-          "group py-1.5",
+          "inn-holdable group py-1.5",
           isUser && "my-0.5 rounded-r-xl border-l-2 border-primary/55 bg-surface/55 py-2 pr-3 pl-4",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
@@ -372,12 +514,14 @@ export const MessageItem = memo(function MessageItem({
                 {isUser ? (
                   <Avatar name={name} hash={member?.avatarHash} className="size-5.5 text-[11px]" />
                 ) : (
-                  <Portrait
-                    name={name}
-                    hash={member?.avatarHash}
-                    className="w-5 rounded"
-                    letterClassName="text-[10px]"
-                  />
+                  <Peekable name={name} onPeek={peek}>
+                    <Portrait
+                      name={name}
+                      hash={member?.avatarHash}
+                      className={cx("w-5 rounded", isStreaming && "inn-breathing")}
+                      letterClassName="text-[11px]"
+                    />
+                  </Peekable>
                 )}
               </PartSlot>
             )}
@@ -393,7 +537,12 @@ export const MessageItem = memo(function MessageItem({
             )}
           </div>
         )}
-        {body}
+        {reply ?? (
+          <>
+            {activity}
+            {body}
+          </>
+        )}
         {footer}
         {extras}
       </article>
@@ -406,7 +555,7 @@ export const MessageItem = memo(function MessageItem({
         aria-label={`${name}, message`}
         style={touchStyle || look.boxStyle ? { ...touchStyle, ...look.boxStyle } : undefined}
         className={cx(
-          "group flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 md:px-3",
+          "inn-holdable group flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 md:px-3",
           isUser ? "bg-surface/65" : "border-b border-hairline/60 last:border-b-0",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
@@ -419,12 +568,14 @@ export const MessageItem = memo(function MessageItem({
             {isUser ? (
               <Avatar name={name} hash={member?.avatarHash} className="mt-0.5 size-7.5 text-xs" />
             ) : (
-              <Portrait
-                name={name}
-                hash={member?.avatarHash}
-                className="mt-0.5 w-7 rounded-md"
-                letterClassName="text-xs"
-              />
+              <Peekable name={name} onPeek={peek} className="mt-0.5">
+                <Portrait
+                  name={name}
+                  hash={member?.avatarHash}
+                  className={cx("w-7", isStreaming && "inn-breathing")}
+                  letterClassName="text-xs"
+                />
+              </Peekable>
             )}
           </PartSlot>
         )}
@@ -450,7 +601,12 @@ export const MessageItem = memo(function MessageItem({
               )}
             </div>
           )}
-          {body}
+          {reply ?? (
+            <>
+              {activity}
+              {body}
+            </>
+          )}
           {footer}
           {extras}
         </div>
@@ -469,6 +625,19 @@ export const MessageItem = memo(function MessageItem({
       >
         {rendered}
       </PartSlot>
+      {held && (
+        <HoldMenu
+          held={held}
+          items={fallbackMenuItems}
+          onSelectText={plainText ? () => setSelecting(true) : undefined}
+          onClose={closeHold}
+        />
+      )}
+      <Sheet isOpen={isSelecting} onClose={() => setSelecting(false)} title="Select text">
+        <p className="select-text whitespace-pre-wrap break-words font-reading text-base leading-relaxed [-webkit-user-select:text]">
+          {plainText}
+        </p>
+      </Sheet>
       {actionsHidden && (
         <MessageActionSheet
           isOpen={menuSheetOpen}
@@ -481,20 +650,146 @@ export const MessageItem = memo(function MessageItem({
   );
 });
 
-function Parts({
+function Peekable({
+  name,
+  onPeek,
+  className,
+  children,
+}: {
+  name: string;
+  onPeek: (() => void) | undefined;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (!onPeek) return <span className={cx("flex shrink-0", className)}>{children}</span>;
+  return (
+    <button
+      type="button"
+      aria-label={`Look at ${name}`}
+      onClick={onPeek}
+      className={cx(
+        "flex shrink-0 rounded-lg transition-transform duration-200 hover:scale-105 active:scale-95",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const BUBBLE = "rounded-2xl border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]";
+
+/** A reply in the order it happened: words, what the AI did in between, and what addons drew. */
+function Reply({
   message,
   chatId,
   isStreaming,
   whenTarget,
   marks,
+  look,
+  isBubble,
 }: {
   message: StoredMessage;
   chatId: string;
   isStreaming: boolean;
   whenTarget: WhenTarget;
   marks: ResolvedMark[];
+  look: ReturnType<typeof useResolvedLook>;
+  isBubble: boolean;
 }) {
-  const pictures = message.parts.flatMap((part) => (part.type === "image" ? [part] : []));
+  const isShown = useIsDrawnTool();
+  const isThinkingHidden = useIsPartHidden("reply.thinking", whenTarget);
+  const segments = segmentsOf(message.parts, { isShown, isThinkingHidden });
+  const box = (key: string, isFirst: boolean, children: React.ReactNode) =>
+    isBubble ? (
+      <div
+        key={key}
+        data-hold
+        style={look.boxStyle}
+        className={cx(BUBBLE, isFirst && "rounded-tl-sm")}
+      >
+        <div data-part="message.body" style={look.bodyStyle}>
+          {children}
+        </div>
+      </div>
+    ) : (
+      <div key={key} data-hold data-part="message.body" style={look.bodyStyle}>
+        {children}
+      </div>
+    );
+  const frame = cx(
+    "w-fit max-w-full border border-hairline px-3.5 py-2.5",
+    isBubble ? "rounded-2xl bg-card shadow-[var(--shadow-card)]" : "rounded-xl bg-surface/70",
+  );
+  const firstBox = segments.findIndex((one) => one.kind !== "activity");
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {segments.map((segment, at) => {
+        const key = `${segment.kind}-${segment.indexes[0]}`;
+        if (segment.kind === "activity") {
+          return (
+            <Activity
+              key={key}
+              message={message}
+              indexes={segment.indexes}
+              chatId={chatId}
+              whenTarget={whenTarget}
+            />
+          );
+        }
+        if (segment.kind === "shown") {
+          const part = message.parts[segment.indexes[0] ?? -1];
+          return part?.type === "tool_call" ? (
+            <ToolPill
+              key={part.id}
+              part={part}
+              chatId={chatId}
+              messageId={message.id}
+              frame={frame}
+            />
+          ) : null;
+        }
+        return box(
+          key,
+          at === firstBox,
+          <Parts
+            message={message}
+            indexes={segment.indexes}
+            chatId={chatId}
+            isStreaming={isStreaming}
+            whenTarget={whenTarget}
+            marks={marks}
+          />,
+        );
+      })}
+      {isStreaming &&
+        segments.at(-1)?.kind !== "words" &&
+        box("waiting", firstBox < 0, <InkDots />)}
+    </div>
+  );
+}
+
+function Parts({
+  message,
+  indexes,
+  chatId,
+  isStreaming,
+  whenTarget,
+  marks,
+}: {
+  message: StoredMessage;
+  /** Only draw these parts, and leave tools and the waiting dots to the caller. */
+  indexes?: readonly number[];
+  chatId: string;
+  isStreaming: boolean;
+  whenTarget: WhenTarget;
+  marks: ResolvedMark[];
+}) {
+  const isDrawnTool = useIsDrawnTool();
+  const isIn = (index: number) => !indexes || indexes.includes(index);
+  const pictures = message.parts.flatMap((part, index) =>
+    part.type === "image" && isIn(index) ? [part] : [],
+  );
   const isDrawn = message.parts.some((part) => part.type === "addon" && part.view);
   const hasWords = message.parts.some((part) => part.type === "text" && part.text.trim());
   let textStart = 0;
@@ -513,8 +808,9 @@ function Parts({
               start: Math.max(0, m.start - textStart),
               end: Math.min(sliceLen, m.end - textStart),
             }));
-          textStart += sliceLen;
-          return part.text ? (
+          // `textOf` joins text parts with a newline, and marks are found in that.
+          textStart += sliceLen + 1;
+          return part.text && isIn(index) ? (
             <Prose
               key={key}
               text={part.text}
@@ -525,17 +821,7 @@ function Parts({
             />
           ) : null;
         }
-        if (part.type === "thinking") {
-          return (
-            <PartSlot key={key} part="reply.thinking" when={whenTarget} messageId={message.id}>
-              <Thinking text={part.text} isLive={isStreaming && isLastPart} />
-            </PartSlot>
-          );
-        }
-        if (part.type === "tool_call") {
-          return <ToolPill key={key} part={part} chatId={chatId} messageId={message.id} />;
-        }
-        if (part.type === "addon" && part.view) {
+        if (part.type === "addon" && part.view && isIn(index)) {
           return (
             <AddonView
               key={key}
@@ -555,6 +841,11 @@ function Parts({
         }
         return null;
       })}
+      {message.parts.map((part) =>
+        !indexes && part.type === "tool_call" && isDrawnTool(part) ? (
+          <ToolPill key={part.id} part={part} chatId={chatId} messageId={message.id} />
+        ) : null,
+      )}
       {pictures.length > 0 && (
         <PartSlot
           part="message.picture"
@@ -567,13 +858,7 @@ function Parts({
           ))}
         </PartSlot>
       )}
-      {isStreaming && !hasWords && (
-        <span
-          className="inline-block size-2 animate-pulse rounded-full bg-primary"
-          role="status"
-          aria-label="Writing"
-        />
-      )}
+      {!indexes && isStreaming && !hasWords && <InkDots />}
     </div>
   );
 }

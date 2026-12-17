@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowUp, ChevronDown, ImagePlus, PenLine, Square, Undo2, X } from "lucide-react";
+import { ArrowUp, ImagePlus, PenLine, Plus, Square, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -16,13 +16,15 @@ import { cx, IconButton } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
-import { AddonButtons, AddonTray, useCommandsFromAddons } from "./AddonBits";
+import { Glance } from "../addons/Glance";
+import { AddonButtons, useCommandsFromAddons } from "./AddonBits";
 import { type CommandContext, listCommands } from "./commands";
+import { InkDots } from "./MessageParts";
 import { applyDraftPiece } from "./streaming";
 import { TriggerMenu, type TriggerOption } from "./TriggerMenu";
 import { applyTrigger, findTrigger, matchQuery, parseCommand } from "./triggers";
 import { type DraftFile, useDraft } from "./useDraft";
-import type { StoryMeta, TurnInfo } from "./useStory";
+import { isDraftTurn, type StoryMeta, type TurnInfo } from "./useStory";
 
 export type ComposerProps = {
   chatId: string;
@@ -32,8 +34,12 @@ export type ComposerProps = {
   seesPictures: boolean | null;
   gauge: ReactNode;
   showAboveBox?: boolean;
+  /** Words to put in the box, such as a message that was taken back. */
+  restored?: Restored;
   onSent: () => void;
 };
+
+export type Restored = { seq: number; text: string; files: DraftFile[]; onlyIfEmpty?: boolean };
 
 export function Composer({
   chatId,
@@ -43,12 +49,14 @@ export function Composer({
   seesPictures,
   gauge,
   showAboveBox = true,
+  restored,
   onSent,
 }: ComposerProps) {
   const { attempt, toast } = useFeedback();
   const isWide = useIsWide();
   const listId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(meta.draft.text);
   const [files, setFiles] = useState<DraftFile[]>(meta.draft.files);
   const [caret, setCaret] = useState(0);
@@ -58,6 +66,23 @@ export function Composer({
   const [uploading, setUploading] = useState(0);
   const drafting = useRef<{ turnId?: string; base: string; text: string } | null>(null);
   const isBusy = turn !== null;
+  const isDrafting = isDraftTurn(turn);
+  const lastRestored = useRef(restored?.seq);
+
+  useLayoutEffect(() => {
+    if (!restored || restored.seq === lastRestored.current) return;
+    lastRestored.current = restored.seq;
+    box.current?.focus();
+    if (restored.onlyIfEmpty && (box.current?.value || files.length > 0)) return;
+    setText((typed) =>
+      typed.trim() ? [restored.text, typed].filter(Boolean).join("\n\n") : restored.text,
+    );
+    setFiles((attached) => [
+      ...restored.files,
+      ...attached.filter((file) => !restored.files.some((one) => one.hash === file.hash)),
+    ]);
+    setCaret(restored.text.length);
+  }, [restored, files]);
 
   useDraft(chatId, text, files, { saved: meta.draft, isPaused: isSending });
   const texts = useQuery("savedTexts.list", undefined, ["savedTexts"]);
@@ -70,11 +95,11 @@ export function Composer({
   const me = meta.cast.find((member) => member.id === meta.activeParticipantId);
 
   useLayoutEffect(() => {
-    void text;
     const el = box.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    const frame = scroller.current;
+    if (!el || !frame) return;
+    const isTypingAtEnd = document.activeElement === el && el.selectionStart === text.length;
+    if (isTypingAtEnd) frame.scrollTop = frame.scrollHeight;
   }, [text]);
 
   const trigger = useMemo(() => findTrigger(text, caret, { hasGroup }), [text, caret, hasGroup]);
@@ -297,7 +322,8 @@ export function Composer({
         onDrop={onDrop}
         onDragOver={(event) => event.preventDefault()}
       >
-        <div className="pointer-events-auto mx-auto w-full max-w-[min(100%,var(--inn-chat-width))]">
+        <div className="pointer-events-auto relative mx-auto w-full max-w-[min(100%,var(--inn-chat-width))]">
+          <Glance className="absolute right-1 bottom-full mb-1" />
           {isMenuOpen && trigger && (
             <TriggerMenu
               id={listId}
@@ -340,8 +366,19 @@ export function Composer({
               The AI model in this story can't see pictures. Choose another model, or remove them.
             </p>
           )}
-          {/* Unified Floating Hearth Composer */}
-          <div className="rounded-2xl border border-line-soft bg-card shadow-[var(--shadow-composer)] transition-[border-color] duration-150 focus-within:border-primary/75">
+          <div
+            data-busy={isBusy || undefined}
+            className="inn-composer rounded-3xl border border-line-soft bg-card shadow-[var(--shadow-composer)]"
+          >
+            {isDrafting && (
+              <div
+                role="status"
+                className="flex items-center gap-2.5 px-4 pt-2.5 font-sans text-xs font-medium"
+              >
+                <InkDots />
+                <span className="inn-shimmer">Writing as {me?.name ?? "you"}…</span>
+              </div>
+            )}
             {(files.length > 0 || uploading > 0) && (
               <div className="flex flex-wrap gap-2 px-3 pt-3">
                 {files.map((file) => (
@@ -360,48 +397,26 @@ export function Composer({
                 )}
               </div>
             )}
-            <textarea
-              ref={box}
-              rows={1}
-              value={text}
-              aria-label="Your message"
-              placeholder="Write your move…"
-              aria-autocomplete="list"
-              aria-controls={isMenuOpen ? listId : undefined}
-              aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
-              enterKeyHint={isWide ? "send" : "enter"}
-              className="block max-h-52 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 font-reading text-base leading-relaxed text-text outline-none placeholder:text-muted/60 md:text-[15px]"
-              onChange={(event) => {
-                setText(event.target.value);
-                setCaret(event.target.selectionStart);
-                setClosedAt(undefined);
-                setActive(0);
-              }}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              onKeyDown={onKeyDown}
-              onPaste={onPaste}
-            />
-            <div className="flex items-center gap-0.5 px-2 pb-2">
-              <IconButton label="Attach pictures" size="sm" onClick={attach}>
-                <ImagePlus />
-              </IconButton>
-              <IconButton
-                label="Write as me"
-                size="sm"
-                disabled={isBusy}
-                onClick={() => void writeAsMe()}
-              >
-                <PenLine />
-              </IconButton>
-              <IconButton
-                label="Undo my last message"
-                size="sm"
-                disabled={isBusy}
-                onClick={() => void undoLast()}
-              >
-                <Undo2 />
-              </IconButton>
+            <div className="flex items-end gap-0.5 p-1.5">
               <Menu
+                align="start"
+                items={[
+                  { label: "Add picture", icon: <ImagePlus />, onSelect: attach },
+                  {
+                    label: "Write as me",
+                    icon: <PenLine />,
+                    hint: "The AI drafts your next message for you to edit",
+                    isDisabled: isBusy,
+                    onSelect: () => void writeAsMe(),
+                  },
+                ]}
+              >
+                <IconButton label="Add" size="sm" className="rounded-full">
+                  <Plus />
+                </IconButton>
+              </Menu>
+              <Menu
+                align="start"
                 items={[
                   {
                     label: "No persona",
@@ -418,46 +433,75 @@ export function Composer({
                 <button
                   type="button"
                   aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
-                  title="Change persona"
-                  className="ml-0.5 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-accent/80 hover:text-text"
+                  title={`Writing as ${me?.name ?? "you"}`}
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 md:size-8"
                 >
                   <Avatar
                     name={me?.name ?? "You"}
                     hash={me?.avatarHash}
-                    className="size-5 text-[10px]"
+                    className="size-6.5 text-[11px] md:size-6"
                   />
-                  <span className="max-w-24 truncate">{me?.name ?? "You"}</span>
-                  <ChevronDown className="size-3 opacity-70" aria-hidden />
                 </button>
               </Menu>
-              <AddonTray chatId={chatId} />
-              <div className="flex-1" />
+              <div
+                ref={scroller}
+                className="max-h-52 min-h-9 min-w-0 flex-1 overflow-y-auto overscroll-contain md:min-h-8"
+              >
+                <div className="inn-grow" data-value={text}>
+                  <textarea
+                    ref={box}
+                    rows={1}
+                    value={text}
+                    aria-label="Your message"
+                    placeholder={isWide ? "Write your move…" : "Write…"}
+                    aria-autocomplete="list"
+                    aria-controls={isMenuOpen ? listId : undefined}
+                    aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
+                    enterKeyHint={isWide ? "send" : "enter"}
+                    className="block w-full resize-none overflow-hidden bg-transparent text-text outline-none placeholder:text-muted/60"
+                    onChange={(event) => {
+                      setText(event.target.value);
+                      setCaret(event.target.selectionStart);
+                      setClosedAt(undefined);
+                      setActive(0);
+                    }}
+                    onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+                    onKeyDown={onKeyDown}
+                    onPaste={onPaste}
+                  />
+                </div>
+              </div>
               {gauge}
-              {isBusy ? (
-                <button
-                  type="button"
-                  aria-label="Stop"
-                  title="Stop"
-                  onClick={() => void attempt(() => ask("turn.stop", { chatId }))}
-                  className="ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-text transition-[background-color,transform] duration-150 hover:brightness-110 active:scale-95 md:size-8"
-                >
-                  <Square className="size-3.5 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  aria-label="Send"
-                  title="Send"
-                  disabled={!canSend}
-                  onClick={() => void send()}
+              <button
+                type="button"
+                aria-label={isBusy ? "Stop" : "Send"}
+                title={isBusy ? "Stop" : "Send"}
+                disabled={!isBusy && !canSend}
+                onClick={() =>
+                  isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
+                }
+                className={cx(
+                  "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 md:size-8",
+                  isBusy
+                    ? "bg-accent text-text hover:brightness-110"
+                    : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
+                )}
+              >
+                <ArrowUp
                   className={cx(
-                    "ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)] transition-[opacity,transform] duration-150 active:scale-95 md:size-8",
-                    !canSend && "opacity-35 active:scale-100",
+                    "absolute size-4 transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                    isBusy && "scale-0 rotate-90 opacity-0",
                   )}
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-              )}
+                  aria-hidden
+                />
+                <Square
+                  className={cx(
+                    "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                    !isBusy && "scale-0 -rotate-90 opacity-0",
+                  )}
+                  aria-hidden
+                />
+              </button>
             </div>
           </div>
         </div>
@@ -488,7 +532,7 @@ function SpeakerButton({
         name={member.name}
         hash={member.avatarHash}
         className="w-4.5 rounded-full aspect-square"
-        letterClassName="text-[10px]"
+        letterClassName="text-[11px]"
       />
       <span className="max-w-24 truncate">{member.name}</span>
     </button>

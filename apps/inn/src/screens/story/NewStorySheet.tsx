@@ -99,7 +99,9 @@ export function NewStorySheet({
       {characters.data && characters.data.length > 0 && (
         <div className="flex flex-col gap-5">
           <section aria-label="Characters">
-            <h3 className="mb-2 text-sm font-medium">Who is in the story? Choose one or more.</h3>
+            <h3 className="mb-2 text-[13px] font-medium">
+              Who is in the story? Choose one or more.
+            </h3>
             <div className="relative mb-2">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
@@ -122,7 +124,7 @@ export function NewStorySheet({
                       type="button"
                       aria-pressed={order >= 0}
                       onClick={() => toggle(character.id)}
-                      className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-accent aria-pressed:bg-accent"
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left not-aria-pressed:hover:bg-accent not-aria-pressed:active:bg-accent aria-pressed:bg-primary/12"
                     >
                       <Avatar name={character.name} hash={character.avatarHash} />
                       <span className="min-w-0 flex-1">
@@ -149,7 +151,7 @@ export function NewStorySheet({
             </ul>
           </section>
           <section>
-            <h3 className="mb-2 text-sm font-medium">Who are you?</h3>
+            <h3 className="mb-2 text-[13px] font-medium">Who are you?</h3>
             <Choice
               label="Persona"
               value={persona}
@@ -162,7 +164,7 @@ export function NewStorySheet({
             />
           </section>
           <section>
-            <h3 className="mb-2 text-sm font-medium">How does it begin?</h3>
+            <h3 className="mb-2 text-[13px] font-medium">How does it begin?</h3>
             <Segments
               label="How the story begins"
               value={start}

@@ -153,6 +153,11 @@ export type PlatformBridge = {
     onFullScreenChange(listener: (fullScreen: boolean) => void): () => void;
     setTitleBarTheme(theme: DesktopTitleBarTheme): Promise<void>;
   };
+  /** The device's own tap effects, where the app can reach them. */
+  haptics?: {
+    /** `pattern` is milliseconds on, off, on… as `navigator.vibrate` takes them. */
+    play(pattern: readonly number[]): Promise<void>;
+  };
   android?: {
     installApk(options: {
       url: string;

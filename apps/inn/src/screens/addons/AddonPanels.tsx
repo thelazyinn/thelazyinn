@@ -81,7 +81,7 @@ function PanelBody({ open }: { open: Extract<Open, { kind: "panel" }> }) {
     const { title, help } = describeError(state.error);
     return (
       <div className="flex flex-col items-start gap-2">
-        <p className="font-medium">{title}</p>
+        <p className="text-sm font-medium">{title}</p>
         {help && <p className="text-sm text-muted">{help}</p>}
         <Button onClick={() => void load()}>Try again</Button>
       </div>
@@ -250,7 +250,7 @@ function FloatingWindow({
       role="dialog"
       aria-label={`${win.title}, from ${win.addonName}`}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-      className="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+      className="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
     >
       <div
         onPointerDown={(e) => {
@@ -474,7 +474,7 @@ export function AddonPanelHost() {
             <div
               key={win.key}
               role="status"
-              className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-xl"
+              className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-[var(--shadow-float)]"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
@@ -559,7 +559,7 @@ export function AddonPanelHost() {
                 type="button"
                 aria-label={`Close ${win.title}`}
                 onClick={close}
-                className="fixed inset-0 bg-black/45"
+                className="fixed inset-0 bg-scrim"
               />
               <div
                 role="dialog"
@@ -571,7 +571,7 @@ export function AddonPanelHost() {
                   maxWidth: "92vw",
                   maxHeight: "85dvh",
                 }}
-                className="relative z-10 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+                className="relative z-10 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
                   <div className="min-w-0">

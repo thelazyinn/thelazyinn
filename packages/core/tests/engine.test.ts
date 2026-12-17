@@ -293,6 +293,12 @@ describe("a turn", () => {
       .join("");
     expect(text).toBe("I order a cider.");
     expect((await engine.request("chats.open", { id: chatId })).messages).toHaveLength(1);
+    const stages = events
+      .filter((e) => e.name === "turn")
+      .map((e) => e.data as EngineEvents["turn"])
+      .filter((t) => t.stage !== "ended");
+    expect(stages.length).toBeGreaterThan(0);
+    expect(stages.every((t) => t.isDraft === true)).toBe(true);
   });
 
   it("names the story after the first reply, unless the user already did", async () => {

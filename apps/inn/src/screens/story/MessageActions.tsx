@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Trash2,
+  Undo2,
   UserRound,
 } from "lucide-react";
 import { cx, IconButton } from "../../ui/controls";
@@ -22,6 +23,7 @@ export function useMessageMenuItems({
   actions,
   isBusy,
   isLatest,
+  isLastUser,
   isStart,
   others,
   onEdit,
@@ -30,6 +32,7 @@ export function useMessageMenuItems({
   actions: StoryActions;
   isBusy: boolean;
   isLatest: boolean;
+  isLastUser: boolean;
   isStart: boolean;
   others: Other[];
   onEdit: () => void;
@@ -41,6 +44,13 @@ export function useMessageMenuItems({
   return [
     hasText && { label: "Copy", icon: <Copy />, onSelect: () => actions.copy(message) },
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
+    isLastUser && {
+      label: "Take back",
+      icon: <Undo2 />,
+      hint: "Removes it and puts the words back in the box",
+      isDisabled: isBusy || isStreaming,
+      onSelect: actions.takeBack,
+    },
     message.hasOriginal && {
       label: "Put back the original",
       icon: <RotateCcw />,
@@ -153,6 +163,7 @@ export function MessageActions({
   actions,
   isBusy,
   isLatest,
+  isLastUser,
   isStart,
   others,
   onEdit,
@@ -162,6 +173,7 @@ export function MessageActions({
   actions: StoryActions;
   isBusy: boolean;
   isLatest: boolean;
+  isLastUser: boolean;
   isStart: boolean;
   others: Other[];
   onEdit: () => void;
@@ -174,6 +186,7 @@ export function MessageActions({
     actions,
     isBusy,
     isLatest,
+    isLastUser,
     isStart,
     others,
     onEdit,
@@ -181,7 +194,7 @@ export function MessageActions({
   return (
     <div
       className={cx(
-        "inline-flex items-center gap-0.5 opacity-75 transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100",
+        "inline-flex items-center gap-0.5 opacity-75 transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
         className,
       )}
     >

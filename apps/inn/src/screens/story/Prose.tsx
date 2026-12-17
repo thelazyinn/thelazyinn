@@ -3,6 +3,8 @@ import { memo } from "react";
 import { useSettings } from "../../lib/settings";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import type { ResolvedMark } from "../addons/AddonDraw";
+import { useRevealHaptics } from "./haptics";
+import { InkDots } from "./MessageParts";
 import { useStreamReveal } from "./streamReveal";
 
 /** Roleplay message prose: *actions* quiet, “dialogue” coloured, full GFM, auto-healed while streaming. */
@@ -27,15 +29,10 @@ export const Prose = memo(function Prose({
     isStreaming,
     revealMode ?? savedReveal,
   );
+  useRevealHaptics(shownText, isStreaming);
 
   if (!shownText && (isStreaming || hasPendingParagraph)) {
-    return (
-      <span
-        className="inline-block size-2 animate-pulse rounded-full bg-primary"
-        role="status"
-        aria-label="Writing"
-      />
-    );
+    return <InkDots />;
   }
 
   return (

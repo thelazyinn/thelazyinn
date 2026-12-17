@@ -21,7 +21,7 @@ async function start(settings = {}) {
 }
 
 describe("rpg-tools registration", () => {
-  it("registers the three tools, two commands, header bar, tray button and windows", async () => {
+  it("registers the three tools, two commands, tray button and windows", async () => {
     const fake = await start();
     expect(fake.tools.map((tool) => tool.name)).toEqual([
       "roll_dice",
@@ -29,7 +29,7 @@ describe("rpg-tools registration", () => {
       "modify_inventory",
     ]);
     expect(fake.commands.map((command) => command.name)).toEqual(["roll", "track"]);
-    expect(fake.parts[0]?.part).toBe("chat.belowHeader");
+    expect(fake.parts).toEqual([]);
     expect(fake.buttons.map((b) => [b.id, b.place])).toEqual([["trackers", "tray"]]);
     expect(fake.panels.map((p) => p.id)).toEqual(["trackers", "dice"]);
     expect(fake.settingsFields[0]?.name).toBe("aiTools");
@@ -77,6 +77,29 @@ describe("tools", () => {
     expect(result.isError).toBeUndefined();
     expect(result.text).toMatch(/^Climb: 2d6\+3: .* = \d+$/);
     expect(result.data).toMatchObject({ total: expect.any(Number) });
+  });
+
+  it("roll_dice draws its result in the chat, outside the app's own pill", async () => {
+    const fake = await start();
+    const tool = fake.tool("roll_dice");
+    const args = { notation: "2d6+3", reason: "Climb" };
+    const result = await tool.execute(args, createStory(), fakeRun);
+    const display = tool.display;
+    if (typeof display !== "object") throw new Error("roll_dice has no display");
+    const view = await display.render({
+      id: "1",
+      addonId: manifest.id,
+      tool: "roll_dice",
+      args,
+      status: "done",
+      isHidden: false,
+      result: { text: result.text, ...(result.data !== undefined && { data: result.data }) },
+    });
+    const shown = JSON.stringify(view);
+    const data = result.data as { total: number; line: string };
+    expect(shown).toContain(`"text":"${data.total}"`);
+    expect(shown).toContain(data.line);
+    expect(shown).toContain("Climb");
   });
 
   it("update_tracker refuses bad input and keeps state", async () => {
@@ -193,24 +216,92 @@ describe("what the story sees", () => {
     expect((await off.inject(story))[0]?.content).not.toContain("update_tracker");
   });
 
+  it("shows what a tracker or inventory call changed", async () => {
+    const fake = await start();
+    const story = createStory();
+    const shown = async (name: string, args: JsonObject) => {
+      const tool = fake.tool(name);
+      const result = await tool.execute(args, story, fakeRun);
+      if (typeof tool.display !== "object") throw new Error(`${name} has no display`);
+      const view = await tool.display.render({
+        id: "1",
+        addonId: manifest.id,
+        tool: name,
+        args,
+        status: "done",
+        isHidden: false,
+        result: { text: result.text, ...(result.data !== undefined && { data: result.data }) },
+      });
+      return view?.type === "text" ? view.text : view;
+    };
+    const hp = { character: "Maren", meter: "HP" };
+    expect(await shown("update_tracker", { ...hp, set: 12, max: 20 })).toBe("❤️ Maren HP 12/20");
+    expect(await shown("update_tracker", { ...hp, add: -5 })).toBe("❤️ Maren HP 12 → 7/20");
+    expect(await shown("update_tracker", { character: "Maren", meter: "Gold", add: 3 })).toBe(
+      "📊 Maren Gold 3",
+    );
+    expect(await shown("update_tracker", { character: "Maren", note: "Mood", text: "wary" })).toBe(
+      "📝 Maren · Mood: wary",
+    );
+    expect(await shown("update_tracker", { character: "Maren", note: "Mood", text: "" })).toBe(
+      "📝 Maren · Mood removed",
+    );
+    const key = { character: "Maren", item: "rusty key" };
+    expect(await shown("modify_inventory", { ...key, action: "add" })).toBe(
+      "🎒 Maren · Added: rusty key",
+    );
+    expect(await shown("modify_inventory", { ...key, action: "add", count: 2 })).toBe(
+      "🎒 Maren · Added: 2 × rusty key",
+    );
+    expect(await shown("modify_inventory", { ...key, action: "remove" })).toBe(
+      "🎒 Maren · Removed: rusty key",
+    );
+    expect(await shown("modify_inventory", { ...key, action: "remove", count: 9 })).toBeNull();
+  });
+
+  it("shows a change to a meter whose name was typed untidily", async () => {
+    const fake = await start();
+    const result = await fake
+      .tool("update_tracker")
+      .execute({ character: "Maren", meter: "  Hit   Points ", set: 9 }, createStory(), fakeRun);
+    expect(result.data).toMatchObject({ meter: { name: "Hit Points", value: 9 } });
+  });
+
+  it("shows note calls saved before the note itself was kept", async () => {
+    const fake = await start();
+    const tool = fake.tool("update_tracker");
+    if (typeof tool.display !== "object") throw new Error("update_tracker has no display");
+    const view = await tool.display.render({
+      id: "1",
+      addonId: manifest.id,
+      tool: "update_tracker",
+      args: {},
+      status: "done",
+      isHidden: false,
+      result: { text: "Maren: Mood is wary", data: { character: "Maren" } },
+    });
+    expect(view).toEqual({ type: "text", text: "📝 Maren: Mood is wary" });
+  });
+
+  it("offers a glance only when something is tracked", async () => {
+    const fake = await start();
+    const glance = fake.glance("trackers");
+    expect(await glance.render(createStory())).toBeNull();
+    const withItem = createStory({
+      state: {
+        characters: [{ name: "Mira", meters: [], facts: [], items: [{ name: "Rope", count: 1 }] }],
+      },
+    });
+    const view = await glance.render(withItem);
+    expect(JSON.stringify(view)).toContain("1 item");
+    expect(JSON.stringify(view)).toContain("Rope");
+    expect(JSON.stringify(view)).toContain('"label":"Edit"');
+  });
+
   it("ignores state with the wrong shape", async () => {
     const fake = await start();
     expect(await fake.inject(createStory({ state: { characters: "oops" } }))).toEqual([]);
-    expect(await fake.part("chat.belowHeader").render(createStory({ state: 5 }), {})).toBeNull();
-  });
-
-  it("shows a header bar only when there are meters", async () => {
-    const fake = await start();
-    const part = fake.part("chat.belowHeader");
-    expect(await part.render(createStory(), {})).toBeNull();
-    const withMeter = createStory({
-      state: {
-        characters: [
-          { name: "Mira", meters: [{ name: "HP", value: 3, max: 10 }], facts: [], items: [] },
-        ],
-      },
-    });
-    expect(await part.render(withMeter, {})).toMatchObject({ type: "row" });
+    expect(await fake.glance("trackers").render(createStory({ state: 5 }))).toBeNull();
   });
 });
 

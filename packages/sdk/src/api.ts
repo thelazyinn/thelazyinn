@@ -319,6 +319,17 @@ export interface Ui {
    */
   open(id: string, data?: JsonValue, options?: WindowOptions): Promise<JsonValue | undefined>;
   close(id: string, answer?: JsonValue): void;
+  /**
+   * Something worth a quick look during a story. The app shows one button above the message box
+   * for every addon's glance. Return `null` while there is nothing to show.
+   */
+  glance(glance: {
+    id: string;
+    title: string;
+    icon?: string;
+    render(story: Story): Maybe<View | null>;
+    onAction?(action: Action, story: Story): Maybe<void>;
+  }): Disposable;
   /** A button in the tray by the message box, or in a menu. */
   button(button: {
     id: string;

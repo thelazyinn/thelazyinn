@@ -28,7 +28,7 @@ export function ItemCard({ card }: { card: CardData }) {
   return (
     <li
       className={cx(
-        "flex gap-3 rounded-2xl border border-line bg-card p-3 transition-[border-color,background-color] duration-150",
+        "flex gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[border-color] duration-150",
         card.onOpen && "hover:border-primary/50",
       )}
     >
@@ -71,7 +71,7 @@ export function ItemCard({ card }: { card: CardData }) {
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1.5">
           <Button
             size="sm"
-            look={card.mark === "installed" ? "quiet" : "primary"}
+            look={card.mark === "installed" ? "quiet" : "tint"}
             disabled={card.mark === "installed"}
             isBusy={isBusy}
             onClick={async () => {

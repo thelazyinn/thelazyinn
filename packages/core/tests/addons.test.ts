@@ -4022,16 +4022,16 @@ describe("step 6: bundled add-ons and upgrades", () => {
 
     const list = await engine.request("addons.list");
     const rpgInfo = list.find((a) => a.id === "thelazyinn.rpg-tools");
-    const partId = rpgInfo?.parts.find((p) => p.part === "chat.belowHeader")?.id ?? "";
+    const partId = rpgInfo?.glances[0]?.id ?? "";
     expect(partId).toBeTruthy();
 
-    // v1 state migrated seamlessly to v2 -> renders chat.belowHeader bar!
-    const headerBar = await engine.request("addons.part", {
+    // v1 state migrated seamlessly to v2 -> renders the trackers glance
+    const glance = await engine.request("addons.part", {
       addonId: "thelazyinn.rpg-tools",
       partId,
       chatId,
     });
-    expect(JSON.stringify(headerBar)).toContain("Mara: HP 10/12");
+    expect(JSON.stringify(glance)).toContain('"label":"HP","value":10,"max":12');
 
     // Check tray buttons from both rpg-tools and lorebooks.
     expect(list.flatMap((a) => a.buttons.map((b) => `${a.id}:${b.id}:${b.place}`)).sort()).toEqual(
@@ -4063,7 +4063,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       partId,
       chatId,
     });
-    expect(JSON.stringify(afterTrap)).toContain("Mara: HP 6/12");
+    expect(JSON.stringify(afterTrap)).toContain('"label":"HP","value":6,"max":12');
 
     // AI calls update_tracker on turn 2 (HP -2 -> 4/12), then swipe / undo rolls back!
     ai.next(
@@ -4081,7 +4081,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       partId,
       chatId,
     });
-    expect(JSON.stringify(atTurn2)).toContain("Mara: HP 4/12");
+    expect(JSON.stringify(atTurn2)).toContain('"label":"HP","value":4,"max":12');
 
     // Swipe turn 2's reply -> rolls back HP to pre-turn-2 value (6/12).
     const leafId = (await engine.request("chats.open", { id: chatId })).messages.at(-1)?.id;
@@ -4095,7 +4095,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       partId,
       chatId,
     });
-    expect(JSON.stringify(afterSwipe)).toContain("Mara: HP 6/12");
+    expect(JSON.stringify(afterSwipe)).toContain('"label":"HP","value":6,"max":12');
 
     // Undo rolls back further cleanly.
     await engine.request("turn.undo", { chatId });
@@ -4104,7 +4104,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       partId,
       chatId,
     });
-    expect(JSON.stringify(afterUndo)).toContain("Mara: HP 6/12");
+    expect(JSON.stringify(afterUndo)).toContain('"label":"HP","value":6,"max":12');
   });
 
   it("runs rpg-tools dice floating window with auto fallback, and preset-smith works on Addons page", async () => {

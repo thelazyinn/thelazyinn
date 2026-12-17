@@ -67,11 +67,11 @@ export function CastSection({
               <Portrait
                 name={member.name}
                 hash={member.avatarHash}
-                className="w-7.5 rounded-md"
+                className="w-7.5"
                 letterClassName="text-xs"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-medium text-text">{member.name}</p>
+                <p className="truncate text-sm font-medium text-text">{member.name}</p>
                 {member.isMissing && (
                   <p className="text-xs text-danger">Deleted from your library</p>
                 )}

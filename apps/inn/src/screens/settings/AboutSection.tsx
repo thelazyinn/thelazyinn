@@ -12,7 +12,7 @@ export function AboutSection() {
             v{__APP_VERSION__}
           </span>
         </div>
-        <p className="text-[13.5px] leading-relaxed text-muted">
+        <p className="text-sm text-muted">
           A warm, local-first sanctuary for roleplay and living stories with AI characters — kept
           privately on your own device.
         </p>
@@ -27,11 +27,11 @@ export function AboutSection() {
         </div>
       </Section>
       <Section title="What leaves this device">
-        <p className="text-[13.5px] leading-relaxed">
+        <p className="text-sm">
           Your stories, characters and settings are saved on this device. There is no account and
           nothing is tracked.
         </p>
-        <p className="text-[13.5px] leading-relaxed">
+        <p className="text-sm">
           What the AI needs to write a reply is sent to the service you chose: the story so far, the
           characters and notes in it, and your persona. Your key is added by the app itself and
           never shown to addons.

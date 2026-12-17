@@ -5,14 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import { ask } from "../../lib/engine";
 import { cx } from "../../ui/controls";
 import { RichMarkdown } from "../../ui/RichMarkdown";
-import { PartSlot } from "../addons/AddonDraw";
+import { PartSlot, useIsAddonOnHere } from "../addons/AddonDraw";
 import { AddonView } from "../addons/AddonView";
 import { useAddonList } from "../addons/addonStore";
 
 type ToolPart = Extract<MessagePart, { type: "tool_call" }>;
 type Outcome = { text?: string; isError?: boolean; view?: View | null };
 
-const outcomeOf = (part: ToolPart): Outcome =>
+export const outcomeOf = (part: ToolPart): Outcome =>
   typeof part.result === "object" && part.result !== null ? (part.result as Outcome) : {};
 
 /** A tool the AI used: hidden if requested, custom display if provided, else quiet tonal pill. */
@@ -20,16 +20,20 @@ export function ToolPill({
   part,
   chatId,
   messageId,
+  frame,
 }: {
   part: ToolPart;
   chatId: string;
   messageId: string;
+  /** Classes for the pill around what an addon drew. */
+  frame?: string;
 }) {
   const [isOpen, setOpen] = useState(false);
   const { list } = useAddonList();
   const [customView, setCustomView] = useState<View | null | undefined>(undefined);
   const addon = part.addonId ? list?.find((a) => a.id === part.addonId) : undefined;
-  const isRunningAddon = addon?.status === "running";
+  const isOnHere = useIsAddonOnHere();
+  const isRunningAddon = addon?.status === "running" && isOnHere(addon.id);
   const hasOwnDisplay = isRunningAddon && addon.ownToolDisplays.includes(part.tool);
   const call = useMemo(() => toSdkToolCall(part), [part]);
   const callKey = JSON.stringify(call);
@@ -82,7 +86,7 @@ export function ToolPill({
 
   // Until the addon has drawn it, show what it drew last time, or leave room for it.
   const isWaiting = customView === undefined && (hasOwnDisplay || (part.addonId && !list));
-  const shownView = customView ?? (isWaiting ? savedView : undefined);
+  const shownView = customView ?? (isWaiting || !hasOwnDisplay ? savedView : undefined);
   if (isWaiting && !shownView) return <div className="my-1.5 min-h-7.5" />;
 
   if (shownView && part.addonId) {
@@ -92,14 +96,25 @@ export function ToolPill({
         when={when}
         messageId={messageId}
         callId={part.id}
-        className="my-1.5 font-sans"
+        className={frame ? "font-sans" : "my-1.5 font-sans"}
       >
-        <AddonView
-          addonId={part.addonId}
-          messageId={messageId}
-          view={shownView}
-          onAction={onAction}
-        />
+        {frame ? (
+          <div data-hold className={frame}>
+            <AddonView
+              addonId={part.addonId}
+              messageId={messageId}
+              view={shownView}
+              onAction={onAction}
+            />
+          </div>
+        ) : (
+          <AddonView
+            addonId={part.addonId}
+            messageId={messageId}
+            view={shownView}
+            onAction={onAction}
+          />
+        )}
       </PartSlot>
     );
   }

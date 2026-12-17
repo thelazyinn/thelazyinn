@@ -66,6 +66,10 @@ export function addonRuntime(
   const panels = new Map<string, Panel>();
   const pages = new Map<string, Page>();
   const parts = new Map<string, PartEntry>();
+  const glances = new Map<
+    string,
+    { id: string; title: string; icon: string | undefined; rule: PartRule }
+  >();
   const looks = new Set<readonly { when?: When; look: Look }[]>();
   const marks = new Map<string, MarkEntry>();
   let takeover: { frame: string; title: string; keepBox: boolean } | null = null;
@@ -205,6 +209,7 @@ export function addonRuntime(
       how: p.rule.how,
       ...(p.rule.when && { when: p.rule.when }),
     })),
+    glances: [...glances.values()].map((g) => ({ id: g.id, title: g.title, icon: g.icon })),
     looks: [...looks].flat(),
     marks: [...marks.values()].map((m) => ({ id: m.id, ...(m.when && { when: m.when }) })),
     takeover,
@@ -255,6 +260,8 @@ export function addonRuntime(
       send({ t: "registered", d: describe() });
     });
   };
+  const findPart = (id: string) =>
+    parts.get(id) ?? [...glances.values()].find((glance) => glance.id === id);
   const keep = <T>(map: Map<string, T>, key: string, value: T) => {
     if (map.has(key)) throw fail("CONFLICT", `"${key}" is already there`);
     map.set(key, value);
@@ -396,6 +403,19 @@ export function addonRuntime(
     },
     ui: {
       panel: (panel) => keep(panels, panel.id, panel),
+      glance: ({ id, title, icon, render, onAction }) => {
+        entrySeq += 1;
+        return keep(glances, id, {
+          id: `glance_${entrySeq}`,
+          title,
+          icon,
+          rule: {
+            how: "after",
+            render: (s) => render(s),
+            onAction: (action, s) => onAction?.(action, s),
+          },
+        });
+      },
       open: (id, data = null, options = {}) => ask("ui.open", id, data, options),
       close: (id, answer) =>
         send({ t: "closeWindow", id, ...(answer !== undefined && { answer }) }),
@@ -887,13 +907,15 @@ export function addonRuntime(
       ),
     part: (input, signal, job) =>
       withStory(story(input), signal, job, (s) => {
-        const entry = need(parts.get(input.id as string), "such part");
+        const id = input.id as string;
+        const entry = need(findPart(id), "such part");
         if (entry.rule.how === "hide") return null;
         return entry.rule.render(s, (input.info ?? {}) as PartInfo);
       }),
     partAction: (input, signal, job) =>
       withStory(story(input), signal, job, (s) => {
-        const entry = need(parts.get(input.id as string), "such part");
+        const id = input.id as string;
+        const entry = need(findPart(id), "such part");
         if (entry.rule.how === "hide") return undefined;
         return entry.rule.onAction?.(input.action as Action, s, (input.info ?? {}) as PartInfo);
       }),

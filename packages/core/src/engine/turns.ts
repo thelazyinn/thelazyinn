@@ -193,6 +193,8 @@ type Active = {
   done: Promise<void>;
   finish: () => void;
   messageId?: string;
+  /** Writes into the message box instead of making a message. */
+  isDraft?: boolean;
 };
 
 type Plan = {
@@ -230,9 +232,13 @@ export class Turns {
     private readonly events: Events,
   ) {}
 
-  activeIn(chatId: string): { turnId: string; stage: TurnStage; messageId?: string } | null {
+  activeIn(
+    chatId: string,
+  ): { turnId: string; stage: TurnStage; messageId?: string; isDraft?: boolean } | null {
     const turn = this.active.get(chatId);
-    return turn ? { turnId: turn.turnId, stage: turn.stage, messageId: turn.messageId } : null;
+    if (!turn) return null;
+    const { turnId, stage, messageId, isDraft } = turn;
+    return { turnId, stage, messageId, ...(isDraft && { isDraft }) };
   }
 
   /** Takes the story's one turn. While addons finish the last reply, the next turn waits. */
@@ -294,6 +300,7 @@ export class Turns {
       chatId: turn.chatId,
       turnId: turn.turnId,
       stage,
+      ...(turn.isDraft && { isDraft: true }),
       by: turn.by,
       ...(turn.messageId && { messageId: turn.messageId }),
       ...more,
@@ -1521,6 +1528,7 @@ export class Turns {
   async writeAsMe(input: { chatId: string; by?: By }): Promise<{ turnId: string }> {
     const by: By = input.by ?? { kind: "user" };
     const turn = await this.take(input.chatId, by);
+    turn.isDraft = true;
     return this.start(turn, async () => {
       try {
         const { store } = this;

@@ -63,6 +63,8 @@
   --shadow-composer: 0 4px 16px -4px oklch(0 0 0 / 0.36), inset 0 1px 0 oklch(1 0 0 / 0.04);
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --inn-scrim: oklch(0 0 0 / 0.52);
+  --inn-edge: oklch(1 0 0 / 0.18);
 
   color-scheme: dark;
 }
@@ -80,6 +82,7 @@
     0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),
     0 12px 32px -6px oklch(0.2 0.02 50 / 0.14), 0 4px 10px -2px oklch(0.2 0.02 50 / 0.06);
   --shadow-composer: 0 4px 14px -4px oklch(0.2 0.02 50 / 0.12);
+  --inn-scrim: oklch(0.2 0.02 50 / 0.38);
   color-scheme: light;
 }
 
@@ -121,6 +124,7 @@
   --color-dialogue: var(--inn-dialogue);
   --color-narration: var(--inn-narration);
   --color-danger: var(--inn-danger);
+  --color-scrim: var(--inn-scrim);
   --color-bubble-user: var(--inn-bubble-user);
   --color-bubble-user-line: var(--inn-bubble-user-line);
   --font-sans: var(--inn-ui-font);
@@ -281,24 +285,67 @@
 .inn-popover {
   transform-origin: var(--transform-origin, center);
   transition:
-    opacity 150ms var(--ease-out-quint),
-    transform 150ms var(--ease-out-quint);
+    opacity 180ms var(--ease-out-quint),
+    filter 180ms var(--ease-out-quint),
+    transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 .inn-popover[data-starting-style],
 .inn-popover[data-ending-style] {
   opacity: 0;
-  transform: scale(0.96);
+  filter: blur(3px);
+  transform: scale(0.9);
+}
+.inn-popover[data-ending-style] {
+  transition-duration: 120ms;
+}
+.inn-popover[data-instant] {
+  transition-duration: 0ms;
+}
+
+.inn-glance[data-starting-style],
+.inn-glance[data-ending-style] {
+  transform: scale(0.4);
+}
+.inn-glance button {
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+.inn-glance button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.inn-glance :is(p, span, h3, h4, dt, dd) {
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .inn-dialog {
   transition:
-    opacity 200ms var(--ease-out-quint),
-    transform 200ms var(--ease-out-quint);
+    opacity 240ms var(--ease-out-quint),
+    filter 240ms var(--ease-out-quint),
+    transform 340ms cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+.inn-dialog[data-ending-style] {
+  transition-duration: 160ms;
 }
 .inn-dialog[data-starting-style],
 .inn-dialog[data-ending-style] {
   opacity: 0;
-  transform: scale(0.97) translateY(6px);
+  filter: blur(6px);
+  transform: scale(0.92) translateY(12px);
+}
+
+.inn-dialog-side {
+  transition: transform 320ms var(--ease-drawer);
+}
+.inn-dialog-side[data-starting-style],
+.inn-dialog-side[data-ending-style] {
+  transform: translateX(100%);
+}
+.inn-dialog-side[data-ending-style] {
+  transition-duration: 220ms;
 }
 
 .inn-drawer-popup {
@@ -361,13 +408,283 @@
   .inn-backdrop,
   .inn-popover,
   .inn-dialog,
+  .inn-dialog-side,
   .inn-drawer-popup,
   .inn-toast {
     transition-duration: 1ms;
   }
 }
 
+.inn-composer {
+  position: relative;
+  isolation: isolate;
+  transition: border-color 200ms var(--ease-out-quint);
+}
+.inn-composer:focus-within {
+  border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
+}
+.inn-composer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 2px 26px 0 color-mix(in oklab, var(--inn-primary) 26%, transparent);
+  transition: opacity 500ms var(--ease-out-quint);
+}
+.inn-composer[data-busy]::after {
+  opacity: 0.6;
+}
+
+/* The textarea grows to fit its words and an ordinary div does the scrolling, focused or not. */
+.inn-grow {
+  display: grid;
+}
+.inn-grow::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+.inn-grow > textarea,
+.inn-grow::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: 5px 0.375rem;
+  font-family: var(--inn-reading);
+  font-size: 1rem;
+  line-height: 1.625;
+}
+@media (min-width: 48rem) {
+  .inn-grow > textarea,
+  .inn-grow::after {
+    padding-block: 3px;
+  }
+}
+
+.inn-ink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.25rem;
+}
+.inn-ink i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--inn-primary);
+  opacity: 0.55;
+}
+
+@media (hover: none) {
+  .inn-holdable {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .inn-holdable :is(textarea, input) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inn-composer[data-busy]::after {
+    animation: inn-ember 3.2s ease-in-out infinite;
+  }
+  .inn-shimmer-icon {
+    mask-image: linear-gradient(110deg, #000 35%, rgb(0 0 0 / 0.28) 50%, #000 65%);
+    mask-size: 220% 100%;
+    animation: inn-shimmer-icon 2.1s linear infinite;
+  }
+  .inn-ink i {
+    animation: inn-ink 1.25s ease-in-out infinite;
+  }
+  .inn-ink i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .inn-ink i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  .inn-breathing {
+    animation: inn-breathe 2.4s ease-in-out infinite;
+  }
+}
+@keyframes inn-ember {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes inn-shimmer-icon {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: -100% 0;
+  }
+}
+@keyframes inn-ink {
+  0%,
+  65%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+}
+@keyframes inn-breathe {
+  0%,
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--inn-primary) 0%, transparent);
+  }
+  50% {
+    scale: 1.045;
+    box-shadow: 0 0 14px 1px color-mix(in oklab, var(--inn-primary) 38%, transparent);
+  }
+}
+
+.inn-check {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid var(--inn-line);
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out-quint),
+    border-color 180ms var(--ease-out-quint),
+    scale 150ms var(--ease-out-quint);
+}
+.inn-check[type="radio"] {
+  border-radius: 999px;
+}
+.inn-check:active {
+  scale: 0.85;
+}
+.inn-check:focus-visible {
+  outline: 2px solid var(--inn-primary);
+  outline-offset: 2px;
+}
+.inn-check::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--inn-bg);
+  clip-path: polygon(14% 44%, 0 58%, 40% 96%, 100% 26%, 86% 12%, 39% 68%);
+  scale: 0;
+  transition: scale 320ms cubic-bezier(0.34, 1.7, 0.64, 1);
+}
+.inn-check[type="radio"]::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  clip-path: circle();
+}
+.inn-check:checked {
+  background: var(--inn-primary);
+  border-color: var(--inn-primary);
+}
+.inn-check:checked::before {
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size 280ms var(--ease-out-quint),
+      opacity 220ms var(--ease-out-quint),
+      content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(button, a) svg.lucide {
+    transition:
+      rotate 380ms cubic-bezier(0.34, 1.45, 0.64, 1),
+      translate 280ms cubic-bezier(0.34, 1.45, 0.64, 1),
+      scale 280ms cubic-bezier(0.34, 1.45, 0.64, 1);
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-settings, .lucide-settings-2) {
+    rotate: 60deg;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-plus, .lucide-x) {
+    rotate: 90deg;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-refresh-cw, .lucide-rotate-cw) {
+    rotate: 120deg;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-rotate-ccw, .lucide-history) {
+    rotate: -70deg;
+  }
+  :is(button, a):not(:disabled):hover svg.lucide-compass {
+    rotate: 40deg;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-pencil, .lucide-pen-line, .lucide-square-pen) {
+    rotate: -14deg;
+    translate: 0 -1px;
+  }
+  :is(button, a):not(:disabled):hover
+    svg:is(.lucide-trash, .lucide-trash-2, .lucide-book-open, .lucide-puzzle) {
+    rotate: -10deg;
+    scale: 1.1;
+  }
+  :is(button, a):not(:disabled):hover
+    svg:is(
+      .lucide-search,
+      .lucide-copy,
+      .lucide-ellipsis,
+      .lucide-message-circle,
+      .lucide-messages-square,
+      .lucide-library,
+      .lucide-panel-right,
+      .lucide-panel-left
+    ) {
+    scale: 1.14;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-arrow-left, .lucide-chevron-left) {
+    translate: -2px 0;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-arrow-right) {
+    translate: 2px 0;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-arrow-up, .lucide-upload, .lucide-share) {
+    translate: 0 -2px;
+  }
+  :is(button, a):not(:disabled):hover svg:is(.lucide-download, .lucide-arrow-down) {
+    translate: 0 2px;
+  }
+}
+
 @media (forced-colors: active) {
+  .inn-check {
+    appearance: auto;
+  }
+  .inn-check::before {
+    display: none;
+  }
   :root {
     --inn-line-soft: CanvasText;
     --inn-line-hairline: CanvasText;

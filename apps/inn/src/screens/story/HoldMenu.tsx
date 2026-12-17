@@ -1,0 +1,152 @@
+import { TextSelect } from "lucide-react";
+import * as m from "motion/react-m";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { cx } from "../../ui/controls";
+import { settle } from "../../ui/motion";
+import type { MenuItem } from "../../ui/overlays";
+
+export type Held = { element: HTMLElement; rect: DOMRect; alignEnd: boolean };
+
+const EDGE = 12;
+const GAP = 8;
+const MENU_WIDTH = 256;
+
+/** What a long press on a message opens: the message lifted out of a dimmed chat, with its actions. */
+export function HoldMenu({
+  held,
+  items,
+  onSelectText,
+  onClose,
+}: {
+  held: Held;
+  items: readonly MenuItem[];
+  onSelectText?: () => void;
+  onClose: () => void;
+}) {
+  const copy = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(performance.now());
+  const [place, setPlace] = useState({ top: held.rect.top, height: held.rect.height });
+
+  useLayoutEffect(() => {
+    const clone = held.element.cloneNode(true) as HTMLElement;
+    clone.style.margin = "0";
+    clone.style.width = "100%";
+    for (const element of clone.querySelectorAll("[id]")) element.removeAttribute("id");
+    // A cloned frame would load the addon a second time.
+    for (const frame of clone.querySelectorAll("iframe")) frame.remove();
+    copy.current?.replaceChildren(clone);
+    const screen = window.innerHeight;
+    const menuHeight = Math.min(menu.current?.offsetHeight ?? 0, screen * 0.55);
+    const height = Math.min(held.rect.height, screen - menuHeight - GAP - EDGE * 4);
+    const lowest = screen - menuHeight - height - GAP - EDGE * 2;
+    setPlace({ top: Math.max(EDGE * 3, Math.min(held.rect.top, lowest)), height });
+  }, [held]);
+
+  useEffect(() => {
+    const before = document.activeElement;
+    menu.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({
+      preventScroll: true,
+    });
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected)
+        before.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [onClose]);
+
+  const choices = items.flatMap((item) => (item && item !== "line" ? [item] : []));
+  if (onSelectText) {
+    const at = choices.findIndex((item) => item.isDanger);
+    choices.splice(at < 0 ? choices.length : at, 0, {
+      label: "Select text",
+      icon: <TextSelect />,
+      onSelect: onSelectText,
+    });
+  }
+  const within = (offset: number) =>
+    Math.max(EDGE, Math.min(offset, window.innerWidth - MENU_WIDTH - EDGE));
+  const side = held.alignEnd
+    ? { right: within(window.innerWidth - held.rect.right) }
+    : { left: within(held.rect.left) };
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Message actions"
+      className="fixed inset-0 z-50"
+    >
+      <m.button
+        type="button"
+        aria-label="Close"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.18 }}
+        className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
+        // The finger that opened this is still down; its release must not close it.
+        onClick={() => performance.now() - openedAt.current > 450 && onClose()}
+      />
+      <m.div
+        ref={copy}
+        aria-hidden
+        initial={{ scale: 1, y: 0 }}
+        animate={{ scale: 1.02, y: place.top - held.rect.top }}
+        transition={settle}
+        className="pointer-events-none absolute overflow-hidden rounded-2xl shadow-[var(--shadow-float)]"
+        style={{
+          top: held.rect.top,
+          left: held.rect.left,
+          width: held.rect.width,
+          height: place.height,
+        }}
+      />
+      <m.div
+        ref={menu}
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={settle}
+        className={cx(
+          "absolute max-h-[55dvh] w-64 overflow-y-auto rounded-2xl border border-hairline bg-card p-1 font-sans shadow-[var(--shadow-float)]",
+          held.alignEnd ? "origin-top-right" : "origin-top-left",
+        )}
+        style={{ top: place.top + place.height + GAP, ...side }}
+      >
+        {choices.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            disabled={item.isDisabled}
+            onClick={() => {
+              onClose();
+              item.onSelect();
+            }}
+            className={cx(
+              "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors active:bg-accent disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+              item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+            )}
+          >
+            {item.icon}
+            <span className="min-w-0 flex-1">
+              {item.label}
+              {item.hint && (
+                <span className="block text-xs leading-snug text-muted">{item.hint}</span>
+              )}
+            </span>
+          </button>
+        ))}
+      </m.div>
+    </div>,
+    document.body,
+  );
+}

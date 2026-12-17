@@ -59,13 +59,13 @@ function PresetList() {
               <li key={preset.id}>
                 <a
                   href={href("library", "presets", preset.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 transition hover:border-primary"
+                  className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
                 >
                   <SlidersHorizontal className="size-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{preset.name}</span>
+                    <span className="block truncate text-sm font-medium">{preset.name}</span>
                     {preset.description && (
-                      <span className="line-clamp-2 text-sm text-muted">{preset.description}</span>
+                      <span className="line-clamp-2 text-xs text-muted">{preset.description}</span>
                     )}
                   </span>
                   {preset.isBuiltIn && <Badge>Built in</Badge>}
@@ -180,8 +180,10 @@ function PresetPage({ id }: { id: string }) {
       }
     >
       <div className="mb-5 flex flex-col gap-2 px-1">
-        {preset.description && <p className="text-sm text-muted">{preset.description}</p>}
-        <p className="text-sm text-muted">
+        {preset.description && (
+          <p className="text-[13px] leading-snug text-muted">{preset.description}</p>
+        )}
+        <p className="text-[13px] leading-snug text-muted">
           {isBuiltIn ? "Built in. " : ""}
           {[preset.author && `By ${preset.author}`, preset.version && `Version ${preset.version}`]
             .filter(Boolean)
@@ -193,7 +195,7 @@ function PresetPage({ id }: { id: string }) {
           onChange={(on) => void attempt(() => saveSettings({ defaultPresetId: on ? id : null }))}
         />
       </div>
-      <h2 className="mb-2 px-1 text-sm font-semibold text-muted">Starting settings</h2>
+      <h2 className="mb-2 px-1 text-[13px] font-semibold text-text">Starting settings</h2>
       <PresetControls
         preset={layered.preset}
         layered={layered}
@@ -239,7 +241,9 @@ function PresetPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <p className="mt-2 px-1 text-sm text-muted">New stories begin with these settings.</p>
+      <p className="mt-2 px-1 text-[13px] leading-snug text-muted">
+        New stories begin with these settings.
+      </p>
       {isBuiltIn ? (
         <div className="mt-6">
           <Button onClick={copy}>

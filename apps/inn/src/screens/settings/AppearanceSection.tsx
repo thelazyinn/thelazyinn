@@ -2,6 +2,7 @@ import type {
   ChatStyle,
   ConversationWidth,
   ReadingFont,
+  Settings,
   StreamReveal,
   UiScale,
 } from "@thelazyinn/core";
@@ -29,6 +30,7 @@ import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/contro
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
+import { canVibrate } from "../story/haptics";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
@@ -177,14 +179,14 @@ export function AppearanceSection() {
                 className={cx(
                   "flex flex-col rounded-xl border p-2.5 text-left transition-[border-color,background-color] duration-150",
                   isChosen
-                    ? "border-primary bg-primary/8"
+                    ? "border-primary bg-primary/8 ring-1 ring-primary"
                     : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
                 )}
               >
                 <ChatStyleSketch style={option.id} />
                 <div className="mt-2.5 flex items-center gap-1.5">
                   {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                  <span className="text-[13.5px] font-semibold text-text">{option.name}</span>
+                  <span className="text-sm font-semibold text-text">{option.name}</span>
                 </div>
                 <span className="mt-0.5 text-xs leading-snug text-muted">{option.hint}</span>
               </button>
@@ -229,6 +231,24 @@ export function AppearanceSection() {
         <StreamRevealPreview mode={settings.streamReveal} chatStyle={settings.chatStyle} />
       </Section>
 
+      {canVibrate() && (
+        <Section title="Vibration">
+          <div className="flex flex-col gap-2">
+            <Segments
+              label="Vibration"
+              value={settings.vibration}
+              onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "subtle", label: "Subtle" },
+                { value: "organic", label: "Organic" },
+              ]}
+            />
+            <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
+          </div>
+        </Section>
+      )}
+
       <Section title="Color theme">
         {error ? (
           <ErrorState error={error} onRetry={() => void reload()} />
@@ -246,7 +266,7 @@ export function AppearanceSection() {
                   className={cx(
                     "flex flex-col rounded-xl border p-2 transition-[border-color,background-color] duration-150",
                     isChosen
-                      ? "border-primary bg-primary/8"
+                      ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/40 hover:border-line",
                   )}
                 >
@@ -459,6 +479,12 @@ export function AppearanceSection() {
     </>
   );
 }
+
+const VIBRATION_HINTS: Record<Settings["vibration"], string> = {
+  off: "Your phone stays still.",
+  subtle: "A tick when a reply starts and a tap when it's done.",
+  organic: "Light taps that follow the words as they're written.",
+};
 
 function StreamRevealPreview({ mode, chatStyle }: { mode: StreamReveal; chatStyle: ChatStyle }) {
   const reducedMotion = useReducedMotion();

@@ -63,5 +63,8 @@
     "vite": "^6.3.2",
     "vite-plugin-pwa": "2.0.0"
   },
-  "main": "dist-electron/main.js"
+  "main": "dist-electron/main.js",
+  "dependencies": {
+    "@capawesome/capacitor-haptics": "0.3.0"
+  }
 }

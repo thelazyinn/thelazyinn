@@ -39,8 +39,10 @@ function AddonRow({
   return (
     <li
       className={cx(
-        "rounded-2xl border bg-card p-2 pl-4 transition-colors",
-        isSelected ? "border-primary bg-accent/35" : "border-line",
+        "rounded-2xl border p-2 pl-4 transition-colors",
+        isSelected
+          ? "border-primary bg-primary/12"
+          : "border-line bg-card shadow-[var(--shadow-card)]",
       )}
     >
       <div className="flex items-center gap-1">
@@ -48,10 +50,10 @@ function AddonRow({
           href={base === "addons" ? href("addons", addon.id) : href("settings", "addons", addon.id)}
           className="min-w-0 flex-1 py-2"
         >
-          <span className="block truncate font-medium">{addon.name}</span>
+          <span className="block truncate text-sm font-medium">{addon.name}</span>
           <span
             className={cx(
-              "block truncate text-sm",
+              "block truncate text-xs",
               addon.lastError && addon.status !== "running" ? "text-danger" : "text-muted",
             )}
           >
@@ -144,7 +146,7 @@ export function AddonsList({
           <FileUp className="size-4" aria-hidden /> From a file
         </Button>
       </div>
-      <p className="mb-4 px-1 text-sm text-muted">
+      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
         Addons add tools, buttons and panels to your stories. They run closed off from the app and
         can do only what you approve.
         {platform.target === "capacitor" && " Addons aren't available on Android yet."}

@@ -20,11 +20,14 @@ import {
   cx,
   Field,
   IconButton,
+  TAB_BAR,
+  Tab,
   TextArea,
   TextInput,
   Toggle,
 } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
+import { SidePanel, Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
@@ -116,7 +119,9 @@ function FoldableBlock({
           {!isOpen && <span className="block truncate text-xs text-muted">{summary}</span>}
         </span>
       </button>
-      {isOpen && <div className="pt-2 pb-3">{children}</div>}
+      <Unfold isOpen={isOpen}>
+        <div className="pt-2 pb-3">{children}</div>
+      </Unfold>
     </section>
   );
 }
@@ -217,11 +222,7 @@ export function DetailsDrawer({
   const toolsSummary = "Inspect prompt, export story";
 
   const tabBar = (
-    <div
-      role="tablist"
-      aria-label="Drawer sections"
-      className="grid grid-cols-2 gap-1 rounded-xl border border-hairline bg-surface/70 p-1"
-    >
+    <div role="tablist" aria-label="Drawer sections" className={TAB_BAR}>
       {(
         [
           { id: "story", label: "Story" },
@@ -230,19 +231,16 @@ export function DetailsDrawer({
       ).map((item) => {
         const selected = tab === item.id;
         return (
-          <button
+          <Tab
             key={item.id}
-            type="button"
+            layoutId="drawer-tab-underline"
+            isCurrent={selected}
             role="tab"
             aria-selected={selected}
             onClick={() => onTabChange(item.id)}
-            className={cx(
-              "rounded-lg py-1.5 text-xs font-semibold transition-colors",
-              selected ? "bg-card text-text shadow-xs" : "text-muted hover:text-text",
-            )}
           >
             {item.label}
-          </button>
+          </Tab>
         );
       })}
     </div>
@@ -357,7 +355,7 @@ export function DetailsDrawer({
   return (
     <>
       {canDock ? (
-        isOpen && (
+        <SidePanel isOpen={isOpen} side="right">
           <aside
             aria-label="About this story"
             className="flex h-full w-84 shrink-0 flex-col border-l border-hairline bg-sidebar"
@@ -374,7 +372,7 @@ export function DetailsDrawer({
               {content}
             </div>
           </aside>
-        )
+        </SidePanel>
       ) : (
         <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story">
           {content}
@@ -432,7 +430,7 @@ function StoryAddonsTab({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
         </section>
       )}
       {list.length === 0 ? (
-        <p className="text-sm text-muted">No story addons are turned on.</p>
+        <p className="text-[13px] leading-snug text-muted">No story addons are turned on.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {list.map((addon) => (
@@ -513,7 +511,7 @@ function StoryAddonCard({
   return (
     <li className="rounded-xl border border-hairline bg-card/70 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-semibold">{addon.name}</span>
+        <span className="min-w-0 truncate text-[13px] font-semibold">{addon.name}</span>
         <Toggle
           label="Use in this story"
           checked={addon.isEnabledInStory}

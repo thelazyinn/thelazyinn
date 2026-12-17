@@ -125,12 +125,14 @@ function RestoreBackup({ onReplaced }: { onReplaced: (result: StartResult) => vo
         {found && (
           <div className="flex flex-col gap-4 text-sm">
             <div>
-              <h3 className="font-medium">In the backup</h3>
+              <h3 className="text-[13px] font-medium">In the backup</h3>
               <p className="text-muted">Made {dateText(found.createdAt)}.</p>
               <p>{describeCounts(found.counts).join(", ") || "Nothing"}</p>
             </div>
             <div>
-              <h3 className="font-medium text-danger">On this device now: will be replaced</h3>
+              <h3 className="text-sm font-medium text-danger">
+                On this device now: will be replaced
+              </h3>
               <p>{describeCounts(found.replaces).join(", ") || "Nothing"}</p>
             </div>
             <p className="text-muted">
@@ -178,7 +180,7 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
       help="The inn keeps a copy before it restores a backup or updates how stories are saved."
     >
       {copies.length === 0 ? (
-        <p className="text-sm text-muted">There are none right now.</p>
+        <p className="text-[13px] leading-snug text-muted">There are none right now.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {copies.map((copy) => (

@@ -15,6 +15,7 @@ import { useIsWide } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { cx } from "../../ui/controls";
 import { Page } from "../../ui/layout";
+import { SlidingPill } from "../../ui/motion";
 import { AddonsSection } from "../addons/AddonsSection";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
@@ -95,7 +96,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
   const shown = current ?? (isWide ? ALL_SECTIONS[0] : undefined);
 
   const list = (
-    <nav aria-label="Settings" className="flex flex-col gap-5">
+    <nav aria-label="Settings" className="isolate flex flex-col gap-6">
       {GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-0.5">
           <p className="mb-1 px-2.5 text-xs font-medium text-muted">{group.title}</p>
@@ -107,16 +108,22 @@ export function SettingsScreen({ path, onReplaced }: Props) {
                 href={id === "addons" ? href("addons") : href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
-                  "flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color] duration-150 hover:bg-accent/65 md:min-h-11",
-                  isSelected && "bg-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.04)]",
+                  "relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color] duration-150 md:min-h-11",
+                  !isSelected && "hover:bg-accent/65 active:bg-accent",
                 )}
               >
+                {isSelected && (
+                  <SlidingPill
+                    layoutId="inn-settings-list"
+                    className="-z-10 rounded-xl bg-primary/12"
+                  />
+                )}
                 <Icon
                   className={cx("size-[18px] shrink-0", isSelected ? "text-primary" : "text-muted")}
                   aria-hidden
                 />
                 <span className="min-w-0">
-                  <span className="block text-[13.5px] font-medium text-text">{label}</span>
+                  <span className="block text-sm font-medium text-text">{label}</span>
                   <span className="block truncate text-xs text-muted">{hint}</span>
                 </span>
               </a>
@@ -144,7 +151,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center px-4">
-            <h1 className="text-lg font-semibold tracking-tight md:text-xl">Settings</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">{list}</div>

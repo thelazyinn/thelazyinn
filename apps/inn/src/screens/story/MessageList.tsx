@@ -85,6 +85,7 @@ export function MessageList({
   };
 
   const lastId = messages.at(-1)?.id;
+  const lastUserId = messages.findLast((message) => message.role === "user")?.id;
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain px-3 md:px-6">
@@ -92,7 +93,7 @@ export function MessageList({
           ref={contentRef}
           role="log"
           aria-label="The story"
-          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-1.5 pt-4"
+          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-4"
           style={{ paddingBottom: "calc(var(--composer-h, 8.5rem) + 1rem)" }}
         >
           {hasOlder && (
@@ -116,6 +117,7 @@ export function MessageList({
                 message={message}
                 member={message.participantId ? members.get(message.participantId) : undefined}
                 isLast={message.id === lastId}
+                isLastUser={message.id === lastUserId}
                 isBusy={isBusy}
                 isStart={message.id === contextStartId}
                 others={writers}
@@ -137,20 +139,22 @@ export function MessageList({
         className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
         style={{ bottom: "calc(var(--composer-h, 8.5rem) + 0.25rem)" }}
       >
-        <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-end">
+        <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-center">
           <button
             type="button"
+            aria-label="Latest"
+            title="Latest"
             onClick={() => void scrollToBottom("smooth")}
             aria-hidden={isAtBottom}
             tabIndex={isAtBottom ? -1 : 0}
             className={cx(
-              "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-hairline bg-card/95 px-3 text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[opacity,transform] duration-150 active:scale-95",
+              "inline-flex size-8 items-center justify-center rounded-full border border-hairline bg-card/95 text-text shadow-[var(--shadow-float)] transition-[opacity,transform] duration-150 active:scale-95",
               !isAtBottom
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none translate-y-1 opacity-0",
             )}
           >
-            <ArrowDown className="size-3.5 text-primary" aria-hidden /> Latest
+            <ArrowDown className="size-4 text-primary" aria-hidden />
           </button>
         </div>
       </div>

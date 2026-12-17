@@ -59,7 +59,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
       </Field>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-text">Creativity</span>
+          <span className="text-[13px] font-medium text-text">Creativity</span>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-muted tabular-nums">
               {shownTemp.toFixed(2)}
@@ -83,7 +83,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
             )}
           </div>
         </div>
-        <p className="text-[12.5px] leading-snug text-muted">
+        <p className="text-xs leading-snug text-muted">
           Higher is more surprising, lower is more predictable.
         </p>
         <Range

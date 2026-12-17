@@ -72,10 +72,10 @@ function PromptEditor({ prompt }: { prompt: HiddenPrompt }) {
 
   return (
     <div className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
-      <h3 className="text-sm font-medium">{prompt.name}</h3>
-      <p className="text-sm text-muted">{WHAT[prompt.key]}</p>
+      <h3 className="text-[13px] font-medium">{prompt.name}</h3>
+      <p className="text-[13px] leading-snug text-muted">{WHAT[prompt.key]}</p>
       {prompt.hasNewOriginal && (
-        <p className="text-sm text-primary">
+        <p className="text-[13px] leading-snug text-primary">
           The app's own version changed since you edited this one. Yours is still used.
         </p>
       )}

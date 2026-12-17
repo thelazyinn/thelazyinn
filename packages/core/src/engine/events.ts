@@ -35,6 +35,8 @@ export type EngineEvents = {
     stage: TurnStage;
     speakerId?: string;
     messageId?: string;
+    /** This turn writes into the message box and makes no message. */
+    isDraft?: boolean;
     /** With `ended`: how it went. */
     status?: "complete" | "stopped" | "failed";
     error?: EngineErrorData;
