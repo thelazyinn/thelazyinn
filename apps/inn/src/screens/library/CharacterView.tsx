@@ -20,6 +20,7 @@ import { ErrorState, Loading, Page, Portrait } from "../../ui/layout";
 import { Unfold } from "../../ui/motion";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown, resolvePreviewMacros } from "../../ui/RichMarkdown";
+import { LooksPanel } from "../pictures/Looks";
 import { useExport } from "./common";
 import { copyName, storiesUsing } from "./logic";
 
@@ -201,6 +202,17 @@ export function CharacterView({ id }: { id: string }) {
                 />
               </Accordion>
             )}
+            <Accordion title="Looks" defaultOpen>
+              <LooksPanel
+                person={{
+                  characterId: id,
+                  name: character.name,
+                  description: character.description,
+                  looks: character.looks,
+                  avatarHash: character.avatarHash,
+                }}
+              />
+            </Accordion>
             {character.scenario.trim() && (
               <Accordion title="Scenario" defaultOpen>
                 <RichMarkdown

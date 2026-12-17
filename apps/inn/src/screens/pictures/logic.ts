@@ -25,15 +25,11 @@ const STAGE_TEXT: Record<Stage, string> = {
 
 export const stageText = (stage: Stage): string => STAGE_TEXT[stage];
 
-const PAINTER_PROTOCOLS: readonly Protocol[] = ["openai-completions", "google-generative-ai"];
-
 /** Only these kinds of connection can paint. */
-export const canPaint = (protocol: Protocol): boolean => PAINTER_PROTOCOLS.includes(protocol);
-
-/** The connections that can be chosen as a painter, in their listed order. */
-export const painterConnections = <T extends { protocol: Protocol }>(
-  connections: readonly T[],
-): T[] => connections.filter((connection) => canPaint(connection.protocol));
+export const PAINTER_PROTOCOLS: readonly Protocol[] = [
+  "openai-completions",
+  "google-generative-ai",
+];
 
 type Provider = PictureProviders["writers"][number];
 

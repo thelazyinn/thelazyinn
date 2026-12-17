@@ -1,6 +1,6 @@
 import type { PictureProviders } from "@thelazyinn/core";
 import { Wand2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ask, usePicture, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, Field, Segments, TextInput } from "../../ui/controls";
@@ -9,13 +9,13 @@ import { useFeedback } from "../../ui/overlays";
 import {
   addonPainter,
   BUILTIN_PAINTER,
-  painterConnections,
+  PAINTER_PROTOCOLS,
   painterOptions,
   painterValue,
   SIZES,
   writerOptions,
 } from "../pictures/logic";
-import { searchModels } from "./models";
+import { ModelPicker } from "./ModelPicker";
 
 export function PicturesSection() {
   const settings = useSettings();
@@ -31,16 +31,32 @@ export function PicturesSection() {
         title="Describing"
         help="Before painting, a writer turns the story into a picture description. You can change the description each time."
       >
-        <Field label="Who writes the description">
-          {(id) => (
-            <Choice
-              id={id}
-              value={settings.pictureWriter}
-              options={writers}
-              onChange={(pictureWriter) => void attempt(() => saveSettings({ pictureWriter }))}
-            />
-          )}
-        </Field>
+        {writers.length > 1 && (
+          <Field label="Who writes the description">
+            {(id) => (
+              <Choice
+                id={id}
+                value={settings.pictureWriter}
+                options={writers}
+                onChange={(pictureWriter) => void attempt(() => saveSettings({ pictureWriter }))}
+              />
+            )}
+          </Field>
+        )}
+        {settings.pictureWriter === "builtin" && (
+          <Field label="Model" help="Any model that writes. A small, fast one is enough.">
+            {(id) => (
+              <ModelPicker
+                id={id}
+                value={settings.pictureWriterModel}
+                emptyLabel="Use the helper model"
+                onChange={(pictureWriterModel) =>
+                  void attempt(() => saveSettings({ pictureWriterModel }))
+                }
+              />
+            )}
+          </Field>
+        )}
       </Section>
       <Painter providers={providers.data} />
       <Section title="Look">
@@ -90,36 +106,8 @@ function StyleField() {
 function Painter({ providers }: { providers: PictureProviders }) {
   const settings = useSettings();
   const { attempt } = useFeedback();
-  const connections = useQuery("connections.list", undefined, ["connections"]);
   const chosen = settings?.picturePainter ?? null;
   const [isBuiltin, setBuiltin] = useState(chosen?.kind !== "addon");
-  const [connectionId, setConnectionId] = useState(
-    chosen?.kind === "builtin" ? chosen.connectionId : undefined,
-  );
-  const [model, setModel] = useState(chosen?.kind === "builtin" ? chosen.modelId : "");
-  const savedModel = chosen?.kind === "builtin" ? chosen.modelId : undefined;
-  useEffect(() => {
-    if (savedModel !== undefined) setModel(savedModel);
-  }, [savedModel]);
-  const { data: models } = useQuery("models.list", connectionId ? { connectionId } : null, [
-    "models",
-  ]);
-
-  const save = (nextConnection: string | undefined, nextModel: string) => {
-    if (!nextConnection || !nextModel.trim()) return;
-    void attempt(() =>
-      saveSettings({
-        picturePainter: {
-          kind: "builtin",
-          connectionId: nextConnection,
-          modelId: nextModel.trim(),
-        },
-      }),
-    );
-  };
-
-  const usable = connections.data ? painterConnections(connections.data) : [];
-  const suggestions = models ? searchModels(models, model, 30).shown : [];
   const options = painterOptions(providers, chosen);
   const value = isBuiltin ? BUILTIN_PAINTER : painterValue(chosen);
   const choose = (next: string) => {
@@ -135,74 +123,42 @@ function Painter({ providers }: { providers: PictureProviders }) {
   return (
     <Section
       title="Painting"
-      help="The AI that paints. Use the app's own painter with a connection to an OpenAI-style or Gemini service and a model that makes images, such as gpt-image-1 or gemini-2.5-flash-image, or one an add-on provides."
+      help="The AI that paints: a model that makes images on an OpenAI-style or Gemini connection, such as gpt-image-1 or gemini-2.5-flash-image, or a painter an add-on provides."
     >
       {options.length > 1 && (
         <Field label="Painter">
           {(id) => <Choice id={id} value={value} options={options} onChange={choose} />}
         </Field>
       )}
-      {!isBuiltin ? null : connections.error ? (
-        <ErrorState error={connections.error} onRetry={connections.reload} />
-      ) : !connections.data ? (
-        <Loading />
-      ) : usable.length === 0 ? (
-        <p className="text-[13px] leading-snug text-muted">
-          You have no connection that can paint yet. Add an OpenAI-style or Gemini connection first.
-        </p>
-      ) : (
-        <>
-          {chosen?.kind === "addon" && (
-            <p className="text-[13px] leading-snug text-muted">
-              An add-on paints for now. Choose a connection below to use the app's own painter
-              instead.
-            </p>
+      {isBuiltin ? (
+        <Field label="Model">
+          {(id) => (
+            <ModelPicker
+              id={id}
+              value={
+                chosen?.kind === "builtin"
+                  ? { connectionId: chosen.connectionId, modelId: chosen.modelId }
+                  : null
+              }
+              emptyLabel="Don't make pictures"
+              protocols={PAINTER_PROTOCOLS}
+              onChange={(next) =>
+                void attempt(() =>
+                  saveSettings({ picturePainter: next && { kind: "builtin", ...next } }),
+                )
+              }
+            />
           )}
-          <Field label="Connection">
-            {(id) => (
-              <Choice
-                id={id}
-                value={connectionId ?? null}
-                placeholder="Choose a connection"
-                options={usable.map((row) => ({ value: row.id, label: row.name }))}
-                onChange={(next) => {
-                  setConnectionId(next);
-                  save(next, model);
-                }}
-              />
-            )}
-          </Field>
-          <Field label="Model" help="Pick from the list or type the model's name.">
-            {(id) => (
-              <>
-                <TextInput
-                  id={id}
-                  list={`${id}-models`}
-                  value={model}
-                  disabled={!connectionId}
-                  placeholder="e.g. gpt-image-1"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  onChange={(event) => setModel(event.target.value)}
-                  onBlur={() => save(connectionId, model)}
-                />
-                <datalist id={`${id}-models`}>
-                  {suggestions.map((one) => (
-                    <option key={one.id} value={one.id} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
-        </>
-      )}
-      {chosen && (
+        </Field>
+      ) : (
         <div className="flex justify-end">
           <Button
             look="quiet"
             size="sm"
-            onClick={() => void attempt(() => saveSettings({ picturePainter: null }))}
+            onClick={() => {
+              setBuiltin(true);
+              void attempt(() => saveSettings({ picturePainter: null }));
+            }}
           >
             Stop making pictures
           </Button>

@@ -2,9 +2,7 @@ import type { PictureProviders, StoredPicture } from "@thelazyinn/core";
 import { describe, expect, it } from "vitest";
 import {
   addonPainter,
-  canPaint,
   groupByMessage,
-  painterConnections,
   painterOptions,
   painterValue,
   setReference,
@@ -33,15 +31,6 @@ describe("setReference", () => {
 });
 
 describe("painters", () => {
-  it("keeps only connections that can paint", () => {
-    const list = [
-      { id: "1", protocol: "openai-completions" as const },
-      { id: "2", protocol: "anthropic-messages" as const },
-      { id: "3", protocol: "google-generative-ai" as const },
-    ];
-    expect(painterConnections(list).map((one) => one.id)).toEqual(["1", "3"]);
-    expect(canPaint("anthropic-messages")).toBe(false);
-  });
   const providers: PictureProviders = {
     writers: [
       { id: "builtin", name: "Built-in", owner: "app" },

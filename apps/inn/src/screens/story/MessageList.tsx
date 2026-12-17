@@ -51,6 +51,11 @@ export function MessageList({
     [cast],
   );
   const writers = others.length > 1 ? others : NO_OTHERS;
+  const faces = useMemo(
+    () =>
+      cast.flatMap((member) => (!member.hasLeft && member.avatarHash ? [member.avatarHash] : [])),
+    [cast],
+  );
 
   useEffect(() => {
     if (scrollToEnd > 0) void scrollToBottom("smooth");
@@ -105,7 +110,7 @@ export function MessageList({
               </Button>
             </div>
           )}
-          <MessagePicturesProvider messageIds={messageIds}>
+          <MessagePicturesProvider messageIds={messageIds} faces={faces}>
             {messages.map((message) => (
               <div key={message.id} data-message-id={message.id}>
                 {message.id === contextStartId && (

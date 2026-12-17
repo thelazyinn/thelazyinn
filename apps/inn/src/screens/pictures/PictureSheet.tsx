@@ -254,7 +254,7 @@ function Working({ text }: { text: string }) {
   );
 }
 
-function Problem({ error, children }: { error: unknown; children?: React.ReactNode }) {
+export function Problem({ error, children }: { error: unknown; children?: React.ReactNode }) {
   const { title, help, service } = describeError(error);
   return (
     <div
@@ -269,7 +269,7 @@ function Problem({ error, children }: { error: unknown; children?: React.ReactNo
   );
 }
 
-function References({
+export function References({
   draft,
   isDisabled,
   onToggle,
