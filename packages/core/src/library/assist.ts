@@ -83,10 +83,33 @@ function safeHttpsImageUrl(raw: string): string | null {
 }
 
 function readAttr(attrs: string, name: string): string | undefined {
-  const match = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, "i").exec(
-    attrs,
-  );
-  return match?.[1] ?? match?.[2] ?? match?.[3];
+  let i = 0;
+  const n = attrs.length;
+  const target = name.toLowerCase();
+  while (i < n) {
+    while (i < n && /[\s/]/.test(attrs[i] ?? "")) i += 1;
+    const keyStart = i;
+    while (i < n && !/[\s=/>]/.test(attrs[i] ?? "")) i += 1;
+    const key = attrs.slice(keyStart, i).toLowerCase();
+    while (i < n && /\s/.test(attrs[i] ?? "")) i += 1;
+    if (attrs[i] !== "=") continue;
+    i += 1;
+    while (i < n && /\s/.test(attrs[i] ?? "")) i += 1;
+    let value: string;
+    const quote = attrs[i];
+    if (quote === '"' || quote === "'") {
+      const end = attrs.indexOf(quote, i + 1);
+      if (end < 0) return undefined;
+      value = attrs.slice(i + 1, end);
+      i = end + 1;
+    } else {
+      const valStart = i;
+      while (i < n && !/[\s"'=<>`]/.test(attrs[i] ?? "")) i += 1;
+      value = attrs.slice(valStart, i);
+    }
+    if (key === target) return value;
+  }
+  return undefined;
 }
 
 function imageMarkdown(src: string | undefined, alt?: string): string | null {
@@ -96,32 +119,169 @@ function imageMarkdown(src: string | undefined, alt?: string): string | null {
   return `![${label}](${safe})`;
 }
 
+export type CardImageEdit = { start: number; end: number; replacementLength: number };
+
+const isTagBoundary = (ch: string | undefined) =>
+  ch === undefined || ch === ">" || ch === "/" || /\s/.test(ch);
+
+const skipWs = (text: string, from: number) => {
+  let i = from;
+  while (i < text.length && /\s/.test(text[i] ?? "")) i += 1;
+  return i;
+};
+
+const stripTrailingSlash = (attrs: string) => (attrs.endsWith("/") ? attrs.slice(0, -1) : attrs);
+
+/** Single-pass linear-time normalizer for HTTPS card image tags (no backtracking regexes). */
+export function normalizeCardImagesWithEdits(raw: string): {
+  text: string;
+  edits: CardImageEdit[];
+} {
+  const n = raw.length;
+  const lower = raw.toLowerCase();
+  const out: string[] = [];
+  const edits: CardImageEdit[] = [];
+  let last = 0;
+  let i = 0;
+  let nextGt = -1;
+  let noMoreGt = false;
+  let nextBbClose = -1;
+  let noMoreBb = false;
+  let nextMdAltEnd = -1;
+  let noMoreMd = false;
+
+  const findGt = (from: number) => {
+    if (noMoreGt) return -1;
+    if (nextGt < from) {
+      nextGt = raw.indexOf(">", from);
+      if (nextGt < 0) noMoreGt = true;
+    }
+    return nextGt;
+  };
+
+  const emit = (start: number, end: number, replacement: string) => {
+    out.push(raw.slice(last, start), replacement);
+    edits.push({ start, end, replacementLength: replacement.length });
+    last = end;
+    i = end;
+  };
+
+  while (i < n) {
+    const ch = raw[i];
+    if (ch === "<") {
+      const close = findGt(i + 1);
+      if (close >= 0) {
+        const isImg = lower.startsWith("<img", i) && isTagBoundary(lower[i + 4]);
+        const isA = lower.startsWith("<a", i) && isTagBoundary(lower[i + 2]);
+        if (isImg || isA) {
+          const innerLt = raw.indexOf("<", i + 1);
+          if (innerLt >= 0 && innerLt < close) {
+            i = innerLt;
+            continue;
+          }
+          const attrs = stripTrailingSlash(raw.slice(i + (isImg ? 4 : 2), close));
+          if (readAttr(attrs, "href") !== undefined) {
+            const j = skipWs(raw, close + 1);
+            if (lower.startsWith("<img", j) && isTagBoundary(lower[j + 4])) {
+              const imgClose = findGt(j + 4);
+              const imgInnerLt = imgClose >= 0 ? raw.indexOf("<", j + 4) : -1;
+              if (imgClose >= 0 && (imgInnerLt < 0 || imgInnerLt > imgClose)) {
+                const k = skipWs(raw, imgClose + 1);
+                if (lower.startsWith("</a>", k)) {
+                  const imgAttrs = stripTrailingSlash(raw.slice(j + 4, imgClose));
+                  const md = imageMarkdown(readAttr(imgAttrs, "src"), readAttr(imgAttrs, "alt"));
+                  if (md) {
+                    emit(i, k + 4, md);
+                    continue;
+                  }
+                }
+              }
+            }
+          }
+          if (isImg) {
+            const md = imageMarkdown(readAttr(attrs, "src"), readAttr(attrs, "alt"));
+            if (md) {
+              emit(i, close + 1, md);
+              continue;
+            }
+          }
+          i = close + 1;
+          continue;
+        }
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === "[" && !noMoreBb && lower.startsWith("[img]", i)) {
+      if (nextBbClose < i + 5) {
+        nextBbClose = lower.indexOf("[/img]", i + 5);
+        if (nextBbClose < 0) noMoreBb = true;
+      }
+      if (nextBbClose >= 0) {
+        const nextOpen = lower.indexOf("[img]", i + 5);
+        if (nextOpen >= 0 && nextOpen < nextBbClose) {
+          i = nextOpen;
+          continue;
+        }
+        const md = imageMarkdown(raw.slice(i + 5, nextBbClose));
+        if (md) {
+          emit(i, nextBbClose + 6, md);
+          continue;
+        }
+        i = nextBbClose + 6;
+        continue;
+      }
+      i += 5;
+      continue;
+    }
+
+    if (ch === "[" && !noMoreMd && raw.startsWith("[![", i)) {
+      if (nextMdAltEnd < i + 3) {
+        nextMdAltEnd = raw.indexOf("](", i + 3);
+        if (nextMdAltEnd < 0) noMoreMd = true;
+      }
+      if (nextMdAltEnd >= 0) {
+        const alt = raw.slice(i + 3, nextMdAltEnd);
+        if (!alt.includes("]")) {
+          const urlEnd = raw.indexOf(")](", nextMdAltEnd + 2);
+          const linkEnd = urlEnd >= 0 ? raw.indexOf(")", urlEnd + 3) : -1;
+          if (urlEnd >= 0 && linkEnd >= 0) {
+            const src = raw.slice(nextMdAltEnd + 2, urlEnd);
+            if (!src.includes(")") && !/\s/.test(src)) {
+              const md = imageMarkdown(src, alt);
+              if (md) {
+                emit(i, linkEnd + 1, md);
+                continue;
+              }
+            }
+          }
+        }
+      }
+      i += 3;
+      continue;
+    }
+
+    i += 1;
+  }
+
+  if (last === 0) return { text: raw, edits };
+  out.push(raw.slice(last));
+  return { text: out.join(""), edits };
+}
+
 /** Converts common HTTPS card image tags (HTML, malformed ImgChest snippets, BBCode, linked Markdown) into plain Markdown images. */
 export function normalizeCardImages(raw: string): string {
-  return raw
-    .replace(
-      /<(?:a|img)\b[^>]*\bhref\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>\s*<img\b([^>]*?)\/?>\s*<\/a>/gi,
-      (full, attrs: string) =>
-        imageMarkdown(readAttr(attrs, "src"), readAttr(attrs, "alt")) ?? full,
-    )
-    .replace(
-      /<img\b([^>]*?)\/?>/gi,
-      (full, attrs: string) =>
-        imageMarkdown(readAttr(attrs, "src"), readAttr(attrs, "alt")) ?? full,
-    )
-    .replace(/\[img\]([\s\S]*?)\[\/img\]/gi, (full, inner: string) => imageMarkdown(inner) ?? full)
-    .replace(
-      /\[!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)\]\([^)]+\)/gi,
-      (full, alt: string, src: string) => imageMarkdown(src, alt) ?? full,
-    );
+  return normalizeCardImagesWithEdits(raw).text;
 }
 
 function tidyText(raw: string): string {
   return normalizeCardImages(raw)
     .replace(/\r\n?/g, "\n")
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u200B\uFEFF]/g, "")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/?(?:div|p|span|font|center)\b[^>]*>/gi, "")
+    .replace(/<\/?(?:div|p|center)\b[^>]*>/gi, "\n")
+    .replace(/<\/?(?:span|font)\b[^>]*>/gi, "")
     .replace(/\[img\][\s\S]*?\[\/img\]/gi, "")
     .replace(/\[\/?(?:b|i|u|s|center|size(?:=[^\]]+)?|color(?:=[^\]]+)?|url(?:=[^\]]+)?)\]/gi, "")
     .replace(/\{\{\s*(char|user)\s*\}\}|<(BOT|USER)>/gi, (_, macro, tag) =>
@@ -233,13 +393,6 @@ export async function cleanupCharacter(
         .map((t) => tidyText(t).toLowerCase())
         .filter(Boolean)
     : base.tags;
-  const greetings =
-    rewriteGreetings && Array.isArray(answer.greetings)
-      ? answer.greetings
-          .filter((g): g is string => typeof g === "string")
-          .map((g) => g.trim().slice(0, 8_000))
-          .filter(Boolean)
-      : base.greetings;
   const notes = Array.isArray(answer.notes)
     ? answer.notes
         .filter((n): n is string => typeof n === "string")
@@ -247,6 +400,21 @@ export async function cleanupCharacter(
         .filter(Boolean)
         .slice(0, 6)
     : [];
+  const candidateGreetings =
+    rewriteGreetings && Array.isArray(answer.greetings)
+      ? answer.greetings
+          .filter((g): g is string => typeof g === "string")
+          .map((g) => tidyText(g.trim().slice(0, 8_000)))
+          .filter(Boolean)
+      : undefined;
+  let greetings = base.greetings;
+  if (candidateGreetings !== undefined) {
+    if (candidateGreetings.length === base.greetings.length) {
+      greetings = candidateGreetings;
+    } else {
+      notes.push("Kept original greetings because the model returned a different count.");
+    }
+  }
   const cleaned = deterministicCleanup({
     ...base,
     name: pickText(answer, "name", base.name, 200) || base.name,
@@ -261,8 +429,8 @@ export async function cleanupCharacter(
       FIELD_LIMIT.exampleDialogue,
     ),
     looks: pickText(answer, "looks", base.looks, FIELD_LIMIT.looks),
-    tags: [...new Set(tags)].slice(0, 12),
-    greetings: greetings.length > 0 ? greetings : base.greetings,
+    tags: [...new Set(tags)],
+    greetings,
   });
   return {
     cleaned,

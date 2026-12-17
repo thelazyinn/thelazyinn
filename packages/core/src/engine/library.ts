@@ -191,19 +191,25 @@ export class Library {
 
   /** Saves the fields the editor shows and keeps everything else the card had. */
   async saveCharacter(
-    input: CharacterFields & { id?: string; avatar?: Blob | null; isOptimized?: boolean },
+    input: CharacterFields & {
+      id?: string;
+      copyFromId?: string;
+      avatar?: Blob | null;
+      isOptimized?: boolean;
+    },
   ) {
     const name = input.name.trim();
     if (!name) throw new EngineError("INVALID", "A character needs a name");
     const { store } = this;
     const now = store.now();
-    const old = input.id
+    const sourceId = input.id ?? input.copyFromId;
+    const old = sourceId
       ? await store.one<{ cardJson: string; avatarHash: string | null }>(
           "SELECT cardJson, avatarHash FROM characters WHERE id = ?",
-          [input.id],
+          [sourceId],
         )
       : undefined;
-    if (input.id && !old) throw new EngineError("NOT_FOUND", "The character doesn't exist");
+    if (sourceId && !old) throw new EngineError("NOT_FOUND", "The character doesn't exist");
     const card = (
       old ? JSON.parse(old.cardJson) : { spec: "chara_card_v2", spec_version: "2.0", data: {} }
     ) as { data: Record<string, unknown> };
@@ -265,6 +271,17 @@ export class Library {
         sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
         params: [name, avatarHash, now, id],
       });
+    } else if (input.copyFromId) {
+      const links = await store.all<{ lorebookId: string; isFromCard: number }>(
+        "SELECT lorebookId, isFromCard FROM lorebook_links WHERE characterId = ?",
+        [input.copyFromId],
+      );
+      for (const link of links) {
+        statements.push({
+          sql: "INSERT INTO lorebook_links (id, lorebookId, characterId, isFromCard, createdAt) VALUES (?, ?, ?, ?, ?)",
+          params: [store.id(), link.lorebookId, id, link.isFromCard, now],
+        });
+      }
     }
     await store.batch(statements);
     this.events.changed("characters", id);

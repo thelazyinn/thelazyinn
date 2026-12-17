@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { deterministicCleanup, normalizeCardImages, parseCard } from "../src/index.js";
+import {
+  deterministicCleanup,
+  normalizeCardImages,
+  normalizeCardImagesWithEdits,
+  parseCard,
+} from "../src/index.js";
 import { connected, person, say, tale } from "./engine-setup.js";
 
 describe("card cleanup and optimization flag", () => {
@@ -25,6 +30,14 @@ describe("card cleanup and optimization flag", () => {
     expect(cleaned.scenario).toBe("Rainy night");
     expect(cleaned.greetings).toEqual(["{{char}} waves at {{user}}.", "Second"]);
     expect(cleaned.tags).toEqual(["fantasy", "cozy"]);
+
+    const shaped = deterministicCleanup({
+      ...cleaned,
+      name: "Family 👩‍👩‍👧‍👦",
+      description: "<p>First.</p><p>Second.</p><p>a<span>b</span>c</p>\u200C",
+    });
+    expect(shaped.name).toBe("Family 👩‍👩‍👧‍👦");
+    expect(shaped.description).toBe("First.\n\nSecond.\n\nabc\n\u200C");
   });
 
   it("normalizes HTTPS card images across HTML, malformed ImgChest snippets, BBCode, and linked Markdown", () => {
@@ -52,6 +65,15 @@ describe("card cleanup and optimization flag", () => {
         "[img]not-a-url[/img]",
       ].join("\n"),
     );
+
+    const raw = '<img src="https://example.com/x.png">\n\nhello';
+    const res = normalizeCardImagesWithEdits(raw);
+    expect(res.text).toBe("![](https://example.com/x.png)\n\nhello");
+    expect(res.edits).toEqual([{ start: 0, end: 37, replacementLength: 30 }]);
+
+    // Adversarial unclosed/repeated tags finish quickly in linear time.
+    const crafted = `${"<a href=x ".repeat(10_000)}<img src="https://example.com/ok.png">`;
+    expect(normalizeCardImages(crafted)).toContain("![](https://example.com/ok.png)");
   });
 
   it("persists isOptimized in extensions.lazyinn and preserves it on edits and JSON export", async () => {
@@ -132,6 +154,58 @@ describe("card cleanup and optimization flag", () => {
     expect(sent).toContain("Original {{char}} line.");
   });
 
+  it("keeps original greetings on count mismatch, accepts matching count, and does not truncate >12 tags", async () => {
+    const { engine, ai } = await connected();
+    const manyTags = Array.from({ length: 15 }, (_, i) => `tag-${i + 1}`);
+    const { id } = await engine.request(
+      "characters.save",
+      person("Pip", { greetings: ["First", "Second"], tags: manyTags }),
+    );
+    ai.next([
+      JSON.stringify({
+        name: "Pip",
+        nickname: "",
+        description: "Clean",
+        personality: "",
+        scenario: "",
+        exampleDialogue: "",
+        looks: "",
+        tags: manyTags,
+        greetings: ["Only one"],
+        notes: [],
+      }),
+    ]);
+    const mismatch = await engine.request("characters.cleanup", {
+      characterId: id,
+      rewriteGreetings: true,
+    });
+    expect(mismatch.cleaned.greetings).toEqual(["First", "Second"]);
+    expect(mismatch.notes).toContain(
+      "Kept original greetings because the model returned a different count.",
+    );
+    expect(mismatch.cleaned.tags).toHaveLength(15);
+
+    ai.next([
+      JSON.stringify({
+        name: "Pip",
+        nickname: "",
+        description: "Clean",
+        personality: "",
+        scenario: "",
+        exampleDialogue: "",
+        looks: "",
+        greetings: ["First v2", "Second v2"],
+        notes: [],
+      }),
+    ]);
+    const matched = await engine.request("characters.cleanup", {
+      characterId: id,
+      rewriteGreetings: true,
+    });
+    expect(matched.cleaned.greetings).toEqual(["First v2", "Second v2"]);
+    expect(matched.cleaned.tags).toHaveLength(15);
+  });
+
   it("rewrites scenario and optionally updates the first greeting without saving", async () => {
     const { engine, ai } = await connected();
     const { id } = await engine.request(
@@ -154,6 +228,62 @@ describe("card cleanup and optimization flag", () => {
     expect(rewritten.greeting).toContain("You're late");
     // Original card is untouched until saved.
     expect((await engine.request("characters.get", { id })).scenario).toBe("Quiet study");
+  });
+
+  it("preserves custom extensions and lorebook links when saving with copyFromId", async () => {
+    const { engine } = await connected();
+    const cardJson = JSON.stringify({
+      spec: "chara_card_v2",
+      spec_version: "2.0",
+      data: {
+        name: "Original",
+        description: "Desc",
+        personality: "",
+        scenario: "Old",
+        first_mes: "Hi",
+        alternate_greetings: [],
+        mes_example: "",
+        system_prompt: "",
+        post_history_instructions: "",
+        creator_notes: "",
+        tags: [],
+        extensions: { vendor: { keep: 42 } },
+        character_book: {
+          name: "World",
+          entries: [
+            { keys: ["gate"], content: "Ancient gate.", enabled: true, insertion_order: 0 },
+          ],
+        },
+      },
+    });
+    const imported = await engine.request("library.import", {
+      file: {
+        name: "orig.json",
+        content: new Blob([cardJson], { type: "application/json" }),
+      },
+    });
+    const origId = imported.id;
+    const orig = await engine.request("characters.get", { id: origId });
+    const { id: _id, avatarHash: _a, isOptimized: _o, ...fields } = orig;
+    const { id: copyId } = await engine.request("characters.save", {
+      ...fields,
+      copyFromId: origId,
+      name: "Original (copy)",
+      scenario: "New",
+    });
+    const exported = await engine.request("library.export", {
+      kind: "characters",
+      id: copyId,
+      format: "json",
+    });
+    const parsed = parseCard(new Uint8Array(await exported.content.arrayBuffer()));
+    const data = parsed.card.data as {
+      scenario?: string;
+      extensions?: { vendor?: { keep?: number } };
+    };
+    expect(data.scenario).toBe("New");
+    expect(data.extensions?.vendor?.keep).toBe(42);
+    expect(parsed.lorebook?.entries).toHaveLength(1);
   });
 });
 
@@ -193,6 +323,24 @@ describe("story openings", () => {
     expect(sent).not.toContain("OLD_GREETING_SHOULD_NOT_BE_SENT");
   });
 
+  it("rejects oversized opening prompts before contacting the model", async () => {
+    const { engine, ai } = await connected();
+    const { id: aiko } = await engine.request(
+      "characters.save",
+      person("Aiko", { description: "word ".repeat(3_000) }),
+    );
+    const { id: chatId } = await engine.request("chats.create", {
+      characterIds: [aiko],
+      greeting: null,
+    });
+    await engine.request("chats.update", { id: chatId, memoryLimit: 512 });
+    const before = ai.requests.length;
+    await expect(engine.request("chats.draftOpening", { chatId, idea: "" })).rejects.toMatchObject({
+      code: "FIXED_PARTS_TOO_LARGE",
+    });
+    expect(ai.requests.length).toBe(before);
+  });
+
   it("adds a new opening as a swipeable root sibling and blocks it after conversation starts", async () => {
     const { engine, ai } = await connected();
     const chatId = await tale(engine, "Mara");
@@ -209,6 +357,22 @@ describe("story openings", () => {
     expect(opened.messages[0]?.parts[0]).toMatchObject({
       type: "text",
       text: "*Mara waves to You from the pier.*",
+    });
+
+    // Expands {{char}} with the character's nickname when present.
+    const { id: maren } = await engine.request(
+      "characters.save",
+      person("Maren Holloway", { nickname: "Maren" }),
+    );
+    const { id: nickChat } = await engine.request("chats.create", {
+      characterIds: [maren],
+      greeting: null,
+    });
+    await engine.request("chats.addOpening", { chatId: nickChat, text: "{{char}} waves." });
+    const nickOpened = await engine.request("chats.open", { id: nickChat });
+    expect(nickOpened.messages[0]?.parts[0]).toMatchObject({
+      type: "text",
+      text: "Maren waves.",
     });
 
     ai.next(["Hi there!"]);

@@ -14,7 +14,7 @@ Because The Lazy Inn has no cloud account, **backups are plain `.zip` files** (`
 ### What is included in a backup
 
 - All stories, branching message trees, swipes, story notes, and story-scoped addon state
-- All characters, personas, portraits, and pictures attached to messages
+- All characters, personas, portraits, and pictures attached to messages, including pictures you made in stories
 - All lorebooks, presets, and custom looks
 - Installed third-party addons and your connection settings (provider name, model choices, and endpoints)
 

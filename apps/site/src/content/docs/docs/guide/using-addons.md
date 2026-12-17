@@ -50,9 +50,24 @@ If an addon can both read private data (`story.read`, `library.read`, AI tools, 
 - **Crash and hang recovery:** if an addon’s worker or full-screen takeover frame hangs or crashes, the app stops it cleanly without freezing your chat and gives you a button to disable or recover it.
 - **Built-in spending limits:** by default, each addon is capped at **10 AI calls per turn**, **60 AI calls per hour**, **300,000 tokens per hour**, and **2,000 prompt tokens** per injection budget.
 
+## Addons that make pictures
+
+An addon built for SDK `0.4` can add its own **scene writers** and **painters** to the lists in **Settings → Pictures**. You choose between them and the built-in ones, and they never replace the built-in ones.
+
+- A scene writer needs `story.read`, because it reads the story to describe it.
+- A painter gets reference pictures of the people in the scene only if it has `library.read`.
+- A painter that calls an outside service needs `network` and a list of hosts, and it is shown the usual warning.
+- Every picture an addon returns must be a file the addon made itself, and the same time limits and crash recovery apply.
+
+Addons made for SDK `0.3` keep working. See [Upgrading addons from 0.3 to 0.4](/docs/addons/upgrading-to-0-4).
+
+## One quick look for every addon
+
+Addons that offer a quick summary, such as the tracker meters in **RPG Tools**, share a single button above the message box instead of each taking a place of its own.
+
 ## Per-story controls
 
-Open the right drawer inside any story and switch to the **Add-ons** tab to:
+Open the right drawer inside any story. The **Story** tab has an **Addons** section above your notes, where you can:
 
 - Turn individual story addons on or off for that story alone
 - Adjust per-story addon settings (with a one-click reset back to defaults)

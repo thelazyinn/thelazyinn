@@ -1,4 +1,8 @@
-import { normalizeCardImages, type StreamReveal } from "@thelazyinn/core";
+import {
+  type CardImageEdit,
+  normalizeCardImagesWithEdits,
+  type StreamReveal,
+} from "@thelazyinn/core";
 import type { Tone } from "@thelazyinn/sdk";
 import { ImageIcon, ImageOff } from "lucide-react";
 import { memo, useMemo, useState } from "react";
@@ -319,6 +323,34 @@ function ExternalImage({ src, alt }: { src: string; alt?: string }) {
   );
 }
 
+const MarkdownImage: Components["img"] = ({ src, alt }) =>
+  src ? <ExternalImage key={src} src={src} alt={alt} /> : null;
+
+const PROSE_IMAGES_COMPONENTS: Components = { ...PROSE_COMPONENTS, img: MarkdownImage };
+const NOTES_IMAGES_COMPONENTS: Components = { ...NOTES_COMPONENTS, img: MarkdownImage };
+
+function remapMarks(
+  marks: readonly ResolvedMark[],
+  edits: readonly CardImageEdit[],
+): ResolvedMark[] {
+  const mapPoint = (pos: number): number => {
+    let shift = 0;
+    for (const edit of edits) {
+      if (pos <= edit.start) break;
+      if (pos < edit.end) return edit.start + shift;
+      shift += edit.replacementLength - (edit.end - edit.start);
+    }
+    return pos + shift;
+  };
+  const next: ResolvedMark[] = [];
+  for (const mark of marks) {
+    const start = mapPoint(mark.start);
+    const end = mapPoint(mark.end);
+    if (end > start) next.push({ ...mark, start, end });
+  }
+  return next;
+}
+
 /**
  * Safe, GFM-capable Markdown renderer for both roleplay prose (`mode="prose"`) and card/note
  * documentation (`mode="notes"`). Auto-heals incomplete syntax while streaming via `remend`.
@@ -348,10 +380,18 @@ export const RichMarkdown = memo(function RichMarkdown({
   className?: string;
 }) {
   const isLiveReveal = mode === "prose" && reveal !== "instant";
-  const content = useMemo(() => {
+  const { content, edits } = useMemo(() => {
     const base = isStreaming || reveal === "smooth" ? remend(text) : text;
-    return allowImages && !isStreaming ? normalizeCardImages(base) : base;
+    if (allowImages && !isStreaming) {
+      const normalized = normalizeCardImagesWithEdits(base);
+      return { content: normalized.text, edits: normalized.edits };
+    }
+    return { content: base, edits: [] as CardImageEdit[] };
   }, [text, isStreaming, reveal, allowImages]);
+  const mappedMarks = useMemo(
+    () => (marks && marks.length > 0 && edits.length > 0 ? remapMarks(marks, edits) : marks),
+    [marks, edits],
+  );
   const plugins = useMemo(() => {
     if (mode !== "prose") return NOTES_PLUGINS;
     if (reveal === "smooth") {
@@ -359,33 +399,33 @@ export const RichMarkdown = memo(function RichMarkdown({
         ? [remarkGfm, remarkBreaks, remarkDialogue, () => remarkWordReveal(staticWords)]
         : PROSE_SMOOTH_PLUGINS;
     }
-    if (marks && marks.length > 0 && !isStreaming && !isLiveReveal) {
-      return [remarkGfm, remarkBreaks, () => remarkMarks(marks), remarkDialogue];
+    if (mappedMarks && mappedMarks.length > 0 && !isStreaming && !isLiveReveal) {
+      return [remarkGfm, remarkBreaks, () => remarkMarks(mappedMarks), remarkDialogue];
     }
     return PROSE_PLUGINS;
-  }, [mode, marks, isStreaming, isLiveReveal, reveal, staticWords]);
+  }, [mode, mappedMarks, isStreaming, isLiveReveal, reveal, staticWords]);
 
   const components = useMemo((): Components => {
-    const base = mode === "prose" ? PROSE_COMPONENTS : NOTES_COMPONENTS;
-    if (!allowImages && (!marks || marks.length === 0)) return base;
+    const base = allowImages
+      ? mode === "prose"
+        ? PROSE_IMAGES_COMPONENTS
+        : NOTES_IMAGES_COMPONENTS
+      : mode === "prose"
+        ? PROSE_COMPONENTS
+        : NOTES_COMPONENTS;
+    if (!mappedMarks || mappedMarks.length === 0) return base;
     return {
       ...base,
-      ...(allowImages && {
-        img: ({ src, alt }) => (src ? <ExternalImage key={src} src={src} alt={alt} /> : null),
-      }),
-      ...(marks &&
-        marks.length > 0 && {
-          "inn-mark": ({ children, ...rest }: Record<string, unknown>) => {
-            const index = Number(rest["data-mark"]);
-            return (
-              <MarkSpan mark={marks[index]} chatId={chatId} messageId={messageId}>
-                {children as React.ReactNode}
-              </MarkSpan>
-            );
-          },
-        }),
+      "inn-mark": ({ children, ...rest }: Record<string, unknown>) => {
+        const index = Number(rest["data-mark"]);
+        return (
+          <MarkSpan mark={mappedMarks[index]} chatId={chatId} messageId={messageId}>
+            {children as React.ReactNode}
+          </MarkSpan>
+        );
+      },
     } as Components;
-  }, [mode, allowImages, marks, chatId, messageId]);
+  }, [mode, allowImages, mappedMarks, chatId, messageId]);
 
   return (
     <div

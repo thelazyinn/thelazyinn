@@ -15,7 +15,7 @@ Keep it as calm as a book, or build it up into a full tabletop game with sandbox
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](./LICENSE)
 [![SDK Licence: MIT](https://img.shields.io/badge/SDK-MIT-green.svg)](./packages/sdk/LICENSE)
 
-**[Website](https://thelazyinn.app)** · **[Open Web App](https://web.thelazyinn.app)** · **[Download](https://thelazyinn.app/download)** · **[Documentation](https://thelazyinn.app/docs)** · **[Roadmap](#roadmap)** · **[Addon Template](https://github.com/thelazyinn/addon-template)**
+**[Website](https://thelazyinn.app)** · **[Open Web App](https://web.thelazyinn.app)** · **[Download](https://thelazyinn.app/download)** · **[Documentation](https://thelazyinn.app/docs)** · **[Changelog](https://thelazyinn.app/changelog)** · **[Roadmap](#roadmap)** · **[Addon Template](https://github.com/thelazyinn/addon-template)**
 
 <br />
 
@@ -31,6 +31,8 @@ Most roleplay frontends make you pick between *simple but rigid* and *powerful b
 
 - **Sanctuary, not a dashboard** — Open a story and write. Switch between **Bubbles**, **Novel**, and **Tavern Script** layouts across **8 themes** (dark & light) with customizable reading typography.
 - **Branching stories & full state rollback** — Swipe for alternate replies or branch from any earlier message. Every path is preserved in local SQLite, and addon state (HP, inventory, scene trackers) rolls back with the branch automatically.
+- **Pictures when you want them** — Illustrate a story moment, paint character and persona portraits, or start a character from a few pictures. You choose the painter (any OpenAI-style images API or a Gemini image model), and nothing is made until you ask.
+- **Character tools** — Tidy up imported cards, rewrite a single field with AI, and write or generate your own story opening.
 - **Sandboxed, permission-gated addons** — Addons run in an isolated worker/iframe sandbox with **9 plain-language permissions**, spending/token caps, and typed AI tool calls—no XML scraping, no raw access to your API keys. **Lorebooks**, **RPG Dice & Trackers**, and **Preset Smith** come built in (dogfooding the exact same public MIT SDK).
 - **100% local-first & bring your own key** — No login wall, no cloud database, no subscription markup, no telemetry. Stories live on your device, requests go straight to the AI service or local model you choose, and backups are single `.zip` files you own.
 
@@ -112,7 +114,7 @@ Read the full setup guides for [Cloud AI services](https://thelazyinn.app/docs/g
 
 ## Build an Addon (`@thelazyinn/sdk`)
 
-The public extension SDK is **MIT-licensed** with **zero runtime dependencies** (`@thelazyinn/sdk@0.3.0`). Addons can register slash commands, typed AI tools, theme-matched `View` panels, floating windows, custom `defineFrame` UIs, full-stage takeovers, lifecycle hooks, preset extensions, custom memory providers, and Discover catalogs.
+The public extension SDK is **MIT-licensed** with **zero runtime dependencies** (`@thelazyinn/sdk@0.4.0`). Addons can register slash commands, typed AI tools, theme-matched `View` panels, floating windows, custom `defineFrame` UIs, full-stage takeovers, lifecycle hooks, preset extensions, custom memory providers, Discover catalogs, and picture writers and painters (the `image` slot). Addons written for 0.3 keep working.
 
 ### Fastest start
 
@@ -146,7 +148,7 @@ export default defineAddon({
 
 - **10-minute Quickstart:** [thelazyinn.app/docs/addons/quickstart](https://thelazyinn.app/docs/addons/quickstart)
 - **Feature-by-Feature Examples Cookbook:** [thelazyinn.app/docs/addons/examples](https://thelazyinn.app/docs/addons/examples)
-- **SDK 0.3.0 API Reference:** [thelazyinn.app/docs/addons/sdk-reference](https://thelazyinn.app/docs/addons/sdk-reference)
+- **SDK 0.4.0 API Reference:** [thelazyinn.app/docs/addons/sdk-reference](https://thelazyinn.app/docs/addons/sdk-reference)
 - **Plain-text docs for AI coding assistants:** [thelazyinn.app/docs/llms.txt](https://thelazyinn.app/docs/llms.txt) · [thelazyinn.app/docs/llms-full.txt](https://thelazyinn.app/docs/llms-full.txt)
 - **In-repo examples & bundled addons:** [packages/sdk/examples](./packages/sdk/examples) (`dice`, `mood-card`) · [packages/addons](./packages/addons) (`lorebooks`, `rpg-tools`, `preset-smith`)
 
@@ -154,16 +156,18 @@ export default defineAddon({
 
 ## Documentation
 
-| Using the app | Building addons (SDK `0.3.0`) |
+| Using the app | Building addons (SDK `0.4.0`) |
 | :--- | :--- |
 | [Getting started](https://thelazyinn.app/docs/guide/getting-started) | [Build an addon in 10 minutes](https://thelazyinn.app/docs/addons/quickstart) |
-| [Connecting an AI service](https://thelazyinn.app/docs/guide/connecting-ai) | [How addons work (sandbox, permissions, state)](https://thelazyinn.app/docs/addons/how-it-works) |
-| [Using a local model](https://thelazyinn.app/docs/guide/local-models) | [Tools, views, and windows](https://thelazyinn.app/docs/addons/tools-and-windows) |
-| [Backups & moving devices](https://thelazyinn.app/docs/guide/backups-and-devices) | [Drawing, hooks, and presets](https://thelazyinn.app/docs/addons/drawing-and-hooks) |
-| [Importing cards, lorebooks & presets](https://thelazyinn.app/docs/guide/importing-cards-and-presets) | [SDK 0.3.0 examples cookbook](https://thelazyinn.app/docs/addons/examples) |
-| [Using addons safely](https://thelazyinn.app/docs/guide/using-addons) | [Packaging, testing, and sharing](https://thelazyinn.app/docs/addons/packaging-and-publishing) |
-| [Coming from SillyTavern](https://thelazyinn.app/docs/guide/coming-from-sillytavern) | [SDK 0.3.0 API reference](https://thelazyinn.app/docs/addons/sdk-reference) |
-| [Troubleshooting](https://thelazyinn.app/docs/guide/troubleshooting) | [Upgrading from 0.2 to 0.3](https://thelazyinn.app/docs/addons/upgrading-to-0-3) |
+| [Writing a story](https://thelazyinn.app/docs/guide/writing-a-story) | [How addons work (sandbox, permissions, state)](https://thelazyinn.app/docs/addons/how-it-works) |
+| [Connecting an AI service](https://thelazyinn.app/docs/guide/connecting-ai) | [Tools, views, and windows](https://thelazyinn.app/docs/addons/tools-and-windows) |
+| [Using a local model](https://thelazyinn.app/docs/guide/local-models) | [Drawing, hooks, and presets](https://thelazyinn.app/docs/addons/drawing-and-hooks) |
+| [Making pictures](https://thelazyinn.app/docs/guide/pictures) | [SDK 0.4.0 examples cookbook](https://thelazyinn.app/docs/addons/examples) |
+| [Backups & moving devices](https://thelazyinn.app/docs/guide/backups-and-devices) | [Packaging, testing, and sharing](https://thelazyinn.app/docs/addons/packaging-and-publishing) |
+| [Importing cards, lorebooks & presets](https://thelazyinn.app/docs/guide/importing-cards-and-presets) | [SDK 0.4.0 API reference](https://thelazyinn.app/docs/addons/sdk-reference) |
+| [Using addons safely](https://thelazyinn.app/docs/guide/using-addons) | [Upgrading from 0.3 to 0.4](https://thelazyinn.app/docs/addons/upgrading-to-0-4) |
+| [Coming from SillyTavern](https://thelazyinn.app/docs/guide/coming-from-sillytavern) | [Upgrading from 0.2 to 0.3](https://thelazyinn.app/docs/addons/upgrading-to-0-3) |
+| [Troubleshooting](https://thelazyinn.app/docs/guide/troubleshooting) | [Changelog](https://thelazyinn.app/changelog) |
 
 ---
 
@@ -254,7 +258,7 @@ Core features ship natively out of the box, provider ecosystems expose typed SDK
 <details>
 <summary><strong>Multimodal, sync & tools</strong></summary>
 
-- [ ] Image generation studio
+- [x] Image generation (scene pictures, portraits, and addon painters)
 - [ ] Text-to-speech (TTS)
 - [ ] Speech-to-text (STT / dictation)
 - [ ] Ambience & soundscape studio

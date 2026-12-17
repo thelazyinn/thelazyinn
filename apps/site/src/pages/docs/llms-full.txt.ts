@@ -5,8 +5,10 @@ import { SITE } from "../../site";
 const ORDER = [
   "docs",
   "docs/guide/getting-started",
+  "docs/guide/writing-a-story",
   "docs/guide/connecting-ai",
   "docs/guide/local-models",
+  "docs/guide/pictures",
   "docs/guide/backups-and-devices",
   "docs/guide/importing-cards-and-presets",
   "docs/guide/using-addons",

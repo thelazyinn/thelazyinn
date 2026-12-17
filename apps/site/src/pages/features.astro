@@ -12,6 +12,7 @@ import { SITE } from "../site";
 const groups = [
   ["story", "Your story"],
   ["characters", "Characters"],
+  ["pictures", "Pictures"],
   ["long-stories", "Long stories"],
   ["dice", "Dice and trackers"],
   ["looks", "Looks"],
@@ -27,7 +28,6 @@ const days = ["M", "T", "W", "T", "F", "S", "S"];
 const notYet = [
   "Automatic memory for very long stories",
   "Voices and dictation",
-  "Pictures made by the AI",
   "Sync between devices",
   "The Android app. It’s built, but still needs testing on real phones.",
 ];
@@ -35,7 +35,7 @@ const notYet = [
 
 <Base
   title="Features: everything The Lazy Inn can do"
-  description="Everything The Lazy Inn can do: branching stories, group chats, dice and trackers, presets, themes, addons, your own AI key, and stories that stay on your device."
+  description="Everything The Lazy Inn can do: branching stories, group chats, pictures, character tools, dice and trackers, presets, themes, addons, your own AI key, and stories that stay on your device."
   path="/features"
 >
   <div class="field">
@@ -87,7 +87,12 @@ const notYet = [
           <li><strong>Character cards.</strong> Import the cards you already have, with their pictures, greetings and lore. Export yours to share.</li>
           <li><strong>Group stories.</strong> Put several characters in one story. Choose who speaks next, or let the AI decide.</li>
           <li><strong>A different AI for each.</strong> Give a character its own model if you like.</li>
-          <li><strong>Be anyone.</strong> Make several versions of yourself, and switch in the middle of a story.</li>
+          <li><strong>Be anyone.</strong> Make several versions of yourself, and switch in the middle of a story. Add a new one without leaving the story.</li>
+          <li><strong>Tidy up a card.</strong> One button cleans an imported card, and a small badge shows it’s done. Greetings are only touched if you say so.</li>
+          <li><strong>Rewrite one part.</strong> Redo just the description, scenario or personality. Read the original, edit the new one, then replace it or keep a copy.</li>
+          <li><strong>Your own opening.</strong> Write the first message yourself, or have the story’s AI write one that fits the cast. It sits beside the greeting as another swipe.</li>
+          <li><strong>Pictures inside cards.</strong> Pictures in a card’s text stay hidden until you tap them. You choose whether they ever load by themselves.</li>
+          <li><strong>Browse your way.</strong> Discover shows posters in a grid or a plain list, and remembers your choice.</li>
           <li><strong>Lorebooks.</strong> Write down your world once. The right details reach the AI when they come up.</li>
           <div slot="visual" class="page cast">
             <p class="story-title">The Bridge</p>
@@ -105,6 +110,25 @@ const notYet = [
                 <div class="msg"><span class="who">KIT-9</span><p><q>Scan complete. Three of you are lying.</q></p></div>
               </div>
             </div>
+          </div>
+        </Group>
+
+        <Group id="pictures" title="Pictures, when you want one." intro="Nothing is painted until you ask. You choose the painter, and you pay them directly.">
+          <li><strong>Illustrate this moment.</strong> From any message. The AI describes the scene first, so you can pause and change the description before it is painted.</li>
+          <li><strong>Faces for everyone.</strong> Give characters and personas a Looks note, then paint a portrait from it and use it as their picture.</li>
+          <li><strong>Start from pictures.</strong> Give a character up to four pictures and a few words. A model that can see them fills in the card, and you check it before you save.</li>
+          <li><strong>Your painter.</strong> Use any OpenAI-style image service or a Gemini image model. Pictures of the people in the scene go along as a guide.</li>
+          <li><strong>Let the story add one.</strong> A switch on each story, off by default. The picture is made after the reply, so replies are never slowed down.</li>
+          <li><strong>Kept small and kept with you.</strong> Pictures are stored compactly and travel in your backup.</li>
+          <li><strong>Addons can add painters.</strong> They join your list. They never replace the built-in ones.</li>
+          <div slot="visual" class="sheet mock">
+            <p class="reading"><em>She presses the ticket into your hand.</em> <q>Take it, or run.</q></p>
+            <div class="plate" role="presentation">
+              <i style="--hue: 75"></i><i style="--hue: 250"></i><i style="--hue: 180"></i>
+              <i style="--hue: 40"></i><i style="--hue: 300"></i><i style="--hue: 120"></i>
+            </div>
+            <p class="label">A grey platform at night, one lamp, a ticket held out in a gloved hand.</p>
+            <p class="label muted pause"><span class="nums">Painting in 3</span><span>Pause</span></p>
           </div>
         </Group>
 
@@ -149,6 +173,8 @@ const notYet = [
           <li><strong>Eight looks.</strong> Light and dark.</li>
           <li><strong>Fonts for reading.</strong> Choose the font, size, spacing and width.</li>
           <li><strong>Dialogue stands out.</strong> Speech, actions and narration each get their own style.</li>
+          <li><strong>Replies appear smoothly.</strong> Words fade in as they arrive, in order, with thinking and tool results as their own pieces.</li>
+          <li><strong>One calm design.</strong> The same tabs, menus and sheets everywhere, with quiet motion that stays out of your way.</li>
           <li><strong>Share a look.</strong> A theme is one small file.</li>
           <div slot="visual" class="sheet mock" data-reader>
             <div class="seg" role="group" aria-label="Reading style">
@@ -182,7 +208,7 @@ const notYet = [
         </Group>
 
         <Group id="writing" title="Simple switches. Deep control." intro="Leave it alone and it works. Open it up and everything is there.">
-          <li><strong>Presets with real controls.</strong> Change the tone, length and style with switches and sliders.</li>
+          <li><strong>Presets with real controls.</strong> Change the tone, length and style with switches and sliders, in their own tab in the story drawer.</li>
           <li><strong>Make your own.</strong> Build, copy, share and import presets.</li>
           <li><strong>Bring old ones along.</strong> Convert presets made for other roleplay apps.</li>
           <li><strong>See what was sent.</strong> Read exactly what the AI got, and which part came from where.</li>
@@ -219,6 +245,8 @@ const notYet = [
           <li><strong>Trouble stays small.</strong> If an addon breaks, it’s switched off and your chat carries on.</li>
           <li><strong>Install from anywhere.</strong> Add one from a file or a link.</li>
           <li><strong>They work together.</strong> Addons can share things like health, so one can build on another.</li>
+          <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, so the message box stays clear.</li>
+          <li><strong>They can paint.</strong> An addon can add its own picture painter or scene writer, and you choose between them and the built-in ones.</li>
           <div slot="after" class="btn-row">
             <a class="btn btn-primary" href={SITE.sdk}>Build your own</a>
           </div>
@@ -247,6 +275,11 @@ const notYet = [
         <Group id="every-day" title="Small things that help.">
           <li><strong>Close the window.</strong> On a computer, the reply finishes in the background and the app tells you when it’s ready.</li>
           <li><strong>Shortcuts.</strong> <code>/</code> for commands, <code>#</code> for text you use often, <code>@</code> to choose who speaks.</li>
+          <li><strong>Press and hold.</strong> On a touch screen, hold a message to open its menu.</li>
+          <li><strong>A message box that gets out of the way.</strong> It stays small, and opens to full width when you start to type. Take back keeps what you wrote.</li>
+          <li><strong>A gentle buzz.</strong> Off, Subtle or Organic. The taps follow the words as they appear, and Android plays them as real taps.</li>
+          <li><strong>Less to hunt for.</strong> New personas, characters and pictures are one tap from where you are, and icon buttons say what they do.</li>
+          <li><strong>A cleaner desktop window.</strong> The title bar blends into the app.</li>
           <li><strong>Updates when you say so.</strong> Nothing installs by itself.</li>
           <li><strong>On your computer or in the browser.</strong> The browser version can be installed like an app.</li>
         </Group>
@@ -459,6 +492,24 @@ const notYet = [
     font-family: var(--font-ui);
     font-size: 0.875rem;
     font-weight: 700;
+  }
+
+  .plate {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: var(--r-md);
+    mask-image: radial-gradient(ellipse at center, #000 52%, transparent 100%);
+  }
+  .plate i {
+    background: oklch(0.42 0.08 var(--hue));
+  }
+  .pause {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .gauge {

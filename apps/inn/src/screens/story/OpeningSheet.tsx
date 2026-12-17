@@ -152,7 +152,10 @@ function Open({
             role="status"
             className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
           >
-            <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+            <LoaderCircle
+              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
             Writing an opening…
           </p>
         )}

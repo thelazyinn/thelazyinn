@@ -1,0 +1,349 @@
+---
+import Icon from "../components/Icon.astro";
+import Base from "../layouts/Base.astro";
+import { SITE } from "../site";
+
+interface Release {
+  id: string;
+  name: string;
+  date?: string;
+  dateLabel?: string;
+  note: string;
+  lead: string;
+  big: readonly (readonly [string, string])[];
+  small: readonly string[];
+  heads?: string;
+  tag?: string;
+}
+
+const releases: readonly Release[] = [
+  {
+    id: "v0-2-0",
+    name: "0.2.0",
+    date: "2026-12-17",
+    dateLabel: "17 December 2026",
+    tag: "v0.2.0",
+    note: "The newest release",
+    lead: "Pictures arrive, character cards get easier to look after, and the whole app gets a calmer, more careful look.",
+    big: [
+      [
+        "Make pictures.",
+        "Illustrate any moment from a message’s menu. The AI writes a description first, and you can pause it and change it before anything is painted. Paint portraits for characters and personas, or pick a painter you already pay for: any OpenAI-style images service, or Gemini image models.",
+      ],
+      [
+        "Start a character from pictures.",
+        "Give it up to four pictures, a name and a few words, and a model that can see them fills in the card. It opens unsaved, so you can change anything first.",
+      ],
+      [
+        "Let the story AI add a picture.",
+        "A switch on each story, off unless you turn it on. The picture is made after the reply is saved, so it never slows a reply down.",
+      ],
+      [
+        "Tidy up a card.",
+        "One button cleans up an imported card: stray taglines in the name, an old premise tucked into the scenario. A small “Tidied for The Lazy Inn” badge shows it’s done, and it survives editing and export.",
+      ],
+      [
+        "Rewrite one part of a card.",
+        "A small wand beside Description, Looks, Scenario, Personality and Example dialogue rewrites just that part. You can read the original, edit the result, then replace it or save a copy.",
+      ],
+      [
+        "Your own opening.",
+        "Write the first message of a story yourself, or have the story’s model write one that fits the cast, your persona and your notes. It is kept as a swipe next to the greeting.",
+      ],
+      [
+        "A reworked chat screen.",
+        "Replies are drawn in order, with thinking and tool results as their own pieces. Dice rolls and tracker changes show in the chat, and every addon with a quick look shares one button above Send.",
+      ],
+      [
+        "One design, everywhere.",
+        "One type scale, one tab style with a sliding pill, and menus, sheets and dialogs that glide instead of snapping. Everything feels like it belongs to the same app.",
+      ],
+      [
+        "Addon SDK 0.4.",
+        "Addons can add their own picture writers and painters. Nothing breaks: addons made for 0.3 keep working.",
+      ],
+    ],
+    small: [
+      "A Looks field for characters and personas, with a button that drafts it from the rest of the card.",
+      "Press and hold a message to open its menu on a touch screen.",
+      "Vibration is now Off, Subtle or Organic, and the taps follow the words as they appear. On Android they are real native taps.",
+      "The message box opens to full width when you type, and stays small when you don’t.",
+      "Add a new persona from the message box, the cast list, or the new story sheet.",
+      "Import, From pictures and New share one + New menu in the Library.",
+      "Discover has a poster grid or a list, and remembers which you chose. Stretched thumbnails are fixed.",
+      "The story drawer has its own Preset tab, and addons fold away above your notes.",
+      "A seamless title bar on desktop, and words that fade in smoothly as a reply arrives.",
+      "Take back keeps the text you typed, and Write as me shows you the error if it fails.",
+      "Pictures in character cards are shown only when you tap them. There is a setting to load them automatically, and it starts off.",
+      "Icon buttons have tooltips, and form controls are smaller on desktop.",
+      "A long list of tags on a character page no longer pushes everything else down.",
+      "Fixed a reply that flashed blank as it finished.",
+      "Fixed pictures that stayed blank after a reload.",
+      "Fixed a picture that went missing when the same file was saved twice in the browser.",
+    ],
+    heads:
+      "Pictures have been tried against a test server so far, not against every provider. If a painter misbehaves with yours, please tell us.",
+  },
+  {
+    id: "v0-1-2",
+    name: "0.1.2",
+    date: "2026-12-15",
+    dateLabel: "15 December 2026",
+    tag: "v0.1.2",
+    note: "Released",
+    lead: "The app can update itself when you say so, and the documentation has a home.",
+    big: [
+      [
+        "Updates inside the app.",
+        "On Windows the update downloads and installs when you press Restart to install. On macOS the new disk image downloads, its checksum is checked, and it opens ready to drag into Applications. On Android the signed APK is checked and handed to Android’s own update prompt.",
+      ],
+      [
+        "A documentation site.",
+        "Guides for using the app, and everything you need to build an addon: a ten-minute quickstart, how the sandbox works, and a cookbook of copy-and-paste examples for SDK 0.3.",
+      ],
+      [
+        "Docs for AI coding tools.",
+        "A plain-text version of the whole documentation, for the assistant you build addons with.",
+      ],
+    ],
+    small: [
+      "The Download buttons are the same width, centred, and pick the right one for your device.",
+      "The docs menu works the same on phones as on a computer.",
+      "Docs text and spacing were tidied for reading.",
+      "A link to the addon template, so a new addon starts from something that works.",
+    ],
+  },
+  {
+    id: "v0-1-1",
+    name: "0.1.1",
+    date: "2026-12-15",
+    dateLabel: "15 December 2026",
+    tag: "v0.1.1",
+    note: "Released",
+    lead: "Things we found by using the app on a real phone and a real Mac.",
+    big: [
+      [
+        "Addons on Android.",
+        "They were switched off until the sandbox passed its attack tests on a phone. It did, so they are on.",
+      ],
+      [
+        "A page for each thing in Discover.",
+        "Open a character, look, preset, lorebook or addon and see a live preview before you install it.",
+      ],
+      [
+        "A Download page.",
+        "It picks the right download for your device and explains first-launch warnings in plain words.",
+      ],
+    ],
+    small: [
+      "Headers sit clear of the status bar and gesture bar on Android.",
+      "The Android back gesture closes sheets and goes back a screen. It only leaves the app from the story list.",
+      "Swiping between tabs in the Library and Discover no longer fights the edge gesture.",
+      "Mature cards are hidden until you turn on a switch in Settings. The age question at the start is gone.",
+      "Check for updates is in Settings.",
+      "The story typeface is a dropdown, and conversation width is hidden on phones where it did nothing.",
+      "A Discover addon that failed to install now installs.",
+      "Nine new storybook pictures, and a new preset called Hearthside Storyteller.",
+      "The Mac app icon fills its square.",
+    ],
+  },
+  {
+    id: "v0-1-0",
+    name: "0.1.0",
+    date: "2026-12-15",
+    dateLabel: "15 December 2026",
+    tag: "v0.1.0",
+    note: "The first release",
+    lead: "The whole inn, on the web, on a computer and on Android.",
+    big: [
+      [
+        "Stories that branch.",
+        "Replies stream in. Swipe for another, go back to any message and take a new path, edit, continue, undo, or run a group story with several characters.",
+      ],
+      [
+        "A memory you can see.",
+        "A gauge shows how much the AI can read, a line marks where it starts, and pinned notes are always sent. You can read exactly what was sent.",
+      ],
+      [
+        "Your own AI.",
+        "Bring your own key or run a model on your computer. Pick a main model and a cheaper helper, and see what you’ve spent. Your keys are encrypted on your device.",
+      ],
+      [
+        "Addons in a sandbox.",
+        "Each asks for permission in plain words and has spending limits. Dice and trackers, lorebooks and a preset helper come with the app. SDK 0.3 lets addons draw in the chat, open windows and take control of a reply.",
+      ],
+      [
+        "A Library and Discover.",
+        "Characters, personas, presets, lorebooks and looks, with import and export, plus a checked list of shared characters and addons.",
+      ],
+    ],
+    small: [
+      "Eight looks in light and dark, and three ways to read: Bubbles, Novel or Tavern Script.",
+      "Search every story, with folders, pins and an archive.",
+      "One backup file moves everything except your keys between devices.",
+      "A reply that is cut off is kept, not lost.",
+      "On a computer, the app tells you when a reply finishes in the background.",
+      "The web version can be installed like an app.",
+      "A website with a landing page and a features page.",
+    ],
+    heads:
+      "This was the first time everything ran together, so expect a few rough edges. Windows has not been tried much yet.",
+  },
+];
+---
+
+<Base
+  title="Changelog — The Lazy Inn"
+  description="What changed in The Lazy Inn, version by version: the big things first, then the small ones that make a day better."
+  path="/changelog"
+>
+  <div class="field">
+    <div class="wrap">
+      <header class="top stack" style="--gap: 1.25rem">
+        <h1>What’s new.</h1>
+        <p class="lead">
+          Every release, written by hand. The big things first, then the small ones that make a
+          day better.
+        </p>
+        <p class="label muted">
+          The full list of changes is on <a class="link" href={SITE.releases}>GitHub</a>.
+        </p>
+      </header>
+
+      <div class="releases">
+        {
+          releases.map((release) => (
+            <section class="release" id={release.id} aria-labelledby={`${release.id}-title`}>
+              <div class="when">
+                <h2 id={`${release.id}-title`}>
+                  {release.tag ? <span class="num">{release.name}</span> : release.name}
+                </h2>
+                {release.date && release.dateLabel ? (
+                  <p class="label muted">
+                    <time datetime={release.date}>{release.dateLabel}</time>
+                  </p>
+                ) : null}
+                <p class="label state" data-next={release.tag ? undefined : ""}>{release.note}</p>
+                {release.tag ? (
+                  <a class="link label" href={`${SITE.releases}/tag/${release.tag}`}>
+                    Release notes <Icon name="arrow-right" />
+                  </a>
+                ) : null}
+              </div>
+
+              <div class="body stack" style="--gap: 1.5rem">
+                <p class="lead">{release.lead}</p>
+                <div class="stack" style="--gap: 0.75rem">
+                  <h3>The big things</h3>
+                  <ul class="terms">
+                    {release.big.map(([title, text]) => (
+                      <li>
+                        <strong>{title}</strong> {text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div class="stack" style="--gap: 0.75rem">
+                  <h3>The small things</h3>
+                  <ul class="small-things">
+                    {release.small.map((item) => <li>{item}</li>)}
+                  </ul>
+                </div>
+                {release.heads ? <p class="heads">{release.heads}</p> : null}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .field {
+    overflow-x: clip;
+    background:
+      radial-gradient(
+        36rem 26rem at 16% 12%,
+        color-mix(in oklab, var(--bloom) 13%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        34rem 24rem at 86% 60%,
+        color-mix(in oklab, var(--inn-primary) 8%, transparent),
+        transparent 70%
+      );
+  }
+  .top {
+    padding-block: clamp(3.5rem, 8vw, 6rem) clamp(1.5rem, 3vw, 2.5rem);
+    max-width: 44rem;
+  }
+  .releases {
+    padding-bottom: clamp(3rem, 8vw, 6rem);
+  }
+  .release {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(2rem, 5vw, 3.5rem);
+    border-top: 1px solid var(--inn-hair);
+    scroll-margin-top: calc(var(--header) + 1rem);
+  }
+  .when {
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+  }
+  .when h2 {
+    font-size: clamp(1.875rem, 4vw, 2.75rem);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .state {
+    margin-top: 0.5rem;
+    color: var(--inn-narration);
+  }
+  .state[data-next] {
+    justify-self: start;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    color: var(--inn-primary);
+    background: color-mix(in oklab, var(--inn-primary) 14%, transparent);
+  }
+  .body {
+    min-width: 0;
+    max-width: 44rem;
+  }
+  .body h3 {
+    font: 700 0.875rem/1.4 var(--font-ui);
+    letter-spacing: 0.02em;
+    color: var(--inn-narration);
+  }
+  .small-things {
+    display: grid;
+    gap: 0.5rem;
+    padding-left: 1.25rem;
+    list-style: disc;
+    color: color-mix(in oklab, var(--inn-text) 80%, var(--inn-bg));
+  }
+  .small-things li::marker {
+    color: var(--inn-primary);
+  }
+  .heads {
+    padding-left: 1rem;
+    border-left: 2px solid var(--inn-primary);
+    color: var(--inn-narration);
+    font-style: italic;
+  }
+  @media (min-width: 56rem) {
+    .release {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      gap: clamp(2.5rem, 6vw, 5rem);
+      align-items: start;
+    }
+    .when {
+      position: sticky;
+      top: calc(var(--header) + 2rem);
+    }
+  }
+</style>

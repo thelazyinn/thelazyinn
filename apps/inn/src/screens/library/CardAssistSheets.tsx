@@ -207,7 +207,10 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
             role="status"
             className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
           >
-            <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+            <LoaderCircle
+              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
             Tidying up {character.name}…
           </p>
         )}
@@ -365,9 +368,10 @@ function OpenRewrite({
     if (draft === undefined || !draft.trim()) return;
     setSaving(true);
     const fields = stripMeta(character);
-    const greetings = draftGreeting?.trim()
-      ? [draftGreeting.trim(), ...fields.greetings.slice(1)]
-      : fields.greetings;
+    const greetings =
+      isScenario && updateGreeting && draftGreeting?.trim()
+        ? [draftGreeting.trim(), ...fields.greetings.slice(1)]
+        : fields.greetings;
     const nextFields: CharacterFields = {
       ...fields,
       [field]: draft.trim(),
@@ -377,14 +381,11 @@ function OpenRewrite({
     const createdId: { current?: string } = {};
     const ok = await attempt(async () => {
       if (asCopy) {
-        const avatar = character.avatarHash
-          ? await ask("files.get", { hash: character.avatarHash })
-          : undefined;
         createdId.current = (
           await ask("characters.save", {
             ...nextFields,
+            copyFromId: character.id,
             isOptimized: character.isOptimized,
-            ...(avatar && { avatar }),
           })
         ).id;
       } else {
@@ -491,7 +492,10 @@ function OpenRewrite({
             role="status"
             className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
           >
-            <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+            <LoaderCircle
+              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
             Writing a new {label.toLowerCase()}…
           </p>
         )}
@@ -521,7 +525,7 @@ function OpenRewrite({
                 onChange={(event) => setDraft(event.target.value)}
               />
             )}
-            {!showOriginal && draftGreeting !== undefined && (
+            {!showOriginal && isScenario && updateGreeting && draftGreeting !== undefined && (
               <Field label="Updated opening greeting">
                 {(id) => (
                   <TextArea
