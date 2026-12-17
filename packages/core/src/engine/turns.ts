@@ -175,7 +175,16 @@ const NO_ADDONS: AddonTurn = {
 
 type ToolCallPart = Extract<MessagePart, { type: "tool_call" }>;
 
-export type Purpose = "reply" | "continue" | "title" | "speaker" | "writeAsMe" | "addon" | "test";
+export type Purpose =
+  | "reply"
+  | "continue"
+  | "title"
+  | "speaker"
+  | "writeAsMe"
+  | "addon"
+  | "test"
+  | "picture"
+  | "pictureWriter";
 
 const DEFAULT_MEMORY = 200_000;
 const MAX_TOOL_ROUNDS = 8;

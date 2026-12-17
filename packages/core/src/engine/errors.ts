@@ -13,6 +13,7 @@ export type EngineErrorCode =
   | "EMPTY_REPLY"
   | "CUT_OFF"
   | "NO_PICTURES"
+  | "NOT_READY"
   | "STORY_TOO_LARGE"
   | "FIXED_PARTS_TOO_LARGE"
   | "BUSY"

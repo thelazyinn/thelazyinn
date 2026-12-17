@@ -7,7 +7,7 @@ import type {
 } from "@thelazyinn/platform";
 import { strFromU8, strToU8, type Unzipped, unzipSync, type Zippable, zipSync } from "fflate";
 import { BUNDLED_ADDON_IDS } from "../addons/bundled.js";
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from "../db/schema.js";
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from "../db/schema.js";
 import {
   type Clock,
   CURRENT_SCHEMA,
@@ -36,6 +36,7 @@ const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
   1: SCHEMA_V1,
   2: SCHEMA_V2,
   3: SCHEMA_V3,
+  4: SCHEMA_V4,
 };
 
 export type BackupManifest = {

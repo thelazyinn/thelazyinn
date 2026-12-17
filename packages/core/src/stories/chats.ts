@@ -119,6 +119,7 @@ export function deleteChatStatements(chatId: string): SqlStatement[] {
     "DELETE FROM chat_addons WHERE chatId = ?",
     "DELETE FROM addon_windows WHERE chatId = ?",
     "DELETE FROM node_state WHERE chatId = ?",
+    "DELETE FROM pictures WHERE chatId = ?",
     "DELETE FROM message_files WHERE messageId IN (SELECT id FROM messages WHERE chatId = ?)",
     "UPDATE chats SET currentLeafId = NULL, lastRootId = NULL WHERE id = ?",
     "DELETE FROM messages WHERE chatId = ?",

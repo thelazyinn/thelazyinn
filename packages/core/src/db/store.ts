@@ -7,14 +7,15 @@ import type {
   SqlValue,
 } from "@thelazyinn/platform";
 import { newId } from "../ids.js";
-import { MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, SCHEMA_V3 } from "./schema.js";
+import { MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, SCHEMA_V4 } from "./schema.js";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   1: MIGRATION_V1_TO_V2,
   2: MIGRATION_V2_TO_V3,
+  3: MIGRATION_V3_TO_V4,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -115,7 +116,7 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V3.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V4.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -249,6 +250,7 @@ export const USED_FILE_HASHES = `
   UNION SELECT backgroundHash FROM themes WHERE backgroundHash IS NOT NULL
   UNION SELECT avatarHash FROM chat_participants WHERE avatarHash IS NOT NULL
   UNION SELECT hash FROM message_files
+  UNION SELECT hash FROM pictures
   UNION SELECT j.value FROM drafts, json_each(drafts.fileHashesJson) j
   UNION SELECT packageHash FROM addons WHERE packageHash IS NOT NULL
   UNION SELECT pendingPackageHash FROM addons WHERE pendingPackageHash IS NOT NULL

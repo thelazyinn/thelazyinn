@@ -593,6 +593,9 @@ export async function deleteMessage(
       }
     }
   }
+  if (!options.keepOriginal) {
+    statements.push({ sql: "DELETE FROM pictures WHERE messageId = ?", params: [messageId] });
+  }
   statements.push(
     { sql: "DELETE FROM node_state WHERE messageId = ?", params: [messageId] },
     { sql: "DELETE FROM message_files WHERE messageId = ?", params: [messageId] },

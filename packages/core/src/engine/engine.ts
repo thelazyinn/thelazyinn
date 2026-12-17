@@ -18,6 +18,7 @@ import {
   systemClock,
 } from "../db/store.js";
 import { storeFile } from "../library/characters.js";
+import { PictureStudio } from "../pictures/studio.js";
 import {
   Ai,
   type Connection,
@@ -61,6 +62,7 @@ type Parts = {
   library: Library;
   chats: Chats;
   addons: Addons;
+  studio: PictureStudio;
 };
 
 const MAX_FILE = 25 * 1024 ** 2;
@@ -121,6 +123,7 @@ export function createEngine(options: EngineOptions) {
     const library = new Library(store, platform, events, pictures);
     const turns = new Turns(store, platform, ai, events);
     const chats = new Chats(store, events, turns, library);
+    const studio = new PictureStudio(store, platform, events, pictures);
     const addons = new Addons(
       store,
       platform,
@@ -138,7 +141,7 @@ export function createEngine(options: EngineOptions) {
       await library.seed();
       await addons.seed();
       const settings = await readSettings(store);
-      parts = { store, ai, turns, library, chats, addons };
+      parts = { store, ai, turns, library, chats, addons, studio };
       void addons.startAll().catch(() => undefined);
       return { status: "ready", persistent: opened.persistent, startup, settings };
     } catch (error) {
@@ -329,6 +332,10 @@ export function createEngine(options: EngineOptions) {
           sql: "DELETE FROM settings WHERE key IN ('mainModel', 'helperModel') AND json_extract(valueJson, '$.connectionId') = ?",
           params: [input.id],
         },
+        {
+          sql: "DELETE FROM settings WHERE key = 'picturePainter' AND json_extract(valueJson, '$.kind') = 'builtin' AND json_extract(valueJson, '$.connectionId') = ?",
+          params: [input.id],
+        },
         { sql: "DELETE FROM connections WHERE id = ?", params: [input.id] },
       ]);
       events.changed("connections", input.id);
@@ -394,6 +401,12 @@ export function createEngine(options: EngineOptions) {
       ]);
       events.changed("models", connectionId);
     },
+
+    "pictures.providers": async (_: undefined) => on().studio.providers(),
+    "pictures.list": (input: Parameters<PictureStudio["list"]>[0]) => on().studio.list(input),
+    "pictures.remove": (input: { id: string }) => on().studio.remove(input.id),
+    "pictures.usePortrait": (input: Parameters<PictureStudio["usePortrait"]>[0]) =>
+      on().studio.usePortrait(input),
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": (input: { passphrase: string }) => platform.vault.unlock(input.passphrase),

@@ -1,6 +1,12 @@
 import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
 import type { By, PresetControlValues, PresetV1 } from "@thelazyinn/sdk";
-import { type LorebookData, readCharacterBook, toCharacterBook } from "../cards/card.js";
+import {
+  cardLooks,
+  type LorebookData,
+  MAX_CARD_LOOKS,
+  readCharacterBook,
+  toCharacterBook,
+} from "../cards/card.js";
 import { isPng } from "../cards/png.js";
 import type { Store } from "../db/store.js";
 import {
@@ -34,6 +40,7 @@ export type CharacterFields = {
   postHistoryInstructions: string;
   creatorNotes: string;
   tags: string[];
+  looks: string;
 };
 export type Character = CharacterFields & { id: string; avatarHash: string | null };
 export type Persona = {
@@ -41,6 +48,7 @@ export type Persona = {
   name: string;
   nickname: string | null;
   description: string;
+  looks: string;
   avatarHash: string | null;
 };
 export type LorebookEntry = {
@@ -171,6 +179,7 @@ export class Library {
       systemPrompt: str(data.system_prompt),
       postHistoryInstructions: str(data.post_history_instructions),
       creatorNotes: str(data.creator_notes),
+      looks: cardLooks(data),
     };
   }
 
@@ -190,8 +199,22 @@ export class Library {
     const card = (
       old ? JSON.parse(old.cardJson) : { spec: "chara_card_v2", spec_version: "2.0", data: {} }
     ) as { data: Record<string, unknown> };
+    const extensions = isRecord(card.data.extensions) ? card.data.extensions : {};
+    const lazyinn = isRecord(extensions.lazyinn) ? extensions.lazyinn : {};
+    const looks = input.looks.trim();
+    if (looks.length > MAX_CARD_LOOKS) {
+      throw new EngineError("INVALID", `Looks can be at most ${MAX_CARD_LOOKS} characters`);
+    }
+    const { looks: _oldLooks, ...otherLazyinn } = lazyinn;
+    const nextLazyinn = looks ? { ...otherLazyinn, looks } : otherLazyinn;
+    const { lazyinn: _oldLazyinn, ...otherExtensions } = extensions;
+    const nextExtensions =
+      Object.keys(nextLazyinn).length > 0
+        ? { ...otherExtensions, lazyinn: nextLazyinn }
+        : otherExtensions;
     card.data = {
       ...card.data,
+      extensions: nextExtensions,
       name,
       nickname: input.nickname || undefined,
       description: input.description,
@@ -267,6 +290,7 @@ export class Library {
           sql: "UPDATE chat_participants SET characterId = NULL WHERE characterId = ?",
           params: [id],
         },
+        { sql: "DELETE FROM pictures WHERE characterId = ?", params: [id] },
         { sql: "DELETE FROM characters WHERE id = ?", params: [id] },
       ],
       { erase: true },
@@ -279,7 +303,7 @@ export class Library {
 
   personas(): Promise<Persona[]> {
     return this.store.all<Persona>(
-      "SELECT id, name, nickname, description, avatarHash FROM personas ORDER BY name COLLATE NOCASE",
+      "SELECT id, name, nickname, description, looks, avatarHash FROM personas ORDER BY name COLLATE NOCASE",
     );
   }
 
@@ -288,14 +312,18 @@ export class Library {
     name: string;
     nickname?: string | null;
     description: string;
+    looks?: string;
     avatar?: Blob | null;
   }) {
     const name = input.name.trim();
     if (!name) throw new EngineError("INVALID", "A persona needs a name");
+    if ((input.looks ?? "").length > MAX_CARD_LOOKS) {
+      throw new EngineError("INVALID", `Looks can be at most ${MAX_CARD_LOOKS} characters`);
+    }
     const { store } = this;
     const old = input.id
-      ? await store.one<{ avatarHash: string | null }>(
-          "SELECT avatarHash FROM personas WHERE id = ?",
+      ? await store.one<{ avatarHash: string | null; looks: string }>(
+          "SELECT avatarHash, looks FROM personas WHERE id = ?",
           [input.id],
         )
       : undefined;
@@ -304,10 +332,19 @@ export class Library {
     const id = input.id ?? store.id();
     const now = store.now();
     statements.push({
-      sql: `INSERT INTO personas (id, name, nickname, description, avatarHash, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO personas (id, name, nickname, description, looks, avatarHash, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO UPDATE SET name = excluded.name, nickname = excluded.nickname, description = excluded.description,
-              avatarHash = excluded.avatarHash, updatedAt = excluded.updatedAt`,
-      params: [id, name, input.nickname || null, input.description, avatarHash, now, now],
+              looks = excluded.looks, avatarHash = excluded.avatarHash, updatedAt = excluded.updatedAt`,
+      params: [
+        id,
+        name,
+        input.nickname || null,
+        input.description,
+        input.looks ?? old?.looks ?? "",
+        avatarHash,
+        now,
+        now,
+      ],
     });
     if (input.id) {
       statements.push({
@@ -324,6 +361,7 @@ export class Library {
     await this.store.batch(
       [
         { sql: "UPDATE chat_participants SET personaId = NULL WHERE personaId = ?", params: [id] },
+        { sql: "DELETE FROM pictures WHERE personaId = ?", params: [id] },
         { sql: "DELETE FROM personas WHERE id = ?", params: [id] },
         ...forget("defaultPersonaId", id),
       ],

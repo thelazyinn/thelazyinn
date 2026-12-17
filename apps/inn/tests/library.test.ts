@@ -75,6 +75,7 @@ describe("characters", () => {
       ...emptyCharacter(),
       name: "  Mira ",
       nickname: " Mi ",
+      looks: "Red hair, green eyes",
       greetings: ["Hello", "  ", "Hi there"],
       tags: [" cozy ", "cozy", ""],
     };
@@ -83,6 +84,7 @@ describe("characters", () => {
       id: "abc",
       name: "Mira",
       nickname: "Mi",
+      looks: "Red hair, green eyes",
       greetings: ["Hello", "Hi there"],
       tags: ["cozy"],
     });
@@ -94,6 +96,13 @@ describe("characters", () => {
     const blob = new Blob(["x"]);
     expect(formToCharacter({ ...emptyCharacter(), name: "A", picture: null }).avatar).toBeNull();
     expect(formToCharacter({ ...emptyCharacter(), name: "A", picture: blob }).avatar).toBe(blob);
+  });
+
+  it("keeps looks when a character opens in the form", () => {
+    const { picture: _picture, ...fields } = { ...emptyCharacter(), looks: "Tall, grey cloak" };
+    expect(characterToForm({ ...fields, id: "1", avatarHash: null }).looks).toBe(
+      "Tall, grey cloak",
+    );
   });
 
   it("opens a character without greetings with one empty greeting", () => {

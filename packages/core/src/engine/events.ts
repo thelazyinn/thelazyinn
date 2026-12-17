@@ -26,7 +26,8 @@ export type Changed =
   | "connections"
   | "models"
   | "addons"
-  | "usage";
+  | "usage"
+  | "pictures";
 
 export type EngineEvents = {
   turn: {

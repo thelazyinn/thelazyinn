@@ -15,6 +15,7 @@ const make = (
 ): CharacterFields => ({
   nickname: "",
   description: "",
+  looks: "",
   personality: "",
   scenario: "",
   greetings: [],

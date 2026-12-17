@@ -313,7 +313,11 @@ export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
     target: "web",
     db: createWebDatabase(options.createDbWorker),
     files: createWebFileStore(),
-    ...createPageBridge(createWebVault(), { stream: webFetch, addon: webFetch }),
+    ...createPageBridge(createWebVault(), {
+      stream: webFetch,
+      addon: webFetch,
+      bytes: webFetch,
+    }),
     keepRunning: async () => async () => {},
     async notify(note) {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;

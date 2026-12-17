@@ -36,6 +36,8 @@ export function tagsOf(list: readonly { tags: readonly string[] }[]): string[] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
 }
 
+export const MAX_LOOKS = 2000;
+
 /** The editor's form. `picture` is undefined while the saved one stays, null once removed. */
 export type CharacterForm = CharacterFields & { picture: Blob | null | undefined };
 
@@ -43,6 +45,7 @@ export const emptyCharacter = (): CharacterForm => ({
   name: "",
   nickname: "",
   description: "",
+  looks: "",
   personality: "",
   scenario: "",
   greetings: [""],

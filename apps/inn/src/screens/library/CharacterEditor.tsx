@@ -13,6 +13,7 @@ import {
   characterToForm,
   emptyCharacter,
   formToCharacter,
+  MAX_LOOKS,
   move,
 } from "./logic";
 
@@ -191,6 +192,13 @@ function Editor({
           rows={6}
         />
         <TextField
+          label="Looks"
+          help="How they look, for pictures: hair, eyes, build, clothes. Optional."
+          value={form.looks}
+          onChange={(looks) => change({ looks })}
+          maxLength={MAX_LOOKS}
+        />
+        <TextField
           label="Personality"
           value={form.personality}
           onChange={(personality) => change({ personality })}
@@ -315,12 +323,14 @@ function TextField({
   value,
   onChange,
   rows = 4,
+  maxLength,
 }: {
   label: string;
   help?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
+  maxLength?: number;
 }) {
   return (
     <Field label={label} help={help}>
@@ -329,6 +339,7 @@ function TextField({
           id={fieldId}
           value={value}
           rows={rows}
+          maxLength={maxLength}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
