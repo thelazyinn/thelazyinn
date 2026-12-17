@@ -98,7 +98,7 @@ const ManifestSchema = z.object({
     .max(20)
     .default([])
     .refine((items) => new Set(items.map((f) => f.id)).size === items.length, "duplicate frame id"),
-  slots: z.array(z.enum(SLOTS)).max(2).default([]),
+  slots: z.array(z.enum(SLOTS)).max(3).default([]),
   requires: z
     .array(
       z.object({
@@ -132,8 +132,11 @@ export function matchesVersion(range: string, version: string): boolean {
   return fixedMinor ? b === minor && c >= patch : b > minor || (b === minor && c >= patch);
 }
 
-export function matchesSdk(range: string, version: string = SDK_API_VERSION): boolean {
-  return matchesVersion(range, version);
+/** 0.4 only adds to 0.3, so addons written for the last 0.3 version still work. */
+const SDK_VERSIONS_KEPT = [SDK_API_VERSION, "0.3.0"];
+
+export function matchesSdk(range: string, version?: string): boolean {
+  return (version ? [version] : SDK_VERSIONS_KEPT).some((kept) => matchesVersion(range, kept));
 }
 
 /** True when a stored database manifest comes from SDK 0.2 or another incompatible version. */
@@ -247,6 +250,7 @@ export function canLeak(
   const reads =
     manifest.tools.length > 0 ||
     manifest.slots.includes("memory") ||
+    manifest.slots.includes("image") ||
     manifest.permissions.includes("story.read") ||
     manifest.permissions.includes("library.read");
   return reads && (manifest.permissions.includes("network") || manifest.frames.length > 0);

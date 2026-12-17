@@ -178,7 +178,7 @@ export function Menu({
       <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
       <BMenu.Portal>
         <BMenu.Positioner align={align} sideOffset={4} collisionPadding={8} className="z-50">
-          <BMenu.Popup className="inn-popover isolate max-h-(--available-height) min-w-50 overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
+          <BMenu.Popup className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
             {items.map((item, index) => {
               if (!item) return null;
               if (item === "line") {

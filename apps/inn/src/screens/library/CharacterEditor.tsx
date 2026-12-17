@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ask, useQuery } from "../../lib/engine";
+import { type ReactNode, useEffect, useState } from "react";
+import { ask, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
 import { ChipInput } from "./ChipInput";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
@@ -13,13 +14,16 @@ import {
   characterToForm,
   emptyCharacter,
   formToCharacter,
+  MAX_LOOKS,
   move,
 } from "./logic";
+import { type PendingCharacter, takePending } from "./pendingCharacter";
 
 type Draft = { character: CharacterForm; bookIds: string[] };
 
 /** Loads what the editor needs, then shows it. `id` is missing when making a new character. */
 export function CharacterEditor({ id }: { id?: string }) {
+  const [pending] = useState(() => (id ? undefined : takePending()));
   const character = useQuery("characters.get", id ? { id } : null, ["characters"]);
   const books = useQuery("lorebooks.list", undefined, ["lorebooks"]);
   const [linked, setLinked] = useState<string[] | Error>();
@@ -66,6 +70,7 @@ export function CharacterEditor({ id }: { id?: string }) {
         character: character.data ? characterToForm(character.data) : emptyCharacter(),
         bookIds: linked as string[],
       }}
+      pending={pending}
       books={books.data}
       back={back}
     />
@@ -76,16 +81,27 @@ function Editor({
   id,
   avatarHash,
   initial,
+  pending,
   books,
   back,
 }: {
   id?: string;
   avatarHash: string | null;
   initial: Draft;
+  pending?: PendingCharacter;
   books: { id: string; name: string }[];
   back: () => void;
 }) {
-  const { form: draft, setForm, isDirty, finish } = useDraft(`characters/${id ?? "new"}`, initial);
+  const {
+    form: draft,
+    setForm,
+    isDirty,
+    finish,
+  } = useDraft(
+    `characters/${id ?? "new"}`,
+    initial,
+    pending ? { character: pending.form, bookIds: initial.bookIds } : undefined,
+  );
   const { attempt } = useFeedback();
   const [isSaving, setIsSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -146,6 +162,23 @@ function Editor({
           onChange={(picture) => change({ picture })}
           shape="portrait"
         />
+        {pending && pending.pictures.length > 0 && (
+          <PendingPictures pictures={pending.pictures} onPick={(picture) => change({ picture })} />
+        )}
+        {id ? (
+          <MakePortrait characterId={id} />
+        ) : (
+          <MakePortrait
+            draft={{
+              name: form.name,
+              description: form.description,
+              looks: form.looks,
+              scenario: form.scenario,
+              references: pending?.pictures ?? [],
+            }}
+            onPicked={(picture) => change({ picture })}
+          />
+        )}
         <Field
           label="Name"
           error={showErrors && !form.name.trim() ? "A character needs a name." : undefined}
@@ -189,6 +222,20 @@ function Editor({
           value={form.description}
           onChange={(description) => change({ description })}
           rows={6}
+        />
+        <TextField
+          label="Looks"
+          help="How they look, for pictures: hair, eyes, build, clothes. Optional."
+          value={form.looks}
+          onChange={(looks) => change({ looks })}
+          maxLength={MAX_LOOKS}
+          action={
+            <DraftLooks
+              name={form.name}
+              description={form.description}
+              onDrafted={(looks) => change({ looks })}
+            />
+          }
         />
         <TextField
           label="Personality"
@@ -309,28 +356,76 @@ function Editor({
   );
 }
 
+function PendingPictures({
+  pictures,
+  onPick,
+}: {
+  pictures: readonly string[];
+  onPick: (picture: Blob) => void;
+}) {
+  const { attempt } = useFeedback();
+
+  const pick = (hash: string) =>
+    attempt(async () => {
+      onPick(await ask("files.get", { hash }));
+    });
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[13px] font-medium text-text">Use one of your pictures</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {pictures.map((hash) => (
+          <PendingThumb key={hash} hash={hash} onClick={() => void pick(hash)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PendingThumb({ hash, onClick }: { hash: string; onClick: () => void }) {
+  const url = usePicture(hash);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Use this picture"
+      className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
+    >
+      {url && <img src={url} alt="" className="size-full object-cover object-top" />}
+    </button>
+  );
+}
+
 function TextField({
   label,
   help,
   value,
   onChange,
   rows = 4,
+  maxLength,
+  action,
 }: {
   label: string;
   help?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
+  maxLength?: number;
+  action?: ReactNode;
 }) {
   return (
     <Field label={label} help={help}>
       {(fieldId) => (
-        <TextArea
-          id={fieldId}
-          value={value}
-          rows={rows}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <>
+          <TextArea
+            id={fieldId}
+            value={value}
+            rows={rows}
+            maxLength={maxLength}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          {action}
+        </>
       )}
     </Field>
   );

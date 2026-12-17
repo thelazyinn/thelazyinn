@@ -180,7 +180,7 @@ For direct chat actions (`chat.control` / `story.write`), use `inn.chat.send`, `
 
 - **`inn.prompt.inject(handler)`** (needs `prompt`): return `PromptInjection[]` anchored at `{ zone: "staticPrefix" }`, `{ zone: "beforeHistory" }`, `{ zone: "inHistory", depth }`, or `{ zone: "postHistory" }`. Place stable instructions in `staticPrefix` to maximize provider prompt-cache hits.
 - **`inn.preset.extend(addition)`** (needs `prompt`): layer new sections, controls, prompt blocks, placement rules (`places`), dynamic `fill(story, values)` blocks, or `lines` edits (`append` | `prepend` | `replace` | `hide`) onto the active preset—without duplicating or overwriting the user’s preset file. Addon-added control/block IDs are automatically prefixed with `<addonId>/<id>`.
-- **Slots (`inn.slots`):** implement `inn.slots.memory(provider)` (requires `slots: ["memory"]`) to replace built-in long-story memory, or `inn.slots.catalog(provider)` (requires `slots: ["catalog"]`) to add a new source to **Discover**.
+- **Slots (`inn.slots`):** implement `inn.slots.memory(provider)` (requires `slots: ["memory"]`) to replace built-in long-story memory, `inn.slots.catalog(provider)` (requires `slots: ["catalog"]`) to add a new source to **Discover**, or `inn.slots.pictureWriter(provider)` / `inn.slots.painter(provider)` (require `slots: ["image"]`) to add a scene writer or a painter to **Settings → Pictures**.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";

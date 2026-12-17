@@ -2,6 +2,7 @@ import { PlatformError } from "./errors.js";
 import { classifyHost, classifyIp } from "./net.js";
 
 export const ADDON_RESPONSE_LIMIT = 25 * 1024 * 1024;
+export const BYTES_RESPONSE_LIMIT = 40 * 1024 * 1024;
 export const ADDON_PARALLEL_LIMIT = 6;
 
 /**
@@ -86,7 +87,12 @@ export function limitBody(
       transform(chunk, controller) {
         seen += chunk.byteLength;
         if (seen > limit) {
-          controller.error(new PlatformError("NETWORK_ERROR", "The response is larger than 25 MB"));
+          controller.error(
+            new PlatformError(
+              "NETWORK_ERROR",
+              `The response is larger than ${Math.round(limit / 1024 ** 2)} MB`,
+            ),
+          );
           return;
         }
         controller.enqueue(chunk);
@@ -120,4 +126,12 @@ export class ParallelLimit {
       else this.running.set(key, (this.running.get(key) ?? 1) - 1);
     }
   }
+}
+
+export function limitResponse(response: Response, limit: number): Response {
+  return new Response(limitBody(response.body, limit), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
 }

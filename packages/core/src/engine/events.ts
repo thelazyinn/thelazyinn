@@ -26,7 +26,8 @@ export type Changed =
   | "connections"
   | "models"
   | "addons"
-  | "usage";
+  | "usage"
+  | "pictures";
 
 export type EngineEvents = {
   turn: {
@@ -75,6 +76,15 @@ export type EngineEvents = {
   ui:
     | { chatId: string; kind: "scrollTo"; messageId: string }
     | { chatId: string; kind: "openDrawer"; tab: "story" | "addons" };
+  /** Progress of one picture. A moment names its story and message; a portrait its subject. */
+  "picture.stage": {
+    jobId: string;
+    chatId: string | null;
+    messageId: string | null;
+    characterId: string | null;
+    personaId: string | null;
+    stage: "writing" | "painting" | "saving" | "done" | "failed";
+  };
   changed: { what: Changed; ids: string[]; by?: By };
   notice: { chatId?: string; addonId?: string; code: string; details?: Record<string, string> };
   /** Something an addon asks of the screen. Always show its name with it. */

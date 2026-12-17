@@ -18,6 +18,8 @@ import {
 import { OwnPanel, type SpotId, type SpotRect } from "../addons/OwnPanel";
 import { ROOM_FOR_DOCK_AND_DETAILS } from "../addons/windowLogic";
 import { bubbleSlot, dockSlot } from "../addons/windowSlots";
+import { pictureJobs } from "../pictures/jobs";
+import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
@@ -34,6 +36,9 @@ import { TurnLine } from "./TurnLine";
 import { useMemory } from "./useMemory";
 import { isDraftTurn, useStory } from "./useStory";
 
+/** Stories already asked about missing Looks this session. */
+const askedForLooks = new Set<string>();
+
 export function StoryView({
   chatId,
   isListOpen,
@@ -48,13 +53,15 @@ export function StoryView({
   const story = useStory(chatId);
   const { meta, messages, turn, outcome, sending } = story;
   const [isDetails, setDetails] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"story" | "addons">("story");
+  const [drawerTab, setDrawerTab] = useState<"story" | "preset">("story");
+  const [focusAddons, setFocusAddons] = useState(0);
   const [isMemory, setMemory] = useState(false);
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
   const [restored, setRestored] = useState<Restored>();
   const [peeked, setPeeked] = useState<CastMember>();
   const [isPeeking, setPeeking] = useState(false);
+  const [missingLooks, setMissingLooks] = useState<{ messageId: string; people: LooksOf[] }>();
   useReplyHaptics(messages, turn);
   const [scrollToEnd, setScrollToEnd] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<{ messageId: string; seq: number } | null>(null);
@@ -160,6 +167,21 @@ export function StoryView({
         setPeeked(member);
         setPeeking(true);
       },
+      illustrate: (message) =>
+        run(async () => {
+          const { chatId: storyId, meta: story } = now();
+          if (!story) return;
+          const faces = story.cast.flatMap((member) =>
+            !member.hasLeft && member.avatarHash ? [member.avatarHash] : [],
+          );
+          const start = () =>
+            pictureJobs.illustrate({ chatId: storyId, messageId: message.id, faces });
+          if (askedForLooks.has(storyId)) return start();
+          askedForLooks.add(storyId);
+          const missing = (await storyPeople(story.cast)).filter((person) => !person.looks.trim());
+          if (missing.length) setMissingLooks({ messageId: message.id, people: missing });
+          else start();
+        }),
       continueReply: (message) =>
         run(() => ask("turn.continue", { chatId: now().chatId, messageId: message.id })),
       setStart: (message) =>
@@ -185,10 +207,16 @@ export function StoryView({
     };
   }, [chatId]);
 
+  useEngineEvent("notice", (event) => {
+    if (event.chatId !== chatId || event.code !== "PICTURE_FAILED") return;
+    toast(`The picture couldn't be made. ${event.details?.message ?? ""}`.trim());
+  });
+
   useEngineEvent("ui", (event) => {
     if (event.chatId !== chatId) return;
     if (event.kind === "openDrawer") {
-      setDrawerTab(event.tab);
+      setDrawerTab("story");
+      if (event.tab === "addons") setFocusAddons((n) => n + 1);
       setDetails(true);
     } else if (event.kind === "scrollTo") {
       if (event.messageId === "latest") setScrollToEnd((n) => n + 1);
@@ -288,6 +316,7 @@ export function StoryView({
           onClose={() => setDetails(false)}
           tab={drawerTab}
           onTabChange={setDrawerTab}
+          focusAddons={focusAddons}
           chatId={chatId}
           meta={meta}
           isBusy={isBusy}
@@ -305,6 +334,22 @@ export function StoryView({
           onInspect={() => setInspecting(true)}
         />
         <CharacterPeek member={peeked} isOpen={isPeeking} onClose={() => setPeeking(false)} />
+        <MissingLooksSheet
+          key={missingLooks?.messageId}
+          people={missingLooks?.people}
+          onCancel={() => setMissingLooks(undefined)}
+          onDone={() => {
+            if (!missingLooks) return;
+            setMissingLooks(undefined);
+            pictureJobs.illustrate({
+              chatId,
+              messageId: missingLooks.messageId,
+              faces: meta.cast.flatMap((member) =>
+                !member.hasLeft && member.avatarHash ? [member.avatarHash] : [],
+              ),
+            });
+          }}
+        />
         <PromptInspector
           isOpen={isInspecting}
           onClose={() => setInspecting(false)}
@@ -383,7 +428,7 @@ function StoryColumn({
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
   const headerReplaced = useIsPartReplaced("chat.header");
-  const tray = <AddonTray chatId={chatId} />;
+  const tray = <AddonTray chatId={chatId} onPick={() => setDetails(false)} />;
   const boxTray = headerReplaced && !headerHidden ? tray : null;
   const { showError } = useFeedback();
   const lastRole = last?.role;

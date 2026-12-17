@@ -1,5 +1,9 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createNodePlatform } from "@thelazyinn/node-host";
 import { describe, expect, it } from "vitest";
-import type { EngineEvents } from "../src/index.js";
+import { createEngine, type EngineEvents } from "../src/index.js";
 import { connected, ended, PNG, person, say, setup, tale, words } from "./engine-setup.js";
 
 describe("connections", () => {
@@ -596,5 +600,38 @@ describe("acting in the middle of a turn", () => {
     const story = await engine.request("chats.open", { id: chatId });
     expect(words(story.messages.at(-1))).toBe("First.");
     expect(story.draft.text).toBe("Two");
+  });
+});
+
+describe("startup", () => {
+  it("coalesces overlapping and repeated app.start calls without dropping reads", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-start-"));
+    const platform = createNodePlatform(dir);
+    try {
+      let opens = 0;
+      const open = platform.db.open.bind(platform.db);
+      platform.db.open = async (options) => {
+        opens += 1;
+        return open(options);
+      };
+      const engine = createEngine({
+        platform,
+        appVersion: "test",
+        pictures: { prepare: async (picture) => picture },
+      });
+      const [first, second] = await Promise.all([
+        engine.request("app.start"),
+        engine.request("app.start"),
+      ]);
+      expect(first.status).toBe("ready");
+      expect(second.status).toBe("ready");
+      expect(opens).toBe(1);
+      const again = engine.request("app.start");
+      const settings = await engine.request("settings.get");
+      expect(settings).toBeDefined();
+      expect((await again).status).toBe("ready");
+    } finally {
+      await platform.close();
+    }
   });
 });

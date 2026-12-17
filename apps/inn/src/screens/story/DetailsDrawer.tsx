@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { ask, useQuery } from "../../lib/engine";
+import { ask, type Query, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import {
@@ -32,7 +32,7 @@ import { Sheet, useFeedback } from "../../ui/overlays";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
 import { NotesSection } from "./NotesSection";
-import { ReplySettings } from "./ReplySettings";
+import { PresetSettings, ReplySettings } from "./ReplySettings";
 import type { StoryMeta } from "./useStory";
 import { useStoryMenu } from "./useStoryMenu";
 
@@ -44,10 +44,11 @@ const subscribeDock = (listener: () => void) => {
 const useCanDock = () => useSyncExternalStore(subscribeDock, () => desktopDock.matches);
 
 const FOLDS_STORAGE_KEY = "lazyinn.storyDrawer.folds";
-type FoldKey = "writing" | "notes" | "lorebooks" | "tools";
+type FoldKey = "writing" | "addons" | "notes" | "lorebooks" | "tools";
 type FoldState = Record<FoldKey, boolean>;
 const DEFAULT_FOLDS: FoldState = {
   writing: false,
+  addons: false,
   notes: false,
   lorebooks: false,
   tools: false,
@@ -60,6 +61,7 @@ function loadFolds(): FoldState {
     const parsed = JSON.parse(raw) as Partial<FoldState>;
     return {
       writing: parsed.writing === true,
+      addons: parsed.addons === true,
       notes: parsed.notes === true,
       lorebooks: parsed.lorebooks === true,
       tools: parsed.tools === true,
@@ -135,6 +137,7 @@ export function DetailsDrawer({
   onClose,
   tab,
   onTabChange,
+  focusAddons,
   chatId,
   meta,
   isBusy,
@@ -144,8 +147,9 @@ export function DetailsDrawer({
 }: {
   isOpen: boolean;
   onClose: () => void;
-  tab: "story" | "addons";
-  onTabChange: (tab: "story" | "addons") => void;
+  tab: "story" | "preset";
+  onTabChange: (tab: "story" | "preset") => void;
+  focusAddons?: number;
   chatId: string;
   meta: StoryMeta;
   isBusy: boolean;
@@ -154,9 +158,11 @@ export function DetailsDrawer({
   onInspect: () => void;
 }) {
   const canDock = useCanDock();
-  const settings = useSettings();
-  const presets = useQuery("presets.list", isOpen ? undefined : null, ["presets"]);
   const lorebooks = useQuery("lorebooks.list", isOpen ? undefined : null, ["lorebooks"]);
+  const storyAddons = useQuery("addons.storyAddons", isOpen ? { chatId } : null, [
+    "addons",
+    "chats",
+  ]);
   const [folds, setFolds] = useState<FoldState>(loadFolds);
   const menu = useStoryMenu((id) => id === chatId && swap());
 
@@ -196,12 +202,28 @@ export function DetailsDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, canDock, onClose]);
 
-  const activePresetId = meta.presetId ?? settings?.defaultPresetId ?? null;
-  const presetName =
-    presets.data?.find((p) => p.id === activePresetId)?.name ??
-    (meta.presetId ? "Custom preset" : "Default preset");
-  const modelLabel = meta.model?.modelId ?? "Main model";
-  const writingSummary = `${modelLabel} · ${presetName}`;
+  useEffect(() => {
+    if (!focusAddons) return;
+    setFolds((prev) => {
+      if (prev.addons) return prev;
+      const next = { ...prev, addons: true };
+      saveFolds(next);
+      return next;
+    });
+  }, [focusAddons]);
+
+  const writingSummary = meta.model?.modelId ?? "Main model";
+
+  const addonList = storyAddons.data ?? [];
+  const activeAddons = addonList.filter((a) => a.isEnabledInStory).length;
+  const offAddons = addonList.length - activeAddons;
+  const addonsSummary = !storyAddons.data
+    ? "Per-story addon controls"
+    : addonList.length === 0
+      ? "No addons turned on"
+      : offAddons > 0
+        ? `${activeAddons} active, ${offAddons} off`
+        : `${activeAddons} active`;
 
   const activeNotes = meta.notes.filter((n) => n.isEnabled).length;
   const offNotes = meta.notes.length - activeNotes;
@@ -226,7 +248,7 @@ export function DetailsDrawer({
       {(
         [
           { id: "story", label: "Story" },
-          { id: "addons", label: "Addons" },
+          { id: "preset", label: "Preset" },
         ] as const
       ).map((item) => {
         const selected = tab === item.id;
@@ -290,6 +312,14 @@ export function DetailsDrawer({
         <ReplySettings chatId={chatId} meta={meta} />
       </FoldableBlock>
       <FoldableBlock
+        title="Addons"
+        summary={addonsSummary}
+        isOpen={folds.addons}
+        onToggle={(open) => setFold("addons", open)}
+      >
+        <StoryAddonsSection chatId={chatId} meta={meta} storyAddons={storyAddons} />
+      </FoldableBlock>
+      <FoldableBlock
         title="Notes"
         summary={notesSummary}
         isOpen={folds.notes}
@@ -348,7 +378,7 @@ export function DetailsDrawer({
   const content = (
     <>
       <div className="mb-3">{tabBar}</div>
-      {tab === "story" ? storyTab : <StoryAddonsTab chatId={chatId} meta={meta} />}
+      {tab === "story" ? storyTab : <PresetSettings chatId={chatId} meta={meta} />}
     </>
   );
 
@@ -386,10 +416,29 @@ export function DetailsDrawer({
 const FOLLOW_GENERAL = "__follow_general";
 const APP_OWN_CHAT = "__app_own_chat";
 
-function StoryAddonsTab({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+function StoryAddonsSection({
+  chatId,
+  meta,
+  storyAddons,
+}: {
+  chatId: string;
+  meta: StoryMeta;
+  storyAddons: Query<
+    {
+      addonId: string;
+      name: string;
+      status: string;
+      isEnabledInStory: boolean;
+      takeover: { title: string } | null;
+      fields: Setting[];
+      values: Record<string, JsonValue>;
+      generalValues: Record<string, JsonValue>;
+      overriddenKeys: string[];
+    }[]
+  >;
+}) {
   const settings = useSettings();
   const { attempt, toast } = useFeedback();
-  const storyAddons = useQuery("addons.storyAddons", { chatId }, ["addons", "chats"]);
 
   if (storyAddons.isLoading && !storyAddons.data) return <Loading />;
   const list = storyAddons.data ?? [];

@@ -129,6 +129,28 @@ describe("Android bridge", () => {
     expect(await code(ask("/away"))).toBe("REDIRECT_BLOCKED");
   });
 
+  it("sends bytes and keeps binary replies whole through the bytes route", async () => {
+    const { app } = make();
+    const every = new Uint8Array(256).map((_, i) => i);
+    const received: Buffer[] = [];
+    const url = await serve((req, res) => {
+      req.on("data", (chunk: Buffer) => received.push(chunk));
+      req.on("end", () => {
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(every);
+      });
+    });
+    const response = await app.streamFetch({
+      url,
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=x" },
+      body: every,
+      bytes: true,
+    });
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(every);
+    expect(new Uint8Array(Buffer.concat(received))).toEqual(every);
+  });
+
   it("holds the phone awake until the last reply ends, and asks before notifying", async () => {
     const { app, service, shown } = make();
     const first = await app.keepRunning();

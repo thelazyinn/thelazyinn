@@ -85,6 +85,20 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Continue it, or allow longer replies in the story's settings.",
     action: "continue",
   },
+  NOT_READY: {
+    title: "This isn't ready yet",
+    help: "This part of the app is still being built.",
+  },
+  NOT_SUPPORTED: {
+    title: "This can't be used here",
+    help: "Choose a different connection or model for pictures.",
+    action: "connections",
+  },
+  PICTURE_WRITER_FAILED: {
+    title: "The picture description didn't come out right",
+    help: "Try again, or write the description yourself.",
+    action: "retry",
+  },
   NO_PICTURES: {
     title: "This model can't see pictures",
     help: "Choose a model that can, or leave the pictures out.",

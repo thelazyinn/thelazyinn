@@ -1,4 +1,4 @@
-import { Check, Search } from "lucide-react";
+import { Check, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
@@ -151,7 +151,20 @@ export function NewStorySheet({
             </ul>
           </section>
           <section>
-            <h3 className="mb-2 text-[13px] font-medium">Who are you?</h3>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-medium">Who are you?</h3>
+              <Button
+                look="quiet"
+                size="xs"
+                onClick={() => {
+                  onClose();
+                  go("library", "personas", "new");
+                }}
+              >
+                <Plus aria-hidden />
+                New persona
+              </Button>
+            </div>
             <Choice
               label="Persona"
               value={persona}

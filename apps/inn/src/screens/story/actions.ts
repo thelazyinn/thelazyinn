@@ -14,6 +14,7 @@ export type StoryActions = {
   regenerate: (message: StoredMessage, speakerId?: string) => void;
   continueReply: (message: StoredMessage) => void;
   setStart: (message: StoredMessage | null) => void;
+  illustrate: (message: StoredMessage) => void;
   pick: (message: StoredMessage, index: number) => void;
   /** A button under an error that needs the screen to do something. */
   fix: (action: ErrorAction) => void;

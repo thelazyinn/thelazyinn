@@ -173,6 +173,28 @@ export function toCharacterBook(book: LorebookData): Json {
   return out;
 }
 
+export const MAX_CARD_LOOKS = 2000;
+
+/** What the character looks like, from the card's own extension data. Never longer than the cap. */
+export function cardLooks(data: Json): string {
+  const lazyinn = isObject(data.extensions) ? data.extensions.lazyinn : undefined;
+  return isObject(lazyinn) ? str(lazyinn.looks).slice(0, MAX_CARD_LOOKS) : "";
+}
+
+/** Cards come from strangers: a looks text that isn't text, or is too long, is cut back. */
+function limitLooks(data: Json): void {
+  const extensions = data.extensions;
+  if (!isObject(extensions) || !isObject(extensions.lazyinn) || !("looks" in extensions.lazyinn)) {
+    return;
+  }
+  const { looks, ...rest } = extensions.lazyinn;
+  const kept = typeof looks === "string" ? looks.slice(0, MAX_CARD_LOOKS) : "";
+  data.extensions = {
+    ...extensions,
+    lazyinn: kept ? { ...rest, looks: kept } : rest,
+  };
+}
+
 function fromParsed(raw: unknown, png: Uint8Array | null): ImportedCard {
   const card = normalize(raw);
   const data = { ...(card.data as Json) };
@@ -183,6 +205,7 @@ function fromParsed(raw: unknown, png: Uint8Array | null): ImportedCard {
     lorebook = readCharacterBook(data.character_book, `${name} lorebook`);
   }
   delete data.character_book;
+  limitLooks(data);
   const greetings = [str(data.first_mes), ...strings(data.alternate_greetings)].filter(
     (g) => g.trim().length > 0,
   );

@@ -1,26 +1,29 @@
-import { Plus, User } from "lucide-react";
+import { ImagePlus, PenLine, Plus, Upload, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { Button, Chip } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
+import { Menu } from "../../ui/overlays";
 import { CharacterEditor } from "./CharacterEditor";
 import { CharacterView } from "./CharacterView";
 import { SearchBox } from "./common";
 import { Frame, type Route } from "./Frame";
+import { FromPictures } from "./FromPictures";
 import { useImport } from "./Importer";
 import { filterCharacters, tagsOf } from "./logic";
 
 export function CharactersSection({ id, sub }: Route) {
   if (id === "new") return <CharacterEditor />;
+  if (id === "from-pictures") return <FromPictures />;
   if (id && sub === "edit") return <CharacterEditor id={id} />;
   if (id) return <CharacterView id={id} />;
   return <CharacterList />;
 }
 
 function CharacterList() {
-  const { pick } = useImport();
+  const { pick, isBusy: isImporting } = useImport();
   const settings = useSettings();
   const showMature = settings?.showMatureContent === true;
   const { data, error, isLoading, reload } = useQuery("characters.list", undefined, ["characters"]);
@@ -37,10 +40,34 @@ function CharacterList() {
   );
 
   const create = (
-    <Button look="primary" size="sm" onClick={() => go("library", "characters", "new")}>
-      <Plus aria-hidden />
-      New
-    </Button>
+    <Menu
+      items={[
+        {
+          label: "Create manually",
+          icon: <PenLine />,
+          hint: "Write the name, description, and greetings yourself",
+          onSelect: () => go("library", "characters", "new"),
+        },
+        {
+          label: "From pictures",
+          icon: <ImagePlus />,
+          hint: "Upload up to four pictures and let the AI fill in the card",
+          onSelect: () => go("library", "characters", "from-pictures"),
+        },
+        {
+          label: "Import character",
+          icon: <Upload />,
+          hint: "Import a character card PNG or JSON file",
+          isDisabled: isImporting,
+          onSelect: pick,
+        },
+      ]}
+    >
+      <Button look="primary" size="sm" isBusy={isImporting}>
+        <Plus aria-hidden />
+        New
+      </Button>
+    </Menu>
   );
 
   let body = null;
@@ -51,15 +78,8 @@ function CharacterList() {
       <EmptyState
         icon={<User />}
         title="No characters yet"
-        text="Create one from scratch, or drop a character card PNG or JSON file here."
-        action={
-          <div className="flex gap-2">
-            {create}
-            <Button size="sm" onClick={pick}>
-              Import
-            </Button>
-          </div>
-        }
+        text="Create one from scratch, build one from pictures, or import a character card PNG or JSON file."
+        action={create}
       />
     );
   } else {
@@ -105,7 +125,11 @@ function CharacterList() {
   }
 
   return (
-    <Frame section="characters" actions={data && data.length > 0 ? create : undefined}>
+    <Frame
+      section="characters"
+      showImport={false}
+      actions={data && data.length > 0 ? create : undefined}
+    >
       {data && data.length > 0 && (
         <div className="mb-3 flex max-w-md">
           <SearchBox value={query} onChange={setQuery} label="Search characters…" />

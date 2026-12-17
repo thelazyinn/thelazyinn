@@ -5,6 +5,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -12,6 +13,7 @@ import {
   useState,
 } from "react";
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
+import { go } from "../../lib/nav";
 import { cx, IconButton } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
@@ -56,6 +58,7 @@ export function Composer({
   const isWide = useIsWide();
   const listId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(meta.draft.text);
   const [files, setFiles] = useState<DraftFile[]>(meta.draft.files);
@@ -63,11 +66,22 @@ export function Composer({
   const [active, setActive] = useState(0);
   const [closedAt, setClosedAt] = useState<number>();
   const [isSending, setSending] = useState(false);
+  const [isFocused, setFocused] = useState(false);
   const [uploading, setUploading] = useState(0);
   const drafting = useRef<{ turnId?: string; base: string; text: string } | null>(null);
   const isBusy = turn !== null;
   const isDrafting = isDraftTurn(turn);
   const lastRestored = useRef(restored?.seq);
+
+  useEffect(() => {
+    const el = composer.current;
+    if (!isFocused || !el) return;
+    const leave = (event: FocusEvent) => {
+      if (!el.contains(event.relatedTarget as Node | null)) setFocused(false);
+    };
+    el.addEventListener("focusout", leave);
+    return () => el.removeEventListener("focusout", leave);
+  }, [isFocused]);
 
   useLayoutEffect(() => {
     if (!restored || restored.seq === lastRestored.current) return;
@@ -314,6 +328,7 @@ export function Composer({
   });
 
   const canSend = (text.trim().length > 0 || files.length > 0) && !isSending;
+  const isExpanded = text.length > 0 || (isFocused && !isDrafting);
   return (
     <PartSlot part="chat.box" className="pointer-events-none">
       <section
@@ -367,7 +382,9 @@ export function Composer({
             </p>
           )}
           <div
+            ref={composer}
             data-busy={isBusy || undefined}
+            data-expanded={isExpanded || undefined}
             className="inn-composer rounded-3xl border border-line-soft bg-card shadow-[var(--shadow-composer)]"
           >
             {isDrafting && (
@@ -397,55 +414,75 @@ export function Composer({
                 )}
               </div>
             )}
-            <div className="flex items-end gap-0.5 p-1.5">
-              <Menu
-                align="start"
-                items={[
-                  { label: "Add picture", icon: <ImagePlus />, onSelect: attach },
-                  {
-                    label: "Write as me",
-                    icon: <PenLine />,
-                    hint: "The AI drafts your next message for you to edit",
-                    isDisabled: isBusy,
-                    onSelect: () => void writeAsMe(),
-                  },
-                ]}
+            <div
+              className={cx(
+                "grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-0.5 p-1.5",
+                isExpanded && "gap-y-1",
+              )}
+            >
+              <div
+                className={cx("flex items-end gap-0.5", isExpanded && "col-start-1 row-start-2")}
               >
-                <IconButton label="Add" size="sm" className="rounded-full">
-                  <Plus />
-                </IconButton>
-              </Menu>
-              <Menu
-                align="start"
-                items={[
-                  {
-                    label: "No persona",
-                    onSelect: () =>
-                      void attempt(() => ask("cast.setPersona", { chatId, personaId: null })),
-                  },
-                  ...(personas.data ?? []).map((persona) => ({
-                    label: persona.name,
-                    onSelect: () =>
-                      void attempt(() => ask("cast.setPersona", { chatId, personaId: persona.id })),
-                  })),
-                ]}
-              >
-                <button
-                  type="button"
-                  aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
-                  title={`Writing as ${me?.name ?? "you"}`}
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 md:size-8"
+                <Menu
+                  align="start"
+                  items={[
+                    { label: "Add picture", icon: <ImagePlus />, onSelect: attach },
+                    {
+                      label: "Write as me",
+                      icon: <PenLine />,
+                      hint: "The AI drafts your next message for you to edit",
+                      isDisabled: isBusy,
+                      onSelect: () => void writeAsMe(),
+                    },
+                  ]}
                 >
-                  <Avatar
-                    name={me?.name ?? "You"}
-                    hash={me?.avatarHash}
-                    className="size-6.5 text-[11px] md:size-6"
-                  />
-                </button>
-              </Menu>
+                  <IconButton label="Add" size="sm" className="rounded-full">
+                    <Plus />
+                  </IconButton>
+                </Menu>
+                <Menu
+                  align="start"
+                  items={[
+                    {
+                      label: "No persona",
+                      onSelect: () =>
+                        void attempt(() => ask("cast.setPersona", { chatId, personaId: null })),
+                    },
+                    ...(personas.data ?? []).map((persona) => ({
+                      label: persona.name,
+                      onSelect: () =>
+                        void attempt(() =>
+                          ask("cast.setPersona", { chatId, personaId: persona.id }),
+                        ),
+                    })),
+                    "line",
+                    {
+                      label: "New persona",
+                      icon: <Plus />,
+                      onSelect: () => go("library", "personas", "new"),
+                    },
+                  ]}
+                >
+                  <button
+                    type="button"
+                    aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
+                    title={`Writing as ${me?.name ?? "you"}`}
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 md:size-8"
+                  >
+                    <Avatar
+                      name={me?.name ?? "You"}
+                      hash={me?.avatarHash}
+                      className="size-6.5 text-[11px] md:size-6"
+                    />
+                  </button>
+                </Menu>
+              </div>
               <div
                 ref={scroller}
-                className="max-h-52 min-h-9 min-w-0 flex-1 overflow-y-auto overscroll-contain md:min-h-8"
+                className={cx(
+                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain md:min-h-8",
+                  isExpanded && "col-span-3 row-start-1 px-1.5 pt-1",
+                )}
               >
                 <div className="inn-grow" data-value={text}>
                   <textarea
@@ -459,6 +496,7 @@ export function Composer({
                     aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
                     enterKeyHint={isWide ? "send" : "enter"}
                     className="block w-full resize-none overflow-hidden bg-transparent text-text outline-none placeholder:text-muted/60"
+                    onFocus={() => setFocused(true)}
                     onChange={(event) => {
                       setText(event.target.value);
                       setCaret(event.target.selectionStart);
@@ -471,37 +509,41 @@ export function Composer({
                   />
                 </div>
               </div>
-              {gauge}
-              <button
-                type="button"
-                aria-label={isBusy ? "Stop" : "Send"}
-                title={isBusy ? "Stop" : "Send"}
-                disabled={!isBusy && !canSend}
-                onClick={() =>
-                  isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
-                }
-                className={cx(
-                  "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 md:size-8",
-                  isBusy
-                    ? "bg-accent text-text hover:brightness-110"
-                    : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
-                )}
+              <div
+                className={cx("flex items-end gap-0.5", isExpanded && "col-start-3 row-start-2")}
               >
-                <ArrowUp
+                {gauge}
+                <button
+                  type="button"
+                  aria-label={isBusy ? "Stop" : "Send"}
+                  title={isBusy ? "Stop" : "Send"}
+                  disabled={!isBusy && !canSend}
+                  onClick={() =>
+                    isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
+                  }
                   className={cx(
-                    "absolute size-4 transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
-                    isBusy && "scale-0 rotate-90 opacity-0",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 md:size-8",
+                    isBusy
+                      ? "bg-accent text-text hover:brightness-110"
+                      : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
                   )}
-                  aria-hidden
-                />
-                <Square
-                  className={cx(
-                    "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
-                    !isBusy && "scale-0 -rotate-90 opacity-0",
-                  )}
-                  aria-hidden
-                />
-              </button>
+                >
+                  <ArrowUp
+                    className={cx(
+                      "absolute size-4 transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      isBusy && "scale-0 rotate-90 opacity-0",
+                    )}
+                    aria-hidden
+                  />
+                  <Square
+                    className={cx(
+                      "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      !isBusy && "scale-0 -rotate-90 opacity-0",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+              </div>
             </div>
           </div>
         </div>

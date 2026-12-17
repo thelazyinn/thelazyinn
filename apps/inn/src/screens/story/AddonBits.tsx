@@ -8,11 +8,19 @@ import { type AddonButtonItem, useAddonButtons, useAddonCommands } from "../addo
 import { AddonIcon } from "../addons/addonIcon";
 import { listCommands, registerCommand } from "./commands";
 
-const asItem = (button: AddonButtonItem, chatId: string, messageId?: string): MenuItem => ({
+const asItem = (
+  button: AddonButtonItem,
+  chatId: string,
+  messageId?: string,
+  onPick?: () => void,
+): MenuItem => ({
   label: button.badge ? `${button.label} (${button.badge})` : button.label,
   hint: button.addonName,
   icon: <AddonIcon icon={button.icon} />,
-  onSelect: () => void button.press(chatId, messageId),
+  onSelect: () => {
+    onPick?.();
+    void button.press(chatId, messageId);
+  },
 });
 
 export function useAddonItems(place: "message.menu", chatId: string, messageId: string) {
@@ -50,7 +58,7 @@ export function AddonButtons({
 }
 
 /** Story tray in the composer: small menu on tablet/desktop, bottom sheet on phone. */
-export function AddonTray({ chatId }: { chatId: string }) {
+export function AddonTray({ chatId, onPick }: { chatId: string; onPick?: () => void }) {
   const isWide = useIsWide();
   const [isOpen, setOpen] = useState(false);
   const disabled = useStoryDraw()?.drawData?.disabledAddonIds;
@@ -59,7 +67,7 @@ export function AddonTray({ chatId }: { chatId: string }) {
 
   if (isWide) {
     return (
-      <Menu items={buttons.map((button) => asItem(button, chatId))}>
+      <Menu items={buttons.map((button) => asItem(button, chatId, undefined, onPick))}>
         <IconButton label="Story addons" size="sm">
           <Puzzle />
         </IconButton>
@@ -80,6 +88,7 @@ export function AddonTray({ chatId }: { chatId: string }) {
                 type="button"
                 onClick={() => {
                   setOpen(false);
+                  onPick?.();
                   void button.press(chatId);
                 }}
                 className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-hairline bg-surface/60 px-3.5 py-2.5 text-left transition-colors hover:bg-accent [&_svg]:size-4.5 [&_svg]:shrink-0 [&_svg]:text-muted"

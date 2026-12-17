@@ -387,7 +387,7 @@ function OptionRow({
   return (
     <label
       className={cx(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2",
         checked ? "border-primary bg-primary/12" : "border-line",
       )}
     >

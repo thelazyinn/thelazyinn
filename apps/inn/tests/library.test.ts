@@ -6,6 +6,7 @@ import { importAll, placeOf } from "../src/screens/library/importing";
 import {
   characterToForm,
   copyName,
+  draftToForm,
   emptyCharacter,
   filterCharacters,
   formToCharacter,
@@ -75,6 +76,7 @@ describe("characters", () => {
       ...emptyCharacter(),
       name: "  Mira ",
       nickname: " Mi ",
+      looks: "Red hair, green eyes",
       greetings: ["Hello", "  ", "Hi there"],
       tags: [" cozy ", "cozy", ""],
     };
@@ -83,6 +85,7 @@ describe("characters", () => {
       id: "abc",
       name: "Mira",
       nickname: "Mi",
+      looks: "Red hair, green eyes",
       greetings: ["Hello", "Hi there"],
       tags: ["cozy"],
     });
@@ -94,6 +97,13 @@ describe("characters", () => {
     const blob = new Blob(["x"]);
     expect(formToCharacter({ ...emptyCharacter(), name: "A", picture: null }).avatar).toBeNull();
     expect(formToCharacter({ ...emptyCharacter(), name: "A", picture: blob }).avatar).toBe(blob);
+  });
+
+  it("keeps looks when a character opens in the form", () => {
+    const { picture: _picture, ...fields } = { ...emptyCharacter(), looks: "Tall, grey cloak" };
+    expect(characterToForm({ ...fields, id: "1", avatarHash: null }).looks).toBe(
+      "Tall, grey cloak",
+    );
   });
 
   it("opens a character without greetings with one empty greeting", () => {
@@ -108,6 +118,29 @@ describe("characters", () => {
       greetings: [],
     };
     expect(characterToForm({ ...fields, id: "1", avatarHash: null }).greetings).toEqual([""]);
+  });
+
+  it("turns a drafted character into an editor form", () => {
+    const form = draftToForm("  Mira ", {
+      description: "A baker in a quiet town.",
+      personality: "Warm and stubborn.",
+      scenario: "Dawn in the bakery.",
+      greeting: "*She dusts flour off her hands.*",
+      exampleDialogue: "<START>\n{{user}}: Hi\n{{char}}: Morning.",
+      looks: "Red hair, green eyes, linen apron.",
+      tags: ["cozy", "fantasy"],
+    });
+    expect(form).toEqual({
+      ...emptyCharacter(),
+      name: "Mira",
+      description: "A baker in a quiet town.",
+      personality: "Warm and stubborn.",
+      scenario: "Dawn in the bakery.",
+      greetings: ["*She dusts flour off her hands.*"],
+      exampleDialogue: "<START>\n{{user}}: Hi\n{{char}}: Morning.",
+      looks: "Red hair, green eyes, linen apron.",
+      tags: ["cozy", "fantasy"],
+    });
   });
 
   it("names copies and moves items", () => {

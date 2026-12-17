@@ -35,6 +35,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function useDraft<T>(
   key: string,
   initial: T,
+  startWith?: T,
 ): {
   form: T;
   setForm: Dispatch<SetStateAction<T>>;
@@ -42,7 +43,9 @@ export function useDraft<T>(
   finish: () => void;
 } {
   const { confirm } = useFeedback();
-  const [form, setForm] = useState<T>(() => (drafts.get(key)?.value as T | undefined) ?? initial);
+  const [form, setForm] = useState<T>(
+    () => (drafts.get(key)?.value as T | undefined) ?? startWith ?? initial,
+  );
   const isDirty = !same(form, initial);
 
   useEffect(() => {

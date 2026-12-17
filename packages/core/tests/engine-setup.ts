@@ -74,6 +74,7 @@ export const person = (name: string, more: Record<string, unknown> = {}) => ({
   postHistoryInstructions: "",
   creatorNotes: "",
   tags: [] as string[],
+  looks: "",
   ...more,
 });
 

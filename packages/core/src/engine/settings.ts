@@ -1,5 +1,6 @@
 import type { SqlStatement } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
+import type { PainterChoice, PictureSize } from "../pictures/types.js";
 import type { ModelRef } from "./ai.js";
 
 export const READING_FONTS = [
@@ -55,6 +56,13 @@ export type SharedSettings = {
   addonOrder: string[];
   addonSlots: Record<string, string>;
   takeoverAddonId: string | null;
+  /** "builtin" or "addon:<addonId>:<providerId>". */
+  pictureWriter: string;
+  /** The model the built-in writer uses; null uses the helper model, else the main one. */
+  pictureWriterModel: ModelRef | null;
+  picturePainter: PainterChoice | null;
+  pictureSize: PictureSize;
+  pictureStyle: string;
 };
 
 /** Choices that belong to this device. */
@@ -91,6 +99,11 @@ const SHARED: SharedSettings = {
   addonOrder: [],
   addonSlots: {},
   takeoverAddonId: null,
+  pictureWriter: "builtin",
+  pictureWriterModel: null,
+  picturePainter: null,
+  pictureSize: "portrait",
+  pictureStyle: "",
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",

@@ -3,6 +3,7 @@ import {
   ArchiveRestore,
   Brain,
   Coins,
+  Images,
   Info,
   Palette,
   PenLine,
@@ -23,12 +24,14 @@ import { AppSection } from "./AppSection";
 import { BackupSection } from "./BackupSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
+import { PicturesSection } from "./PicturesSection";
 import { UsageSection } from "./UsageSection";
 import { WritingSection } from "./WritingSection";
 
 type SectionId =
   | "connections"
   | "models"
+  | "pictures"
   | "appearance"
   | "writing"
   | "addons"
@@ -50,6 +53,7 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
     items: [
       { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
       { id: "models", label: "Models", hint: "Which AI writes, and how", icon: Brain },
+      { id: "pictures", label: "Pictures", hint: "Who describes and paints them", icon: Images },
       { id: "writing", label: "Writing", hint: "Titles and hidden instructions", icon: PenLine },
       { id: "usage", label: "Usage", hint: "What the AI costs", icon: Coins },
     ],
@@ -186,6 +190,8 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
       return <ConnectionsSection />;
     case "models":
       return <ModelsSection />;
+    case "pictures":
+      return <PicturesSection />;
     case "appearance":
       return <AppearanceSection />;
     case "writing":

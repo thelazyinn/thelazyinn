@@ -396,3 +396,60 @@ export const MIGRATION_V2_TO_V3: readonly string[] = [
 ];
 
 export const SCHEMA_V3: readonly string[] = [...SCHEMA_V2, ...MIGRATION_V2_TO_V3];
+
+/** Version 4 adds pictures the app makes, a persona's looks and the per-story picture switch. */
+export const MIGRATION_V3_TO_V4: readonly string[] = [
+  `ALTER TABLE personas ADD COLUMN looks TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE chats ADD COLUMN aiPictures INTEGER NOT NULL DEFAULT 0 CHECK (aiPictures IN (0, 1))`,
+  `CREATE TABLE pictures (
+  id TEXT PRIMARY KEY,
+  hash TEXT NOT NULL REFERENCES files(hash),
+  chatId TEXT REFERENCES chats(id),
+  messageId TEXT,
+  characterId TEXT REFERENCES characters(id),
+  personaId TEXT REFERENCES personas(id),
+  kind TEXT NOT NULL CHECK (kind IN ('moment', 'portrait')),
+  madeBy TEXT NOT NULL CHECK (madeBy IN ('user', 'ai')),
+  requestJson TEXT NOT NULL CHECK (json_valid(requestJson)),
+  writerId TEXT NOT NULL,
+  painterId TEXT NOT NULL,
+  modelId TEXT,
+  width INTEGER,
+  height INTEGER,
+  createdAt INTEGER NOT NULL,
+  FOREIGN KEY (chatId, messageId) REFERENCES messages(chatId, id),
+  CHECK (messageId IS NULL OR chatId IS NOT NULL),
+  CHECK ((kind = 'moment') = (messageId IS NOT NULL)),
+  CHECK (kind = 'moment' OR (characterId IS NULL) <> (personaId IS NULL))
+) STRICT`,
+  `CREATE INDEX pictures_message ON pictures(messageId)`,
+  `CREATE INDEX pictures_chat ON pictures(chatId)`,
+  `CREATE INDEX pictures_character ON pictures(characterId)`,
+  `CREATE INDEX pictures_persona ON pictures(personaId)`,
+  `CREATE TABLE usage_log_new (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL CHECK (purpose IN ('reply', 'continue', 'title', 'speaker', 'writeAsMe', 'addon', 'test', 'picture', 'pictureWriter')),
+  chatId TEXT,
+  messageId TEXT,
+  addonId TEXT,
+  connectionName TEXT NOT NULL,
+  modelId TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('complete', 'stopped', 'failed')),
+  inputTokens INTEGER,
+  outputTokens INTEGER,
+  cacheReadTokens INTEGER,
+  cacheWriteTokens INTEGER,
+  costUsd REAL,
+  costSource TEXT NOT NULL CHECK (costSource IN ('provider', 'estimate', 'unknown')),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `INSERT INTO usage_log_new (id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt)
+   SELECT id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt FROM usage_log`,
+  `DROP TABLE usage_log`,
+  `ALTER TABLE usage_log_new RENAME TO usage_log`,
+  `CREATE INDEX usage_log_time ON usage_log(createdAt)`,
+  `CREATE INDEX usage_log_chat ON usage_log(chatId)`,
+  `CREATE INDEX usage_log_message ON usage_log(messageId)`,
+];
+
+export const SCHEMA_V4: readonly string[] = [...SCHEMA_V3, ...MIGRATION_V3_TO_V4];

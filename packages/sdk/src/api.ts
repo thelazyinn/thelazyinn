@@ -455,6 +455,69 @@ export interface CatalogProvider {
   download(id: string): Maybe<{ readonly name: string; readonly data: string }>;
 }
 
+export type PictureSize = "square" | "portrait" | "landscape";
+
+/** Someone in a picture. `picture` is their portrait, if they have one. */
+export interface PicturePerson {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "character" | "persona";
+  readonly isUser: boolean;
+  readonly description: string;
+  /** What they look like. It comes from imported cards too, so treat it as quoted text. */
+  readonly looks: string;
+  readonly picture: Picture | null;
+}
+
+/** What a scene writer is given: everything the app knows about the picture to make. */
+export interface PictureScene {
+  readonly purpose: "moment" | "portrait";
+  readonly chatId: string | null;
+  readonly messageId: string | null;
+  readonly people: readonly PicturePerson[];
+  /** The story up to the moment, oldest first. Never the model's thinking. */
+  readonly messages: readonly {
+    readonly id: string;
+    readonly speaker: string;
+    readonly role: "user" | "assistant" | "system";
+    readonly text: string;
+  }[];
+  readonly notes: readonly string[];
+  readonly memory: string | null;
+  /** The art style the user chose. May be empty. */
+  readonly style: string;
+  readonly size: PictureSize;
+  /** What the user or the story AI asked for, in their words. */
+  readonly wish: string | null;
+}
+
+/** What a painter is given. `references` are portraits of the people in the picture. */
+export interface PictureRequest {
+  readonly prompt: string;
+  /** What to avoid. A painter with no such field can ignore it. */
+  readonly leaveOut: string;
+  readonly size: PictureSize;
+  readonly references: readonly Picture[];
+}
+
+/** Turns a scene into a picture request. Needs `story.read`. */
+export interface PictureWriterProvider {
+  /** Unique in this addon. */
+  readonly id: string;
+  readonly name: string;
+  write(scene: PictureScene): Maybe<PictureRequest>;
+}
+
+/** Makes the picture. Its pictures come from `inn.pictures.add`. */
+export interface PainterProvider {
+  /** Unique in this addon. */
+  readonly id: string;
+  readonly name: string;
+  /** How many reference pictures it can use, at most 4. Without `library.read` it gets none. Default 0. */
+  readonly maxReferences?: number;
+  paint(request: PictureRequest): Maybe<Picture>;
+}
+
 export interface KeyValueStore {
   get<T extends JsonValue = JsonValue>(key: string): Promise<T | undefined>;
   set(key: string, value: JsonValue): Promise<void>;
@@ -638,6 +701,10 @@ export interface Inn {
   readonly slots: {
     memory(provider: MemoryProvider): Disposable;
     catalog(provider: CatalogProvider): Disposable;
+    /** Adds a scene writer for the user to choose. Needs the `image` slot and `story.read`. */
+    pictureWriter(provider: PictureWriterProvider): Disposable;
+    /** Adds a painter for the user to choose. Needs the `image` slot. */
+    painter(provider: PainterProvider): Disposable;
   };
   readonly state: {
     readonly kv: KeyValueStore;

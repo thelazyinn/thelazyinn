@@ -102,12 +102,17 @@ export const toError = (error: unknown): EngineError =>
     : new EngineError("INTERNAL", error instanceof Error ? error.message : String(error));
 
 const urls = new Map<string, Promise<string>>();
+const readyUrls = new Map<string, Set<(url: string) => void>>();
 
 /** An address for a stored picture. It stays valid until the app closes. */
 export function pictureUrl(hash: string): Promise<string> {
   let url = urls.get(hash);
   if (!url) {
-    url = engine.request("files.get", { hash }).then((file) => URL.createObjectURL(file));
+    url = engine.request("files.get", { hash }).then((file) => {
+      const objectUrl = URL.createObjectURL(file);
+      for (const notify of readyUrls.get(hash) ?? []) notify(objectUrl);
+      return objectUrl;
+    });
     url.catch(() => urls.delete(hash));
     urls.set(hash, url);
   }
@@ -119,12 +124,20 @@ export function usePicture(hash: string | null | undefined): string | undefined 
   useEffect(() => {
     if (!hash) return;
     let wanted = true;
-    pictureUrl(hash).then(
-      (url) => wanted && setLoaded({ hash, url }),
-      () => undefined,
-    );
+    const onUrl = (url: string) => wanted && setLoaded({ hash, url });
+    let listeners = readyUrls.get(hash);
+    if (!listeners) {
+      listeners = new Set();
+      readyUrls.set(hash, listeners);
+    }
+    listeners.add(onUrl);
+    pictureUrl(hash).then(onUrl, (error) => {
+      if (wanted) console.error("Couldn't load picture", hash, error);
+    });
     return () => {
       wanted = false;
+      listeners.delete(onUrl);
+      if (listeners.size === 0) readyUrls.delete(hash);
     };
   }, [hash]);
   return loaded && loaded.hash === hash ? loaded.url : undefined;

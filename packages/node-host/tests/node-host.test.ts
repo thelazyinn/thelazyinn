@@ -254,6 +254,33 @@ describe("network", () => {
     );
   });
 
+  it("sends bytes and brings binary replies back whole", async () => {
+    const every = new Uint8Array(256).map((_, i) => i);
+    const received: Buffer[] = [];
+    const echo = createServer((req, res) => {
+      req.on("data", (chunk: Buffer) => received.push(chunk));
+      req.on("end", () => {
+        res.writeHead(200, { "content-type": "image/png" });
+        res.end(every);
+      });
+    });
+    await new Promise<void>((resolve) => echo.listen(0, "127.0.0.1", resolve));
+    try {
+      const platform = createNodePlatform(tempDir());
+      const response = await platform.streamFetch({
+        url: `http://127.0.0.1:${(echo.address() as AddressInfo).port}/images`,
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=x" },
+        body: every,
+        bytes: true,
+      });
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(every);
+      expect(new Uint8Array(Buffer.concat(received))).toEqual(every);
+    } finally {
+      await new Promise<void>((resolve) => echo.close(() => resolve()));
+    }
+  });
+
   it("connects by host name, checking every address the name has", async () => {
     const platform = createNodePlatform(tempDir());
     const named = base.replace("127.0.0.1", "localhost");

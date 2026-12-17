@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: >
+  Be direct, concise, and evidence-backed. Prioritize correctness, architectural
+  boundaries, security, and secret isolation over style nitpicks; avoid
+  out-of-scope refactors.
+early_access: false
+inheritance: false
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  enable_prompt_for_ai_agents: true
+  poem: false
+  fail_commit_status: false
+
+  slop_detection:
+    enabled: true
+
+  path_filters:
+    - "!registry/files/**"
+    - "!registry/index.json"
+    - "!**/dist-electron/**"
+    - "!apps/inn/release/**"
+    - "!apps/inn/android/app/build/**"
+    - "!apps/inn/ios/App/Pods/**"
+    - "!**/coverage/**"
+    - "!**/playwright-report/**"
+    - "!**/test-results/**"
+
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 1
+    ignore_title_keywords:
+      - "WIP"
+      - "DO NOT MERGE"
+    ignore_usernames:
+      - "dependabot[bot]"
+      - "renovate[bot]"
+
+  path_instructions:
+    - path: "packages/sdk/**"
+      instructions: |
+        Enforce @thelazyinn/sdk MIT and zero-dependency boundaries:
+        - package.json must keep "license": "MIT", LICENSE must stay MIT, and dependencies, optionalDependencies, and peerDependencies must remain empty (no React in devDependencies).
+        - Files in src/ may only import each other; flag any import of @thelazyinn/core, @thelazyinn/platform, @thelazyinn/node-host, node:*, electron, or @capacitor/*.
+        - All data crossing the addon boundary must be JSON-serializable (JsonValue), and no API may expose raw user API keys or vault decryption.
+        - Flag breaking changes to exported types or manifest schemas unless SDK_API_VERSION / semver discipline is respected.
+
+    - path: "packages/addons/**"
+      instructions: |
+        Enforce strict first-party addon dogfooding and sandbox isolation:
+        - src/ may import ONLY @thelazyinn/sdk (never @thelazyinn/core, @thelazyinn/platform, @thelazyinn/node-host, node:*, React, DOM APIs, or relative paths escaping the addon directory).
+        - Verify manifest.json permissions, worksIn, and tool/hook declarations match src/.
+        - Never scrape XML or pseudo-tags out of model prose; use typed tool calls and branch-anchored story state where appropriate.
+
+    - path: "packages/core/**"
+      instructions: |
+        Enforce @thelazyinn/core browser/WebView purity and roleplay engine invariants:
+        - src/ must have zero imports of node:*, electron, or @thelazyinn/node-host; delegate native operations to @thelazyinn/platform or use Web standard APIs.
+        - SQLite conversation tree is the source of truth (never let ephemeral pi-agent-core linear messages[] own persistence).
+        - Never scrape XML or pseudo-tags out of assistant prose to mutate world state; always support multi-participant chats rather than assuming a single characterId or only user/assistant senders.
+        - Ensure throwing addon hooks, tools, or renderers are caught and isolated cleanly without crashing core chat turns, and preserve cache-friendly prompt prefix ordering.
+
+    - path: "packages/platform/**"
+      instructions: |
+        Enforce @thelazyinn/platform secret isolation and thin adapter discipline:
+        - NEVER expose getSecret() or any API returning raw user API keys through PlatformBridge; streamFetch({ connectionId }) injects keys inside the native/device layer only.
+        - Do not introduce OS Keychain/Keystore dependencies; keep domain logic out of this adapter layer.
+        - src/ must remain free of node:* imports, and new bridge primitives must keep Web, Electron, and Capacitor adapters aligned.
+
+    - path: "packages/node-host/**"
+      instructions: |
+        Enforce @thelazyinn/node-host isolation:
+        - Never expose saved API keys to renderer/window callers; readKey stays strictly inside request functions.
+        - Shared database rules, vault format, and address checks belong in @thelazyinn/platform rather than being duplicated here.
+
+    - path: "apps/inn/**"
+      instructions: |
+        Enforce @thelazyinn/inn shell, security, and visual craft rules:
+        - apps/inn/src runs in a browser/WebView and must never import node:*, electron, or @thelazyinn/node-host.
+        - Addons run in isolated frames: render only plain AddonView data via PartSlot, never render addon text as HTML, and never load images from addon-supplied URLs.
+        - Screens must call the engine via src/lib/engine.ts (ask, useQuery, useEngineEvent) with no direct DB access, and surface failures via attempt or describeError (no silent catch blocks).
+        - Flag UI regressions against apps/inn/AGENTS.md (e.g., h-screen instead of h-dvh, color-mix(in oklch, ...) with neutrals instead of in oklab, transition-all, unguarded animations ignoring prefers-reduced-motion, missing tabular-nums on dynamic counters).
+
+    - path: "apps/site/**"
+      instructions: |
+        Enforce @thelazyinn/site static and zero-telemetry rules:
+        - Keep the site 100% static with no server code, cookies, analytics/telemetry, or third-party scripts/CDNs/fonts; pages must read cleanly with JavaScript disabled.
+        - Reuse --inn-* tokens and palettes from packages/core/src/themes/palettes.json rather than hardcoding palette colors, and avoid importing SDK, core, or inn packages or browser-runtime node:* APIs.
+        - Check DESIGN.md rules (no eyebrows/section numbers, no card grids of equal boxes, no scrollIntoView in scroll handlers, respect prefers-reduced-motion).
+
+    - path: "**/{tests,e2e}/**"
+      instructions: |
+        Enforce test hygiene:
+        - Tests must never contact the public internet or live paid AI APIs; require deterministic fake providers and local/temp resources.
+        - Flag flaky timing patterns such as setTimeout/sleep waits instead of polling with a deadline or awaiting events.
+        - Flag skipped tests (.skip/.only) or weakened assertions used to force a pass.
+
+    - path: "**/package.json"
+      instructions: |
+        Check dependency hygiene and package metadata:
+        - Flag unrequested new dependencies, especially in packages/sdk (must stay zero-dep MIT) and packages/addons/* (may only depend on @thelazyinn/sdk).
+        - Verify license alignment (MIT for packages/sdk, AGPL-3.0-or-later elsewhere) and ensure any new workspace package includes both README.md and AGENTS.md.
+
+  tools:
+    biome:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    shellcheck:
+      enabled: true
+
+chat:
+  auto_reply: true
+  art: false
+
+knowledge_base:
+  opt_out: false
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CONTRIBUTING.md"
+      - "apps/site/DESIGN.md"
+  learnings:
+    scope: auto

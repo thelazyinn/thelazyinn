@@ -109,6 +109,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
     ...createPageBridge(createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc)), {
       stream: createStreamSend(plugins.stream),
       addon: createAddonSend(plugins.http),
+      bytes: createAddonSend(plugins.http),
     }),
     async keepRunning() {
       keeping += 1;

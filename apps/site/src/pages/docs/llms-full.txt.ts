@@ -19,6 +19,7 @@ const ORDER = [
   "docs/addons/examples",
   "docs/addons/packaging-and-publishing",
   "docs/addons/sdk-reference",
+  "docs/addons/upgrading-to-0-4",
   "docs/addons/upgrading-to-0-3",
 ];
 
@@ -40,7 +41,7 @@ export const GET: APIRoute = async () => {
 
   const header = [
     `# ${SITE.name} — Full Documentation`,
-    `Generated from ${SITE.url}/docs · SDK 0.3.0`,
+    `Generated from ${SITE.url}/docs · SDK 0.4.0`,
     "",
     "---",
     "",

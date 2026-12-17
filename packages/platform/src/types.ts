@@ -76,7 +76,9 @@ export type StreamFetchRequest = {
   connectionId?: string;
   method?: "GET" | "POST";
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array;
+  /** Not streamed; the body may be bytes and the reply keeps its bytes. For pictures. */
+  bytes?: boolean;
   signal?: AbortSignal;
 };
 

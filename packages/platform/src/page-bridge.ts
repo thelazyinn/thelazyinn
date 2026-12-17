@@ -1,8 +1,9 @@
 import {
   ADDON_RESPONSE_LIMIT,
   addonHeaders,
+  BYTES_RESPONSE_LIMIT,
   checkAddonUrl,
-  limitBody,
+  limitResponse,
   ParallelLimit,
 } from "./addon-net.js";
 import { PlatformError } from "./errors.js";
@@ -26,7 +27,7 @@ export type Send = (url: string, request: PageRequest) => Promise<Response>;
  */
 export function createPageBridge(
   vault: VaultCore,
-  send: { stream: Send; addon: Send },
+  send: { stream: Send; addon: Send; bytes: Send },
 ): Pick<PlatformBridge, "vault" | "streamFetch" | "addonFetch" | "addonSecrets"> {
   const addonLimit = new ParallelLimit();
   return {
@@ -40,18 +41,22 @@ export function createPageBridge(
       reset: () => vault.reset(),
     },
     async streamFetch(request) {
+      if (request.body instanceof Uint8Array && !request.bytes) {
+        throw new TypeError("Only text can be streamed; set bytes to send bytes");
+      }
       let headers = request.headers ?? {};
       if (request.connectionId) {
         headers = applySavedKey(request.url, headers, await vault.readKey(request.connectionId));
       }
       checkPlainHttp(request.url);
-      return send.stream(request.url, {
+      const response = await (request.bytes ? send.bytes : send.stream)(request.url, {
         method: request.method ?? "GET",
         headers,
         body: request.body,
         signal: request.signal,
         redirect: request.connectionId ? "error" : "follow",
       });
+      return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
     },
     addonFetch(request) {
       return addonLimit.run(request.addonId, async () => {
@@ -77,11 +82,7 @@ export function createPageBridge(
           signal: request.signal,
           redirect: "error",
         });
-        return new Response(limitBody(response.body, ADDON_RESPONSE_LIMIT), {
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-        });
+        return limitResponse(response, ADDON_RESPONSE_LIMIT);
       });
     },
     addonSecrets: {

@@ -127,8 +127,8 @@ function requestOnce(
       });
       resolve({ status: res.statusCode ?? 0, statusText: res.statusMessage ?? "", headers, body });
     });
-    if (init.body !== undefined) req.write(init.body);
-    req.end();
+    // Ending with the whole body lets Node send its length instead of chunks.
+    req.end(init.body);
   });
 }
 

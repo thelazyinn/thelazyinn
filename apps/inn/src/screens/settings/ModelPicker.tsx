@@ -1,4 +1,4 @@
-import type { ModelRef } from "@thelazyinn/core";
+import type { ModelRef, Protocol } from "@thelazyinn/core";
 import { Check, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
@@ -15,13 +15,15 @@ type Props = {
   id?: string;
   /** A small borderless trigger for a header, showing only the model's name. */
   compact?: { fallback: ModelRef | null };
+  /** Only offer connections of these kinds. */
+  protocols?: readonly Protocol[];
 };
 
 const same = (a: ModelRef | null, b: ModelRef) =>
   a !== null && a.connectionId === b.connectionId && a.modelId === b.modelId;
 
 /** A button that opens a searchable list of models, grouped by connection. */
-export function ModelPicker({ value, onChange, emptyLabel, id, compact }: Props) {
+export function ModelPicker({ value, onChange, emptyLabel, id, compact, protocols }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [opens, setOpens] = useState(0);
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
@@ -70,6 +72,7 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact }: Props)
           isOpen={isOpen}
           value={value}
           emptyLabel={emptyLabel}
+          protocols={protocols}
           onClose={() => setIsOpen(false)}
           onPick={(next) => {
             onChange(next);
@@ -85,21 +88,26 @@ function Picker({
   isOpen,
   value,
   emptyLabel,
+  protocols,
   onPick,
   onClose,
 }: {
   isOpen: boolean;
   value: ModelRef | null;
   emptyLabel: string;
+  protocols?: readonly Protocol[];
   onPick: (value: ModelRef | null) => void;
   onClose: () => void;
 }) {
   const { attempt } = useFeedback();
   const {
-    data: connections,
+    data: allConnections,
     error,
     reload,
   } = useQuery("connections.list", undefined, ["connections"]);
+  const connections = protocols
+    ? allConnections?.filter((row) => protocols.includes(row.protocol))
+    : allConnections;
   const [chosen, setChosen] = useState(value?.connectionId);
   const [query, setQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -129,8 +137,12 @@ function Picker({
         <Loading />
       ) : connections.length === 0 ? (
         <EmptyState
-          title="No connections yet"
-          text="Connect an AI service first, then choose one of its models."
+          title={protocols ? "No connection can do this yet" : "No connections yet"}
+          text={
+            protocols
+              ? "Connect an AI service of a kind that can do this first, then choose one of its models."
+              : "Connect an AI service first, then choose one of its models."
+          }
           action={
             <a
               href={href("settings", "connections")}

@@ -1,9 +1,9 @@
 ---
-title: SDK 0.3.0 examples cookbook
-description: Copy-pasteable TypeScript examples covering every namespace in @thelazyinn/sdk 0.3.0.
+title: SDK 0.4.0 examples cookbook
+description: Copy-pasteable TypeScript examples covering every namespace in @thelazyinn/sdk 0.4.0.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.3.0` · Every TypeScript snippet below is typechecked directly against `@thelazyinn/sdk`.
+> **Applies to:** `@thelazyinn/sdk` `0.4.0` · Every TypeScript snippet below is typechecked directly against `@thelazyinn/sdk`.
 
 Use this cookbook alongside the [API reference](/docs/addons/sdk-reference). Each section shows a focused, complete pattern for a specific part of the SDK.
 
@@ -645,3 +645,60 @@ export default defineAddon({
   },
 });
 ```
+
+## Picture writer and painter slot (`inn.slots.pictureWriter`, `inn.slots.painter`)
+
+Declare `"slots": ["image"]` in `manifest.json`. A writer also needs `"story.read"`, because the scene it receives comes from the story. A painter that calls a service needs `"network"` and the service's host in `"hosts"`. Add `"library.read"` if the painter can use reference pictures; without it, it gets none.
+
+The user chooses your writer or painter in **Settings → Pictures**, next to the app's own. Yours are added to the list; they never replace the built-in ones.
+
+A writer turns a scene into a request for a painter:
+
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    inn.slots.pictureWriter({
+      id: "short",
+      name: "Short and plain",
+      write(scene) {
+        const who = scene.people.map((person) => `${person.name}: ${person.looks}`).join("; ");
+        const last = scene.messages.at(-1)?.text.slice(0, 400) ?? "";
+        return {
+          prompt: [scene.wish ?? last, who, scene.style].filter(Boolean).join(". "),
+          leaveOut: "text, captions",
+          size: scene.size,
+          references: scene.people.flatMap((person) => (person.picture ? [person.picture] : [])),
+        };
+      },
+    });
+  },
+});
+```
+
+A painter makes the picture and hands it back as a `Picture` from `inn.pictures.add`. The app keeps it with the message; the file must be one your addon added itself.
+
+```ts
+import { defineAddon } from "@thelazyinn/sdk";
+
+export default defineAddon({
+  register(inn) {
+    inn.slots.painter({
+      id: "service",
+      name: "Example images",
+      async paint(request) {
+        const res = await inn.net.fetch("https://images.example.com/v1/make", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ prompt: request.prompt, avoid: request.leaveOut }),
+        });
+        if (!res.ok) throw new Error(`The picture service said ${res.status}`);
+        return inn.pictures.add(res.bytes(), "image/png", request.prompt.slice(0, 200));
+      },
+    });
+  },
+});
+```
+
+A writer has 2 minutes and a painter 5 minutes to answer. If a provider throws or runs out of time, that picture fails with an error the user sees; nothing else changes.

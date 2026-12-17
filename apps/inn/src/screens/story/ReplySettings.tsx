@@ -3,7 +3,8 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
-import { Button, Choice, Field, Range } from "../../ui/controls";
+import { useSettings } from "../../lib/settings";
+import { Button, Choice, Field, Range, Toggle } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { PresetControls } from "../library/PresetControls";
 import { ModelPicker } from "../settings/ModelPicker";
@@ -25,19 +26,14 @@ const without = (generation: Generation, name: keyof Generation): Generation => 
   return rest;
 };
 
-/** The model, the way it writes, and the preset for this one story. */
+/** The model and the way it writes for this one story. */
 export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
+  const hasPainter = Boolean(useSettings()?.picturePainter);
   const { generation } = meta;
   const [draggingTemp, setDraggingTemp] = useState<number>();
   const save = (next: Generation) =>
     void attempt(() => ask("chats.update", { id: chatId, generation: next }));
-  const presets = useQuery("presets.list", undefined, ["presets"]);
-  const preset = useQuery(
-    "presets.layered",
-    { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
-    ["presets", "addons", "chats"],
-  );
   const isTempDefault = generation.temperature === undefined && draggingTemp === undefined;
   const shownTemp = draggingTemp ?? generation.temperature ?? DEFAULT_TEMP;
   const length = generation.maxTokens === undefined ? "default" : String(generation.maxTokens);
@@ -140,6 +136,41 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
+      <Toggle
+        label="AI may make pictures"
+        help={
+          <>
+            The AI can add a picture to a reply now and then. Each picture may cost money.
+            {!hasPainter && (
+              <>
+                {" "}
+                <a className="text-primary underline" href={href("settings", "pictures")}>
+                  Choose a picture service in Settings
+                </a>{" "}
+                first.
+              </>
+            )}
+          </>
+        }
+        checked={meta.aiPictures}
+        disabled={!hasPainter}
+        onChange={(on) => void attempt(() => ask("chats.update", { id: chatId, aiPictures: on }))}
+      />
+    </div>
+  );
+}
+
+/** The preset and its controls for this one story. */
+export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+  const { attempt } = useFeedback();
+  const presets = useQuery("presets.list", undefined, ["presets"]);
+  const preset = useQuery(
+    "presets.layered",
+    { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
+    ["presets", "addons", "chats"],
+  );
+  return (
+    <div className="flex flex-col gap-4">
       <Field label="Preset for this story" help="A preset shapes how the AI is asked to write.">
         {(id) => (
           <Choice

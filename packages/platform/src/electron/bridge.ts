@@ -1,3 +1,4 @@
+import { BYTES_RESPONSE_LIMIT, limitResponse } from "../addon-net.js";
 import { toPlatformError } from "../errors.js";
 import type {
   AddonFetchRequest,
@@ -152,7 +153,10 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       setPassphrase: vault("setPassphrase"),
       reset: vault("reset"),
     } as PlatformBridge["vault"],
-    streamFetch: (request) => fetchVia("stream", request),
+    async streamFetch(request) {
+      const response = await fetchVia("stream", request);
+      return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
+    },
     addonFetch: (request) => fetchVia("addon", request),
     addonSecrets: {
       set: (...args) => call("addonSecrets", "set", ...args),

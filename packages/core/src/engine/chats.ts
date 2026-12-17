@@ -201,6 +201,7 @@ export class Chats {
       generation: JSON.parse(chat.generationJson) as Generation,
       memoryLimit: chat.memoryLimit,
       autoMoveStart: chat.autoMoveStart === 1,
+      aiPictures: chat.aiPictures === 1,
       takeoverAddonId: chat.takeoverAddonId,
       cast: cast.map(member),
       notes: await this.notes(chatId),
@@ -231,6 +232,7 @@ export class Chats {
       generation?: Generation;
       memoryLimit?: number | null;
       autoMoveStart?: boolean;
+      aiPictures?: boolean;
       takeoverAddonId?: string | null;
     },
     by: By = { kind: "user" },
@@ -258,6 +260,7 @@ export class Chats {
     if (input.generation) sets.generationJson = JSON.stringify(input.generation);
     if (input.memoryLimit !== undefined) sets.memoryLimit = input.memoryLimit;
     if (input.autoMoveStart !== undefined) sets.autoMoveStart = input.autoMoveStart ? 1 : 0;
+    if (input.aiPictures !== undefined) sets.aiPictures = input.aiPictures ? 1 : 0;
     if (input.takeoverAddonId !== undefined) sets.takeoverAddonId = input.takeoverAddonId;
     await this.store.batch([updateStatement("chats", input.id, sets, now)]);
     this.events.changed("chats", input.id);
