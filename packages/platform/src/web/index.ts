@@ -193,7 +193,13 @@ export function createWebFileStore(): FileStore {
   return {
     async put(blob) {
       const hash = await sha256Hex(await blob.arrayBuffer());
-      await writeOpfs(await dir(), hash, blob);
+      const files = await dir();
+      // Writing the same file again would break every address already made from it.
+      const existing = await files.getFileHandle(hash).then(
+        (handle) => handle.getFile(),
+        () => undefined,
+      );
+      if (existing?.size !== blob.size) await writeOpfs(files, hash, blob);
       return hash;
     },
     async get(hash) {
