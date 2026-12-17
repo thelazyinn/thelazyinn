@@ -112,14 +112,14 @@ function namedReferences(scene: Scene, named: unknown): string[] {
   return [...new Set(ordered.flatMap((person) => person.picture ?? []))].slice(0, MAX_REFERENCES);
 }
 
-/** The built-in writer: the helper model, else the main one, reads the story and writes the prompt. */
+/** The built-in writer: its chosen model, else the helper, else the main one, reads the story and writes the prompt. */
 export function builtinSceneWriter(deps: { store: Store; ai: Ai; turns: Turns }): SceneWriter {
   return {
     id: "builtin",
-    name: "Built-in, helper model",
+    name: "Built-in",
     async write(scene, signal): Promise<PictureRequest> {
       const settings = await readSettings(deps.store);
-      const ref = settings.helperModel ?? settings.mainModel;
+      const ref = settings.pictureWriterModel ?? settings.helperModel ?? settings.mainModel;
       if (!ref) throw new EngineError("NO_MODEL", "No model is chosen yet");
       const ready = await deps.ai.ready(ref);
       const limit = ready.memoryLimit ?? ready.model.contextWindow;

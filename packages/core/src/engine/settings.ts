@@ -58,6 +58,8 @@ export type SharedSettings = {
   takeoverAddonId: string | null;
   /** "builtin" or "addon:<addonId>:<providerId>". */
   pictureWriter: string;
+  /** The model the built-in writer uses; null uses the helper model, else the main one. */
+  pictureWriterModel: ModelRef | null;
   picturePainter: PainterChoice | null;
   pictureSize: PictureSize;
   pictureStyle: string;
@@ -98,6 +100,7 @@ const SHARED: SharedSettings = {
   addonSlots: {},
   takeoverAddonId: null,
   pictureWriter: "builtin",
+  pictureWriterModel: null,
   picturePainter: null,
   pictureSize: "portrait",
   pictureStyle: "",

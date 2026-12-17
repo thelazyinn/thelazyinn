@@ -162,6 +162,25 @@ describe("the scene writer", () => {
     expect(stages.map((s) => s.stage)).toEqual(["writing", "done"]);
   });
 
+  it("writes with the model chosen for it, else the helper", async () => {
+    const { ai, engine, story } = await rig();
+    const { chatId, messageId } = await story();
+    const { mainModel } = await engine.request("settings.get");
+    const connectionId = mainModel?.connectionId as string;
+    await engine.request("settings.set", { helperModel: { connectionId, modelId: "helper" } });
+    ai.next([WRITTEN()]);
+    await engine.request("pictures.draft", { purpose: "moment", chatId, messageId });
+    await engine.request("settings.set", {
+      pictureWriterModel: { connectionId, modelId: "writer" },
+    });
+    ai.next([WRITTEN()]);
+    await engine.request("pictures.draft", { purpose: "moment", chatId, messageId });
+    expect(ai.requests.slice(-2).map((request) => request.body.model)).toEqual([
+      "helper",
+      "writer",
+    ]);
+  });
+
   it("fails loudly on an answer without a prompt, and on an unknown writer", async () => {
     const { ai, engine, story, stages } = await rig();
     const { chatId, messageId } = await story();

@@ -331,7 +331,7 @@ export function createEngine(options: EngineOptions) {
         { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [input.id] },
         { sql: "DELETE FROM model_settings WHERE connectionId = ?", params: [input.id] },
         {
-          sql: "DELETE FROM settings WHERE key IN ('mainModel', 'helperModel') AND json_extract(valueJson, '$.connectionId') = ?",
+          sql: "DELETE FROM settings WHERE key IN ('mainModel', 'helperModel', 'pictureWriterModel') AND json_extract(valueJson, '$.connectionId') = ?",
           params: [input.id],
         },
         {

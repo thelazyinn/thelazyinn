@@ -373,7 +373,7 @@ export class PictureStudio {
       throw new EngineError("INVALID", "Write a description first");
     }
     const settings = await readSettings(this.store);
-    const ref = settings.helperModel ?? settings.mainModel;
+    const ref = settings.pictureWriterModel ?? settings.helperModel ?? settings.mainModel;
     if (!ref) throw new EngineError("NO_MODEL", "No model is chosen yet");
     const signal = AbortSignal.timeout(LIMIT.pictureWrite);
     let said: string;

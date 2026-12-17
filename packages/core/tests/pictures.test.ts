@@ -413,9 +413,7 @@ describe("picture requests", () => {
   it("lists writers and painters, and asks for exactly one way to look pictures up", async () => {
     const { engine } = await setup();
     const providers = await engine.request("pictures.providers");
-    expect(providers.writers).toEqual([
-      { id: "builtin", name: "Built-in, helper model", owner: "app" },
-    ]);
+    expect(providers.writers).toEqual([{ id: "builtin", name: "Built-in", owner: "app" }]);
     expect(providers.painters.map((p) => p.id)).toEqual([
       "builtin:openai-completions",
       "builtin:google-generative-ai",
