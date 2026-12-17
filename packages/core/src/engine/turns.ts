@@ -727,6 +727,39 @@ export class Turns {
     const { usage, ready } = input;
     const counted = usage.input + usage.output + usage.cacheRead + usage.cacheWrite > 0;
     const known = usage.cost.totalFromProvider === true || (ready.knowsPrice && counted);
+    return this.usageRow({
+      purpose: input.purpose,
+      chatId: input.chatId,
+      messageId: input.messageId,
+      addonId: input.addonId,
+      connectionName: ready.connection.name,
+      modelId: ready.model.id,
+      outcome: input.outcome,
+      tokens: counted
+        ? {
+            input: usage.input,
+            output: usage.output,
+            cacheRead: usage.cacheRead,
+            cacheWrite: usage.cacheWrite,
+          }
+        : null,
+      cost: known
+        ? { usd: usage.cost.total, source: usage.cost.totalFromProvider ? "provider" : "estimate" }
+        : null,
+    });
+  }
+
+  private usageRow(input: {
+    purpose: Purpose;
+    chatId?: string;
+    messageId?: string;
+    addonId?: string;
+    connectionName: string;
+    modelId: string;
+    outcome: "complete" | "stopped" | "failed";
+    tokens: { input: number; output: number; cacheRead: number; cacheWrite: number } | null;
+    cost: { usd: number; source: "provider" | "estimate" } | null;
+  }): SqlStatement {
     return {
       sql: `INSERT INTO usage_log (id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome,
               inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt)
@@ -737,18 +770,48 @@ export class Turns {
         input.chatId ?? null,
         input.messageId ?? null,
         input.addonId ?? null,
-        ready.connection.name,
-        ready.model.id,
+        input.connectionName,
+        input.modelId,
         input.outcome,
-        counted ? usage.input : null,
-        counted ? usage.output : null,
-        counted ? usage.cacheRead : null,
-        counted ? usage.cacheWrite : null,
-        known ? usage.cost.total : null,
-        known ? (usage.cost.totalFromProvider ? "provider" : "estimate") : "unknown",
+        input.tokens?.input ?? null,
+        input.tokens?.output ?? null,
+        input.tokens?.cacheRead ?? null,
+        input.tokens?.cacheWrite ?? null,
+        input.cost?.usd ?? null,
+        input.cost?.source ?? "unknown",
         this.store.now(),
       ],
     };
+  }
+
+  /** Records a request that wasn't a chat reply, such as a picture. Cost stays unknown unless given. */
+  async logUsage(input: {
+    purpose: Purpose;
+    connectionName: string;
+    modelId: string;
+    outcome: "complete" | "stopped" | "failed";
+    chatId?: string;
+    messageId?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    costUsd?: number;
+  }): Promise<void> {
+    const counted = input.inputTokens !== undefined || input.outputTokens !== undefined;
+    await this.store.batch([
+      this.usageRow({
+        ...input,
+        tokens: counted
+          ? {
+              input: input.inputTokens ?? 0,
+              output: input.outputTokens ?? 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+            }
+          : null,
+        cost: input.costUsd === undefined ? null : { usd: input.costUsd, source: "provider" },
+      }),
+    ]);
+    this.events.changed("usage");
   }
 
   /**

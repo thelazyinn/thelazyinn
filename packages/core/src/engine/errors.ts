@@ -14,6 +14,8 @@ export type EngineErrorCode =
   | "CUT_OFF"
   | "NO_PICTURES"
   | "NOT_READY"
+  | "NOT_SUPPORTED"
+  | "PICTURE_WRITER_FAILED"
   | "STORY_TOO_LARGE"
   | "FIXED_PARTS_TOO_LARGE"
   | "BUSY"

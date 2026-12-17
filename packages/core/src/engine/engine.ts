@@ -123,7 +123,7 @@ export function createEngine(options: EngineOptions) {
     const library = new Library(store, platform, events, pictures);
     const turns = new Turns(store, platform, ai, events);
     const chats = new Chats(store, events, turns, library);
-    const studio = new PictureStudio(store, platform, events, pictures);
+    const studio = new PictureStudio(store, platform, events, pictures, ai, turns);
     const addons = new Addons(
       store,
       platform,
@@ -405,6 +405,11 @@ export function createEngine(options: EngineOptions) {
     "pictures.providers": async (_: undefined) => on().studio.providers(),
     "pictures.list": (input: Parameters<PictureStudio["list"]>[0]) => on().studio.list(input),
     "pictures.remove": (input: { id: string }) => on().studio.remove(input.id),
+    "pictures.draft": (input: Parameters<PictureStudio["draft"]>[0]) => on().studio.draft(input),
+    "pictures.paint": (input: Parameters<PictureStudio["paint"]>[0]) => on().studio.paint(input),
+    "pictures.draftLooks": (input: Parameters<PictureStudio["draftLooks"]>[0]) =>
+      on().studio.draftLooks(input),
+    "pictures.try": (_: undefined) => on().studio.try(),
     "pictures.usePortrait": (input: Parameters<PictureStudio["usePortrait"]>[0]) =>
       on().studio.usePortrait(input),
 
