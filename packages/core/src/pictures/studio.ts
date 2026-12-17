@@ -5,7 +5,7 @@ import type { Store } from "../db/store.js";
 import type { Ai, Connection, ModelRef, Protocol } from "../engine/ai.js";
 import { EngineError, toEngineError } from "../engine/errors.js";
 import type { Events } from "../engine/events.js";
-import type { Pictures } from "../engine/pictures.js";
+import { fitWithin, PICTURE_SIZES, type Pictures } from "../engine/pictures.js";
 import { readSettings, type Settings } from "../engine/settings.js";
 import type { Turns } from "../engine/turns.js";
 import { storeFile } from "../library/characters.js";
@@ -187,8 +187,9 @@ export class PictureStudio {
     const stored = row ? await this.platform.files.get(hash) : undefined;
     if (!row || !stored) throw new EngineError("NOT_FOUND", "A reference picture is missing");
     return this.prepare.prepare(new Blob([stored], { type: row.mimeType }), {
-      maxSize: 1024,
-      type: "image/png",
+      maxSize: PICTURE_SIZES.reference,
+      type: "image/jpeg",
+      quality: 0.9,
     });
   }
 
@@ -266,17 +267,20 @@ export class PictureStudio {
     return { painter, modelId, request: sent, made };
   }
 
-  private async saveBytes(made: { bytes: Blob }) {
-    const clean = await this.prepare.prepare(made.bytes, {
-      maxSize: 2_048,
-      ...(made.bytes.type === "image/png" && { type: "image/png" as const }),
-    });
-    return storeFile(
+  /** Keeps a painter's picture as a smaller WebP; raw painter output is often a very large PNG. */
+  private async saveBytes(made: { bytes: Blob; width?: number; height?: number }) {
+    const clean = await this.prepare.prepare(made.bytes, { maxSize: PICTURE_SIZES.painted });
+    const stored = await storeFile(
       this.store,
       this.platform.files,
       new Uint8Array(await clean.arrayBuffer()),
       clean.type || made.bytes.type || "image/png",
     );
+    const size =
+      made.width && made.height
+        ? fitWithin(made.width, made.height, PICTURE_SIZES.painted)
+        : undefined;
+    return { ...stored, width: size?.width ?? null, height: size?.height ?? null };
   }
 
   /** Paints a request, keeps the picture and returns it as `list` would. */
@@ -367,8 +371,8 @@ export class PictureStudio {
             settings.pictureWriter,
             painter.id,
             modelId,
-            made.width ?? null,
-            made.height ?? null,
+            saved.width,
+            saved.height,
             this.store.now(),
             isMoment ? (input.messageId as string) : null,
           ],

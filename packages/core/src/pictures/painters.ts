@@ -162,7 +162,8 @@ function openAiStyle(ctx: PainterContext, maxReferences: number): Painter["paint
       form.append("size", `${width}x${height}`);
       for (const [index, hash] of references.entries()) {
         const file = await ctx.reference(hash);
-        form.append("image[]", file, `reference-${index + 1}.png`);
+        const extension = file.type.split("/")[1] ?? "png";
+        form.append("image[]", file, `reference-${index + 1}.${extension}`);
       }
       const packed = new Response(form);
       const headers: Record<string, string> = {};
