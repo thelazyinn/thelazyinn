@@ -98,6 +98,11 @@ export function MessagePictures({ chatId, messageId }: { chatId: string; message
 function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
   const slot = useRef<HTMLDivElement>(null);
   const size = job.draft?.request.size ?? usual;
+  const [isEditing, setEditing] = useState(false);
+  const edit = () => {
+    pictureJobs.pause(job.messageId);
+    setEditing(true);
+  };
   useEffect(() => {
     slot.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, []);
@@ -111,7 +116,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
             Try again
           </Button>
           {job.draft && (
-            <Button size="sm" onClick={() => pictureJobs.pause(job.messageId)}>
+            <Button size="sm" onClick={edit}>
               <Pencil aria-hidden />
               Change the description
             </Button>
@@ -146,8 +151,13 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
         )}
         {job.phase === "painting" && <Label text="Painting…" />}
       </Mosaic>
-      {job.phase === "waiting" && <Waiting job={job} />}
-      {job.phase === "paused" && <Editing job={job} />}
+      {job.phase === "waiting" && <Waiting job={job} onPause={edit} />}
+      {job.phase === "paused" && <Paused job={job} onEdit={() => setEditing(true)} />}
+      <EditSheet
+        job={job}
+        isOpen={isEditing && job.phase === "paused"}
+        onClose={() => setEditing(false)}
+      />
     </div>
   );
 }
@@ -164,7 +174,7 @@ function Label({ text, children }: { text: string; children?: ReactNode }) {
   );
 }
 
-function Waiting({ job }: { job: Job & { phase: "waiting" } }) {
+function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);
@@ -185,7 +195,7 @@ function Waiting({ job }: { job: Job & { phase: "waiting" } }) {
           Painting in {Math.ceil(left / 1000)}s
         </span>
         <div className="flex gap-1.5">
-          <Button size="sm" look="quiet" onClick={() => pictureJobs.pause(job.messageId)}>
+          <Button size="sm" look="quiet" onClick={onPause}>
             <Pause aria-hidden />
             Pause
           </Button>
@@ -199,67 +209,118 @@ function Waiting({ job }: { job: Job & { phase: "waiting" } }) {
   );
 }
 
-function Editing({ job }: { job: Job }) {
-  const draft = job.draft;
-  if (!draft) return null;
-  const id = job.messageId;
+function Paused({ job, onEdit }: { job: Job; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
-      <Field label="Picture description">
-        {(fieldId) => (
-          <TextArea
-            id={fieldId}
-            rows={5}
-            value={draft.request.prompt}
-            onChange={(event) => pictureJobs.change(id, { prompt: event.target.value })}
-          />
-        )}
-      </Field>
-      <Field label="Leave out" help="What the picture should avoid. Not every painter uses it.">
-        {(fieldId) => (
-          <TextArea
-            id={fieldId}
-            rows={2}
-            value={draft.request.leaveOut}
-            onChange={(event) => pictureJobs.change(id, { leaveOut: event.target.value })}
-          />
-        )}
-      </Field>
-      {draft.references.length > 0 && (
-        <References
-          draft={draft}
-          isDisabled={false}
-          onToggle={(hash, isOn) => pictureJobs.toggleReference(id, hash, isOn)}
-        />
-      )}
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-text">Shape</span>
-        <Segments
-          label="Shape"
-          value={draft.request.size}
-          onChange={(size) => pictureJobs.change(id, { size: size as PictureSize })}
-          options={SIZES}
-        />
-      </div>
-      <div className="flex flex-wrap justify-end gap-1.5">
-        <Button size="sm" look="quiet" onClick={() => pictureJobs.close(id)}>
-          Cancel
-        </Button>
-        <Button size="sm" onClick={() => pictureJobs.rewrite(id)}>
-          <RefreshCw aria-hidden />
-          Write it again
-        </Button>
-        <Button
-          size="sm"
-          look="primary"
-          disabled={!draft.request.prompt.trim()}
-          onClick={() => pictureJobs.paint(id)}
-        >
-          <Wand2 aria-hidden />
-          Paint
-        </Button>
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
+      <p className="line-clamp-4 text-[13px] leading-snug text-text">{job.draft?.request.prompt}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted">Paused</span>
+        <div className="flex gap-1.5">
+          <Button size="sm" look="quiet" onClick={() => pictureJobs.close(job.messageId)}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={onEdit}>
+            <Pencil aria-hidden />
+            Edit
+          </Button>
+          <Button size="sm" look="tint" onClick={() => pictureJobs.paint(job.messageId)}>
+            <Wand2 aria-hidden />
+            Paint now
+          </Button>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Changing the description of a paused picture, in a sheet like the portrait one. */
+function EditSheet({ job, isOpen, onClose }: { job: Job; isOpen: boolean; onClose: () => void }) {
+  const draft = job.draft;
+  const id = job.messageId;
+  return (
+    <Sheet
+      isOpen={isOpen && draft !== undefined}
+      onClose={onClose}
+      title="Illustrate this moment"
+      isTall
+      footer={
+        <>
+          <Button
+            size="sm"
+            look="quiet"
+            onClick={() => {
+              onClose();
+              pictureJobs.close(id);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              onClose();
+              pictureJobs.rewrite(id);
+            }}
+          >
+            <RefreshCw aria-hidden />
+            Write it again
+          </Button>
+          <Button
+            size="sm"
+            look="primary"
+            disabled={!draft?.request.prompt.trim()}
+            onClick={() => {
+              onClose();
+              pictureJobs.paint(id);
+            }}
+          >
+            <Wand2 aria-hidden />
+            Make picture
+          </Button>
+        </>
+      }
+    >
+      {draft && (
+        <div className="flex flex-col gap-4">
+          <Field label="Picture description" help="Change anything you like before painting.">
+            {(fieldId) => (
+              <TextArea
+                id={fieldId}
+                rows={7}
+                value={draft.request.prompt}
+                onChange={(event) => pictureJobs.change(id, { prompt: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Leave out" help="What the picture should avoid. Not every painter uses it.">
+            {(fieldId) => (
+              <TextArea
+                id={fieldId}
+                rows={2}
+                value={draft.request.leaveOut}
+                onChange={(event) => pictureJobs.change(id, { leaveOut: event.target.value })}
+              />
+            )}
+          </Field>
+          {draft.references.length > 0 && (
+            <References
+              draft={draft}
+              isDisabled={false}
+              onToggle={(hash, isOn) => pictureJobs.toggleReference(id, hash, isOn)}
+            />
+          )}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-medium text-text">Shape</span>
+            <Segments
+              label="Shape"
+              value={draft.request.size}
+              onChange={(size) => pictureJobs.change(id, { size: size as PictureSize })}
+              options={SIZES}
+            />
+          </div>
+        </div>
+      )}
+    </Sheet>
   );
 }
 
