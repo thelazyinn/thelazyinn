@@ -188,6 +188,11 @@ export function StoryView({
     };
   }, [chatId]);
 
+  useEngineEvent("notice", (event) => {
+    if (event.chatId !== chatId || event.code !== "PICTURE_FAILED") return;
+    toast(`The picture couldn't be made. ${event.details?.message ?? ""}`.trim());
+  });
+
   useEngineEvent("ui", (event) => {
     if (event.chatId !== chatId) return;
     if (event.kind === "openDrawer") {

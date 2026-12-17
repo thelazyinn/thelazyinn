@@ -3,7 +3,8 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
-import { Button, Choice, Field, Range } from "../../ui/controls";
+import { useSettings } from "../../lib/settings";
+import { Button, Choice, Field, Range, Toggle } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { PresetControls } from "../library/PresetControls";
 import { ModelPicker } from "../settings/ModelPicker";
@@ -28,6 +29,7 @@ const without = (generation: Generation, name: keyof Generation): Generation => 
 /** The model, the way it writes, and the preset for this one story. */
 export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
+  const hasPainter = Boolean(useSettings()?.picturePainter);
   const { generation } = meta;
   const [draggingTemp, setDraggingTemp] = useState<number>();
   const save = (next: Generation) =>
@@ -168,6 +170,26 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           }
         />
       )}
+      <Toggle
+        label="AI may make pictures"
+        help={
+          <>
+            The AI can add a picture to a reply now and then. Each picture may cost money.
+            {!hasPainter && (
+              <>
+                {" "}
+                <a className="text-primary underline" href={href("settings", "pictures")}>
+                  Choose a picture service in Settings
+                </a>{" "}
+                first.
+              </>
+            )}
+          </>
+        }
+        checked={meta.aiPictures}
+        disabled={!hasPainter}
+        onChange={(on) => void attempt(() => ask("chats.update", { id: chatId, aiPictures: on }))}
+      />
       {meta.presetId && (
         <a
           className="text-xs font-medium text-primary underline decoration-primary/45 underline-offset-2 hover:decoration-primary"

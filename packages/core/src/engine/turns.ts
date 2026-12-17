@@ -16,6 +16,7 @@ import type {
 } from "@thelazyinn/sdk";
 import { toSdkToolCall } from "../addons/host.js";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
+import type { PictureStudio } from "../pictures/studio.js";
 import type { LayeredPresetResult } from "../presets/layer.js";
 import {
   addMessage,
@@ -43,6 +44,9 @@ import {
   type ToolOutcome,
 } from "./prompt.js";
 import { readSettings, type Settings } from "./settings.js";
+
+export const APP_TOOL_OWNER = "app";
+const MAKE_PICTURE = "make_picture";
 
 export type TurnTool = {
   addonId: string;
@@ -233,6 +237,7 @@ export class Turns {
   private readonly unsaved = new Map<string, SqlStatement[]>();
   private releaseRunning: Promise<(() => Promise<void>) | undefined> | undefined;
   addons: AddonPort | undefined;
+  studio: Pick<PictureStudio, "draft" | "paint"> | undefined;
 
   constructor(
     private readonly store: Store,
@@ -923,11 +928,19 @@ export class Turns {
         return cachedInjections;
       };
       let onToolProgress: ((callId: string, progress: Progress) => void) | undefined;
-      const tools = await addons.tools({
+      const addonTools = await addons.tools({
         story,
         speakerId: who.id,
         onProgress: (callId, progress) => onToolProgress?.(callId, progress),
       });
+      const pictureWishes: string[] = [];
+      const tools =
+        story.chat.aiPictures === 1 &&
+        settings.picturePainter &&
+        this.studio &&
+        !addonTools.some((t) => t.tool.name === MAKE_PICTURE)
+          ? [...addonTools, makePictureTool(pictureWishes)]
+          : addonTools;
       const instruction =
         plan.kind === "continue"
           ? await hiddenPrompt(store, "continue")
@@ -1543,6 +1556,9 @@ export class Turns {
       events.changed("messages", chatId);
       events.changed("usage");
       this.addons?.emitFeed("message.added", { chatId, messageId }, { kind: "ai" });
+      const wish = pictureWishes[0];
+      if (outcome === "complete" && wish !== undefined)
+        void this.makeMoment(chatId, messageId, wish);
 
       if (status === "complete" || problem?.code === "CUT_OFF") {
         this.stage(turn, "addons");
@@ -1554,6 +1570,29 @@ export class Turns {
     } finally {
       markSaved();
       addons.cleanup();
+    }
+  }
+
+  /** Makes the picture the story AI asked for. It runs after the reply is saved, so nothing waits for it. */
+  private async makeMoment(chatId: string, messageId: string, wish: string): Promise<void> {
+    const studio = this.studio;
+    if (!studio) return;
+    try {
+      const { request } = await studio.draft({ purpose: "moment", chatId, messageId, wish });
+      await studio.paint({ request, purpose: "moment", chatId, messageId, madeBy: "ai" });
+    } catch (error) {
+      const stillThere = await this.store
+        .one("SELECT 1 AS x FROM messages WHERE chatId = ? AND id = ? AND isDeleted = 0", [
+          chatId,
+          messageId,
+        ])
+        .catch(() => undefined);
+      if (!stillThere) return;
+      this.events.emit("notice", {
+        chatId,
+        code: "PICTURE_FAILED",
+        details: { message: toEngineError(error).message },
+      });
     }
   }
 
@@ -1764,6 +1803,45 @@ export class Turns {
       seesPictures: ready.info.pictures ?? null,
     };
   }
+}
+
+/** The one tool the app itself gives the story AI. It only notes the wish; the picture is made after the reply. */
+function makePictureTool(wishes: string[]): TurnTool {
+  return {
+    addonId: APP_TOOL_OWNER,
+    ownName: MAKE_PICTURE,
+    label: "Make a picture",
+    tool: {
+      name: MAKE_PICTURE,
+      label: "Make a picture",
+      description:
+        "Ask for a picture of the current scene. Use it rarely, at most once per reply, for striking moments. `what` says what to show.",
+      parameters: {
+        type: "object",
+        properties: { what: { type: "string", description: "What the picture should show." } },
+        required: ["what"],
+      },
+      executionMode: "sequential",
+      execute: async (_callId, args) => {
+        const what = (args as { what?: unknown }).what;
+        const wish = typeof what === "string" ? what.trim() : "";
+        if (!wish) throw new EngineError("INVALID", "Say what the picture should show");
+        if (wishes.length > 0) {
+          throw new EngineError("INVALID", "Only one picture per reply. Carry on in words.");
+        }
+        wishes.push(wish);
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "A picture is being made; it will appear with this reply.",
+            },
+          ],
+          details: undefined,
+        };
+      },
+    },
+  };
 }
 
 class UsageSum {

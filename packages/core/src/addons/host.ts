@@ -42,6 +42,8 @@ import {
 import { readSettings } from "../engine/settings.js";
 import type { AddonPort, AddonTurn, OpenReply, Turns, TurnTool } from "../engine/turns.js";
 import { sha256Hex, storeFile } from "../library/characters.js";
+import type { PictureStudio } from "../pictures/studio.js";
+import type { Painter, PictureRequest, Scene, SceneWriter } from "../pictures/types.js";
 import { resolvePresetControlValues } from "../presets/assembler.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
 import {
@@ -79,6 +81,8 @@ import {
   DownloadSchema,
   InjectionsSchema,
   LateResultSchema,
+  PictureRequestSchema,
+  PictureResultSchema,
   type Registered,
   RegisteredSchema,
   type Sandbox,
@@ -130,6 +134,8 @@ const LIMIT = {
   screen: 10_000,
   press: 120_000,
   catalog: 30_000,
+  pictureWrite: 120_000,
+  picturePaint: 300_000,
 };
 
 /** Kept for the app itself. Addons can't use keys that start with `$`. */
@@ -529,6 +535,7 @@ export class Addons implements AddonPort {
   private readonly activeTurnStates = new Map<string, Map<string, State>>();
   private openChatId: string | null = null;
   chats: Chats | undefined;
+  studio: PictureStudio | undefined;
 
   constructor(
     readonly store: Store,
@@ -1299,6 +1306,7 @@ export class Addons implements AddonPort {
     const run = this.running.get(id);
     this.running.delete(id);
     this.shuts.set(id, (this.shuts.get(id) ?? 0) + 1);
+    this.studio?.removeAddon(id);
     if (run) this.dropOpenWork(run, "The addon was turned off");
     run?.process?.die(new Error("The addon was turned off"), true);
   }
@@ -1440,6 +1448,7 @@ export class Addons implements AddonPort {
           if (message.t === "registered") {
             try {
               run.registered = this.checkRegistered(run, message.d);
+              this.syncPictureProviders(run);
               this.events.changed("addons", id);
             } catch (error) {
               run.process?.die(error as Error);
@@ -1481,6 +1490,7 @@ export class Addons implements AddonPort {
     try {
       const { r } = await process.call("start", {}, LIMIT.start);
       run.registered = this.checkRegistered(run, r);
+      this.syncPictureProviders(run);
       await this.store.batch([
         {
           sql: "UPDATE addons SET lastErrorJson = NULL WHERE id = ? AND lastErrorJson IS NOT NULL",
@@ -1491,6 +1501,93 @@ export class Addons implements AddonPort {
       process.die(error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
+  }
+
+  /** Lists what the addon offers in the picture settings, or takes it off the list when it stopped. */
+  private syncPictureProviders(run: RunningAddon): void {
+    const { studio } = this;
+    if (!studio) return;
+    const offered = this.isCurrent(run) && !run.process?.isDead ? run.registered : undefined;
+    if (!offered || (offered.pictureWriters.length === 0 && offered.painters.length === 0)) {
+      studio.removeAddon(run.id);
+      return;
+    }
+    const can = (p: Approval["permissions"][number]) => run.approval.permissions.includes(p);
+    const work = (chatId: string | null) => ({ kind: "other" as const, chatId });
+    const writers: SceneWriter[] = offered.pictureWriters.map(({ id, name }) => ({
+      id,
+      name,
+      write: async (scene: Scene, signal: AbortSignal): Promise<PictureRequest> => {
+        try {
+          const sent = {
+            ...scene,
+            messages: can("story.read") ? scene.messages : [],
+            people: scene.people.map(({ picture, ...person }) => ({
+              ...person,
+              picture: picture ? { hash: picture } : null,
+            })),
+          };
+          const { r } = await this.perform(
+            run,
+            work(scene.chatId),
+            "pictureWrite",
+            { id, scene: sent },
+            LIMIT.pictureWrite,
+            signal,
+          );
+          const request = PictureRequestSchema.parse(r);
+          return { ...request, references: request.references.map(({ hash }) => hash) };
+        } catch (error) {
+          throw this.fail(run, error);
+        }
+      },
+    }));
+    const painters: Painter[] = offered.painters.map(({ id, name, maxReferences }) => {
+      const room = can("library.read") ? maxReferences : 0;
+      return {
+        id,
+        name,
+        maxReferences: room,
+        paint: async (request: PictureRequest, signal: AbortSignal) => {
+          try {
+            const sent = {
+              ...request,
+              references: request.references.slice(0, room).map((hash) => ({ hash })),
+            };
+            const { r } = await this.perform(
+              run,
+              work(null),
+              "paint",
+              { id, request: sent },
+              LIMIT.picturePaint,
+              signal,
+            );
+            const { hash } = PictureResultSchema.parse(r);
+            const owned = await this.store.one(
+              "SELECT 1 AS x FROM addon_files WHERE addonId = ? AND hash = ?",
+              [run.id, hash],
+            );
+            const file = owned
+              ? await this.store.one<{ mimeType: string }>(
+                  "SELECT mimeType FROM files WHERE hash = ?",
+                  [hash],
+                )
+              : undefined;
+            const stored = file ? await this.platform.files.get(hash) : undefined;
+            if (!owned || !file || !stored) {
+              throw new EngineError(
+                "ADDON_FAILED",
+                `${run.manifest.name} gave back a picture that isn't its own`,
+              );
+            }
+            return { bytes: new Blob([stored], { type: file.mimeType }) };
+          } catch (error) {
+            throw this.fail(run, error);
+          }
+        },
+      };
+    });
+    studio.setAddonProviders({ id: run.id, name: run.manifest.name }, { writers, painters });
   }
 
   refresh(
@@ -1525,6 +1622,8 @@ export class Addons implements AddonPort {
       fields,
       memory,
       catalog,
+      pictureWriters,
+      painters,
     } = parsed.data;
     const need = (isFine: boolean, what: string) => {
       if (!isFine) throw new Error(`It tried to use ${what} without asking for it`);
@@ -1573,6 +1672,11 @@ export class Addons implements AddonPort {
     for (const tool of tools) need(tool.name in approval.tools, `the tool ${tool.name}`);
     need(!memory || approval.slots.includes("memory"), "the memory slot");
     need(!catalog || approval.slots.includes("catalog"), "the catalog slot");
+    need(
+      (pictureWriters.length === 0 && painters.length === 0) || approval.slots.includes("image"),
+      "the image slot",
+    );
+    need(pictureWriters.length === 0 || can("story.read"), "`story.read`");
     for (const field of fields) {
       if (field.kind === "server") need(can("network"), "`network`");
       if (field.kind === "secret") {
@@ -1587,6 +1691,7 @@ export class Addons implements AddonPort {
   private async failed(run: RunningAddon, error: Error): Promise<void> {
     const { id } = run;
     if (!this.isCurrent(run)) return;
+    this.studio?.removeAddon(id);
     this.dropOpenWork(run, "The addon stopped working");
     const now = this.store.now();
     const recent = [...(this.failures.get(id) ?? []), now].filter(

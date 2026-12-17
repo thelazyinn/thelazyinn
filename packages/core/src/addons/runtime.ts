@@ -11,10 +11,14 @@ import type {
   Look,
   Mark,
   MemoryProvider,
+  PainterProvider,
   Part,
   PartInfo,
   PartRule,
   Picture,
+  PictureRequest,
+  PictureScene,
+  PictureWriterProvider,
   PresetAddition,
   PresetControlValue,
   PromptEdits,
@@ -96,6 +100,8 @@ export function addonRuntime(
   const sharedOffers = new Map<string, (input: JsonValue, from: { addonId: string }) => unknown>();
 
   let fields: readonly Setting[] = [];
+  const pictureWriters = new Map<string, PictureWriterProvider>();
+  const painters = new Map<string, PainterProvider>();
   let memory: MemoryProvider | undefined;
   let catalog: CatalogProvider | undefined;
   let upgrade: ((value: JsonValue, oldVersion: number) => JsonValue) | undefined;
@@ -246,6 +252,12 @@ export function addonRuntime(
     fields,
     memory: memory ? { learns: Boolean(memory.learn) } : null,
     catalog: catalog ? { name: catalog.name } : null,
+    pictureWriters: [...pictureWriters.values()].map(({ id, name }) => ({ id, name })),
+    painters: [...painters.values()].map(({ id, name, maxReferences }) => ({
+      id,
+      name,
+      maxReferences: Number.isInteger(maxReferences) ? (maxReferences as number) : 0,
+    })),
     sharedAllow: [...sharedAllow.keys()],
     sharedOffers: [...sharedOffers.keys()],
   });
@@ -537,6 +549,8 @@ export function addonRuntime(
           changed();
         };
       },
+      pictureWriter: (provider) => keep(pictureWriters, provider.id, provider),
+      painter: (provider) => keep(painters, provider.id, provider),
     },
     state: {
       kv: store("kv") as Inn["state"]["kv"],
@@ -973,6 +987,16 @@ export function addonRuntime(
     }),
     download: async (input) => ({
       r: await need(catalog, "catalog").download(input.id as string),
+    }),
+    pictureWrite: async (input) => ({
+      r: await need(pictureWriters.get(input.id as string), "such picture writer").write(
+        input.scene as PictureScene,
+      ),
+    }),
+    paint: async (input) => ({
+      r: await need(painters.get(input.id as string), "such painter").paint(
+        input.request as PictureRequest,
+      ),
     }),
     upgrade: async (input) => ({
       r: need(upgrade, "converter for older state")(

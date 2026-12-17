@@ -295,7 +295,18 @@ async function readOwnOrAllowedPicture(
     "SELECT 1 FROM addon_files WHERE addonId = ? AND hash = ?",
     [context.run.id, hash],
   );
-  if (!owned) need(context, "story.read");
+  const permissions = context.run.approval.permissions;
+  const isPortrait =
+    !owned &&
+    !permissions.includes("story.read") &&
+    permissions.includes("library.read") &&
+    (await context.host.store.one(
+      `SELECT 1 FROM characters WHERE avatarHash = ?1
+       UNION SELECT 1 FROM personas WHERE avatarHash = ?1
+       UNION SELECT 1 FROM pictures WHERE hash = ?1 AND kind = 'portrait'`,
+      [hash],
+    ));
+  if (!owned && !isPortrait) need(context, "story.read");
   const row = await context.host.store.one<{ mimeType: string }>(
     "SELECT mimeType FROM files WHERE hash = ?",
     [hash],

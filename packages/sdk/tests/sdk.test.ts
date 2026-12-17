@@ -3,6 +3,10 @@ import { createFakeInn, createStory } from "../../addons/test-inn.js";
 import dice from "../examples/dice/main.js";
 import diceManifest from "../examples/dice/manifest.json" with { type: "json" };
 import moodCard from "../examples/mood-card/main.js";
+import pictureService from "../examples/picture-service/main.js";
+import pictureServiceManifest from "../examples/picture-service/manifest.json" with {
+  type: "json",
+};
 import {
   BUILTIN_TEMPLATE_VARS,
   defineAddon,
@@ -20,7 +24,7 @@ import {
 
 describe("constants", () => {
   it("names the version and the permissions an addon can ask for", () => {
-    expect(SDK_API_VERSION).toBe("0.3.0");
+    expect(SDK_API_VERSION).toBe("0.4.0");
     expect(PERMISSIONS).toEqual([
       "story.read",
       "story.write",
@@ -32,7 +36,7 @@ describe("constants", () => {
       "library.write",
       "network",
     ]);
-    expect(SLOTS).toEqual(["memory", "catalog"]);
+    expect(SLOTS).toEqual(["memory", "catalog", "image"]);
   });
 
   it("describes the preset format", () => {
@@ -100,7 +104,7 @@ describe("the contract types", () => {
       chatCss: "chat.css",
       fonts: [{ name: "Hand", file: "assets/hand.woff2" }],
       frames: [{ id: "map", file: "map.js", css: "map.css", wasm: true }],
-      slots: ["memory"],
+      slots: ["memory", "catalog", "image"],
       requires: [{ id: "com.example.base", version: "^1.0.0", optional: true }],
     } satisfies Manifest;
     expect(manifest.tools[0]?.name).toBe("look_up");
@@ -165,5 +169,67 @@ describe("examples", () => {
     await part.onAction?.({ action: "other", value: "calm", inputs: {} }, story, {});
     expect(story.state.get()).toBe("tense");
     expect(JSON.stringify(await part.render(story, {}))).toContain("tense");
+  });
+
+  it("picture service adds a writer and a painter that keeps what the service sends", async () => {
+    expect(pictureServiceManifest.sdkVersion).toBe(`^${SDK_API_VERSION}`);
+    expect(pictureServiceManifest.slots).toEqual(["image"]);
+    const fake = createFakeInn();
+    const sent: { url: string; body?: string }[] = [];
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    const inn = {
+      ...fake.inn,
+      net: {
+        fetch: async (url: string, request?: { body?: string }) => {
+          sent.push({ url, body: request?.body });
+          return {
+            ok: true,
+            status: 200,
+            headers: {},
+            text: () => "",
+            json: <T>() => ({}) as T,
+            bytes: () => bytes,
+          };
+        },
+      },
+      pictures: {
+        add: async (_: Uint8Array, mimeType: string, alt?: string) => ({
+          hash: mimeType,
+          ...(alt && { alt }),
+        }),
+        bytes: async () => bytes,
+      },
+    };
+    await pictureService.register(inn);
+    const [writer] = fake.pictureWriters;
+    const [painter] = fake.painters;
+    const request = await writer?.write({
+      purpose: "moment",
+      chatId: "c",
+      messageId: "m",
+      people: [
+        {
+          id: "p",
+          name: "Mara",
+          kind: "character",
+          isUser: false,
+          description: "",
+          looks: "red scarf",
+          picture: null,
+        },
+      ],
+      messages: [{ id: "m", speaker: "Mara", role: "assistant", text: "She waves." }],
+      notes: [],
+      memory: null,
+      style: "ink",
+      size: "square",
+      wish: null,
+    });
+    if (!request) throw new Error("The writer gave nothing");
+    expect(request.prompt).toBe("She waves.. Mara: red scarf. ink");
+    const picture = await painter?.paint(request);
+    expect(picture).toEqual({ hash: "image/png", alt: "She waves.. Mara: red scarf. ink" });
+    expect(sent[0]?.url).toBe("https://images.example.com/v1/make");
+    expect(sent[0]?.body).toContain("red scarf");
   });
 });

@@ -421,6 +421,10 @@ export const RegisteredSchema = z.object({
   fields: z.array(field).max(60) as unknown as z.ZodType<Setting[]>,
   memory: z.object({ learns: z.boolean() }).nullable(),
   catalog: z.object({ name: text(60).min(1) }).nullable(),
+  pictureWriters: z.array(z.object({ id, name: text(60).min(1) })).max(10),
+  painters: z
+    .array(z.object({ id, name: text(60).min(1), maxReferences: z.number().int().min(0).max(4) }))
+    .max(10),
   sharedAllow: z.array(text(200)).max(60),
   sharedOffers: z.array(text(200)).max(60),
 });
@@ -461,6 +465,13 @@ export const CatalogPageSchema = z.object({
     )
     .max(200),
   hasMore: z.boolean(),
+});
+export const PictureResultSchema = picture;
+export const PictureRequestSchema = z.object({
+  prompt: text(8_000).min(1),
+  leaveOut: text(2_000).default(""),
+  size: z.enum(["square", "portrait", "landscape"]),
+  references: z.array(picture).max(4).default([]),
 });
 export const DownloadSchema = z.object({ name: text(200), data: z.base64() });
 

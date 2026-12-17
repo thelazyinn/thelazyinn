@@ -82,7 +82,12 @@ export type StoredPicture = {
   createdAt: number;
 };
 
+/** Where an addon's provider came from. Its `id` here is `addon:<addonId>:<providerId>`. */
+export type ProviderOrigin =
+  | { owner: "app" }
+  | { owner: "addon"; addonId: string; providerId: string; addonName: string };
+
 export type PictureProviders = {
-  writers: { id: string; name: string; owner: "app" | "addon" }[];
-  painters: { id: string; name: string; owner: "app" | "addon"; maxReferences: number }[];
+  writers: ({ id: string; name: string } & ProviderOrigin)[];
+  painters: ({ id: string; name: string; maxReferences: number } & ProviderOrigin)[];
 };

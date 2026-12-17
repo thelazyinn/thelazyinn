@@ -37,6 +37,7 @@ export type ChatRow = {
   generationJson: string;
   memoryLimit: number | null;
   autoMoveStart: number;
+  aiPictures: number;
   takeoverAddonId: string | null;
   lastActivityAt: number;
   createdAt: number;

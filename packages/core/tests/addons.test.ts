@@ -80,6 +80,8 @@ const EMPTY_REGISTERED = {
   fields: [],
   memory: null,
   catalog: null,
+  pictureWriters: [],
+  painters: [],
   sharedAllow: [],
   sharedOffers: [],
 };

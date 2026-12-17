@@ -1,3 +1,4 @@
+import type { PictureProviders } from "@thelazyinn/core";
 import { Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ask, usePicture, useQuery } from "../../lib/engine";
@@ -5,17 +6,25 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, Field, Segments, TextInput } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { painterConnections, SIZES, writerOptions } from "../pictures/logic";
+import {
+  addonPainter,
+  BUILTIN_PAINTER,
+  painterConnections,
+  painterOptions,
+  painterValue,
+  SIZES,
+  writerOptions,
+} from "../pictures/logic";
 import { searchModels } from "./models";
 
 export function PicturesSection() {
   const settings = useSettings();
   const { attempt } = useFeedback();
-  const providers = useQuery("pictures.providers", undefined, ["pictures"]);
+  const providers = useQuery("pictures.providers", undefined, ["pictures", "addons"]);
   if (!settings) return <Loading />;
   if (providers.error) return <ErrorState error={providers.error} onRetry={providers.reload} />;
   if (!providers.data) return <Loading />;
-  const writers = writerOptions(providers.data);
+  const writers = writerOptions(providers.data, settings.pictureWriter);
   return (
     <>
       <Section
@@ -33,7 +42,7 @@ export function PicturesSection() {
           )}
         </Field>
       </Section>
-      <Painter />
+      <Painter providers={providers.data} />
       <Section title="Look">
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-text">Usual shape</span>
@@ -78,11 +87,12 @@ function StyleField() {
   );
 }
 
-function Painter() {
+function Painter({ providers }: { providers: PictureProviders }) {
   const settings = useSettings();
   const { attempt } = useFeedback();
   const connections = useQuery("connections.list", undefined, ["connections"]);
   const chosen = settings?.picturePainter ?? null;
+  const [isBuiltin, setBuiltin] = useState(chosen?.kind !== "addon");
   const [connectionId, setConnectionId] = useState(
     chosen?.kind === "builtin" ? chosen.connectionId : undefined,
   );
@@ -110,12 +120,29 @@ function Painter() {
 
   const usable = connections.data ? painterConnections(connections.data) : [];
   const suggestions = models ? searchModels(models, model, 30).shown : [];
+  const options = painterOptions(providers, chosen);
+  const value = isBuiltin ? BUILTIN_PAINTER : painterValue(chosen);
+  const choose = (next: string) => {
+    if (next === BUILTIN_PAINTER) {
+      setBuiltin(true);
+      return;
+    }
+    const picked = addonPainter(providers, next);
+    if (!picked) return;
+    setBuiltin(false);
+    void attempt(() => saveSettings({ picturePainter: picked }));
+  };
   return (
     <Section
       title="Painting"
-      help="The AI that paints. It needs a connection to an OpenAI-style or Gemini service, and a model that makes images, such as gpt-image-1 or gemini-2.5-flash-image."
+      help="The AI that paints. Use the app's own painter with a connection to an OpenAI-style or Gemini service and a model that makes images, such as gpt-image-1 or gemini-2.5-flash-image, or one an add-on provides."
     >
-      {connections.error ? (
+      {options.length > 1 && (
+        <Field label="Painter">
+          {(id) => <Choice id={id} value={value} options={options} onChange={choose} />}
+        </Field>
+      )}
+      {!isBuiltin ? null : connections.error ? (
         <ErrorState error={connections.error} onRetry={connections.reload} />
       ) : !connections.data ? (
         <Loading />
@@ -127,7 +154,7 @@ function Painter() {
         <>
           {chosen?.kind === "addon" && (
             <p className="text-[13px] leading-snug text-muted">
-              An addon paints for now. Choose a connection below to use the app's own painter
+              An add-on paints for now. Choose a connection below to use the app's own painter
               instead.
             </p>
           )}
@@ -168,18 +195,18 @@ function Painter() {
               </>
             )}
           </Field>
-          {chosen && (
-            <div className="flex justify-end">
-              <Button
-                look="quiet"
-                size="sm"
-                onClick={() => void attempt(() => saveSettings({ picturePainter: null }))}
-              >
-                Stop making pictures
-              </Button>
-            </div>
-          )}
         </>
+      )}
+      {chosen && (
+        <div className="flex justify-end">
+          <Button
+            look="quiet"
+            size="sm"
+            onClick={() => void attempt(() => saveSettings({ picturePainter: null }))}
+          >
+            Stop making pictures
+          </Button>
+        </div>
       )}
     </Section>
   );

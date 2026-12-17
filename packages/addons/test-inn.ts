@@ -8,8 +8,10 @@ import type {
   Inn,
   JsonValue,
   Lorebook,
+  PainterProvider,
   Part,
   PartRule,
+  PictureWriterProvider,
   PresetV1,
   PresetValidationResult,
   PromptInjection,
@@ -112,6 +114,8 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   const sharedAllowHandlers = new Map<string, AllowChangesHandler>();
   const openedWindows: { id: string; data?: JsonValue; options?: WindowOptions }[] = [];
   let upgradeHandler: ((value: JsonValue, oldVersion: number) => JsonValue) | null = null;
+  const pictureWriters: PictureWriterProvider[] = [];
+  const painters: PainterProvider[] = [];
   const injectors: ((story: Story) => ReturnType<Injector>)[] = [];
   const settingsFields: Setting[] = [];
   const listeners: { name: keyof Events; listener: (data: never) => void }[] = [];
@@ -125,7 +129,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
 
   const none = () => () => {};
   const inn: Inn = {
-    sdkVersion: "0.3.0",
+    sdkVersion: "0.4.0",
     addonId: "test.addon",
     on: (name, listener) => {
       listeners.push({ name, listener: listener as (data: never) => void });
@@ -301,7 +305,18 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       add: missing("pictures.add"),
       bytes: missing("pictures.bytes"),
     },
-    slots: { memory: missing("slots.memory"), catalog: missing("slots.catalog") },
+    slots: {
+      memory: missing("slots.memory"),
+      catalog: missing("slots.catalog"),
+      pictureWriter: (provider) => {
+        pictureWriters.push(provider);
+        return none();
+      },
+      painter: (provider) => {
+        painters.push(provider);
+        return none();
+      },
+    },
     state: {
       kv: {
         get: missing("kv.get"),
@@ -376,6 +391,8 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     parts,
     panels,
     pages,
+    pictureWriters,
+    painters,
     openedWindows,
     settingsFields,
     toasts,

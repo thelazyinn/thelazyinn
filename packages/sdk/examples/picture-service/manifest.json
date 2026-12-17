@@ -1,0 +1,12 @@
+{
+  "id": "com.example.picture-service",
+  "name": "Picture Service",
+  "version": "1.0.0",
+  "sdkVersion": "^0.4.0",
+  "worksIn": ["story"],
+  "description": "Adds a picture service and a short scene writer to the picture settings.",
+  "icon": "lucide:image",
+  "permissions": ["story.read", "network"],
+  "hosts": ["images.example.com"],
+  "slots": ["image"]
+}

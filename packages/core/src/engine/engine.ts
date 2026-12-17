@@ -134,8 +134,10 @@ export function createEngine(options: EngineOptions) {
       options.sandbox,
     );
     turns.addons = addons;
+    turns.studio = studio;
     chats.addons = addons;
     addons.chats = chats;
+    addons.studio = studio;
     try {
       const startup = await startupCleanup(store, platform.files);
       await library.seed();

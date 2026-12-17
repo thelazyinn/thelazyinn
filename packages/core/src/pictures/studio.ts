@@ -44,6 +44,9 @@ type Subject = {
   personaId?: string | null;
 };
 
+export const addonProviderId = (addonId: string, providerId: string): string =>
+  `addon:${addonId}:${providerId}`;
+
 /** The built-in painters as listed. A connection and model are bound when one is chosen. */
 export function builtinPainter(protocol: Protocol): Painter | undefined {
   const name = PAINTER_NAMES[protocol];
@@ -82,7 +85,10 @@ export class PictureStudio {
   readonly painters: Painter[] = (Object.keys(PAINTER_NAMES) as Protocol[]).flatMap(
     (protocol) => builtinPainter(protocol) ?? [],
   );
-  private readonly owners = new Map<string, "app" | "addon">();
+  private readonly fromAddon = new Map<
+    string,
+    { addonId: string; providerId: string; addonName: string }
+  >();
 
   constructor(
     private readonly store: Store,
@@ -114,7 +120,7 @@ export class PictureStudio {
     if (!choice) throw new EngineError("NO_MODEL", CHOOSE_PAINTER);
     if (choice.kind === "addon") {
       const painter = this.painters.find(
-        (p) => p.id === choice.providerId && this.owners.get(p.id) === "addon",
+        (p) => p.id === addonProviderId(choice.addonId, choice.providerId),
       );
       if (!painter) {
         throw new EngineError("NOT_READY", "The picture service from an add-on isn't available");
@@ -136,7 +142,10 @@ export class PictureStudio {
     const choice = settings.picturePainter;
     if (!choice) return 0;
     if (choice.kind === "addon") {
-      return this.painters.find((p) => p.id === choice.providerId)?.maxReferences ?? 0;
+      return (
+        this.painters.find((p) => p.id === addonProviderId(choice.addonId, choice.providerId))
+          ?.maxReferences ?? 0
+      );
     }
     const { protocol } = await this.ai.connection(choice.connectionId);
     return referenceAllowance(protocol, choice.modelId);
@@ -377,15 +386,49 @@ export class PictureStudio {
     return { ...row, request: JSON.parse(requestJson) as PictureRequest };
   }
 
+  /** Replaces what an addon offers. The user picks from these like the built-in ones. */
+  setAddonProviders(
+    addon: { id: string; name: string },
+    offered: { writers: SceneWriter[]; painters: Painter[] },
+  ): void {
+    this.removeAddon(addon.id);
+    const note = (providerId: string) => {
+      const id = addonProviderId(addon.id, providerId);
+      this.fromAddon.set(id, { addonId: addon.id, providerId, addonName: addon.name });
+      return id;
+    };
+    for (const writer of offered.writers) {
+      this.writers.push({ ...writer, id: note(writer.id) });
+    }
+    for (const painter of offered.painters) {
+      this.painters.push({ ...painter, id: note(painter.id) });
+    }
+  }
+
+  removeAddon(addonId: string): void {
+    const isGone = ({ id }: { id: string }) => this.fromAddon.get(id)?.addonId === addonId;
+    for (const list of [this.writers, this.painters] as { id: string }[][]) {
+      for (let at = list.length - 1; at >= 0; at -= 1) {
+        if (isGone(list[at] as { id: string })) list.splice(at, 1);
+      }
+    }
+    for (const [id, found] of this.fromAddon) {
+      if (found.addonId === addonId) this.fromAddon.delete(id);
+    }
+  }
+
   providers(): PictureProviders {
-    const owner = (id: string) => this.owners.get(id) ?? "app";
+    const origin = (id: string) => {
+      const found = this.fromAddon.get(id);
+      return found ? { owner: "addon" as const, ...found } : { owner: "app" as const };
+    };
     return {
-      writers: this.writers.map(({ id, name }) => ({ id, name, owner: owner(id) })),
+      writers: this.writers.map(({ id, name }) => ({ id, name, ...origin(id) })),
       painters: this.painters.map(({ id, name, maxReferences }) => ({
         id,
         name,
         maxReferences,
-        owner: owner(id),
+        ...origin(id),
       })),
     };
   }
