@@ -98,7 +98,7 @@ const ManifestSchema = z.object({
     .max(20)
     .default([])
     .refine((items) => new Set(items.map((f) => f.id)).size === items.length, "duplicate frame id"),
-  slots: z.array(z.enum(SLOTS)).max(3).default([]),
+  slots: z.array(z.enum(SLOTS)).max(SLOTS.length).default([]),
   requires: z
     .array(
       z.object({

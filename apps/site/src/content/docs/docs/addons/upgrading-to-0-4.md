@@ -9,7 +9,7 @@ SDK `0.4.0` only adds. An addon with `"sdkVersion": "^0.3.0"` still installs and
 
 ## What's new
 
-- **The `image` slot.** Add `"image"` to `slots` in `manifest.json` (the list may now hold up to three entries) and register providers:
+- **The `image` slot.** Add `"image"` to `slots` in `manifest.json` (the list may now hold up to four entries, alongside `memory`, `catalog`, and `sync`) and register providers:
   - `inn.slots.pictureWriter({ id, name, write(scene) })` turns a story scene into a picture request. It needs `story.read`.
   - `inn.slots.painter({ id, name, maxReferences?, paint(request) })` makes the picture and returns a `Picture` from `inn.pictures.add`. It gets reference pictures (portraits of the people in the scene) only with `library.read`.
 - **New types:** `PictureScene`, `PicturePerson`, `PictureRequest`, `PictureWriterProvider`, `PainterProvider` and `PictureSize`.

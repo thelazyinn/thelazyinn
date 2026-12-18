@@ -1,4 +1,4 @@
-import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
+import { fromBase64, type PlatformBridge, type SqlStatement, toBase64 } from "@thelazyinn/platform";
 import type {
   Action,
   By,
@@ -21,6 +21,7 @@ import type {
   View,
   WindowOptions,
 } from "@thelazyinn/sdk";
+import { StorageError, type StorageErrorCode, type SyncStorage } from "knapsync";
 import { z } from "zod";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
 import type { Chats } from "../engine/chats.js";
@@ -87,6 +88,9 @@ import {
   type Registered,
   RegisteredSchema,
   type Sandbox,
+  SyncListSchema,
+  SyncReadSchema,
+  SyncWriteSchema,
   ToolResultSchema,
   ViewSchema,
 } from "./protocol.js";
@@ -135,6 +139,7 @@ const LIMIT = {
   screen: 10_000,
   press: 120_000,
   catalog: 30_000,
+  sync: 60_000,
   ...PICTURE_LIMIT,
 };
 
@@ -1653,6 +1658,7 @@ export class Addons implements AddonPort {
       catalog,
       pictureWriters,
       painters,
+      syncStorages,
     } = parsed.data;
     const need = (isFine: boolean, what: string) => {
       if (!isFine) throw new Error(`It tried to use ${what} without asking for it`);
@@ -1706,6 +1712,7 @@ export class Addons implements AddonPort {
       "the image slot",
     );
     need(pictureWriters.length === 0 || can("story.read"), "`story.read`");
+    need(syncStorages.length === 0 || approval.slots.includes("sync"), "the sync slot");
     for (const field of fields) {
       if (field.kind === "server") need(can("network"), "`network`");
       if (field.kind === "secret") {
@@ -4656,6 +4663,86 @@ export class Addons implements AddonPort {
     } catch (error) {
       throw this.fail(run, error);
     }
+  }
+
+  // Sync storage slot
+
+  listSyncStorages(): {
+    addonId: string;
+    providerId: string;
+    name: string;
+    description?: string;
+    sharedLimit?: boolean;
+  }[] {
+    const out: {
+      addonId: string;
+      providerId: string;
+      name: string;
+      description?: string;
+      sharedLimit?: boolean;
+    }[] = [];
+    for (const run of this.running.values()) {
+      if (!this.isCurrent(run) || run.process?.isDead || !run.registered) continue;
+      for (const provider of run.registered.syncStorages) {
+        out.push({
+          addonId: run.id,
+          providerId: provider.id,
+          name: provider.name,
+          ...(provider.description !== undefined && { description: provider.description }),
+          ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
+        });
+      }
+    }
+    return out;
+  }
+
+  getSyncStorage(addonId: string, providerId: string): SyncStorage | undefined {
+    const run = this.running.get(addonId);
+    if (!run || !this.isCurrent(run) || run.process?.isDead || !run.registered) return undefined;
+    const provider = run.registered.syncStorages.find((p) => p.id === providerId);
+    if (!provider) return undefined;
+    const work = { kind: "other" as const, chatId: null };
+    const mapError = (error: unknown): never => {
+      const wrapped = this.fail(run, error);
+      const rawCode = (error as { code?: string })?.code?.toLowerCase() ?? "";
+      const code: StorageErrorCode =
+        rawCode === "offline" || rawCode === "busy" || rawCode === "denied" || rawCode === "full"
+          ? rawCode
+          : "other";
+      throw new StorageError(code, wrapped.message, { cause: wrapped });
+    };
+    const call = async (op: string, payload: Record<string, unknown>) => {
+      try {
+        const active = this.running.get(addonId);
+        if (!active || !this.isCurrent(active) || active.process?.isDead) {
+          throw new StorageError("offline", `The sync addon "${provider.name}" isn't running`);
+        }
+        return (await this.perform(active, work, op, { id: providerId, ...payload }, LIMIT.sync)).r;
+      } catch (error) {
+        if (error instanceof StorageError) throw error;
+        return mapError(error);
+      }
+    };
+    return {
+      ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
+      async list(folder) {
+        return SyncListSchema.parse(await call("syncList", { folder }));
+      },
+      async read(path, tag) {
+        const found = SyncReadSchema.parse(await call("syncRead", { path, tag }));
+        if (found === null || found === "same") return found;
+        return {
+          bytes: fromBase64(found.bytes),
+          ...(found.tag !== undefined && { tag: found.tag }),
+        };
+      },
+      async write(path, bytes) {
+        return SyncWriteSchema.parse(await call("syncWrite", { path, bytes: toBase64(bytes) }));
+      },
+      async delete(path) {
+        await call("syncDelete", { path });
+      },
+    };
   }
 }
 

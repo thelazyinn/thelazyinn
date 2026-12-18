@@ -27,6 +27,7 @@ import type {
   Setting,
   StateHandle,
   Story,
+  SyncStorageProvider,
   Tool,
   ToolCall,
   ToolRun,
@@ -102,6 +103,7 @@ export function addonRuntime(
   let fields: readonly Setting[] = [];
   const pictureWriters = new Map<string, PictureWriterProvider>();
   const painters = new Map<string, PainterProvider>();
+  const syncStorages = new Map<string, SyncStorageProvider>();
   let memory: MemoryProvider | undefined;
   let catalog: CatalogProvider | undefined;
   let upgrade: ((value: JsonValue, oldVersion: number) => JsonValue) | undefined;
@@ -174,6 +176,12 @@ export function addonRuntime(
       bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     }
     return btoa(bin);
+  };
+  const fromBase64 = (value: string): Uint8Array => {
+    const bin = atob(value);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return bytes;
   };
   const waitBudget = async (encodedSize: number) => {
     for (;;) {
@@ -253,6 +261,12 @@ export function addonRuntime(
     memory: memory ? { learns: Boolean(memory.learn) } : null,
     catalog: catalog ? { name: catalog.name } : null,
     pictureWriters: [...pictureWriters.values()].map(({ id, name }) => ({ id, name })),
+    syncStorages: [...syncStorages.values()].map(({ id, name, description, sharedLimit }) => ({
+      id,
+      name,
+      ...(description !== undefined && { description }),
+      ...(sharedLimit !== undefined && { sharedLimit }),
+    })),
     painters: [...painters.values()].map(({ id, name, maxReferences }) => ({
       id,
       name,
@@ -551,6 +565,7 @@ export function addonRuntime(
       },
       pictureWriter: (provider) => keep(pictureWriters, provider.id, provider),
       painter: (provider) => keep(painters, provider.id, provider),
+      sync: (provider) => keep(syncStorages, provider.id, provider),
     },
     state: {
       kv: store("kv") as Inn["state"]["kv"],
@@ -998,6 +1013,33 @@ export function addonRuntime(
         input.request as PictureRequest,
       ),
     }),
+    syncList: async (input) => ({
+      r: await need(syncStorages.get(input.id as string), "such sync storage").list(
+        input.folder as string,
+      ),
+    }),
+    syncRead: async (input) => {
+      const found = await need(syncStorages.get(input.id as string), "such sync storage").read(
+        input.path as string,
+        input.tag as string | undefined,
+      );
+      if (found === null || found === "same") return { r: found };
+      return {
+        r: { bytes: toBase64(found.bytes), ...(found.tag !== undefined && { tag: found.tag }) },
+      };
+    },
+    syncWrite: async (input) => ({
+      r: await need(syncStorages.get(input.id as string), "such sync storage").write(
+        input.path as string,
+        fromBase64(input.bytes as string),
+      ),
+    }),
+    syncDelete: async (input) => {
+      await need(syncStorages.get(input.id as string), "such sync storage").delete(
+        input.path as string,
+      );
+      return { r: null };
+    },
     upgrade: async (input) => ({
       r: need(upgrade, "converter for older state")(
         input.value as JsonValue,

@@ -23,12 +23,16 @@ export type DriveEndpoints = {
 export type StorageConfig =
   | { kind: "drive" }
   | { kind: "webdav"; url: string; name: string }
-  | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string };
+  | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string }
+  | { kind: "addon"; addonId: string; providerId: string; name: string };
 
-/** `password` is the secret access key for S3. Google Drive signs in through `platform.driveAuth`. */
+/** `password` is the secret access key for S3. Drive signs in via OAuth; addons keep their own secrets. */
 export type StorageInput =
   | { kind: "drive" }
-  | (Exclude<StorageConfig, { kind: "drive" }> & { password: string });
+  | { kind: "addon"; addonId: string; providerId: string; name?: string }
+  | (Extract<StorageConfig, { kind: "webdav" | "s3" }> & { password: string });
+
+export type AddonStorageLookup = (addonId: string, providerId: string) => SyncStorage | undefined;
 
 export type SavedStorage = StorageConfig & {
   /** The password was refused. It is not tried again until the user asks. */
@@ -81,7 +85,15 @@ export function buildStorage(
   config: StorageConfig,
   connectionId = STORAGE_SECRET,
   drive?: DriveEndpoints,
+  addonStorage?: AddonStorageLookup,
 ): SyncStorage {
+  if (config.kind === "addon") {
+    const found = addonStorage?.(config.addonId, config.providerId);
+    if (!found) {
+      throw new EngineError("INVALID", `The sync addon "${config.name}" isn't running`);
+    }
+    return found;
+  }
   const fetch: HttpFetch = (url, request) =>
     platform.storageFetch({
       url,
@@ -100,7 +112,7 @@ export function buildStorage(
   return s3Storage({ endpoint, bucket, region, prefix: `${FOLDER}/`, fetch });
 }
 
-function secretFor({ password, ...config }: Exclude<StorageInput, { kind: "drive" }>) {
+function secretFor({ password, ...config }: Extract<StorageInput, { kind: "webdav" | "s3" }>) {
   if (config.kind === "webdav") {
     return {
       origin: originOf(config.url),
@@ -153,8 +165,8 @@ async function tryStorage(storage: SyncStorage): Promise<void> {
 }
 
 function checked(
-  input: Exclude<StorageInput, { kind: "drive" }>,
-): Exclude<StorageInput, { kind: "drive" }> {
+  input: Extract<StorageInput, { kind: "webdav" | "s3" }>,
+): Extract<StorageInput, { kind: "webdav" | "s3" }> {
   const bad = (message: string) => new EngineError("INVALID", message);
   if (!input.password) throw bad("Enter the password");
   if (input.kind === "webdav") {
@@ -177,7 +189,25 @@ export async function connectStorage(
   store: Store,
   given: StorageInput,
   drive?: DriveEndpoints,
+  addonStorage?: AddonStorageLookup,
 ): Promise<void> {
+  if (given.kind === "addon") {
+    const config: StorageConfig = {
+      kind: "addon",
+      addonId: given.addonId,
+      providerId: given.providerId,
+      name: given.name?.trim() || given.providerId,
+    };
+    const storage = buildStorage(platform, config, STORAGE_SECRET, drive, addonStorage);
+    try {
+      await tryStorage(storage);
+    } catch (error) {
+      throw storageFailure(error);
+    }
+    await platform.vault.deleteSecret(STORAGE_SECRET).catch(() => undefined);
+    await saveStorage(store, config);
+    return;
+  }
   if (given.kind === "drive") {
     const { helperUrl, apiOrigin } = driveUrls(drive);
     await platform.driveAuth({ helperUrl, apiOrigin, connectionId: TRIED_SECRET });

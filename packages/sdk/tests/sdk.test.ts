@@ -7,6 +7,8 @@ import pictureService from "../examples/picture-service/main.js";
 import pictureServiceManifest from "../examples/picture-service/manifest.json" with {
   type: "json",
 };
+import syncStorage from "../examples/sync-storage/main.js";
+import syncStorageManifest from "../examples/sync-storage/manifest.json" with { type: "json" };
 import {
   BUILTIN_TEMPLATE_VARS,
   defineAddon,
@@ -36,7 +38,7 @@ describe("constants", () => {
       "library.write",
       "network",
     ]);
-    expect(SLOTS).toEqual(["memory", "catalog", "image"]);
+    expect(SLOTS).toEqual(["memory", "catalog", "image", "sync"]);
   });
 
   it("describes the preset format", () => {
@@ -231,5 +233,22 @@ describe("examples", () => {
     expect(picture).toEqual({ hash: "image/png", alt: "She waves.. Mara: red scarf. ink" });
     expect(sent[0]?.url).toBe("https://images.example.com/v1/make");
     expect(sent[0]?.body).toContain("red scarf");
+  });
+
+  it("sync-storage example registers without requesting story.read", async () => {
+    expect(syncStorageManifest.slots).toEqual(["sync"]);
+    expect("permissions" in syncStorageManifest).toBe(false);
+    const fake = createFakeInn();
+    await syncStorage.register(fake.inn);
+    const [provider] = fake.syncStorages;
+    expect(provider?.id).toBe("memory");
+    if (!provider) throw new Error("No sync provider registered");
+    const { tag } = await provider.write("a/b", new Uint8Array([1, 2, 3]));
+    expect(await provider.read("a/b", tag)).toBe("same");
+    const read = await provider.read("a/b");
+    expect(read && read !== "same" && [...read.bytes]).toEqual([1, 2, 3]);
+    expect((await provider.list("a/")).map((e) => e.path)).toEqual(["a/b"]);
+    await provider.delete("a/b");
+    expect(await provider.read("a/b")).toBeNull();
   });
 });

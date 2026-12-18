@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { askable, refreshSync, type SyncDevice, useSync } from "../../lib/sync";
-import { Button, TextInput, Toggle } from "../../ui/controls";
+import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { CodeBox } from "./CodeBox";
@@ -33,17 +33,20 @@ export function SyncSection() {
   }
   if (status.state === "off") {
     return (
-      <Section
-        title="Your stories on your other devices"
-        help="Everything is encrypted on this device and kept in storage you choose. There is no account with us."
-      >
-        <Button look="primary" className="self-start" onClick={() => setWay("new")}>
-          Set up sync
-        </Button>
-        <Button className="self-start" onClick={() => setWay("join")}>
-          Join my other device
-        </Button>
-      </Section>
+      <>
+        <Section
+          title="Your stories on your other devices"
+          help="Everything is encrypted on this device and kept in storage you choose. There is no account with us."
+        >
+          <Button look="primary" className="self-start" onClick={() => setWay("new")}>
+            Set up sync
+          </Button>
+          <Button className="self-start" onClick={() => setWay("join")}>
+            Join my other device
+          </Button>
+        </Section>
+        <Relay />
+      </>
     );
   }
   return (
@@ -54,6 +57,7 @@ export function SyncSection() {
       <Duplicates />
       <Code />
       <Storage />
+      <Relay />
       <TurnOff />
     </>
   );
@@ -300,7 +304,7 @@ function Code() {
   );
 }
 
-const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3" };
+const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3", addon: "Addon" };
 
 function Storage() {
   const { status } = useSync();
@@ -316,9 +320,11 @@ function Storage() {
           <span className="block text-muted">
             {saved.kind === "drive"
               ? "Hidden app folder"
-              : saved.kind === "webdav"
-                ? `${saved.name} at ${saved.url}`
-                : saved.bucket}
+              : saved.kind === "addon"
+                ? saved.name
+                : saved.kind === "webdav"
+                  ? `${saved.name} at ${saved.url}`
+                  : saved.bucket}
           </span>
         </p>
       )}
@@ -334,6 +340,82 @@ function Storage() {
         <Button className="self-start" onClick={() => setIsChanging(true)}>
           Change
         </Button>
+      )}
+    </Section>
+  );
+}
+
+function Relay() {
+  const { data, reload } = useQuery("sync.relay", undefined);
+  const { attempt, toast } = useFeedback();
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  if (data === undefined) return null;
+
+  const open = () => {
+    setDraft(data.address);
+    setIsEditing(true);
+  };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setIsBusy(true);
+    const ok = await attempt(async () => {
+      await ask("sync.setRelay", { address: draft });
+      await reload();
+    });
+    setIsBusy(false);
+    if (ok) {
+      setIsEditing(false);
+      toast(draft.trim() ? "Custom relay saved for new sync codes" : "Custom relay cleared");
+    }
+  };
+
+  return (
+    <Section
+      title="Relay"
+      help="Passes encrypted changes between open devices so replies arrive quickly. The address is saved inside new sync codes; without one, devices sync through storage alone."
+    >
+      {data.active && (
+        <p className="text-sm break-words">
+          Active: <span className="font-mono text-muted">{data.active}</span>
+        </p>
+      )}
+      {isEditing ? (
+        <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
+          <Field label="Relay address for new codes" help="Leave empty to use storage alone.">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={draft}
+                placeholder="relay.example.com"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            )}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" isBusy={isBusy}>
+              Save relay
+            </Button>
+            <Button look="quiet" type="button" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="text-sm break-words text-muted">
+            {data.address
+              ? `${data.address}${data.isCustom ? " (custom)" : ""}`
+              : "None set for new sync codes."}
+          </p>
+          <Button className="self-start" onClick={open}>
+            {data.address ? "Change relay" : "Use a custom relay"}
+          </Button>
+        </>
       )}
     </Section>
   );

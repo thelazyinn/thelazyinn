@@ -150,11 +150,20 @@ export class AppSync {
       let { storage } = this.options;
       if (!storage) {
         const saved = await savedStorage(store);
-        if (!saved || !(await platform.vault.hasSecret(STORAGE_SECRET))) {
+        if (!saved) return not("paused", "storage");
+        if (saved.kind !== "addon" && !(await platform.vault.hasSecret(STORAGE_SECRET))) {
           return not("paused", "storage");
         }
         if (saved.isRefused && !isAsked) return not("paused", "denied");
-        storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive);
+        if (
+          saved.kind === "addon" &&
+          !this.options.addons.getSyncStorage(saved.addonId, saved.providerId)
+        ) {
+          return not("paused", "storage");
+        }
+        storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
+          this.options.addons.getSyncStorage(a, p),
+        );
       }
       this.sync.connect(storage, platform.sync);
       this.isConnected = true;
@@ -196,10 +205,59 @@ export class AppSync {
     return (await savedStorage(this.options.store)) ?? null;
   }
 
+  /** Sync storage backends currently offered by running addons. */
+  providers() {
+    return this.options.addons.listSyncStorages();
+  }
+
+  /** Relay address used for new sync codes (custom override or build default). */
+  async relay(): Promise<{ address: string; isCustom: boolean; active: string }> {
+    const [row] = await this.options.store.all<{ valueJson: string }>(
+      "SELECT valueJson FROM device_settings WHERE key = 'syncRelay'",
+    );
+    const custom = row ? (JSON.parse(row.valueJson) as string) : "";
+    const active =
+      (await this.options.platform.sync.status()) === "ready"
+        ? await this.options.platform.sync.relay()
+        : "";
+    return {
+      address: custom || (this.options.relay ?? ""),
+      isCustom: Boolean(custom),
+      active,
+    };
+  }
+
+  /** Saves or clears a custom relay address for new sync codes. */
+  async setRelay(raw: string): Promise<{ address: string; isCustom: boolean; active: string }> {
+    const address = raw
+      .trim()
+      .replace(/^https?:\/\//i, "")
+      .replace(/^wss?:\/\//i, "")
+      .replace(/\/+$/, "");
+    if (address && (/\s/.test(address) || !URL.canParse(`https://${address}`))) {
+      throw new EngineError(
+        "INVALID",
+        "Enter a relay host such as relay.example.com, or leave it empty",
+      );
+    }
+    await this.options.store.batch([
+      address
+        ? {
+            sql: `INSERT INTO device_settings (key, valueJson, updatedAt) VALUES ('syncRelay', ?, ?)
+                  ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
+            params: [JSON.stringify(address), this.options.store.now()],
+          }
+        : { sql: "DELETE FROM device_settings WHERE key = 'syncRelay'" },
+    ]);
+    return this.relay();
+  }
+
   /** Tries the details and keeps them, then carries on syncing with them. */
   async connectStorage(input: StorageInput): Promise<SyncState> {
     const { platform, store } = this.options;
-    await connectStorage(platform, store, input, this.options.drive);
+    await connectStorage(platform, store, input, this.options.drive, (a, p) =>
+      this.options.addons.getSyncStorage(a, p),
+    );
     this.isConnected = false;
     this.sync.disconnect();
     return this.now();
@@ -223,8 +281,10 @@ export class AppSync {
       this.isConnected = false;
       await this.sync.leave();
     }
-    if (input.code === undefined) await platform.sync.create(this.options.relay);
-    else await platform.sync.join(input.code);
+    if (input.code === undefined) {
+      const { address } = await this.relay();
+      await platform.sync.create(address || undefined);
+    } else await platform.sync.join(input.code);
     await this.sync.setUp(input.name);
     this.listen();
     return this.now();
@@ -253,7 +313,10 @@ export class AppSync {
     const saved = await savedStorage(store);
     const storage =
       this.options.storage ??
-      (saved && buildStorage(platform, saved, STORAGE_SECRET, this.options.drive));
+      (saved &&
+        buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
+          this.options.addons.getSyncStorage(a, p),
+        ));
     if (!storage) return;
     this.sync.disconnect();
     this.isConnected = false;

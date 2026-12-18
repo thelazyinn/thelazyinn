@@ -32,6 +32,7 @@ export default defineConfig({
             { label: "Using a local model", slug: "docs/guide/local-models" },
             { label: "Making pictures", slug: "docs/guide/pictures" },
             { label: "Backups and moving devices", slug: "docs/guide/backups-and-devices" },
+            { label: "Syncing between devices", slug: "docs/guide/sync" },
             {
               label: "Importing cards & presets",
               slug: "docs/guide/importing-cards-and-presets",

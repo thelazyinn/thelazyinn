@@ -18,6 +18,7 @@ import type {
   Setting,
   StateHandle,
   Story,
+  SyncStorageProvider,
   Tool,
   View,
   WindowOptions,
@@ -116,6 +117,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   let upgradeHandler: ((value: JsonValue, oldVersion: number) => JsonValue) | null = null;
   const pictureWriters: PictureWriterProvider[] = [];
   const painters: PainterProvider[] = [];
+  const syncStorages: SyncStorageProvider[] = [];
   const injectors: ((story: Story) => ReturnType<Injector>)[] = [];
   const settingsFields: Setting[] = [];
   const listeners: { name: keyof Events; listener: (data: never) => void }[] = [];
@@ -316,6 +318,10 @@ export function createFakeInn(options: FakeInnOptions = {}) {
         painters.push(provider);
         return none();
       },
+      sync: (provider) => {
+        syncStorages.push(provider);
+        return none();
+      },
     },
     state: {
       kv: {
@@ -393,6 +399,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     pages,
     pictureWriters,
     painters,
+    syncStorages,
     openedWindows,
     settingsFields,
     toasts,

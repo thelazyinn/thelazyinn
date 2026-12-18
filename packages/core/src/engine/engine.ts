@@ -677,6 +677,9 @@ export function createEngine(options: EngineOptions) {
     },
     "sync.status": (_: undefined) => on().sync.status(),
     "sync.storage": (_: undefined) => on().sync.storage(),
+    "sync.providers": (_: undefined) => on().sync.providers(),
+    "sync.relay": (_: undefined) => on().sync.relay(),
+    "sync.setRelay": (input: { address: string }) => on().sync.setRelay(input.address),
     "sync.connect": (input: StorageInput) => on().sync.connectStorage(input),
     "sync.setUp": (input: { name: string }) => on().sync.setUp({ name: input.name }),
     "sync.join": async (input: { code: string; name: string }) => {

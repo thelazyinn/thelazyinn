@@ -15,7 +15,7 @@ description: Concise reference for every export in @thelazyinn/sdk 0.4.0.
 | `defineFrame(run)` | Function | Default export of any frame file declared in `manifest.frames`. Receives `(frame: FrameApi) => Maybe<void>`. |
 | `SDK_API_VERSION` | `"0.4.0"` | Current SDK version constant. |
 | `PERMISSIONS` | Tuple | All 9 permission strings (`story.read`, `story.write`, `chat.control`, `chat.look`, `prompt`, `ai`, `library.read`, `library.write`, `network`). |
-| `SLOTS` | Tuple | `["memory", "catalog", "image"]`. |
+| `SLOTS` | Tuple | `["memory", "catalog", "image", "sync"]`. |
 | `WORKS_IN` | Tuple | `["story", "page"]`. |
 | `PRESET_SCHEMA_VERSION` | `"lazyinn-preset/v1"` | Preset schema identifier. |
 | `InnSdkError` | Class | Error shape thrown by host calls. Always inspect `error.code` (`InnSdkErrorCode`), not `instanceof`. |
@@ -34,7 +34,7 @@ description: Concise reference for every export in @thelazyinn/sdk 0.4.0.
 | `chatCss` | No | Path to `.css` file in the package (requires `chat.look`). |
 | `fonts` | No | Up to 20 `{ name, file }` entries (`.woff2`, `.woff`, `.ttf`, `.otf`). |
 | `frames` | No | Up to 20 `{ id, file, css?, wasm? }` custom iframe modules. |
-| `slots` | No | Subset of `["memory", "catalog", "image"]`. |
+| `slots` | No | Subset of `["memory", "catalog", "image", "sync"]`. |
 | `requires` | No | Up to 20 `{ id, version, optional? }` addon dependencies. |
 
 ## `Inn` (passed to `register`)
@@ -57,7 +57,7 @@ description: Concise reference for every export in @thelazyinn/sdk 0.4.0.
 | **`settings`** | `define(fields)`, `get(chatId?)` — kinds: `text`, `longText`, `number`, `toggle`, `choice`, `secret`, `server` (`perStory` on non-secret/server) |
 | **`shared`** | `set`, `get`, `allowChanges`, `change`, `offer`, `call` |
 | **`pictures`** | `add(bytes, mimeType, alt?)`, `bytes(picture)` |
-| **`slots`** | `memory({ recall, learn? })`, `catalog({ name, list, download })`, `pictureWriter({ id, name, write })`, `painter({ id, name, maxReferences?, paint })` |
+| **`slots`** | `memory({ recall, learn? })`, `catalog({ name, list, download })`, `pictureWriter({ id, name, write })`, `painter({ id, name, maxReferences?, paint })`, `sync({ id, name, description?, sharedLimit?, list, read, write, delete })` |
 | **`state`** | `kv` (synced in backups), `local` (device-only), `onUpgrade((value, oldVersion) => ...)` |
 | **`ai`** | `ask({ model?: "helper" \| "main", system?, prompt, maxTokens? })`, `countTokens(text)` |
 | **`secrets`** | `set(name, value, host)`, `has(name)`, `delete(name)`, `listKeys()` |
@@ -76,6 +76,14 @@ description: Concise reference for every export in @thelazyinn/sdk 0.4.0.
 | `PictureRequest` | `{ prompt, leaveOut, size, references: Picture[] }`. A writer's `references` must be portraits from the scene; the app drops any others. |
 
 Both lists are appended to: your providers appear next to the app's own in **Settings → Pictures**, and the user picks. An addon may register several, with ids unique inside the addon.
+
+## The `sync` slot types
+
+| Type | Shape |
+| :--- | :--- |
+| `SyncStorageEntry` | `{ path: string, size: number, tag?: string }` |
+| `SyncStorage` | `{ list(folder), read(path, tag?), write(path, bytes), delete(path), sharedLimit?: boolean }`. `read` returns `{ bytes, tag? }`, `"same"` when `tag` matches, or `null` when missing. |
+| `SyncStorageProvider` | Extends `SyncStorage` with `{ id, name, description? }`. Needs `slots: ["sync"]`. Every byte is encrypted by the app before `write`, so the addon never sees plain stories or the sync code and does not need `story.read`. See `packages/sdk/examples/sync-storage/`. |
 
 ## `FrameApi` (passed to `defineFrame`)
 

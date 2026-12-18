@@ -30,6 +30,9 @@ export function permissionLines(manifest: Manifest): string[] {
     lines.push("Choose what the AI remembers. Includes reading the story");
   }
   if (manifest.slots.includes("catalog")) lines.push("Add a source to Discover");
+  if (manifest.slots.includes("sync")) {
+    lines.push("Store your encrypted sync files. It can't read your stories or sync code");
+  }
   if (manifest.frames.length > 0) {
     lines.push("Draws its own screens. It could contact sites that aren't listed");
   }
