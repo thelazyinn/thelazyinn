@@ -60,6 +60,7 @@ import {
   StoryTree,
   setContextStart,
 } from "../stories/tree.js";
+import { ERASED } from "../sync/kinds.js";
 import { type CallContext, handleCall } from "./calls.js";
 import {
   type AddonLimits,
@@ -576,7 +577,7 @@ export class Addons implements AddonPort {
       });
       statements.push(...this.requireStatements(manifest));
     }
-    if (statements.length > 0) await this.store.batch(statements);
+    if (statements.length > 0) await this.store.batch(this.store.unrecorded(statements));
   }
 
   private requireStatements(manifest: Manifest): SqlStatement[] {
@@ -1254,11 +1255,24 @@ export class Addons implements AddonPort {
   }
 
   private dataStatements(id: string): SqlStatement[] {
+    const now = this.store.now();
     return [
       { sql: "DELETE FROM addon_storage WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM node_state WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM chat_addons WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM preset_addons WHERE addonId = ?", params: [id] },
+      // Unrecorded, or every story the addon was used in would count as changed. The other
+      // devices erase the same data when the note below reaches them.
+      ...this.store.unrecorded([
+        { sql: "DELETE FROM node_state WHERE addonId = ?", params: [id] },
+        { sql: "DELETE FROM chat_addons WHERE addonId = ?", params: [id] },
+        { sql: "DELETE FROM preset_addons WHERE addonId = ?", params: [id] },
+      ]),
+      ...(this.store.syncing
+        ? [
+            {
+              sql: "INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES (?, 'kv', ?, ?, ?)",
+              params: [id, ERASED, JSON.stringify(now), now],
+            },
+          ]
+        : []),
       { sql: "DELETE FROM addon_windows WHERE addonId = ?", params: [id] },
       { sql: "DELETE FROM addon_files WHERE addonId = ?", params: [id] },
     ];
@@ -3218,7 +3232,7 @@ export class Addons implements AddonPort {
     const parts = JSON.parse(row.partsJson) as MessagePart[];
     if (canRead) {
       const siblings = await this.store.all<{ id: string }>(
-        `SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS ? AND isDeleted = 0 ORDER BY seq`,
+        `SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS ? AND isDeleted = 0 ORDER BY createdAt, id`,
         [chatId, row.parentMessageId],
       );
       const versionIds = siblings.map((s) => s.id);

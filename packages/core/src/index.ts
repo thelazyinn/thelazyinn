@@ -22,7 +22,14 @@ export * from "./backup/backup.js";
 export * from "./cards/base64.js";
 export * from "./cards/card.js";
 export * from "./cards/png.js";
-export { MIGRATION_V1_TO_V2, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from "./db/schema.js";
+export {
+  MIGRATION_V1_TO_V2,
+  SCHEMA_V1,
+  SCHEMA_V2,
+  SCHEMA_V3,
+  SCHEMA_V4,
+  SCHEMA_V5,
+} from "./db/schema.js";
 export * from "./db/store.js";
 export * from "./engine/ai.js";
 export * from "./engine/chats.js";

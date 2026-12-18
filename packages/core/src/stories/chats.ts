@@ -68,7 +68,7 @@ export async function createChat(store: Store, input: NewChat): Promise<string> 
   }
   const speaker = input.participants.findIndex((p) => p.kind === "ai" && p.characterId);
   const greetingIds: string[] = [];
-  for (const text of input.greetings ?? []) {
+  for (const [index, text] of (input.greetings ?? []).entries()) {
     const id = store.id();
     greetingIds.push(id);
     statements.push({
@@ -81,7 +81,8 @@ export async function createChat(store: Store, input: NewChat): Promise<string> 
         speaker >= 0 ? (participantIds[speaker] as string) : null,
         JSON.stringify([{ type: "text", text }]),
         text,
-        now,
+        // Apart from each other, as their time is their order.
+        now + index,
         now,
       ],
     });
@@ -92,12 +93,12 @@ export async function createChat(store: Store, input: NewChat): Promise<string> 
       ...openPathStatements(
         new StoryTree(
           chatId,
-          greetingIds.map((id, seq) => ({
+          greetingIds.map((id, index) => ({
             id,
             parentMessageId: null,
             lastChildId: null,
             isDeleted: 0,
-            seq,
+            createdAt: now + index,
             contextStartId: null,
           })),
           null,
@@ -133,5 +134,8 @@ export function deleteChatStatements(chatId: string): SqlStatement[] {
 }
 
 export async function deleteChat(store: Store, chatId: string): Promise<void> {
-  await store.batch(deleteChatStatements(chatId), { erase: true });
+  const statements = deleteChatStatements(chatId);
+  // Only the story itself is noted as deleted. Its thousands of rows needn't be.
+  const story = statements.pop() as SqlStatement;
+  await store.batch([...store.unrecorded(statements), story], { erase: true });
 }

@@ -20,6 +20,7 @@ import {
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
+import { forgetSync, resumeSync } from "../sync/sync.js";
 import {
   Ai,
   type Connection,
@@ -150,6 +151,8 @@ export function createEngine(options: EngineOptions) {
       addons.chats = chats;
       addons.studio = studio;
       try {
+        // Before the first write, so that nothing the start-up changes is missed.
+        await resumeSync(store);
         const startup = await startupCleanup(store, platform.files);
         await library.seed();
         await addons.seed();
@@ -350,14 +353,16 @@ export function createEngine(options: EngineOptions) {
       const { store } = on();
       await platform.vault.deleteSecret(input.id);
       await store.batch([
-        {
-          sql: "UPDATE chats SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
-          params: [input.id],
-        },
-        {
-          sql: "UPDATE chat_participants SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
-          params: [input.id],
-        },
+        ...store.unrecorded([
+          {
+            sql: "UPDATE chats SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+            params: [input.id],
+          },
+          {
+            sql: "UPDATE chat_participants SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+            params: [input.id],
+          },
+        ]),
         { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [input.id] },
         { sql: "DELETE FROM model_settings WHERE connectionId = ?", params: [input.id] },
         {
@@ -633,6 +638,8 @@ export function createEngine(options: EngineOptions) {
       await close();
       try {
         await platform.db.restoreSafetyCopy(input.id);
+        // An older copy would reuse change numbers, so sync is off until the user joins again.
+        await forgetSync(platform.db);
       } catch (error) {
         await start();
         throw error;

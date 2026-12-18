@@ -24,6 +24,7 @@
     "@thelazyinn/platform": "workspace:*",
     "@thelazyinn/sdk": "workspace:*",
     "fflate": "0.8.4",
+    "knapsync": "workspace:*",
     "zod": "^4.0.0"
   },
   "devDependencies": {

@@ -1558,16 +1558,21 @@ export class Turns {
       // Learn from the first request only: later rounds also count tool results.
       if (reported > 200 && usage.count === 1 && !built.parts.some((p) => p.pictures.length)) {
         const correction = (ready.sizeCorrection * reported) / built.estimate;
-        statements.push({
-          sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
+        // What a device learns about a model stays on it.
+        statements.push(
+          ...store.unrecorded([
+            {
+              sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
                 ON CONFLICT (connectionId, modelId) DO UPDATE SET sizeCorrection = excluded.sizeCorrection, updatedAt = excluded.updatedAt`,
-          params: [
-            ref.connectionId,
-            ref.modelId,
-            Math.min(2.5, Math.max(0.4, correction)),
-            store.now(),
-          ],
-        });
+              params: [
+                ref.connectionId,
+                ref.modelId,
+                Math.min(2.5, Math.max(0.4, correction)),
+                store.now(),
+              ],
+            },
+          ]),
+        );
       }
       try {
         if (storageError) throw storageError;

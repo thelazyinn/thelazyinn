@@ -707,10 +707,12 @@ export class PictureStudio {
           sql: "UPDATE characters SET avatarHash = ?, updatedAt = ? WHERE id = ?",
           params: [saved.hash, now, input.characterId],
         },
-        {
-          sql: "UPDATE chat_participants SET avatarHash = ?, updatedAt = ? WHERE characterId = ?",
-          params: [saved.hash, now, input.characterId],
-        },
+        ...this.store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET avatarHash = ?, updatedAt = ? WHERE characterId = ?",
+            params: [saved.hash, now, input.characterId],
+          },
+        ]),
       );
     } else {
       statements.push(
@@ -718,10 +720,12 @@ export class PictureStudio {
           sql: "UPDATE personas SET avatarHash = ?, updatedAt = ? WHERE id = ?",
           params: [saved.hash, now, input.personaId as string],
         },
-        {
-          sql: "UPDATE chat_participants SET avatarHash = ?, updatedAt = ? WHERE personaId = ? AND leftAt IS NULL",
-          params: [saved.hash, now, input.personaId as string],
-        },
+        ...this.store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET avatarHash = ?, updatedAt = ? WHERE personaId = ? AND leftAt IS NULL",
+            params: [saved.hash, now, input.personaId as string],
+          },
+        ]),
       );
     }
     const target = input.characterId ?? (input.personaId as string);

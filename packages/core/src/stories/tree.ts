@@ -10,7 +10,7 @@ type TreeRow = {
   parentMessageId: string | null;
   lastChildId: string | null;
   isDeleted: number;
-  seq: number;
+  createdAt: number;
   contextStartId: string | null;
 };
 
@@ -23,6 +23,13 @@ export class StoryError extends Error {
     this.name = "StoryError";
   }
 }
+
+/** The order of swipes, the same on every device. */
+const olderFirst = (a: TreeRow, b: TreeRow) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1);
+
+/** A time after every sibling's, so a new version is the last one even if a clock is behind. */
+const after = (tree: StoryTree, parentId: string | null, now: number) =>
+  Math.max(now, ...(tree.children.get(parentId) ?? []).map((row) => row.createdAt + 1));
 
 /** The tree of one story, loaded once for a change or a read. */
 export class StoryTree {
@@ -41,7 +48,7 @@ export class StoryTree {
       list.push(row);
       this.children.set(row.parentMessageId, list);
     }
-    for (const list of this.children.values()) list.sort((a, b) => a.seq - b.seq);
+    for (const list of this.children.values()) list.sort(olderFirst);
   }
 
   static async load(store: Store, chatId: string): Promise<StoryTree> {
@@ -51,8 +58,8 @@ export class StoryTree {
     );
     if (!chat) throw new StoryError("NOT_FOUND", "The story doesn't exist");
     const rows = await store.all<TreeRow>(
-      `SELECT id, parentMessageId, lastChildId, isDeleted, seq, contextStartId
-       FROM messages WHERE chatId = ? ORDER BY seq`,
+      `SELECT id, parentMessageId, lastChildId, isDeleted, createdAt, contextStartId
+       FROM messages WHERE chatId = ?`,
       [chatId],
     );
     return new StoryTree(chatId, rows, chat.currentLeafId, chat.lastRootId);
@@ -246,6 +253,7 @@ export async function addMessage(
   if (parentId) tree.get(parentId);
   const id = options.id ?? store.id();
   const now = store.now();
+  const createdAt = after(tree, parentId, now);
   const contextStartId = parentId ? tree.get(parentId).contextStartId : null;
   const added = new StoryTree(
     chatId,
@@ -256,7 +264,7 @@ export async function addMessage(
         parentMessageId: parentId,
         lastChildId: null,
         isDeleted: 0,
-        seq: Number.MAX_SAFE_INTEGER,
+        createdAt,
         contextStartId,
       },
     ],
@@ -264,7 +272,7 @@ export async function addMessage(
     tree.lastRootId,
   );
   await store.batch([
-    ...insertMessage(chatId, id, parentId, contextStartId, message, now),
+    ...insertMessage(chatId, id, parentId, contextStartId, message, createdAt),
     ...openPathStatements(added, id, now),
     { sql: "UPDATE chats SET lastActivityAt = ? WHERE id = ?", params: [now, chatId] },
     ...(options.extra ?? []),
@@ -287,6 +295,7 @@ export async function addVersion(
   const replaced = tree.get(messageId);
   const id = options.id ?? store.id();
   const now = store.now();
+  const createdAt = after(tree, replaced.parentMessageId, now);
   const contextStartId = replaced.contextStartId === replaced.id ? id : replaced.contextStartId;
   const added = new StoryTree(
     chatId,
@@ -297,7 +306,7 @@ export async function addVersion(
         parentMessageId: replaced.parentMessageId,
         lastChildId: null,
         isDeleted: 0,
-        seq: Number.MAX_SAFE_INTEGER,
+        createdAt,
         contextStartId,
       },
     ],
@@ -305,7 +314,7 @@ export async function addVersion(
     tree.lastRootId,
   );
   await store.batch([
-    ...insertMessage(chatId, id, replaced.parentMessageId, contextStartId, message, now),
+    ...insertMessage(chatId, id, replaced.parentMessageId, contextStartId, message, createdAt),
     ...openPathStatements(added, id, now),
     { sql: "UPDATE chats SET lastActivityAt = ? WHERE id = ?", params: [now, chatId] },
     ...(options.extra ?? []),

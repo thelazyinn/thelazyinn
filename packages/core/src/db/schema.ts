@@ -453,3 +453,17 @@ export const MIGRATION_V3_TO_V4: readonly string[] = [
 ];
 
 export const SCHEMA_V4: readonly string[] = [...SCHEMA_V3, ...MIGRATION_V3_TO_V4];
+
+/**
+ * Version 5 orders swipes by when they were made, not by a number each device counts for itself,
+ * so messages made in the same moment are moved apart in the order they were written.
+ */
+export const MIGRATION_V4_TO_V5: readonly string[] = [
+  `UPDATE messages SET createdAt = createdAt + n.n FROM (
+  SELECT seq AS s, row_number() OVER (PARTITION BY chatId, parentMessageId, createdAt ORDER BY seq) - 1 AS n
+  FROM messages
+) n WHERE n.s = messages.seq AND n.n > 0`,
+];
+
+/** The same tables as version 4: only the data moved. */
+export const SCHEMA_V5: readonly string[] = SCHEMA_V4;

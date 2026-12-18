@@ -175,7 +175,7 @@ export class Chats {
     });
     if (input.greeting) {
       const roots = await this.store.all<{ id: string }>(
-        "SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS NULL ORDER BY seq",
+        "SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS NULL ORDER BY createdAt, id",
         [id],
       );
       const chosen = roots[input.greeting];
@@ -409,7 +409,10 @@ export class Chats {
       await this.delete(rows.map((row) => row.id));
     }
     await this.store.batch([
-      { sql: "UPDATE chats SET folderId = NULL WHERE folderId = ?", params: [input.id] },
+      // The other devices empty the folder themselves when they learn it was deleted.
+      ...this.store.unrecorded([
+        { sql: "UPDATE chats SET folderId = NULL WHERE folderId = ?", params: [input.id] },
+      ]),
       { sql: "DELETE FROM folders WHERE id = ?", params: [input.id] },
     ]);
     this.events.changed("folders", input.id);

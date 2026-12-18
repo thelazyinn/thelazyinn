@@ -6,16 +6,24 @@ import type {
   SqlStatement,
   SqlValue,
 } from "@thelazyinn/platform";
+import { dropTriggers, unrecorded } from "knapsync";
 import { newId } from "../ids.js";
-import { MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, SCHEMA_V4 } from "./schema.js";
+import {
+  MIGRATION_V1_TO_V2,
+  MIGRATION_V2_TO_V3,
+  MIGRATION_V3_TO_V4,
+  MIGRATION_V4_TO_V5,
+  SCHEMA_V5,
+} from "./schema.js";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   1: MIGRATION_V1_TO_V2,
   2: MIGRATION_V2_TO_V3,
   3: MIGRATION_V3_TO_V4,
+  4: MIGRATION_V4_TO_V5,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -26,6 +34,9 @@ export const systemClock: Clock = { now: () => Date.now() };
 
 /** The engine's one way to the database. Reads go to `main`, every change is one batch. */
 export class Store {
+  /** Set while sync is on. The database then notes every write, and this hears of each. */
+  syncing: { onWrite(): void } | undefined;
+
   constructor(
     readonly bridge: DatabaseBridge,
     readonly clock: Clock = systemClock,
@@ -47,8 +58,17 @@ export class Store {
     return (await this.all<T>(sql, params))[0];
   }
 
-  batch(statements: readonly SqlStatement[], options?: { erase?: boolean }): Promise<void> {
-    return this.bridge.batch("main", statements, options);
+  async batch(statements: readonly SqlStatement[], options?: { erase?: boolean }): Promise<void> {
+    await this.bridge.batch("main", statements, options);
+    this.syncing?.onWrite();
+  }
+
+  /**
+   * For writes the other devices make for themselves, such as a copy of a name kept in a story.
+   * Never nest these, and never leave a change of the user's in them.
+   */
+  unrecorded(statements: readonly SqlStatement[]): SqlStatement[] {
+    return this.syncing ? unrecorded(statements) : [...statements];
   }
 }
 
@@ -109,14 +129,25 @@ export async function openStore(
     return { status: "ready", persistent, createdNew: true };
   }
   if (version < schema.version) {
-    await runOnWork(bridge, "main", migrationStatements(schema, version), "migration");
+    // A migration rewrites rows, which must not count as the user's changes. Sync puts the
+    // triggers back when it starts.
+    const stop = await dropTriggers({
+      query: (sql, params) => bridge.query("main", sql, params),
+      batch: (statements) => bridge.batch("main", statements),
+    });
+    await runOnWork(
+      bridge,
+      "main",
+      [...stop, ...migrationStatements(schema, version)],
+      "migration",
+    );
     return { status: "ready", persistent, createdNew: false, migratedFrom: version };
   }
   return { status: "ready", persistent, createdNew: false };
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V4.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V5.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
