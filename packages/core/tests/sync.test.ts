@@ -33,7 +33,8 @@ describe("two engines", () => {
     expect((await phone.engine.request("chats.open", { id: mine })).cast).toHaveLength(2);
     for (const bytes of storage.received) {
       const text = Buffer.from(bytes).toString("latin1");
-      for (const readable of [SENTENCE, "Ada", "secret-key", "Welcome"]) {
+      // Long enough that random bytes don't contain them by chance.
+      for (const readable of [SENTENCE, "Ada is a regular.", "secret-key", "Welcome"]) {
         expect(text.includes(readable), readable).toBe(false);
       }
     }

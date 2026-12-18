@@ -179,6 +179,7 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       fileName: (fingerprint) => call("sync", "fileName", fingerprint),
       space: () => call("sync", "space"),
       roomId: () => call("sync", "roomId"),
+      relay: () => call("sync", "relay"),
     },
     async keepRunning() {
       const id = await call<number>("keepRunning", "start");

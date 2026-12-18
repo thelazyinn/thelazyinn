@@ -1,13 +1,18 @@
-// Sync on the built app: a browser and a desktop app through a pretend S3 bucket, then two
-// desktop apps through a pretend WebDAV account. Each device reaches the storage through its own
-// forwarder, so a test can take one of them offline.
-// Run after `pnpm build`: `pnpm --filter @thelazyinn/inn e2e`.
+// Sync on the built app: a browser and a desktop app through a pretend S3 bucket, two desktop
+// apps through a pretend WebDAV account, then a desktop and a browser with a relay running in
+// Cloudflare's local runtime. Each device reaches the storage through its own forwarder, so a
+// test can take one of them offline.
+// Run after `pnpm build`: `pnpm --filter @thelazyinn/inn e2e`. The relay needs
+// `pnpm install` once in `packages/knapsync/relay`.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 import { fakeAi } from "../../../packages/core/tests/fake-ai.ts";
 import { s3Server } from "../../../packages/knapsync/tests/servers/s3.mjs";
 import { webdavServer } from "../../../packages/knapsync/tests/servers/webdav.mjs";
@@ -29,11 +34,15 @@ const ai = await fakeAi();
 const running = [];
 const closing = [];
 
-/** Passes connections on to the pretend storage until the device is taken offline. */
+/** Passes connections on to a server until the device is taken offline. */
 async function forwarder(server) {
   const { hostname, port } = new URL(server.url);
   const open = new Set();
   let isOffline = false;
+  let cutAfter = Number.POSITIVE_INFINITY;
+  let cuts = 0;
+  /** What each connection sent to the server. */
+  const sent = [];
   const proxy = createServer((socket) => {
     if (isOffline) return socket.destroy();
     const upstream = connect(Number(port), hostname);
@@ -46,6 +55,16 @@ async function forwarder(server) {
         upstream.destroy();
       });
     }
+    const from = [];
+    sent.push(from);
+    socket.on("data", (data) => from.push(data));
+    upstream.on("data", (data) => {
+      cutAfter -= data.length;
+      if (cutAfter >= 0) return;
+      cutAfter = Number.POSITIVE_INFINITY;
+      cuts += 1;
+      cut();
+    });
     socket.pipe(upstream).pipe(socket);
     return undefined;
   });
@@ -59,6 +78,12 @@ async function forwarder(server) {
   });
   return {
     url: `http://127.0.0.1:${proxy.address().port}`,
+    sent: () => sent.map((parts) => Buffer.concat(parts)),
+    /** Loses every connection once, after this many more bytes have come from the server. */
+    cutAfter(bytes) {
+      cutAfter = bytes;
+    },
+    cuts: () => cuts,
     offline(value) {
       isOffline = value;
       if (value) cut();
@@ -66,7 +91,86 @@ async function forwarder(server) {
   };
 }
 
-async function device(name, host, env = {}) {
+/** The messages a WebSocket client sent, unmasked, from the bytes of its connection. */
+function webSocketMessages(bytes) {
+  const found = [];
+  let at = bytes.indexOf("\r\n\r\n");
+  if (at < 0 || !bytes.subarray(0, at).toString().includes("Upgrade")) return found;
+  at += 4;
+  while (at + 6 <= bytes.length) {
+    let length = bytes[at + 1] & 127;
+    let start = at + 2;
+    if (length === 126) {
+      length = bytes.readUInt16BE(start);
+      start += 2;
+    } else if (length === 127) {
+      length = Number(bytes.readBigUInt64BE(start));
+      start += 8;
+    }
+    const mask = bytes.subarray(start, start + 4);
+    start += 4;
+    if (start + length > bytes.length) break;
+    found.push(Buffer.from(bytes.subarray(start, start + length).map((b, i) => b ^ mask[i % 4])));
+    at = start + length;
+  }
+  return found;
+}
+
+/** The relay from knapsync, in Cloudflare's local runtime. */
+async function localRelay() {
+  const folder = join(here, "../../../packages/knapsync/relay");
+  const port = await freePort();
+  const child = spawn(
+    join(folder, "node_modules/.bin/wrangler"),
+    ["dev", "--ip", "127.0.0.1", "--port", String(port)],
+    {
+      cwd: folder,
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false", CLOUDFLARE_CF_FETCH_ENABLED: "false" },
+    },
+  );
+  let isStopped = false;
+  const stop = () => {
+    if (!isStopped) process.kill(-child.pid, "SIGKILL");
+    isStopped = true;
+  };
+  closing.push(stop);
+  const url = `http://127.0.0.1:${port}`;
+  await waitUntil("the relay", () =>
+    fetch(url).then(
+      (response) => response.ok,
+      () => false,
+    ),
+  );
+  return { url, stop };
+}
+
+/** A picture of noise, so that it stays large however it is packed. */
+function noisePng(size) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 2], 8);
+  const rows = randomBytes(size * (size * 3 + 1));
+  for (let y = 0; y < size; y++) rows[y * (size * 3 + 1)] = 0;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+async function device(name, host, env = {}, relay = "") {
   const app = await launch(join(here, host), {
     LAZYINN_USER_DATA: join(root, name),
     LAZYINN_DOWNLOADS: root,
@@ -75,12 +179,13 @@ async function device(name, host, env = {}) {
   running.push(app);
   const page = await app.page();
   await waitUntil("the app", async () => (await page.text()).length > 0);
-  await page.evaluate(`localStorage.setItem("inn.sync", "on"); location.reload(); true`);
+  await page.evaluate(`localStorage.setItem("inn.sync", "on");
+    localStorage.setItem("inn.relay", ${JSON.stringify(relay)}); location.reload(); true`);
   await page.waitForText("Connect an AI");
   return page;
 }
 
-const desktop = (name) => device(name, "desktop-host.mjs");
+const desktop = (name, relay) => device(name, "desktop-host.mjs", {}, relay);
 const browser = async (name) =>
   device(name, "web-host.mjs", { LAZYINN_WEB_PORT: String(await freePort()) });
 
@@ -344,6 +449,68 @@ try {
 
     await conflict(first, second, toSecond, "Kitchen");
     await storyConflict(first, second, story, toSecond, "Kitchen");
+    for (const app of running) await app.kill();
+    running.length = 0;
+  });
+
+  await step("sync with a relay: a first sync, a quick change, and the relay gone", async () => {
+    const server = await localRelay();
+    const relay = await forwarder(server);
+    const storage = { kind: "s3", ...(await forwarder(bucket)) };
+    writeFileSync(picturePath, noisePng(900));
+    const first = await desktop("relay-desktop", relay.url);
+    await firstStart(first, ai, KEY);
+    await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
+    const story = await first.evaluate("location.hash");
+    await makeCharacter(first);
+    const code = await setUp(first, storage);
+    assert.ok(code.endsWith(`@${relay.url}`), "the code carries the relay's address");
+
+    const second = await browser("relay-web");
+    await second.click("Already using The LazyInn");
+    await fillStorage(second, storage);
+    await second.type("Sync code", code);
+    await second.type("Name of this device", "Sofa");
+    await second.click("Join");
+    await second.waitForText("Waiting for your other device");
+    relay.cutAfter(200_000);
+    await allow(first);
+    await hasStory(second, "Someone patient does.");
+    await waitUntil("the first sync to finish", async () => {
+      const text = await second.text();
+      return !text.includes("your other device until") && !text.includes("Waiting for your other");
+    });
+    await shows(second, "Keeps the lighthouse.");
+    await waitUntil("the picture", () =>
+      second.evaluate(
+        "[...document.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 1)",
+      ),
+    );
+    assert.equal(relay.cuts(), 1, "the first sync was cut off once");
+
+    await second.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
+    await second.waitForText("patient does.");
+    const before = Date.now();
+    await first.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
+    await sendMessage(first, ai, "And at night?", "The same ", "one.");
+    await second.waitForText("The same one.");
+    const took = Date.now() - before;
+    console.log(`  a reply reached the other device ${took} ms after sending began`);
+
+    const messages = relay.sent().flatMap(webSocketMessages);
+    assert.ok(messages.length > 3, "the devices talked through the relay");
+    for (const message of messages) {
+      for (const secret of ["lighthouse", "patient does", "And at night", KEY, SECRET]) {
+        assert.ok(!message.includes(secret), "nothing readable went through the relay");
+      }
+    }
+
+    server.stop();
+    await sendMessage(first, ai, "Still there?", "Yes, ", "still here.");
+    await waitUntil("the reply, through storage", async () => {
+      await comeBack(second);
+      return (await second.text()).includes("Yes, still here.");
+    });
   });
 
   console.log("All sync end-to-end checks passed.");

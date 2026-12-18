@@ -155,6 +155,8 @@ export type SyncBridge = {
   fileName(fingerprint: string): Promise<string>;
   space(): Promise<string>;
   roomId(): Promise<string>;
+  /** The relay's address that the code ends with, or "". */
+  relay(): Promise<string>;
 };
 
 export type PlatformBridge = {

@@ -5,6 +5,7 @@ import { Button } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { ConflictList, laterKey } from "./ConflictSheets";
+import { fillWords } from "./fillWords";
 
 const SHOW_LOADING_AFTER = 1000;
 
@@ -20,6 +21,7 @@ export function SyncPrompts() {
       <NewDevice />
       <Waiting />
       <LoadingMessages />
+      <Filling />
     </>
   );
 }
@@ -74,8 +76,39 @@ function Waiting() {
   );
 }
 
+/** A new device being sent everything by another one. */
+function Filling() {
+  const { fill } = useSync().status;
+  const { attempt } = useFeedback();
+  const [isBusy, setIsBusy] = useState(false);
+  if (!fill) return null;
+  const fillFromStorage = async () => {
+    setIsBusy(true);
+    await attempt(async () => {
+      await ask("sync.fillFromStorage");
+      await refreshSync();
+    });
+    setIsBusy(false);
+  };
+  return (
+    <div className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline bg-card p-4 text-sm shadow-[var(--shadow-float)]">
+      <p role="status">{fillWords(fill)}</p>
+      <Button
+        look="quiet"
+        size="sm"
+        className="self-start"
+        isBusy={isBusy}
+        onClick={fillFromStorage}
+      >
+        My other device isn't available
+      </Button>
+    </div>
+  );
+}
+
 function LoadingMessages() {
-  const isLoading = useSync().status.state === "loading";
+  const { state, fill } = useSync().status;
+  const isLoading = state === "loading" && !fill;
   const [isLong, setIsLong] = useState(false);
   useEffect(() => {
     setIsLong(false);

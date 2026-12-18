@@ -3,3 +3,5 @@
 declare const __APP_VERSION__: string;
 /** False hides the sync screens. */
 declare const __SYNC__: boolean;
+/** The relay new sync codes point at, or "". */
+declare const __RELAY__: string;

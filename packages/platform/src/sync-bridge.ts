@@ -33,5 +33,6 @@ export function createSyncBridge(vault: VaultCore): SyncBridge {
     fileName: async (fingerprint) => (await keys()).fileName(fingerprint),
     space: async () => (await keys()).space(),
     roomId: async () => (await keys()).roomId(),
+    relay: async () => (await keys()).relay(),
   };
 }

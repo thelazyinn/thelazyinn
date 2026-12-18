@@ -80,6 +80,8 @@ export type AppSyncOptions = {
   addons: Addons;
   /** Used instead of what the user entered, in tests. */
   storage?: SyncStorage;
+  /** The address of the relay a new sync code carries. Without one there is no relay. */
+  relay?: string;
 };
 
 export class AppSync {
@@ -218,7 +220,7 @@ export class AppSync {
       this.isConnected = false;
       await this.sync.leave();
     }
-    if (input.code === undefined) await platform.sync.create();
+    if (input.code === undefined) await platform.sync.create(this.options.relay);
     else await platform.sync.join(input.code);
     await this.sync.setUp(input.name);
     this.listen();
@@ -252,6 +254,12 @@ export class AppSync {
     this.isConnected = false;
     const space = await platform.sync.space();
     for (const { path } of await storage.list(`${space}/`)) await storage.delete(path);
+  }
+
+  /** A new device stops waiting for another to send everything, and reads storage. */
+  async fillFromStorage(): Promise<SyncState> {
+    const state = await this.connect();
+    return state === "ready" ? this.sync.fillFromStorage() : state;
   }
 
   devices() {
@@ -297,9 +305,10 @@ export class AppSync {
   async removeDevice(deviceId: string): Promise<SyncState> {
     const state = await this.connect();
     if (state !== "ready") return state;
+    const relay = await this.options.platform.sync.relay();
     await this.sync.removeDevice(deviceId);
     this.isConnected = false;
-    await this.options.platform.sync.create();
+    await this.options.platform.sync.create(relay);
     return this.now();
   }
 

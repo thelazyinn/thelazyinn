@@ -61,6 +61,7 @@ export function SyncSection() {
 
 function words(status: SyncState): string {
   if (status.state === "waiting") return "Unlock your saved keys to sync.";
+  if (status.fill) return "Getting everything from your other device.";
   if (status.state === "loading") return "Loading your messages…";
   if (status.state === "ready") {
     if (status.isWaiting) return "Some changes are still to be saved.";
@@ -119,6 +120,11 @@ function Status() {
       <p role="status" className={isWrong ? "text-sm text-danger" : "text-sm"}>
         {words(status)}
       </p>
+      {status.relay === "old" && (
+        <p className="text-[13px] leading-snug text-muted">
+          Your relay is out of date, so changes go through storage only.
+        </p>
+      )}
       {needsCode ? (
         <form className="flex flex-col gap-2" onSubmit={join}>
           <TextInput

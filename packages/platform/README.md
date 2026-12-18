@@ -15,6 +15,7 @@ The Node side of the desktop app (database helper, files, vault, requests) is in
 ## Rules the bridge keeps
 
 - Keys go into the vault once and never come back out through the bridge. `streamFetch({ connectionId })` adds the key only for the origin it was saved for, and a redirect stops the request.
+- `sync` holds the sync code and encrypts with the keys made from it. `sync.relay()` is the relay address the code ends with, which the page needs to connect.
 - `storageFetch` is for sync storage: PUT, DELETE and WebDAV's methods, with the saved password or S3 signature added by the device layer, only for the address it was saved for. On Android it uses the app's own `InnRequest` plugin.
 - Plain `http` works only for this computer and the home network.
 - `query` can't write. `batch` runs everything or nothing.

@@ -181,6 +181,7 @@ const SYNC_OPS = [
   "fileName",
   "space",
   "roomId",
+  "relay",
 ];
 
 const VAULT_OPS = [

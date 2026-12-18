@@ -49,6 +49,7 @@ export default defineConfig(({ mode }) => ({
     __APP_VERSION__: JSON.stringify(version),
     // Sync is shown in development, or when a build asks for it, until it is proven on real devices.
     __SYNC__: JSON.stringify(mode !== "production" || process.env.LAZYINN_SYNC === "1"),
+    __RELAY__: JSON.stringify(process.env.LAZYINN_RELAY ?? ""),
   },
   plugins: [
     react(),

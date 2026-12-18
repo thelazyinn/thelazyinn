@@ -53,6 +53,8 @@ export type EngineOptions = {
   sandbox?: Sandbox;
   /** Where to sync to. */
   syncStorage?: SyncStorage;
+  /** The relay a new sync code points at. */
+  syncRelay?: string;
 };
 
 export type StartResult =
@@ -163,6 +165,7 @@ export function createEngine(options: EngineOptions) {
         events,
         addons,
         storage: options.syncStorage,
+        relay: options.syncRelay,
       });
       try {
         // Before the first write, so that nothing the start-up changes is missed.
@@ -684,6 +687,7 @@ export function createEngine(options: EngineOptions) {
     "sync.devices": (_: undefined) => on().sync.devices(),
     "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
     "sync.now": (_: undefined) => on().sync.now(),
+    "sync.fillFromStorage": (_: undefined) => on().sync.fillFromStorage(),
     "sync.conflicts": (_: undefined) => on().sync.conflicts(),
     "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>
       on().sync.answer(input),
