@@ -6,7 +6,10 @@ Thanks for helping. This is an early project, so small, focused changes are the 
 
 You need Node 22 or newer and pnpm 10.
 
+`packages/knapsync` is a git submodule. Without the first command below it stays empty. Run it again when a pull changes it, and in each new worktree. Changes to knapsync go to [its own repository](https://github.com/thelazyinn/knapsync).
+
 ```bash
+git submodule update --init
 pnpm install
 pnpm dev            # web app at http://localhost:1420
 pnpm verify         # the full check: boundaries, lint, types, tests, build
@@ -45,6 +48,6 @@ Open a GitHub issue with the steps, what you expected, what happened, and your d
 
 ## Licence
 
-By contributing you agree your work is released under the licence of the package you change: AGPL-3.0-or-later, or MIT for `packages/sdk`. We do not ask for a contributor agreement.
+By contributing you agree your work is released under the licence of the package you change: AGPL-3.0-or-later, or MIT for `packages/sdk` and `packages/knapsync`. We do not ask for a contributor agreement.
 
 The reasons behind the main technical choices are in [docs/decisions.md](./docs/decisions.md).

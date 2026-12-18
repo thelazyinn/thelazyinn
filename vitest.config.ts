@@ -2,11 +2,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    conditions: ["@thelazyinn/source", "import", "module", "browser", "default"],
+    conditions: ["@thelazyinn/source", "knapsync-source", "import", "module", "browser", "default"],
   },
   ssr: {
     resolve: {
-      conditions: ["@thelazyinn/source", "node", "import", "default"],
+      conditions: ["@thelazyinn/source", "knapsync-source", "node", "import", "default"],
     },
   },
   test: {

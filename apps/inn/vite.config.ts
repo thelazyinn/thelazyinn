@@ -79,7 +79,7 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    conditions: ["@thelazyinn/source", "import", "module", "browser", "default"],
+    conditions: ["@thelazyinn/source", "knapsync-source", "import", "module", "browser", "default"],
   },
   optimizeDeps: {
     exclude: ["@sqlite.org/sqlite-wasm"],

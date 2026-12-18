@@ -15,12 +15,12 @@ for (const [index, { entry, file, format }] of entries.entries()) {
   await build({
     configFile: false,
     logLevel: "warn",
-    resolve: { conditions: ["@thelazyinn/source", "node", "import", "default"] },
+    resolve: { conditions: ["@thelazyinn/source", "knapsync-source", "node", "import", "default"] },
     ssr: {
       noExternal: true,
       external: ["electron"],
       resolve: {
-        conditions: ["@thelazyinn/source", "node", "import", "default"],
+        conditions: ["@thelazyinn/source", "knapsync-source", "node", "import", "default"],
         externalConditions: ["node"],
       },
     },

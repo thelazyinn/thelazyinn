@@ -109,6 +109,41 @@ describe("check-boundaries", () => {
     });
   });
 
+  describe("knapsync", () => {
+    beforeEach(() => {
+      write("packages/knapsync/README.md", "# Demo");
+      write("packages/knapsync/AGENTS.md", "# Demo");
+      write("packages/knapsync/package.json", { name: "knapsync" });
+    });
+
+    it("accepts fflate, and Node in its tests", () => {
+      write("packages/knapsync/package.json", { dependencies: { fflate: "0.8.4" } });
+      write("packages/knapsync/src/index.ts", 'import "fflate";\n');
+      write("packages/knapsync/tests/index.test.ts", 'import "node:assert";\n');
+      expect(check()).toMatchObject({ status: 0 });
+    });
+
+    it("says how to fetch an empty submodule", () => {
+      rmSync(join(root, "packages/knapsync"), { recursive: true });
+      mkdirSync(join(root, "packages/knapsync"));
+      expectRejected("git submodule update --init");
+    });
+
+    it("rejects another dependency", () => {
+      write("packages/knapsync/package.json", { dependencies: { zod: "^4.0.0" } });
+      expectRejected("packages/knapsync", '"zod"');
+    });
+
+    it.each([
+      ["an app package", 'import "@thelazyinn/core";', '"@thelazyinn/core"'],
+      ["a Node built-in", 'import "node:fs";', '"node:fs"'],
+      ["a relative escape", 'import "../../core/src/index.js";', "escapes"],
+    ])("rejects %s", (_label, source, fragment) => {
+      write("packages/knapsync/src/bad.ts", source);
+      expectRejected("packages/knapsync/src/bad.ts", fragment);
+    });
+  });
+
   describe("addons", () => {
     it.each(["dependencies", "peerDependencies", "optionalDependencies"])(
       "rejects outside packages in %s",

@@ -16,6 +16,8 @@
       "!apps/inn/release",
       "!apps/inn/android",
       "!**/*.md",
+      // Its own repository, with its own lint setup. `!!` also keeps Biome from reading that setup.
+      "!!packages/knapsync",
       // Written by registry/build.mjs; its checksums cover the exact bytes.
       "!registry/files",
       "!registry/index.json"
