@@ -32,6 +32,7 @@ export const DESKTOP_CHANNELS = [
   "files",
   "vault",
   "addonSecrets",
+  "sync",
   "fetch:start",
   "fetch:abort",
   "keepRunning",

@@ -654,6 +654,22 @@ export class Addons implements AddonPort {
     if (statements.length > 0) await this.store.batch(statements);
   }
 
+  /** Brings what is kept in memory up to date with what sync wrote. */
+  async arrived(addonIds: readonly string[]): Promise<void> {
+    this.storyDisabled.clear();
+    const disabled = await this.store.all<{ addonId: string; chatId: string }>(
+      "SELECT addonId, chatId FROM chat_addons WHERE isEnabled = 0",
+    );
+    for (const row of disabled) this.storyDisabled.add(`${row.addonId}:${row.chatId}`);
+    for (const id of addonIds) {
+      const [row] = await this.store.all<Row>("SELECT * FROM addons WHERE id = ?", [id]);
+      if (row?.isEnabled) continue;
+      if (this.running.has(id)) this.shut(id);
+      // New or changed code must not use what was typed in for the old one.
+      if (!row || !this.approvalOf(row)) await this.platform.addonSecrets.delete(id);
+    }
+  }
+
   async setAllowAutoOpen(addonId: string, allow: boolean): Promise<void> {
     await this.row(addonId);
     await this.store.batch([

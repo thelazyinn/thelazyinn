@@ -16,6 +16,7 @@ type AddonSecret = { value: string; host: string };
 type VaultData = {
   connections: Record<string, SavedKey>;
   addons: Record<string, Record<string, AddonSecret>>;
+  syncCode?: string;
 };
 
 type VaultFile = {
@@ -68,7 +69,8 @@ const empty = (): VaultData => ({ connections: bare(), addons: bare() });
 function toBare(data: VaultData): VaultData {
   const addons = bare<Record<string, { value: string; host: string }>>();
   for (const [id, secrets] of Object.entries(data.addons ?? {})) addons[id] = bare(secrets);
-  return { connections: bare(data.connections), addons };
+  const { syncCode } = data;
+  return { connections: bare(data.connections), addons, ...(syncCode && { syncCode }) };
 }
 
 /**
@@ -272,6 +274,33 @@ export class VaultCore {
       if (name === undefined) delete data.addons[addonId];
       else if (data.addons[addonId]) delete data.addons[addonId][name];
       await this.save();
+    });
+  }
+
+  syncStatus(): Promise<"none" | "ready" | "locked"> {
+    return this.serial(async () => {
+      await this.load();
+      if (!this.data) return "locked";
+      return this.data.syncCode ? "ready" : "none";
+    });
+  }
+
+  setSyncCode(code: string | null): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const data = this.unlocked();
+      if (code === null) delete data.syncCode;
+      else data.syncCode = code;
+      await this.save();
+    });
+  }
+
+  readSyncCode(): Promise<string> {
+    return this.serial(async () => {
+      await this.load();
+      const { syncCode } = this.unlocked();
+      if (!syncCode) throw new PlatformError("SECRET_NOT_FOUND", "Sync has no code on this device");
+      return syncCode;
     });
   }
 

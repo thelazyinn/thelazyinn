@@ -222,7 +222,12 @@ export type StartupReport = {
 };
 
 /** Startup work: cut-off replies become `stopped`, old safety copies go, unused files go. */
-export async function startupCleanup(store: Store, files: FileStore): Promise<StartupReport> {
+export async function startupCleanup(
+  store: Store,
+  files: FileStore,
+  /** Files to keep although no row points at them yet. */
+  keep: readonly string[] = [],
+): Promise<StartupReport> {
   const stoppedReplies = await stopCutOffReplies(store);
   const now = store.now();
   let removedSafetyCopies = 0;
@@ -233,7 +238,7 @@ export async function startupCleanup(store: Store, files: FileStore): Promise<St
     }
   }
   const safetyCopies = await store.bridge.listSafetyCopies();
-  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files) : 0;
+  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep) : 0;
   return { stoppedReplies, removedSafetyCopies, removedFiles, safetyCopies };
 }
 
@@ -298,11 +303,16 @@ export const USED_FILE_HASHES = `
       AND t.value IN (SELECT hash FROM files)`;
 
 /** Removes `files` rows nothing uses, then stored files without a row. Leaves new files alone. */
-export async function cleanUpFiles(store: Store, files: FileStore): Promise<number> {
+export async function cleanUpFiles(
+  store: Store,
+  files: FileStore,
+  keep: readonly string[] = [],
+): Promise<number> {
   const cutoff = store.now() - DAY;
   const unused = await store.all<{ hash: string }>(
-    `SELECT hash FROM files WHERE createdAt < ? AND hash NOT IN (${USED_FILE_HASHES})`,
-    [cutoff],
+    `SELECT hash FROM files WHERE createdAt < ? AND hash NOT IN (${USED_FILE_HASHES})
+     AND hash NOT IN (SELECT value FROM json_each(?))`,
+    [cutoff, JSON.stringify(keep)],
   );
   if (unused.length > 0) {
     await store.batch(

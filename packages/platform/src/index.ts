@@ -6,5 +6,6 @@ export * from "./file-vault.js";
 export * from "./net.js";
 export * from "./page-bridge.js";
 export * from "./sql-guard.js";
+export * from "./sync-bridge.js";
 export * from "./types.js";
 export * from "./vault-core.js";

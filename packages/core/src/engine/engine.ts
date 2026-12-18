@@ -1,5 +1,6 @@
 import type { PlatformBridge } from "@thelazyinn/platform";
 import type { JsonValue } from "@thelazyinn/sdk";
+import type { SyncStorage } from "knapsync";
 import { Addons, type BundledAddon } from "../addons/host.js";
 import type { Sandbox } from "../addons/protocol.js";
 import {
@@ -20,7 +21,7 @@ import {
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
-import { forgetSync, resumeSync } from "../sync/sync.js";
+import { AppSync, forgetSync } from "../sync/sync.js";
 import {
   Ai,
   type Connection,
@@ -49,6 +50,8 @@ export type EngineOptions = {
   bundledAddons?: readonly BundledAddon[];
   /** Where addons run. Without it they stay off. */
   sandbox?: Sandbox;
+  /** Where to sync to. */
+  syncStorage?: SyncStorage;
 };
 
 export type StartResult =
@@ -65,6 +68,7 @@ type Parts = {
   chats: Chats;
   addons: Addons;
   studio: PictureStudio;
+  sync: AppSync;
 };
 
 const MAX_FILE = 25 * 1024 ** 2;
@@ -90,6 +94,7 @@ export function createEngine(options: EngineOptions) {
     const old = parts;
     await old?.turns.stopAll();
     old?.addons.stopAll();
+    await old?.sync.close();
     parts = undefined;
     started = undefined;
   };
@@ -110,6 +115,7 @@ export function createEngine(options: EngineOptions) {
   platform.db.onClosed(() => {
     if (!parts) return;
     parts.addons.stopAll();
+    void parts.sync.close();
     parts = undefined;
     started = undefined;
     events.emit("released", { reason: "closed" });
@@ -150,15 +156,23 @@ export function createEngine(options: EngineOptions) {
       chats.addons = addons;
       addons.chats = chats;
       addons.studio = studio;
+      const sync = new AppSync({
+        platform,
+        store,
+        events,
+        addons,
+        storage: options.syncStorage,
+      });
       try {
         // Before the first write, so that nothing the start-up changes is missed.
-        await resumeSync(store);
-        const startup = await startupCleanup(store, platform.files);
+        await sync.resume();
+        const startup = await startupCleanup(store, platform.files, await sync.neededFiles());
         await library.seed();
         await addons.seed();
         const settings = await readSettings(store);
-        parts = { store, ai, turns, library, chats, addons, studio };
+        parts = { store, ai, turns, library, chats, addons, studio, sync };
         void addons.startAll().catch(() => undefined);
+        sync.start();
         const result: StartResult = {
           status: "ready",
           persistent: opened.persistent,
@@ -195,7 +209,10 @@ export function createEngine(options: EngineOptions) {
     "chats.addOpening": (input: Parameters<Chats["addOpening"]>[0]) => on().chats.addOpening(input),
     "chats.draftOpening": (input: Parameters<Turns["draftOpening"]>[0]) =>
       on().turns.draftOpening(input),
-    "chats.open": (input: { id: string }) => on().chats.open(input.id),
+    "chats.open": (input: { id: string }) => {
+      on().sync.look();
+      return on().chats.open(input.id);
+    },
     "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
     "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
     "chats.search": (input: { query: string }) => on().chats.search(input.query),
@@ -593,7 +610,9 @@ export function createEngine(options: EngineOptions) {
     },
 
     "backup.create": async (_: undefined): Promise<SharedFile> => {
-      on();
+      if ((await on().sync.status()).state === "loading") {
+        throw new EngineError("BUSY", "Pictures are still arriving from your other device");
+      }
       const { name, bytes } = await createBackup(platform.db, platform.files, {
         appVersion: options.appVersion,
         clock,
@@ -626,6 +645,8 @@ export function createEngine(options: EngineOptions) {
       try {
         const { strangeAddons } = await restoreBackup(platform.db, platform.files, backup);
         for (const id of strangeAddons) await platform.addonSecrets.delete(id);
+        // The restored database has no sync, so the code goes too.
+        if ((await platform.sync.status()) === "ready") await platform.sync.leave();
       } catch (error) {
         await start();
         throw error;
@@ -633,13 +654,21 @@ export function createEngine(options: EngineOptions) {
       openedBackup = undefined;
       return start();
     },
+    "sync.status": (_: undefined) => on().sync.status(),
+    "sync.setUp": (input: { name: string }) => on().sync.setUp({ name: input.name }),
+    "sync.join": (input: { code: string; name: string }) => on().sync.setUp(input),
+    "sync.code": (_: undefined) => on().sync.code(),
+    "sync.leave": (_: undefined) => on().sync.leave(),
+    "sync.devices": (_: undefined) => on().sync.devices(),
+    "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
+    "sync.now": (_: undefined) => on().sync.now(),
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
       await close();
       try {
         await platform.db.restoreSafetyCopy(input.id);
         // An older copy would reuse change numbers, so sync is off until the user joins again.
-        await forgetSync(platform.db);
+        await forgetSync(platform);
       } catch (error) {
         await start();
         throw error;

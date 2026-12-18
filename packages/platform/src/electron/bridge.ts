@@ -163,6 +163,18 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       list: (addonId) => call("addonSecrets", "list", addonId),
       delete: (...args) => call("addonSecrets", "delete", ...args),
     },
+    sync: {
+      create: (relay) => call("sync", "create", relay),
+      join: (code) => call("sync", "join", code),
+      leave: () => call("sync", "leave"),
+      status: () => call("sync", "status"),
+      showCode: () => call("sync", "showCode"),
+      seal: (path, bytes) => call("sync", "seal", path, bytes),
+      open: (path, bytes) => call("sync", "open", path, bytes),
+      fileName: (fingerprint) => call("sync", "fileName", fingerprint),
+      space: () => call("sync", "space"),
+      roomId: () => call("sync", "roomId"),
+    },
     async keepRunning() {
       const id = await call<number>("keepRunning", "start");
       return async () => {

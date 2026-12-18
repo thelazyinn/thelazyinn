@@ -1,4 +1,5 @@
 import type { By, Part } from "@thelazyinn/sdk";
+import type { Status } from "knapsync";
 import type { EngineErrorData } from "./errors.js";
 
 export type TurnStage =
@@ -98,6 +99,7 @@ export type EngineEvents = {
     | { kind: "keep"; askId: string; what: "preset" | "lorebook"; itemName: string }
   );
   progress: { taskId: string; done: number; total: number };
+  sync: Status;
   released: { reason: "takenOver" | "closed" };
 };
 

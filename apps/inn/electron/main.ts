@@ -9,7 +9,12 @@ import {
   nodeVault,
 } from "@thelazyinn/node-host";
 import type { DesktopTitleBarTheme, UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
-import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
+import {
+  type AddonFetchRequest,
+  createSyncBridge,
+  errorText,
+  type StreamFetchRequest,
+} from "@thelazyinn/platform";
 import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
 import {
   app,
@@ -66,6 +71,7 @@ if (!app.requestSingleInstanceLock()) {
 const dataDir = join(app.getPath("userData"), "data");
 const files = nodeFileStore(join(dataDir, "files"));
 const vault = nodeVault(join(dataDir, "vault"));
+const sync = createSyncBridge(vault);
 let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let closeToTray = false;
@@ -162,6 +168,19 @@ function pick<T extends object>(target: T, allowed: readonly string[], op: strin
   return fn.bind(target);
 }
 
+const SYNC_OPS = [
+  "create",
+  "join",
+  "leave",
+  "status",
+  "showCode",
+  "seal",
+  "open",
+  "fileName",
+  "space",
+  "roomId",
+];
+
 const VAULT_OPS = [
   "saveSecret",
   "hasSecret",
@@ -211,6 +230,7 @@ function registerHandlers(): void {
     }
   });
   handle("vault", (_e, op: string, ...args: unknown[]) => pick(vault, VAULT_OPS, op)(...args));
+  handle("sync", (_e, op: string, ...args: unknown[]) => pick(sync, SYNC_OPS, op)(...args));
   handle("addonSecrets", (_e, op: string, ...args: unknown[]) => {
     const map: Record<string, string> = {
       set: "setAddonSecret",

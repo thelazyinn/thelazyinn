@@ -8,6 +8,7 @@ import {
 } from "./addon-net.js";
 import { PlatformError } from "./errors.js";
 import { applySavedKey, checkPlainHttp } from "./net.js";
+import { createSyncBridge } from "./sync-bridge.js";
 import type { PlatformBridge } from "./types.js";
 import type { VaultCore } from "./vault-core.js";
 
@@ -28,9 +29,10 @@ export type Send = (url: string, request: PageRequest) => Promise<Response>;
 export function createPageBridge(
   vault: VaultCore,
   send: { stream: Send; addon: Send; bytes: Send },
-): Pick<PlatformBridge, "vault" | "streamFetch" | "addonFetch" | "addonSecrets"> {
+): Pick<PlatformBridge, "vault" | "streamFetch" | "addonFetch" | "addonSecrets" | "sync"> {
   const addonLimit = new ParallelLimit();
   return {
+    sync: createSyncBridge(vault),
     vault: {
       saveSecret: (id, key) => vault.saveSecret(id, key),
       hasSecret: (id) => vault.hasSecret(id),

@@ -13,7 +13,8 @@ export type PlatformErrorCode =
   | "ORIGIN_MISMATCH"
   | "REDIRECT_BLOCKED"
   | "INSECURE_ADDRESS"
-  | "NETWORK_ERROR";
+  | "NETWORK_ERROR"
+  | "BAD_SYNC_CODE";
 
 export type SqlValue = string | number | null;
 export type SqlStatement = { sql: string; params?: readonly SqlValue[] };
@@ -125,6 +126,25 @@ export type UpdateProgress = {
   message?: string;
 };
 
+/**
+ * The sync code and what needs it. Encryption happens in the device layer: the code is the one
+ * secret that can be read back, because the user has to type it on another device.
+ */
+export type SyncBridge = {
+  /** Makes a new code and saves it. */
+  create(relay?: string): Promise<void>;
+  /** Saves a code made on another device, as typed. */
+  join(code: string): Promise<void>;
+  leave(): Promise<void>;
+  status(): Promise<"none" | "ready" | "locked">;
+  showCode(): Promise<string>;
+  seal(path: string, bytes: Uint8Array): Promise<Uint8Array>;
+  open(path: string, bytes: Uint8Array): Promise<Uint8Array>;
+  fileName(fingerprint: string): Promise<string>;
+  space(): Promise<string>;
+  roomId(): Promise<string>;
+};
+
 export type PlatformBridge = {
   target: RuntimeTarget;
   db: DatabaseBridge;
@@ -133,6 +153,7 @@ export type PlatformBridge = {
   streamFetch(request: StreamFetchRequest): Promise<Response>;
   addonFetch(request: AddonFetchRequest): Promise<Response>;
   addonSecrets: AddonSecretsBridge;
+  sync: SyncBridge;
   keepRunning(): Promise<() => Promise<void>>;
   notify(note: { title: string; body?: string; chatId?: string }): Promise<void>;
   notifications(options?: { ask?: boolean }): Promise<PermissionAnswer>;

@@ -45,6 +45,7 @@
     "@capacitor/local-notifications": "9.0.0",
     "@capawesome-team/capacitor-android-foreground-service": "8.1.0",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
-    "capacitor-stream-http": "0.2.2"
+    "capacitor-stream-http": "0.2.2",
+    "knapsync": "workspace:*"
   }
 }

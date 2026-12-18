@@ -1,6 +1,6 @@
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { type PlatformBridge, PlatformError } from "@thelazyinn/platform";
+import { createSyncBridge, type PlatformBridge, PlatformError } from "@thelazyinn/platform";
 import { createNodeDbHost } from "./db.js";
 import { nodeFileStore } from "./files.js";
 import { nodeAddonFetch, nodeStreamFetch } from "./net.js";
@@ -60,6 +60,7 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
       setPassphrase: (p) => vault.setPassphrase(p),
       reset: () => vault.reset(),
     },
+    sync: createSyncBridge(vault),
     streamFetch: (request) => nodeStreamFetch(request, vault),
     addonFetch: (request) => nodeAddonFetch(request, vault),
     addonSecrets: {
