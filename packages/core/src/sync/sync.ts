@@ -19,6 +19,7 @@ import { FILE_TABLE, syncKinds } from "./kinds.js";
 import {
   buildStorage,
   connectStorage,
+  type DriveEndpoints,
   forgetStorage,
   type SavedStorage,
   STORAGE_SECRET,
@@ -82,6 +83,8 @@ export type AppSyncOptions = {
   storage?: SyncStorage;
   /** The address of the relay a new sync code carries. Without one there is no relay. */
   relay?: string;
+  /** Optional overrides for Google Drive's sign-in helper and API base (used in dev and tests). */
+  drive?: DriveEndpoints;
 };
 
 export class AppSync {
@@ -151,7 +154,7 @@ export class AppSync {
           return not("paused", "storage");
         }
         if (saved.isRefused && !isAsked) return not("paused", "denied");
-        storage = buildStorage(platform, saved);
+        storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive);
       }
       this.sync.connect(storage, platform.sync);
       this.isConnected = true;
@@ -196,7 +199,7 @@ export class AppSync {
   /** Tries the details and keeps them, then carries on syncing with them. */
   async connectStorage(input: StorageInput): Promise<SyncState> {
     const { platform, store } = this.options;
-    await connectStorage(platform, store, input);
+    await connectStorage(platform, store, input, this.options.drive);
     this.isConnected = false;
     this.sync.disconnect();
     return this.now();
@@ -248,7 +251,9 @@ export class AppSync {
   private async deleteCopy(): Promise<void> {
     const { platform, store } = this.options;
     const saved = await savedStorage(store);
-    const storage = this.options.storage ?? (saved && buildStorage(platform, saved));
+    const storage =
+      this.options.storage ??
+      (saved && buildStorage(platform, saved, STORAGE_SECRET, this.options.drive));
     if (!storage) return;
     this.sync.disconnect();
     this.isConnected = false;

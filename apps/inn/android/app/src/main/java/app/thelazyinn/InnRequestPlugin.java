@@ -1,5 +1,7 @@
 package app.thelazyinn;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Base64;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -98,6 +100,30 @@ public class InnRequestPlugin extends Plugin {
         Call pending = id == null ? null : calls.remove(id);
         if (pending != null) pending.cancel();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void openBrowser(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+            call.reject("A web address is required");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        Uri data = intent == null ? null : intent.getData();
+        if (data != null && "thelazyinn".equals(data.getScheme())) {
+            JSObject payload = new JSObject();
+            payload.put("url", data.toString());
+            notifyListeners("redirect", payload);
+        }
     }
 
     private static byte[] read(Response reply) throws IOException {

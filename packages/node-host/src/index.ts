@@ -8,7 +8,7 @@ import { nodeVault } from "./vault.js";
 
 export { createNodeDbHost, nodeDbFileSystem } from "./db.js";
 export { nodeFileStore } from "./files.js";
-export { nodeAddonFetch, nodeStorageFetch, nodeStreamFetch } from "./net.js";
+export { nodeAddonFetch, nodeDriveAuth, nodeStorageFetch, nodeStreamFetch } from "./net.js";
 export { nodeVault } from "./vault.js";
 
 export async function freeSpaceAt(dir: string): Promise<number | undefined> {
@@ -55,6 +55,7 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
       saveSecret: (id, key) => vault.saveSecret(id, key),
       hasSecret: (id) => vault.hasSecret(id),
       deleteSecret: (id) => vault.deleteSecret(id),
+      renameSecret: (from, to) => vault.renameSecret(from, to),
       status: () => vault.status(),
       unlock: (p) => vault.unlock(p),
       setPassphrase: (p) => vault.setPassphrase(p),
@@ -63,6 +64,9 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
     sync: createSyncBridge(vault),
     streamFetch: (request) => nodeStreamFetch(request, vault),
     storageFetch: (request) => nodeStorageFetch(request, vault),
+    driveAuth: async () => {
+      throw new PlatformError("STORAGE_UNAVAILABLE", "Google Drive sign-in needs a browser");
+    },
     addonFetch: (request) => nodeAddonFetch(request, vault),
     addonSecrets: {
       set: (addonId, name, value, host) => vault.setAddonSecret(addonId, name, value, host),

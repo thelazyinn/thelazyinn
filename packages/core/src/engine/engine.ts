@@ -55,6 +55,8 @@ export type EngineOptions = {
   syncStorage?: SyncStorage;
   /** The relay a new sync code points at. */
   syncRelay?: string;
+  /** Optional overrides for Google Drive's sign-in helper and API base. */
+  syncDrive?: { helperUrl?: string; apiBase?: string };
 };
 
 export type StartResult =
@@ -166,6 +168,7 @@ export function createEngine(options: EngineOptions) {
         addons,
         storage: options.syncStorage,
         relay: options.syncRelay,
+        drive: options.syncDrive,
       });
       try {
         // Before the first write, so that nothing the start-up changes is missed.

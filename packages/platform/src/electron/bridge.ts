@@ -150,6 +150,7 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       saveSecret: vault("saveSecret"),
       hasSecret: vault("hasSecret"),
       deleteSecret: vault("deleteSecret"),
+      renameSecret: vault("renameSecret"),
       status: vault("status"),
       unlock: vault("unlock"),
       setPassphrase: vault("setPassphrase"),
@@ -162,6 +163,7 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
     async storageFetch(request) {
       return limitResponse(await fetchVia("storage", request), STORAGE_RESPONSE_LIMIT);
     },
+    driveAuth: (request) => call("sync:driveAuth", request),
     addonFetch: (request) => fetchVia("addon", request),
     addonSecrets: {
       set: (...args) => call("addonSecrets", "set", ...args),

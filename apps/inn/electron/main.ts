@@ -4,12 +4,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   freeSpaceAt,
   nodeAddonFetch,
+  nodeDriveAuth,
   nodeFileStore,
   nodeStorageFetch,
   nodeStreamFetch,
   nodeVault,
 } from "@thelazyinn/node-host";
-import type { DesktopTitleBarTheme, UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
+import type {
+  DesktopTitleBarTheme,
+  DriveAuthRequest,
+  UpdateInfo,
+  UpdateProgress,
+} from "@thelazyinn/platform";
 import {
   type AddonFetchRequest,
   createSyncBridge,
@@ -188,6 +194,7 @@ const VAULT_OPS = [
   "saveSecret",
   "hasSecret",
   "deleteSecret",
+  "renameSecret",
   "status",
   "unlock",
   "setPassphrase",
@@ -234,6 +241,21 @@ function registerHandlers(): void {
   });
   handle("vault", (_e, op: string, ...args: unknown[]) => pick(vault, VAULT_OPS, op)(...args));
   handle("sync", (_e, op: string, ...args: unknown[]) => pick(sync, SYNC_OPS, op)(...args));
+  handle("sync:driveAuth", async (event, request: DriveAuthRequest) => {
+    const controller = new AbortController();
+    const id = `drive-auth-${Date.now()}-${Math.random()}`;
+    fetches.set(id, { controller, owner: event.sender.id });
+    try {
+      await nodeDriveAuth(
+        request,
+        vault,
+        (url) => shell.openExternal(checkWebUrl(url).href),
+        controller.signal,
+      );
+    } finally {
+      fetches.delete(id);
+    }
+  });
   handle("addonSecrets", (_e, op: string, ...args: unknown[]) => {
     const map: Record<string, string> = {
       set: "setAddonSecret",

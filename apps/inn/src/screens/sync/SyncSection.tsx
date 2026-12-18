@@ -69,7 +69,7 @@ function words(status: SyncState): string {
   }
   switch (status.reason) {
     case "denied":
-      return "The storage refused the password. Enter it again below.";
+      return "The storage asked you to sign in again. Connect it again below.";
     case "moved":
       return "Sync moved to a new code, because a device was removed. Type the new code.";
     case "code":
@@ -300,7 +300,7 @@ function Code() {
   );
 }
 
-const STORAGE_NAMES = { webdav: "WebDAV", s3: "S3" };
+const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3" };
 
 function Storage() {
   const { status } = useSync();
@@ -314,7 +314,11 @@ function Storage() {
         <p className="text-sm break-words">
           {STORAGE_NAMES[saved.kind]}
           <span className="block text-muted">
-            {saved.kind === "webdav" ? `${saved.name} at ${saved.url}` : saved.bucket}
+            {saved.kind === "drive"
+              ? "Hidden app folder"
+              : saved.kind === "webdav"
+                ? `${saved.name} at ${saved.url}`
+                : saved.bucket}
           </span>
         </p>
       )}

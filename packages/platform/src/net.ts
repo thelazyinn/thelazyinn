@@ -101,7 +101,9 @@ export function applySavedKey(
   key: SavedKey,
 ): Record<string, string> {
   checkOrigin(url, key);
-  if (key.s3) throw new PlatformError("ORIGIN_MISMATCH", "This key belongs to the sync storage");
+  if (key.s3 || key.oauth) {
+    throw new PlatformError("ORIGIN_MISMATCH", "This key belongs to the sync storage");
+  }
   const out: Record<string, string> = {};
   const name = key.headerName.toLowerCase();
   for (const [k, v] of Object.entries(headers)) {

@@ -187,6 +187,11 @@ export type InnRequestPlugin = {
     followRedirects: boolean;
   }): Promise<{ status: number; headers: Record<string, string>; body: string }>;
   cancel(options: { id: string }): Promise<void>;
+  openBrowser?(options: { url: string }): Promise<void>;
+  addListener?(
+    event: "redirect",
+    listener: (data: { url: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
 };
 
 export function createStorageSend(plugin: InnRequestPlugin | undefined): Send {

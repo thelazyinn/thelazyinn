@@ -12,9 +12,14 @@ import {
   checkAddonUrl,
   checkPlainHttp,
   classifyIp,
+  createPkce,
+  type DriveAuthRequest,
+  exchangeDriveCode,
   limitBody,
+  originOf,
   ParallelLimit,
   PlatformError,
+  runOAuthStorageFetch,
   type StorageFetchRequest,
   type StreamFetchRequest,
   type VaultCore,
@@ -184,10 +189,155 @@ export async function nodeStorageFetch(
   request: StorageFetchRequest,
   vault: VaultCore,
 ): Promise<Response> {
-  const headers = request.connectionId
-    ? await authorizeStorage(request, await vault.readKey(request.connectionId))
-    : (request.headers ?? {});
-  return sendOnce(request, headers);
+  if (request.connectionId) {
+    const key = await vault.readKey(request.connectionId);
+    if (key.oauth) {
+      return runOAuthStorageFetch({
+        url: request.url,
+        connectionId: request.connectionId,
+        key,
+        headers: request.headers,
+        vault,
+        sendToken: (url, init) =>
+          sendOnce(
+            {
+              url,
+              method: init.method,
+              headers: init.headers,
+              body: init.body,
+              connectionId: request.connectionId,
+            },
+            init.headers,
+          ),
+        sendRequest: (headers) => sendOnce(request, headers),
+      });
+    }
+    const headers = await authorizeStorage(request, key);
+    return sendOnce(request, headers);
+  }
+  return sendOnce(request, request.headers ?? {});
+}
+
+const AUTH_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** Runs Google Drive PKCE sign-in in Node using a temporary 127.0.0.1 loopback server. */
+export async function nodeDriveAuth(
+  request: DriveAuthRequest,
+  vault: VaultCore,
+  openBrowser: (url: string) => Promise<void> | void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const helperOrigin = originOf(request.helperUrl);
+  const apiOrigin = originOf(request.apiOrigin);
+  checkPlainHttp(helperOrigin);
+  checkPlainHttp(apiOrigin);
+  const { state, verifier, challenge } = await createPkce();
+
+  let server: http.Server | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const code = await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      server?.closeAllConnections();
+      server?.close();
+      fn();
+    };
+    const onAbort = () => finish(() => reject(new DOMException("Sign-in cancelled", "AbortError")));
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    server = http.createServer((req, res) => {
+      const parsed = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (parsed.pathname !== "/callback") {
+        res.writeHead(404).end();
+        return;
+      }
+      const gotState = parsed.searchParams.get("state");
+      const gotCode = parsed.searchParams.get("code");
+      const gotError = parsed.searchParams.get("error");
+      if (gotState !== state) {
+        res.writeHead(400, { "content-type": "text/plain" }).end("Sign-in state did not match.");
+        return;
+      }
+      const heading =
+        gotError || !gotCode
+          ? "Sign-in cancelled. You can close this tab."
+          : "You're signed in. You can close this tab.";
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(
+        `<!doctype html><meta charset=utf-8><body style='font-family:system-ui,sans-serif;background:#181311;color:#f5f0eb;display:grid;place-items:center;min-height:100vh;margin:0'><h1>${heading}</h1></body>`,
+      );
+      if (gotError || !gotCode) {
+        finish(() =>
+          reject(
+            new PlatformError(
+              "NETWORK_ERROR",
+              gotError === "access_denied"
+                ? "Google Drive sign-in was cancelled"
+                : "Google Drive sign-in didn't return a code",
+            ),
+          ),
+        );
+        return;
+      }
+      finish(() => resolve(gotCode));
+    });
+
+    server.on("error", (error) =>
+      finish(() => reject(new PlatformError("NETWORK_ERROR", error.message, { cause: error }))),
+    );
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server?.address();
+      if (!addr || typeof addr === "string") {
+        finish(() => reject(new PlatformError("NETWORK_ERROR", "Couldn't open local callback")));
+        return;
+      }
+      const startUrl = new URL(`${helperOrigin}/api/drive/start`);
+      startUrl.searchParams.set("mode", "desktop");
+      startUrl.searchParams.set("port", String(addr.port));
+      startUrl.searchParams.set("state", state);
+      startUrl.searchParams.set("code_challenge", challenge);
+      timer = setTimeout(
+        () =>
+          finish(() =>
+            reject(new PlatformError("NETWORK_ERROR", "Google Drive sign-in timed out")),
+          ),
+        AUTH_TIMEOUT_MS,
+      );
+      Promise.resolve(openBrowser(startUrl.href)).catch((error: unknown) =>
+        finish(() =>
+          reject(
+            error instanceof PlatformError
+              ? error
+              : new PlatformError("NETWORK_ERROR", (error as Error).message, { cause: error }),
+          ),
+        ),
+      );
+    });
+  });
+
+  const saved = await exchangeDriveCode({
+    helperUrl: helperOrigin,
+    apiOrigin,
+    code,
+    verifier,
+    send: (url, init) =>
+      sendOnce(
+        { url, method: init.method, headers: init.headers, body: init.body, signal },
+        init.headers,
+      ),
+  });
+  await vault.saveSecret(request.connectionId, saved);
 }
 
 const addonLimit = new ParallelLimit();

@@ -5,17 +5,30 @@
  */
 import { originOf, type PlatformBridge, PlatformError, toBase64 } from "@thelazyinn/platform";
 import { StorageError, type SyncStorage } from "knapsync";
+import { DRIVE_API_URL, DRIVE_UPLOAD_URL, driveStorage } from "knapsync/drive";
 import { bucketUrl, s3Storage } from "knapsync/s3";
 import { type HttpFetch, webdavStorage } from "knapsync/webdav";
 import type { Store } from "../db/store.js";
 import { EngineError, type EngineErrorCode } from "../engine/errors.js";
 
+export const DEFAULT_SITE_URL = "https://thelazyinn.app";
+
+export type DriveEndpoints = {
+  /** Base URL of the stateless sign-in helper (default `https://thelazyinn.app`). */
+  helperUrl?: string;
+  /** Base URL of the Drive API origin, e.g. `https://www.googleapis.com` (overridden in tests). */
+  apiBase?: string;
+};
+
 export type StorageConfig =
+  | { kind: "drive" }
   | { kind: "webdav"; url: string; name: string }
   | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string };
 
-/** `password` is the secret access key for S3. */
-export type StorageInput = StorageConfig & { password: string };
+/** `password` is the secret access key for S3. Google Drive signs in through `platform.driveAuth`. */
+export type StorageInput =
+  | { kind: "drive" }
+  | (Exclude<StorageConfig, { kind: "drive" }> & { password: string });
 
 export type SavedStorage = StorageConfig & {
   /** The password was refused. It is not tried again until the user asks. */
@@ -51,10 +64,23 @@ export async function saveStorage(store: Store, saved: SavedStorage | undefined)
 
 const folderUrl = (url: string) => `${url.replace(/\/+$/, "")}/${FOLDER}/`;
 
+function driveUrls(endpoints?: DriveEndpoints) {
+  const base = endpoints?.apiBase?.replace(/\/+$/, "");
+  const apiUrl = base ? `${base}/drive/v3` : DRIVE_API_URL;
+  const uploadUrl = base ? `${base}/upload/drive/v3` : DRIVE_UPLOAD_URL;
+  return {
+    helperUrl: (endpoints?.helperUrl?.trim() || DEFAULT_SITE_URL).replace(/\/+$/, ""),
+    apiOrigin: originOf(apiUrl),
+    apiUrl,
+    uploadUrl,
+  };
+}
+
 export function buildStorage(
   platform: PlatformBridge,
   config: StorageConfig,
   connectionId = STORAGE_SECRET,
+  drive?: DriveEndpoints,
 ): SyncStorage {
   const fetch: HttpFetch = (url, request) =>
     platform.storageFetch({
@@ -65,12 +91,16 @@ export function buildStorage(
       body: request.body,
       signal: request.signal,
     });
+  if (config.kind === "drive") {
+    const { apiUrl, uploadUrl } = driveUrls(drive);
+    return driveStorage({ apiUrl, uploadUrl, prefix: `${FOLDER}/`, fetch });
+  }
   if (config.kind === "webdav") return webdavStorage({ url: folderUrl(config.url), fetch });
   const { endpoint, bucket, region } = config;
   return s3Storage({ endpoint, bucket, region, prefix: `${FOLDER}/`, fetch });
 }
 
-function secretFor({ password, ...config }: StorageInput) {
+function secretFor({ password, ...config }: Exclude<StorageInput, { kind: "drive" }>) {
   if (config.kind === "webdav") {
     return {
       origin: originOf(config.url),
@@ -122,7 +152,9 @@ async function tryStorage(storage: SyncStorage): Promise<void> {
   }
 }
 
-function checked(input: StorageInput): StorageInput {
+function checked(
+  input: Exclude<StorageInput, { kind: "drive" }>,
+): Exclude<StorageInput, { kind: "drive" }> {
   const bad = (message: string) => new EngineError("INVALID", message);
   if (!input.password) throw bad("Enter the password");
   if (input.kind === "webdav") {
@@ -144,7 +176,21 @@ export async function connectStorage(
   platform: PlatformBridge,
   store: Store,
   given: StorageInput,
+  drive?: DriveEndpoints,
 ): Promise<void> {
+  if (given.kind === "drive") {
+    const { helperUrl, apiOrigin } = driveUrls(drive);
+    await platform.driveAuth({ helperUrl, apiOrigin, connectionId: TRIED_SECRET });
+    try {
+      await tryStorage(buildStorage(platform, { kind: "drive" }, TRIED_SECRET, drive));
+    } catch (error) {
+      await platform.vault.deleteSecret(TRIED_SECRET).catch(() => undefined);
+      throw storageFailure(error);
+    }
+    await platform.vault.renameSecret(TRIED_SECRET, STORAGE_SECRET);
+    await saveStorage(store, { kind: "drive" });
+    return;
+  }
   const input = checked(given);
   const { password: _, ...config } = input;
   const secret = secretFor(input);

@@ -18,6 +18,10 @@ export const engine: Engine = createEngine({
   sandbox: frameSandbox,
   // `inn.relay` in local storage points a built app at another relay, as the tests do.
   syncRelay: localStorage.getItem("inn.relay") ?? __RELAY__,
+  syncDrive: {
+    helperUrl: localStorage.getItem("inn.site") ?? __SITE__,
+    apiBase: localStorage.getItem("inn.driveApi") ?? undefined,
+  },
 });
 // For trying things in the console while developing. Not in the built app.
 if (import.meta.env.DEV) Object.assign(window, { ask: engine.request });

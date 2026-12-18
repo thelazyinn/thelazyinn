@@ -8,7 +8,10 @@ import type {
 } from "@capawesome-team/capacitor-android-foreground-service";
 import type { StreamHttpPlugin } from "capacitor-stream-http";
 import { DbHostCore } from "../db-host.js";
+import { PlatformError } from "../errors.js";
 import { createFileVault } from "../file-vault.js";
+import { checkPlainHttp, originOf } from "../net.js";
+import { createPkce, exchangeDriveCode } from "../oauth.js";
 import { createPageBridge } from "../page-bridge.js";
 import type { PermissionAnswer, PlatformBridge, UpdateProgress } from "../types.js";
 import { pickFilesWithInput } from "../web/dom.js";
@@ -83,6 +86,8 @@ const DATA_SYNC = 1 as ServiceType;
 export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBridge {
   const { filesystem, foreground, notifications, convertFileSrc } = plugins;
   const host = new DbHostCore(createCapacitorDbFiles(plugins.sqlite, filesystem));
+  const vault = createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc));
+  const storageSend = createStorageSend(plugins.request);
   let keeping = 0;
   let lastNote = 1;
 
@@ -112,12 +117,94 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
       deleteSafetyCopy: (id) => host.deleteSafetyCopy(id),
     },
     files: createCapacitorFileStore(filesystem, convertFileSrc),
-    ...createPageBridge(createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc)), {
+    ...createPageBridge(vault, {
       stream: createStreamSend(plugins.stream),
       addon: createAddonSend(plugins.http),
       bytes: createAddonSend(plugins.http),
-      storage: createStorageSend(plugins.request),
+      storage: storageSend,
     }),
+    async driveAuth(request) {
+      const plugin = plugins.request;
+      if (!plugin?.openBrowser || !plugin?.addListener) {
+        throw new PlatformError(
+          "STORAGE_UNAVAILABLE",
+          "This build can't open Google Drive sign-in",
+        );
+      }
+      const helperOrigin = originOf(request.helperUrl);
+      const apiOrigin = originOf(request.apiOrigin);
+      checkPlainHttp(helperOrigin);
+      checkPlainHttp(apiOrigin);
+      const { state, verifier, challenge } = await createPkce();
+      const startUrl = new URL(`${helperOrigin}/api/drive/start`);
+      startUrl.searchParams.set("mode", "android");
+      startUrl.searchParams.set("state", state);
+      startUrl.searchParams.set("code_challenge", challenge);
+      const code = await new Promise<string>((resolve, reject) => {
+        let handle: { remove: () => Promise<void> } | undefined;
+        let settled = false;
+        const done = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          void handle?.remove();
+          fn();
+        };
+        const timer = setTimeout(
+          () =>
+            done(() =>
+              reject(new PlatformError("NETWORK_ERROR", "Google Drive sign-in timed out")),
+            ),
+          5 * 60 * 1000,
+        );
+        void plugin
+          .addListener?.("redirect", ({ url }) => {
+            try {
+              const parsed = new URL(url);
+              if (parsed.searchParams.get("state") !== state) return;
+              const gotError = parsed.searchParams.get("error");
+              const gotCode = parsed.searchParams.get("code");
+              if (gotError || !gotCode) {
+                done(() =>
+                  reject(
+                    new PlatformError(
+                      "NETWORK_ERROR",
+                      gotError === "access_denied"
+                        ? "Google Drive sign-in was cancelled"
+                        : "Google Drive sign-in didn't return a code",
+                    ),
+                  ),
+                );
+                return;
+              }
+              done(() => resolve(gotCode));
+            } catch {
+              // Ignore unrelated intents.
+            }
+          })
+          .then((h) => {
+            handle = h;
+            return plugin.openBrowser?.({ url: startUrl.href });
+          })
+          .catch((error: unknown) =>
+            done(() =>
+              reject(
+                error instanceof PlatformError
+                  ? error
+                  : new PlatformError("NETWORK_ERROR", (error as Error).message, { cause: error }),
+              ),
+            ),
+          );
+      });
+      const saved = await exchangeDriveCode({
+        helperUrl: helperOrigin,
+        apiOrigin,
+        code,
+        verifier,
+        send: (url, init) => storageSend(url, { ...init, redirect: "error" }),
+      });
+      await vault.saveSecret(request.connectionId, saved);
+    },
     async keepRunning() {
       keeping += 1;
       if (keeping === 1) {

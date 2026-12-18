@@ -1,5 +1,7 @@
 import { FILE_HASH, sha256Hex } from "../bytes.js";
 import { PlatformError, toPlatformError } from "../errors.js";
+import { checkPlainHttp, originOf } from "../net.js";
+import { createPkce, exchangeDriveCode } from "../oauth.js";
 import { createPageBridge, type PageRequest } from "../page-bridge.js";
 import type { DatabaseBridge, FileStore, PlatformBridge, SqlRow } from "../types.js";
 import { generateDeviceKey, VaultCore, type VaultStorage } from "../vault-core.js";
@@ -316,16 +318,88 @@ export type WebPlatformOptions = { createDbWorker: () => Worker };
 
 export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
   const opened = new Set<(chatId: string) => void>();
+  const vault = createWebVault();
   return {
     target: "web",
     db: createWebDatabase(options.createDbWorker),
     files: createWebFileStore(),
-    ...createPageBridge(createWebVault(), {
+    ...createPageBridge(vault, {
       stream: webFetch,
       addon: webFetch,
       bytes: webFetch,
       storage: webFetch,
     }),
+    async driveAuth(request) {
+      const helperOrigin = originOf(request.helperUrl);
+      const apiOrigin = originOf(request.apiOrigin);
+      checkPlainHttp(helperOrigin);
+      checkPlainHttp(apiOrigin);
+      const { state, verifier, challenge } = await createPkce();
+      const startUrl = new URL(`${helperOrigin}/api/drive/start`);
+      startUrl.searchParams.set("mode", "web");
+      startUrl.searchParams.set("origin", globalThis.location.origin);
+      startUrl.searchParams.set("state", state);
+      startUrl.searchParams.set("code_challenge", challenge);
+      const popup = globalThis.open(startUrl.href, "lazyinn-drive-auth", "width=520,height=640");
+      if (!popup) {
+        throw new PlatformError(
+          "NETWORK_ERROR",
+          "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+        );
+      }
+      const code = await new Promise<string>((resolve, reject) => {
+        const done = (fn: () => void) => {
+          globalThis.removeEventListener("message", onMessage);
+          globalThis.clearInterval(poll);
+          globalThis.clearTimeout(timer);
+          fn();
+        };
+        const onMessage = (event: MessageEvent) => {
+          if (event.origin !== helperOrigin) return;
+          const data = event.data as
+            | { type?: string; state?: string; code?: string; error?: string }
+            | undefined;
+          if (data?.type !== "lazyinn-drive-auth" || data.state !== state) return;
+          if (data.error || !data.code) {
+            done(() =>
+              reject(
+                new PlatformError(
+                  "NETWORK_ERROR",
+                  data.error === "access_denied"
+                    ? "Google Drive sign-in was cancelled"
+                    : "Google Drive sign-in didn't return a code",
+                ),
+              ),
+            );
+            return;
+          }
+          done(() => resolve(data.code as string));
+        };
+        const poll = globalThis.setInterval(() => {
+          if (popup.closed) {
+            done(() =>
+              reject(new PlatformError("NETWORK_ERROR", "Google Drive sign-in was closed")),
+            );
+          }
+        }, 500);
+        const timer = globalThis.setTimeout(
+          () =>
+            done(() =>
+              reject(new PlatformError("NETWORK_ERROR", "Google Drive sign-in timed out")),
+            ),
+          5 * 60 * 1000,
+        );
+        globalThis.addEventListener("message", onMessage);
+      });
+      const saved = await exchangeDriveCode({
+        helperUrl: helperOrigin,
+        apiOrigin,
+        code,
+        verifier,
+        send: (url, init) => webFetch(url, { ...init, redirect: "error" }),
+      });
+      await vault.saveSecret(request.connectionId, saved);
+    },
     keepRunning: async () => async () => {},
     async notify(note) {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;

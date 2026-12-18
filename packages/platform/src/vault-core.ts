@@ -239,6 +239,20 @@ export class VaultCore {
     });
   }
 
+  renameSecret(from: string, to: string): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const connections = this.unlocked().connections;
+      const found = connections[from];
+      if (!found) {
+        throw new PlatformError("SECRET_NOT_FOUND", "No key is saved for this connection");
+      }
+      connections[to] = found;
+      if (from !== to) delete connections[from];
+      await this.save();
+    });
+  }
+
   /** Device layer only. Never expose through a bridge. */
   readKey(connectionId: string): Promise<SavedKey> {
     return this.serial(async () => {

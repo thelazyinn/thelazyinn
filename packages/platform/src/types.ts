@@ -61,6 +61,15 @@ export type SavedKey = {
   headerPrefix?: string;
   /** For an S3 bucket: `secret` signs each request and is never sent. */
   s3?: { accessKeyId: string; region: string };
+  /**
+   * For an OAuth service (Google Drive): `secret` is the refresh token; `accessToken` is renewed
+   * inside the device layer through `tokenUrl` and never sent to the page.
+   */
+  oauth?: {
+    tokenUrl: string;
+    accessToken?: string;
+    expiresAt?: number;
+  };
 };
 export type VaultStatus = "no-passphrase" | "locked" | "unlocked";
 
@@ -68,6 +77,8 @@ export type VaultBridge = {
   saveSecret(connectionId: string, key: SavedKey): Promise<void>;
   hasSecret(connectionId: string): Promise<boolean>;
   deleteSecret(connectionId: string): Promise<void>;
+  /** Moves a saved key from `from` to `to` without exposing it to the caller. */
+  renameSecret(from: string, to: string): Promise<void>;
   status(): Promise<VaultStatus>;
   unlock(passphrase: string): Promise<void>;
   setPassphrase(passphrase: string | null): Promise<void>;
@@ -89,7 +100,7 @@ export type StreamFetchRequest = {
 export type StorageFetchRequest = {
   url: string;
   connectionId?: string;
-  method: "GET" | "PUT" | "DELETE" | "PROPFIND" | "MKCOL";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "MKCOL";
   headers?: Record<string, string>;
   body?: Uint8Array;
   signal?: AbortSignal;
@@ -159,6 +170,15 @@ export type SyncBridge = {
   relay(): Promise<string>;
 };
 
+export type DriveAuthRequest = {
+  /** Base address of the stateless sign-in helper, e.g. `https://thelazyinn.app`. */
+  helperUrl: string;
+  /** Origin of the Drive API the saved token is bound to, e.g. `https://www.googleapis.com`. */
+  apiOrigin: string;
+  /** Vault slot to write the resulting refresh/access token into. */
+  connectionId: string;
+};
+
 export type PlatformBridge = {
   target: RuntimeTarget;
   db: DatabaseBridge;
@@ -166,6 +186,8 @@ export type PlatformBridge = {
   vault: VaultBridge;
   streamFetch(request: StreamFetchRequest): Promise<Response>;
   storageFetch(request: StorageFetchRequest): Promise<Response>;
+  /** Signs into Google Drive in the device layer and saves the token under `connectionId`. */
+  driveAuth(request: DriveAuthRequest): Promise<void>;
   addonFetch(request: AddonFetchRequest): Promise<Response>;
   addonSecrets: AddonSecretsBridge;
   sync: SyncBridge;

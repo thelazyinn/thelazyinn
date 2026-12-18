@@ -4,6 +4,7 @@ export * from "./db-host.js";
 export * from "./errors.js";
 export * from "./file-vault.js";
 export * from "./net.js";
+export * from "./oauth.js";
 export * from "./page-bridge.js";
 export * from "./sql-guard.js";
 export * from "./sync-bridge.js";

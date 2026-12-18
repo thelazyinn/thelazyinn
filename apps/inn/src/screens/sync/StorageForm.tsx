@@ -8,9 +8,14 @@ import { Button, Field, Segments, TextInput } from "../../ui/controls";
 type Kind = StorageConfig["kind"];
 
 const ABOUT: Record<Kind, string> = {
+  drive:
+    "The easiest option. Uses a hidden app folder in your Google Drive, separate from your other files.",
   webdav: "For Nextcloud, Synology, Koofr and others.",
   s3: "A storage bucket, such as Cloudflare R2 or Amazon S3. For technical users.",
 };
+
+const DRIVE_SAVING_NOTE =
+  "With one device, your stories are saved to Drive every 10 minutes and when you leave the app. With more devices, they're saved more often.";
 
 const isWeb = platform.target === "web";
 
@@ -32,7 +37,7 @@ export function StorageForm({
   saved?: StorageConfig | null;
   onDone: () => void;
 }) {
-  const [kind, setKind] = useState<Kind>(saved?.kind ?? (isWeb ? "s3" : "webdav"));
+  const [kind, setKind] = useState<Kind>(saved?.kind ?? "drive");
   const [form, setForm] = useState({ ...EMPTY, ...saved });
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
@@ -61,9 +66,11 @@ export function StorageForm({
     setIsBusy(true);
     const { url, name, endpoint, bucket, region, accessKeyId, password } = form;
     const input: StorageInput =
-      kind === "webdav"
-        ? { kind, url, name, password }
-        : { kind, endpoint, bucket, region, accessKeyId, password };
+      kind === "drive"
+        ? { kind: "drive" }
+        : kind === "webdav"
+          ? { kind, url, name, password }
+          : { kind, endpoint, bucket, region, accessKeyId, password };
     try {
       await ask("sync.connect", input);
       await refreshSync();
@@ -75,9 +82,13 @@ export function StorageForm({
         code === "INVALID"
           ? (failed as Error).message
           : code === "KEY_REFUSED"
-            ? "The storage refused the name or password. Check them before trying again: some services block an account after several wrong tries."
+            ? kind === "drive"
+              ? "Google Drive asked you to sign in again."
+              : "The storage refused the name or password. Check them before trying again: some services block an account after several wrong tries."
             : code === "OFFLINE_OR_BLOCKED"
-              ? `The storage couldn't be reached. Check the address and your internet.${isWeb ? " In the browser, the bucket also needs a CORS setting that allows this site." : ""}`
+              ? kind === "drive"
+                ? "Google Drive couldn't be reached. Check your internet and try again."
+                : `The storage couldn't be reached. Check the address and your internet.${isWeb ? " In the browser, the bucket also needs a CORS setting that allows this site." : ""}`
               : [title, help, service].filter(Boolean).join(". "),
       );
     } finally {
@@ -95,6 +106,7 @@ export function StorageForm({
           setError(undefined);
         }}
         options={[
+          { value: "drive", label: "Google Drive" },
           { value: "webdav", label: "WebDAV" },
           { value: "s3", label: "S3" },
         ]}
@@ -103,11 +115,13 @@ export function StorageForm({
       {isBlocked ? (
         <p className="rounded-xl bg-bg p-3 text-[13px] leading-snug text-muted">
           WebDAV services refuse requests from web pages, so the browser app can't use them. Use the
-          desktop or Android app, or choose S3.
+          desktop or Android app, or choose Google Drive or S3.
         </p>
       ) : (
         <>
-          {kind === "webdav" ? (
+          {kind === "drive" ? (
+            <p className="text-[13px] leading-snug text-muted">{DRIVE_SAVING_NOTE}</p>
+          ) : kind === "webdav" ? (
             <>
               {field("url", "Address", { placeholder: "https://…/dav/", inputMode: "url" })}
               {field("name", "User name")}
@@ -128,7 +142,7 @@ export function StorageForm({
             </p>
           )}
           <Button look="primary" type="submit" isBusy={isBusy} className="self-start">
-            Test and connect
+            {kind === "drive" ? "Sign in with Google" : "Test and connect"}
           </Button>
         </>
       )}
