@@ -1,8 +1,10 @@
 /** Where the app meets knapsync. */
 import type { DatabaseBridge, PlatformBridge } from "@thelazyinn/platform";
 import {
+  type Choice,
   createSync,
   type Database,
+  type Question,
   type Status,
   type Sync,
   type SyncStorage,
@@ -147,6 +149,12 @@ export class AppSync {
   async setUp(input: { name: string; code?: string }): Promise<SyncState> {
     const { platform, storage } = this.options;
     if (!storage) throw new EngineError("INVALID", "Choose where to sync first");
+    if (input.code !== undefined && this.sync.status().reason === "moved") {
+      // Still the same device and data, under the code the others moved to.
+      await platform.sync.join(input.code);
+      this.isConnected = false;
+      return this.now();
+    }
     if (await this.sync.isSetUp()) {
       const code = await platform.sync.status();
       if (code !== "none") throw new EngineError("INVALID", "Sync is already set up");
@@ -178,6 +186,31 @@ export class AppSync {
 
   devices() {
     return this.sync.devices();
+  }
+
+  /** What the user is asked: items changed on two devices. */
+  async conflicts(): Promise<Question[]> {
+    if ((await this.connect()) !== "ready") return [];
+    return (await this.sync.questions()).filter((question) => question.canAnswer);
+  }
+
+  async answer(input: { item: string; choice: Choice; revision: string }): Promise<SyncState> {
+    const state = await this.connect();
+    if (state !== "ready") return state;
+    return this.sync.answer(input.item, input.choice, input.revision);
+  }
+
+  /**
+   * Stops listening to a device. Everything moves to a new code, which the other devices have to
+   * be given; the removed one can't read what follows.
+   */
+  async removeDevice(deviceId: string): Promise<SyncState> {
+    const state = await this.connect();
+    if (state !== "ready") return state;
+    await this.sync.removeDevice(deviceId);
+    this.isConnected = false;
+    await this.options.platform.sync.create();
+    return this.now();
   }
 
   async allow(deviceId: string): Promise<SyncState> {

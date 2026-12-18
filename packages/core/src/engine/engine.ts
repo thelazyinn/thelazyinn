@@ -1,6 +1,6 @@
 import type { PlatformBridge } from "@thelazyinn/platform";
 import type { JsonValue } from "@thelazyinn/sdk";
-import type { SyncStorage } from "knapsync";
+import type { Choice, SyncStorage } from "knapsync";
 import { Addons, type BundledAddon } from "../addons/host.js";
 import type { Sandbox } from "../addons/protocol.js";
 import {
@@ -662,6 +662,10 @@ export function createEngine(options: EngineOptions) {
     "sync.devices": (_: undefined) => on().sync.devices(),
     "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
     "sync.now": (_: undefined) => on().sync.now(),
+    "sync.conflicts": (_: undefined) => on().sync.conflicts(),
+    "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>
+      on().sync.answer(input),
+    "sync.removeDevice": (input: { deviceId: string }) => on().sync.removeDevice(input.deviceId),
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
       await close();
