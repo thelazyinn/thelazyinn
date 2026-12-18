@@ -20,7 +20,7 @@ export type SqlValue = string | number | null;
 export type SqlStatement = { sql: string; params?: readonly SqlValue[] };
 export type SqlRow = Record<string, SqlValue>;
 export type DbName = "main" | "work";
-export type PromoteReason = "setup" | "migration" | "restore";
+export type PromoteReason = "setup" | "migration" | "restore" | "sync";
 
 export type SafetyCopy = { id: string; reason: string; createdAt: number; bytes: number };
 
@@ -59,6 +59,8 @@ export type SavedKey = {
   origin: string;
   headerName: string;
   headerPrefix?: string;
+  /** For an S3 bucket: `secret` signs each request and is never sent. */
+  s3?: { accessKeyId: string; region: string };
 };
 export type VaultStatus = "no-passphrase" | "locked" | "unlocked";
 
@@ -80,6 +82,16 @@ export type StreamFetchRequest = {
   body?: string | Uint8Array;
   /** Not streamed; the body may be bytes and the reply keeps its bytes. For pictures. */
   bytes?: boolean;
+  signal?: AbortSignal;
+};
+
+/** A request to the storage sync keeps its files in. Bytes go and come back whole. */
+export type StorageFetchRequest = {
+  url: string;
+  connectionId?: string;
+  method: "GET" | "PUT" | "DELETE" | "PROPFIND" | "MKCOL";
+  headers?: Record<string, string>;
+  body?: Uint8Array;
   signal?: AbortSignal;
 };
 
@@ -151,6 +163,7 @@ export type PlatformBridge = {
   files: FileStore;
   vault: VaultBridge;
   streamFetch(request: StreamFetchRequest): Promise<Response>;
+  storageFetch(request: StorageFetchRequest): Promise<Response>;
   addonFetch(request: AddonFetchRequest): Promise<Response>;
   addonSecrets: AddonSecretsBridge;
   sync: SyncBridge;

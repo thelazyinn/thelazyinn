@@ -1,9 +1,10 @@
-import { BYTES_RESPONSE_LIMIT, limitResponse } from "../addon-net.js";
+import { BYTES_RESPONSE_LIMIT, limitResponse, STORAGE_RESPONSE_LIMIT } from "../addon-net.js";
 import { toPlatformError } from "../errors.js";
 import type {
   AddonFetchRequest,
   DatabaseBridge,
   PlatformBridge,
+  StorageFetchRequest,
   StreamFetchRequest,
 } from "../types.js";
 import { pickFilesWithInput } from "../web/dom.js";
@@ -68,7 +69,8 @@ function fetcher(api: DesktopApi, call: ReturnType<typeof caller>) {
     }
   });
 
-  return (kind: "stream" | "addon", request: StreamFetchRequest | AddonFetchRequest) =>
+  type Request = StreamFetchRequest | StorageFetchRequest | AddonFetchRequest;
+  return (kind: "stream" | "addon" | "storage", request: Request) =>
     new Promise<Response>((resolve, reject) => {
       const { signal, ...rest } = request;
       if (signal?.aborted) {
@@ -156,6 +158,9 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
     async streamFetch(request) {
       const response = await fetchVia("stream", request);
       return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
+    },
+    async storageFetch(request) {
+      return limitResponse(await fetchVia("storage", request), STORAGE_RESPONSE_LIMIT);
     },
     addonFetch: (request) => fetchVia("addon", request),
     addonSecrets: {

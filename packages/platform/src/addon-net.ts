@@ -3,6 +3,7 @@ import { classifyHost, classifyIp } from "./net.js";
 
 export const ADDON_RESPONSE_LIMIT = 25 * 1024 * 1024;
 export const BYTES_RESPONSE_LIMIT = 40 * 1024 * 1024;
+export const STORAGE_RESPONSE_LIMIT = 64 * 1024 * 1024;
 export const ADDON_PARALLEL_LIMIT = 6;
 
 /**
@@ -128,8 +129,12 @@ export class ParallelLimit {
   }
 }
 
+/** Statuses a `Response` can't be built with a body for, though a fetched one may carry a stream. */
+const BODYLESS = new Set([101, 103, 204, 205, 304]);
+
 export function limitResponse(response: Response, limit: number): Response {
-  return new Response(limitBody(response.body, limit), {
+  const body = BODYLESS.has(response.status) ? null : limitBody(response.body, limit);
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers: response.headers,

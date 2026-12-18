@@ -3,10 +3,12 @@ import { useRef, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
+import { SHOW_SYNC } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
 import { Button, cx, Field, TextInput } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
-import { useFeedback } from "../../ui/overlays";
+import { Sheet, useFeedback } from "../../ui/overlays";
+import { SyncSetup } from "../sync/SyncSetup";
 import { ConnectionForm } from "./ConnectionForm";
 import { ModelPicker } from "./ModelPicker";
 import { STARTERS } from "./starters";
@@ -67,8 +69,27 @@ export function WelcomeScreen() {
         </header>
         {step === "connect" && <Connect onSkip={skip} />}
         {step === "starter" && <Starter />}
+        {SHOW_SYNC && <OtherDevice />}
       </div>
     </main>
+  );
+}
+
+/** For someone who has the app on another device already. */
+function OtherDevice() {
+  const [isOpen, setIsOpen] = useState(false);
+  const { attempt } = useFeedback();
+  // What arrives from the other device is the setup, so this one has nothing left to do.
+  const joined = () => void attempt(() => saveSettings({ finishedSetup: true }));
+  return (
+    <>
+      <Button look="quiet" size="sm" className="self-center" onClick={() => setIsOpen(true)}>
+        Already using The LazyInn on another device?
+      </Button>
+      <Sheet isOpen={isOpen} onClose={() => setIsOpen(false)} title="Join your other device" isTall>
+        <SyncSetup way="join" onDone={joined} />
+      </Sheet>
+    </>
   );
 }
 

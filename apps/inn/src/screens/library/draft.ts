@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { useEngineEvent } from "../../lib/engine";
 import { useFeedback } from "../../ui/overlays";
 
 type Ask = () => Promise<boolean>;
@@ -26,6 +27,15 @@ window.addEventListener("hashchange", () => {
   );
 });
 
+/** The name sync gives what each kind of editor changes. */
+const ITEM_KINDS: Record<string, string> = {
+  characters: "character",
+  lorebooks: "lorebook",
+  personas: "persona",
+  presets: "preset",
+  texts: "text",
+};
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -42,11 +52,20 @@ export function useDraft<T>(
   isDirty: boolean;
   finish: () => void;
 } {
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const [form, setForm] = useState<T>(
     () => (drafts.get(key)?.value as T | undefined) ?? startWith ?? initial,
   );
   const isDirty = !same(form, initial);
+
+  useEngineEvent("arrived", ({ items }) => {
+    const [section = "", id] = key.split("/");
+    if (isDirty && items.includes(`${ITEM_KINDS[section]}:${id}`)) {
+      toast("Another device changed this while you were editing. Saving replaces that change.", {
+        timeout: 0,
+      });
+    }
+  });
 
   useEffect(() => {
     if (!isDirty) {

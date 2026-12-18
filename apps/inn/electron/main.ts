@@ -5,6 +5,7 @@ import {
   freeSpaceAt,
   nodeAddonFetch,
   nodeFileStore,
+  nodeStorageFetch,
   nodeStreamFetch,
   nodeVault,
 } from "@thelazyinn/node-host";
@@ -13,6 +14,7 @@ import {
   type AddonFetchRequest,
   createSyncBridge,
   errorText,
+  type StorageFetchRequest,
   type StreamFetchRequest,
 } from "@thelazyinn/platform";
 import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
@@ -253,7 +255,9 @@ function registerHandlers(): void {
     const run =
       kind === "addon"
         ? nodeAddonFetch(withSignal as unknown as AddonFetchRequest, vault)
-        : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
+        : kind === "storage"
+          ? nodeStorageFetch(withSignal as unknown as StorageFetchRequest, vault)
+          : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
     void (async () => {
       try {
         const response = await run;

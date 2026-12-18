@@ -122,6 +122,7 @@ function ConnectionRow({
           : ""
       }The saved key is deleted from this device. Your stories stay.`,
       yes: "Delete connection",
+      isShared: true,
       isDanger: true,
     });
     if (yes) {

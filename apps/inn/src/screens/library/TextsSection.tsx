@@ -139,6 +139,7 @@ function TextEditor({ saved }: { saved?: { id: string; name: string; text: strin
       title: `Delete #${saved.name}?`,
       text: "This can't be undone.",
       yes: "Delete",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;

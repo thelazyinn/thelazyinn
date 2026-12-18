@@ -1,7 +1,6 @@
-import type { Question } from "knapsync";
 import { pretendStorage } from "knapsync/testing";
 import { describe, expect, it } from "vitest";
-import type { Engine } from "../src/index.js";
+import type { Conflict, Engine } from "../src/index.js";
 import { connected, ended, PNG, person, say, setup, tale, words } from "./engine-setup.js";
 import { catchUp, library, two } from "./sync-setup.js";
 
@@ -12,7 +11,7 @@ const texts = async (engine: Engine, chatId: string) =>
 async function reply(engine: Engine, choice: "mine" | "theirs" | "both" | "accept") {
   const [found] = await engine.request("sync.conflicts");
   expect(found, "a question").toBeDefined();
-  const { item, revision } = found as Question;
+  const { item, revision } = found as Conflict;
   await engine.request("sync.answer", { item, choice, revision });
 }
 
@@ -56,6 +55,26 @@ const versions = async (engine: Engine, chatId: string, id: string) =>
   (await open(engine, chatId)).messages.find((m) => m.versionIds.includes(id))?.versionIds ?? [];
 
 describe("a story changed on two devices", () => {
+  it("asks with the story's name and what each side added", async () => {
+    const { phone, laptop, chatId, a, b } = await shared();
+    phone.ai.next(["The phone's answer."]);
+    await say(a, chatId, "From the phone.");
+    laptop.ai.next(["The laptop's answer."]);
+    await say(b, chatId, "From the laptop.");
+    await catchUp(a, b);
+    const [asked] = await a.request("sync.conflicts");
+    const { title } = await open(a, chatId);
+    expect(asked).toMatchObject({
+      kind: "story",
+      title,
+      devices: ["laptop"],
+      mine: { messages: 2, text: "The phone's answer.", isDeleted: false },
+      theirs: { messages: 2, text: "The laptop's answer.", isDeleted: false },
+    });
+    expect(asked?.mine.at).toBeGreaterThan(0);
+    expect(asked?.theirs.at).toBeGreaterThan(0);
+  });
+
   it("keeps both runs of new messages as versions of each other", async () => {
     const { phone, laptop, chatId, a, b } = await shared();
     phone.ai.next(["The phone's answer."]);

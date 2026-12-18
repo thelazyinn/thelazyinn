@@ -295,6 +295,7 @@ async function webFetch(url: string, request: PageRequest): Promise<Response> {
       signal: request.signal,
       redirect: request.redirect === "error" ? "manual" : "follow",
       credentials: "omit",
+      // Storage files change under the same name.
       cache: "no-store",
     });
   } catch (error) {
@@ -323,6 +324,7 @@ export function createWebPlatform(options: WebPlatformOptions): PlatformBridge {
       stream: webFetch,
       addon: webFetch,
       bytes: webFetch,
+      storage: webFetch,
     }),
     keepRunning: async () => async () => {},
     async notify(note) {

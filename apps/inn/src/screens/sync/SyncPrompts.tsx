@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { ask, useEngineEvent } from "../../lib/engine";
+import { askable, refreshSync, useSync, watchSync } from "../../lib/sync";
+import { Button } from "../../ui/controls";
+import { Loading } from "../../ui/layout";
+import { Sheet, useFeedback } from "../../ui/overlays";
+import { ConflictList, laterKey } from "./ConflictSheets";
+
+const SHOW_LOADING_AFTER = 1000;
+
+/** What sync has to ask or say, whichever screen is open. */
+export function SyncPrompts() {
+  useEffect(() => watchSync(), []);
+  const { toast } = useFeedback();
+  useEngineEvent("notice", ({ code }) => {
+    if (code === "syncAddons") toast("Some addons couldn't start after syncing.");
+  });
+  return (
+    <>
+      <NewDevice />
+      <Waiting />
+      <LoadingMessages />
+    </>
+  );
+}
+
+function NewDevice() {
+  const { devices } = useSync();
+  const { attempt } = useFeedback();
+  const [later, setLater] = useState<string[]>([]);
+  const [isBusy, setIsBusy] = useState(false);
+  const device = devices.find((d) => !d.isAllowed && !d.isRemoved && !later.includes(d.id));
+  const notNow = () => device && setLater((ids) => [...ids, device.id]);
+  const allow = async () => {
+    if (!device) return;
+    setIsBusy(true);
+    await attempt(async () => {
+      await ask("sync.allow", { deviceId: device.id });
+      await refreshSync();
+    });
+    setIsBusy(false);
+  };
+  return (
+    <Sheet
+      isOpen={device !== undefined}
+      onClose={notNow}
+      title="Allow this new device?"
+      description={`${device?.name || "A new device"} joined with your sync code. If that wasn't you, choose Not now and remove it under Settings, Sync.`}
+      footer={
+        <>
+          <Button look="quiet" disabled={isBusy} onClick={notNow}>
+            Not now
+          </Button>
+          <Button look="primary" isBusy={isBusy} onClick={() => void allow()}>
+            Allow
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/** Asked when the app opens. Stories are asked about when they are opened. */
+function Waiting() {
+  const conflicts = askable(useSync()).filter((c) => c.kind !== "story");
+  const [later, setLater] = useState<string[]>([]);
+  const isNews = conflicts.some((c) => !later.includes(laterKey(c)));
+  return (
+    <ConflictList
+      conflicts={conflicts}
+      isOpen={isNews}
+      onClose={() => setLater(conflicts.map(laterKey))}
+    />
+  );
+}
+
+function LoadingMessages() {
+  const isLoading = useSync().status.state === "loading";
+  const [isLong, setIsLong] = useState(false);
+  useEffect(() => {
+    setIsLong(false);
+    if (!isLoading) return;
+    const timer = setTimeout(() => setIsLong(true), SHOW_LOADING_AFTER);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
+  if (!isLoading || !isLong) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-xl border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
+      <Loading label="Loading your messages" />
+      <span>Loading your messages…</span>
+    </div>
+  );
+}

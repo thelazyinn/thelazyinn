@@ -9,7 +9,7 @@ export type DesktopFetchEvent =
 
 export type DesktopFetchRequest = Omit<StreamFetchRequest, "signal"> & {
   id: string;
-  kind: "stream" | "addon";
+  kind: "stream" | "addon" | "storage";
 } & Record<string, unknown>;
 
 /**

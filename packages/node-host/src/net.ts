@@ -7,6 +7,7 @@ import {
   type AddonFetchRequest,
   addonHeaders,
   applySavedKey,
+  authorizeStorage,
   checkAddonResolvedAddress,
   checkAddonUrl,
   checkPlainHttp,
@@ -14,6 +15,7 @@ import {
   limitBody,
   ParallelLimit,
   PlatformError,
+  type StorageFetchRequest,
   type StreamFetchRequest,
   type VaultCore,
 } from "@thelazyinn/platform";
@@ -144,18 +146,12 @@ function toResponse(raw: RawResponse): Response {
 
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
 
-export async function nodeStreamFetch(
-  request: StreamFetchRequest,
-  vault: VaultCore,
+async function sendOnce(
+  request: StreamFetchRequest | StorageFetchRequest,
+  headers: Record<string, string>,
 ): Promise<Response> {
-  let headers = request.headers ?? {};
-  if (request.connectionId) {
-    const key = await vault.readKey(request.connectionId);
-    headers = applySavedKey(request.url, headers, key);
-  }
   checkPlainHttp(request.url);
-  const url = new URL(request.url);
-  const raw = await requestOnce(url, {
+  const raw = await requestOnce(new URL(request.url), {
     method: request.method ?? "GET",
     headers,
     body: request.body,
@@ -170,6 +166,28 @@ export async function nodeStreamFetch(
     );
   }
   return toResponse(raw);
+}
+
+export async function nodeStreamFetch(
+  request: StreamFetchRequest,
+  vault: VaultCore,
+): Promise<Response> {
+  let headers = request.headers ?? {};
+  if (request.connectionId) {
+    const key = await vault.readKey(request.connectionId);
+    headers = applySavedKey(request.url, headers, key);
+  }
+  return sendOnce(request, headers);
+}
+
+export async function nodeStorageFetch(
+  request: StorageFetchRequest,
+  vault: VaultCore,
+): Promise<Response> {
+  const headers = request.connectionId
+    ? await authorizeStorage(request, await vault.readKey(request.connectionId))
+    : (request.headers ?? {});
+  return sendOnce(request, headers);
 }
 
 const addonLimit = new ParallelLimit();

@@ -45,6 +45,8 @@ export type EngineEvents = {
     costUsd?: number | null;
     by?: By;
   };
+  /** Items another device changed have just been written here, as `kind:id`. */
+  arrived: { items: string[] };
   /** A new piece of an arriving reply. Text pieces say where they start; tools come whole. */
   reply: {
     chatId: string;

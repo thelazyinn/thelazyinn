@@ -1,0 +1,114 @@
+package app.thelazyinn;
+
+import android.util.Base64;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+/** One request with any method and whole bytes both ways, for sync's storage. */
+@CapacitorPlugin(name = "InnRequest")
+public class InnRequestPlugin extends Plugin {
+
+    private static final int LIMIT = 64 * 1024 * 1024;
+
+    private final OkHttpClient client = new OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .build();
+    private final Map<String, Call> calls = new ConcurrentHashMap<>();
+
+    @PluginMethod
+    public void request(PluginCall call) {
+        final String id = call.getString("id");
+        String url = call.getString("url");
+        String method = call.getString("method");
+        if (id == null || url == null || method == null) {
+            call.reject("A request needs an id, an address and a method");
+            return;
+        }
+        Request request;
+        try {
+            Request.Builder builder = new Request.Builder().url(url);
+            JSObject headers = call.getObject("headers", new JSObject());
+            for (Iterator<String> names = headers.keys(); names.hasNext();) {
+                String name = names.next();
+                builder.header(name, headers.getString(name));
+            }
+            String body = call.getString("body");
+            byte[] bytes = body == null ? new byte[0] : Base64.decode(body, Base64.DEFAULT);
+            // OkHttp refuses a PUT, PROPFIND or MKCOL with no body at all, and a GET with one.
+            boolean hasBody = !method.equals("GET") && (body != null || !method.equals("DELETE"));
+            builder.method(method, hasBody ? RequestBody.create(bytes) : null);
+            request = builder.build();
+        } catch (IllegalArgumentException error) {
+            call.reject(error.getMessage());
+            return;
+        }
+        boolean follow = Boolean.TRUE.equals(call.getBoolean("followRedirects", false));
+        Call pending = client.newBuilder().followRedirects(follow).followSslRedirects(false).build().newCall(request);
+        calls.put(id, pending);
+        pending.enqueue(new Callback() {
+            @Override
+            public void onFailure(Call failed, IOException error) {
+                calls.remove(id);
+                call.reject(error.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call done, Response response) {
+                try (Response reply = response) {
+                    JSObject headers = new JSObject();
+                    for (String name : reply.headers().names()) {
+                        headers.put(name.toLowerCase(java.util.Locale.ROOT), reply.header(name));
+                    }
+                    JSObject result = new JSObject();
+                    result.put("status", reply.code());
+                    result.put("headers", headers);
+                    result.put("body", Base64.encodeToString(read(reply), Base64.NO_WRAP));
+                    call.resolve(result);
+                } catch (IOException error) {
+                    call.reject(error.getMessage());
+                } finally {
+                    calls.remove(id);
+                }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        String id = call.getString("id");
+        Call pending = id == null ? null : calls.remove(id);
+        if (pending != null) pending.cancel();
+        call.resolve();
+    }
+
+    private static byte[] read(Response reply) throws IOException {
+        if (reply.body() == null) return new byte[0];
+        InputStream stream = reply.body().byteStream();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] chunk = new byte[64 * 1024];
+        for (int size = stream.read(chunk); size >= 0; size = stream.read(chunk)) {
+            out.write(chunk, 0, size);
+            if (out.size() > LIMIT) throw new IOException("The reply is too large");
+        }
+        return out.toByteArray();
+    }
+}

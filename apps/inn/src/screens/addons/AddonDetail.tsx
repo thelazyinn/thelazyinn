@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { ask, platform, useIsWide } from "../../lib/engine";
 import { go } from "../../lib/nav";
+import { isSyncOn } from "../../lib/sync";
 import { Button, Field, IconButton, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
@@ -102,11 +103,11 @@ function RemoveSheet({
       isOpen
       onClose={onClose}
       title={`Remove ${addon.name}?`}
-      description={
+      description={`${
         dependents.length > 0
           ? `${dependents.map((d) => d.name).join(", ")} need this addon and will pause until it's back. Its keys are deleted.`
           : "Its keys are deleted. Do you want to keep what it saved, in case you add it again?"
-      }
+      }${isSyncOn() ? " Deleting its data deletes it from all your devices." : ""}`}
       footer={
         <>
           <Button look="quiet" onClick={onClose}>

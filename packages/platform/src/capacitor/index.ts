@@ -19,9 +19,14 @@ import {
   createCapacitorPrivateFiles,
   writeInPieces,
 } from "./files.js";
-import { createAddonSend, createStreamSend } from "./net.js";
+import {
+  createAddonSend,
+  createStorageSend,
+  createStreamSend,
+  type InnRequestPlugin,
+} from "./net.js";
 
-export { createCapacitorDbFiles };
+export { createCapacitorDbFiles, type InnRequestPlugin };
 
 /** The part of `@capawesome/capacitor-haptics` the app uses. */
 type Tap = { type: "TICK" | "CLICK"; scale: number; delay: number };
@@ -62,6 +67,7 @@ export type CapacitorPlugins = {
   foreground: ForegroundServicePlugin;
   notifications: LocalNotificationsPlugin;
   updater?: InnUpdaterPlugin;
+  request?: InnRequestPlugin;
   haptics?: HapticsPlugin;
   convertFileSrc: ConvertFileSrc;
 };
@@ -110,6 +116,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
       stream: createStreamSend(plugins.stream),
       addon: createAddonSend(plugins.http),
       bytes: createAddonSend(plugins.http),
+      storage: createStorageSend(plugins.request),
     }),
     async keepRunning() {
       keeping += 1;

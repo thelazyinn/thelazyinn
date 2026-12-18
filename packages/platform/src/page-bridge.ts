@@ -5,9 +5,10 @@ import {
   checkAddonUrl,
   limitResponse,
   ParallelLimit,
+  STORAGE_RESPONSE_LIMIT,
 } from "./addon-net.js";
 import { PlatformError } from "./errors.js";
-import { applySavedKey, checkPlainHttp } from "./net.js";
+import { applySavedKey, authorizeStorage, checkPlainHttp } from "./net.js";
 import { createSyncBridge } from "./sync-bridge.js";
 import type { PlatformBridge } from "./types.js";
 import type { VaultCore } from "./vault-core.js";
@@ -28,8 +29,11 @@ export type Send = (url: string, request: PageRequest) => Promise<Response>;
  */
 export function createPageBridge(
   vault: VaultCore,
-  send: { stream: Send; addon: Send; bytes: Send },
-): Pick<PlatformBridge, "vault" | "streamFetch" | "addonFetch" | "addonSecrets" | "sync"> {
+  send: { stream: Send; addon: Send; bytes: Send; storage: Send },
+): Pick<
+  PlatformBridge,
+  "vault" | "streamFetch" | "storageFetch" | "addonFetch" | "addonSecrets" | "sync"
+> {
   const addonLimit = new ParallelLimit();
   return {
     sync: createSyncBridge(vault),
@@ -59,6 +63,20 @@ export function createPageBridge(
         redirect: request.connectionId ? "error" : "follow",
       });
       return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
+    },
+    async storageFetch(request) {
+      const headers = request.connectionId
+        ? await authorizeStorage(request, await vault.readKey(request.connectionId))
+        : (request.headers ?? {});
+      checkPlainHttp(request.url);
+      const response = await send.storage(request.url, {
+        method: request.method,
+        headers,
+        body: request.body,
+        signal: request.signal,
+        redirect: request.connectionId ? "error" : "follow",
+      });
+      return limitResponse(response, STORAGE_RESPONSE_LIMIT);
     },
     addonFetch(request) {
       return addonLimit.run(request.addonId, async () => {

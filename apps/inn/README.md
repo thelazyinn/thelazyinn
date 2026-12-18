@@ -6,7 +6,7 @@ The THE LAZY INN app (bundle id `app.thelazyinn`). One React 19 + Vite + Tailwin
 
 - **Web:** `pnpm --filter @thelazyinn/inn build` writes a static site with an offline service worker to `dist/`.
 - **Desktop:** Electron. `electron/main.ts` is the main process, `electron/preload.ts` gives the window its one narrow API, and `electron/db-helper.ts` runs SQLite in a helper process. `pnpm build` also writes these to `dist-electron/`; `pnpm desktop` runs the built app and `pnpm build:desktop` packs it with electron-builder.
-- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app, and Capacitor plugins do the native work. There is no Java of our own beyond `MainActivity`.
+- **Android:** Capacitor (`capacitor.config.ts`, `android/`). The page runs the same app, and Capacitor plugins do the native work. Our own Java is `MainActivity` and `InnRequestPlugin`, which sends the storage requests sync needs.
 
 ## Development
 
@@ -30,6 +30,8 @@ cd android && ./gradlew installDebug  # onto a connected phone
 ## End-to-end check
 
 `pnpm --filter @thelazyinn/inn e2e` (after `pnpm build`) drives the built web app in Electron's Chromium and the real desktop app through the Chrome DevTools Protocol, with no extra packages. It goes through the first start, connects a pretend AI on this computer, and writes a story. It then checks that stories survive killing the app, that a second browser window waits and can take over, that backups restore in both directions, that the desktop page can't see the AI key, and that a hostile addon (`e2e/attack.js`) gets nowhere. It needs Node 22.18 or newer. On Linux without a screen it runs under `xvfb-run`. `e2e/desktop-host.mjs` only answers the save dialog with a fixed path; `e2e/web-host.mjs` serves `dist/` on `127.0.0.1`.
+
+`e2e/sync.mjs`, run by the same command, syncs a browser with a desktop through a pretend S3 bucket and two desktops through a pretend WebDAV account, then changes the same card and story on both and answers the questions.
 
 ## Where things are
 

@@ -21,6 +21,7 @@ import {
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
+import type { StorageInput } from "../sync/storage.js";
 import { AppSync, forgetSync } from "../sync/sync.js";
 import {
   Ai,
@@ -196,6 +197,20 @@ export function createEngine(options: EngineOptions) {
     const statements = settingsStatements(store, changes);
     if (statements.length > 0) await store.batch(statements);
     events.changed("settings");
+  };
+
+  /** Before a device with stories of its own takes in another device's. */
+  const keepSafetyCopy = async () => {
+    const { store } = on();
+    const [found] = await store.all("SELECT 1 AS n FROM chats LIMIT 1");
+    if (!found || (await on().sync.status()).state !== "off") return;
+    await close();
+    try {
+      await platform.db.createWork("main");
+      await platform.db.promoteWork("sync");
+    } finally {
+      await start();
+    }
   };
 
   const requests = {
@@ -655,10 +670,17 @@ export function createEngine(options: EngineOptions) {
       return start();
     },
     "sync.status": (_: undefined) => on().sync.status(),
+    "sync.storage": (_: undefined) => on().sync.storage(),
+    "sync.connect": (input: StorageInput) => on().sync.connectStorage(input),
     "sync.setUp": (input: { name: string }) => on().sync.setUp({ name: input.name }),
-    "sync.join": (input: { code: string; name: string }) => on().sync.setUp(input),
+    "sync.join": async (input: { code: string; name: string }) => {
+      await keepSafetyCopy();
+      return on().sync.setUp(input);
+    },
+    "sync.duplicates": (_: undefined) => on().sync.duplicates(),
+    "sync.name": (_: undefined) => on().sync.name(),
     "sync.code": (_: undefined) => on().sync.code(),
-    "sync.leave": (_: undefined) => on().sync.leave(),
+    "sync.leave": (input: { deleteCopy?: boolean } | undefined) => on().sync.leave(input),
     "sync.devices": (_: undefined) => on().sync.devices(),
     "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
     "sync.now": (_: undefined) => on().sync.now(),

@@ -9,15 +9,18 @@ import {
   PenLine,
   Plug,
   Puzzle,
+  RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useIsWide } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
+import { SHOW_SYNC } from "../../lib/sync";
 import { cx } from "../../ui/controls";
 import { Page } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
 import { AddonsSection } from "../addons/AddonsSection";
+import { SyncSection } from "../sync/SyncSection";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { AppSection } from "./AppSection";
@@ -36,6 +39,7 @@ type SectionId =
   | "writing"
   | "addons"
   | "usage"
+  | "sync"
   | "backup"
   | "app"
   | "about";
@@ -73,6 +77,16 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
   {
     title: "Data & app",
     items: [
+      ...(SHOW_SYNC
+        ? [
+            {
+              id: "sync" as const,
+              label: "Sync",
+              hint: "Your stories on your other devices",
+              icon: RefreshCw,
+            },
+          ]
+        : []),
       {
         id: "backup",
         label: "Backup",
@@ -200,6 +214,8 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
       return <AddonsSection path={rest} />;
     case "usage":
       return <UsageSection />;
+    case "sync":
+      return <SyncSection />;
     case "backup":
       return <BackupSection onReplaced={onReplaced} />;
     case "app":

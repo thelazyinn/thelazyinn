@@ -4,7 +4,6 @@ import {
   type Choice,
   createSync,
   type Database,
-  type Question,
   type Status,
   type Sync,
   type SyncStorage,
@@ -15,7 +14,18 @@ import type { Store } from "../db/store.js";
 import { EngineError } from "../engine/errors.js";
 import type { Changed, Events } from "../engine/events.js";
 import { newId } from "../ids.js";
+import { type Conflict, describeConflicts } from "./conflicts.js";
 import { FILE_TABLE, syncKinds } from "./kinds.js";
+import {
+  buildStorage,
+  connectStorage,
+  forgetStorage,
+  type SavedStorage,
+  STORAGE_SECRET,
+  type StorageInput,
+  savedStorage,
+  saveStorage,
+} from "./storage.js";
 
 /** Without a relay, how often to look for what other devices saved. */
 const LOOK_EVERY = 45_000;
@@ -34,8 +44,11 @@ export async function forgetSync(platform: PlatformBridge): Promise<void> {
 export type SyncState = Omit<Status, "state" | "reason"> & {
   /** `waiting` means the saved keys are locked, so nothing can be encrypted yet. */
   state: Status["state"] | "waiting";
-  /** `code`: the saved keys were reset, so the sync code has to be typed again. */
-  reason?: Status["reason"] | "code";
+  /**
+   * `code`: the saved keys were reset, so the sync code has to be typed again. `storage`: where to
+   * sync to has to be entered again.
+   */
+  reason?: Status["reason"] | "code" | "storage";
 };
 
 /** Which screens to refresh when items of a kind arrive. */
@@ -65,13 +78,14 @@ export type AppSyncOptions = {
   store: Store;
   events: Events;
   addons: Addons;
-  /** Where to sync to. Without it sync can't be set up. */
+  /** Used instead of what the user entered, in tests. */
   storage?: SyncStorage;
 };
 
 export class AppSync {
   private readonly sync: Sync;
   private isConnected = false;
+  private remembering: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: AppSyncOptions) {
     const { platform, store } = options;
@@ -83,7 +97,13 @@ export class AppSync {
       now: () => store.now(),
       pollEvery: LOOK_EVERY,
       onChange: (items) => void this.arrived(items),
-      onStatus: (status) => options.events.emit("sync", status),
+      onStatus: (status) => {
+        options.events.emit("sync", status);
+        // One at a time. Losing it only costs one more refused sign-in at the next start.
+        this.remembering = this.remembering
+          .then(() => this.remember(status))
+          .catch(() => undefined);
+      },
     });
   }
 
@@ -98,20 +118,39 @@ export class AppSync {
     this.options.store.syncing = { onWrite: () => this.sync.changed() };
   }
 
+  /** A refused password is remembered, so that starting the app doesn't try it again. */
+  private async remember({ state, reason }: Status): Promise<void> {
+    if (state !== "ready" && reason !== "denied") return;
+    const saved = await savedStorage(this.options.store);
+    const isRefused = reason === "denied";
+    if (saved && (saved.isRefused ?? false) !== isRefused) {
+      await saveStorage(this.options.store, { ...saved, isRefused });
+    }
+  }
+
   /** Connects when everything needed is there. Returns why not, otherwise. */
-  private async connect(): Promise<"ready" | SyncState> {
-    const { platform, storage } = this.options;
+  private async connect(isAsked = false): Promise<"ready" | SyncState> {
+    const { platform, store } = this.options;
     const not = (state: SyncState["state"], reason?: SyncState["reason"]): SyncState => ({
       state,
       ...(reason && { reason }),
       isWaiting: false,
       savedAt: null,
     });
-    if (!storage || !(await this.sync.isSetUp())) return not("off");
+    if (!(await this.sync.isSetUp())) return not("off");
     const code = await platform.sync.status();
     if (code === "locked") return not("waiting");
     if (code === "none") return not("paused", "code");
     if (!this.isConnected) {
+      let { storage } = this.options;
+      if (!storage) {
+        const saved = await savedStorage(store);
+        if (!saved || !(await platform.vault.hasSecret(STORAGE_SECRET))) {
+          return not("paused", "storage");
+        }
+        if (saved.isRefused && !isAsked) return not("paused", "denied");
+        storage = buildStorage(platform, saved);
+      }
       this.sync.connect(storage, platform.sync);
       this.isConnected = true;
     }
@@ -136,9 +175,11 @@ export class AppSync {
 
   /** Saves and looks for news now. */
   async now(): Promise<SyncState> {
-    const state = await this.connect();
+    const state = await this.connect(true);
     if (state !== "ready") return state;
-    return this.sync.round({ save: true });
+    const result = await this.sync.round({ save: true });
+    await this.remembering;
+    return result;
   }
 
   /** A story was opened, or the app came to the front. */
@@ -146,9 +187,24 @@ export class AppSync {
     this.sync.changed();
   }
 
+  async storage(): Promise<SavedStorage | null> {
+    return (await savedStorage(this.options.store)) ?? null;
+  }
+
+  /** Tries the details and keeps them, then carries on syncing with them. */
+  async connectStorage(input: StorageInput): Promise<SyncState> {
+    const { platform, store } = this.options;
+    await connectStorage(platform, store, input);
+    this.isConnected = false;
+    this.sync.disconnect();
+    return this.now();
+  }
+
   async setUp(input: { name: string; code?: string }): Promise<SyncState> {
-    const { platform, storage } = this.options;
-    if (!storage) throw new EngineError("INVALID", "Choose where to sync first");
+    const { platform, store } = this.options;
+    if (!this.options.storage && !(await savedStorage(store))) {
+      throw new EngineError("INVALID", "Choose where to sync first");
+    }
     if (input.code !== undefined && this.sync.status().reason === "moved") {
       // Still the same device and data, under the code the others moved to.
       await platform.sync.join(input.code);
@@ -173,25 +229,59 @@ export class AppSync {
     return this.options.platform.sync.showCode();
   }
 
-  async leave(): Promise<void> {
+  /** `deleteCopy` also removes what is in storage. The data on every device stays. */
+  async leave({ deleteCopy = false } = {}): Promise<void> {
     // Before anything is forgotten, or the code would stay behind.
     if ((await this.options.platform.sync.status()) === "locked") {
       throw new EngineError("VAULT_LOCKED", "Unlock saved keys with your passphrase first");
     }
+    if (deleteCopy) await this.deleteCopy();
     this.isConnected = false;
     this.options.store.syncing = undefined;
     await this.sync.leave();
     await this.options.platform.sync.leave();
+    await forgetStorage(this.options.platform, this.options.store);
+  }
+
+  private async deleteCopy(): Promise<void> {
+    const { platform, store } = this.options;
+    const saved = await savedStorage(store);
+    const storage = this.options.storage ?? (saved && buildStorage(platform, saved));
+    if (!storage) return;
+    this.sync.disconnect();
+    this.isConnected = false;
+    const space = await platform.sync.space();
+    for (const { path } of await storage.list(`${space}/`)) await storage.delete(path);
   }
 
   devices() {
     return this.sync.devices();
   }
 
+  /** What this device is called, when sync is set up. */
+  name() {
+    return this.sync.name();
+  }
+
   /** What the user is asked: items changed on two devices. */
-  async conflicts(): Promise<Question[]> {
+  async conflicts(): Promise<Conflict[]> {
     if ((await this.connect()) !== "ready") return [];
-    return (await this.sync.questions()).filter((question) => question.canAnswer);
+    const questions = (await this.sync.questions()).filter((question) => question.canAnswer);
+    return describeConflicts(this.options.store, questions);
+  }
+
+  /**
+   * Characters that are here twice, as the starter characters are on two devices that each made
+   * their own. `removeId` is the one no story uses.
+   */
+  duplicates() {
+    return this.options.store.all<{ name: string; keepId: string; removeId: string }>(
+      `SELECT a.name, a.id AS keepId, b.id AS removeId FROM characters a
+       JOIN characters b ON b.name = a.name AND b.cardJson = a.cardJson AND b.id <> a.id
+       WHERE NOT EXISTS (SELECT 1 FROM chat_participants p WHERE p.characterId = b.id)
+         AND (a.id < b.id OR EXISTS (SELECT 1 FROM chat_participants p WHERE p.characterId = a.id))
+       GROUP BY a.name, a.cardJson`,
+    );
   }
 
   async answer(input: { item: string; choice: Choice; revision: string }): Promise<SyncState> {
@@ -223,9 +313,10 @@ export class AppSync {
     return this.sync.neededFiles();
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
     this.isConnected = false;
-    return this.sync.close();
+    await this.sync.close();
+    await this.remembering;
   }
 
   private async arrived(items: string[]): Promise<void> {
@@ -245,6 +336,7 @@ export class AppSync {
       if (kind === "addon" || kind === "addonValue") addonIds.add(id);
       if (kind === "addon" || kind === "story") isAddonNews = true;
     }
+    if (items.length > 0) events.emit("arrived", { items });
     // Only files arrived: whatever shows a picture looks again.
     if (items.length === 0) ids.set("pictures", new Set());
     try {

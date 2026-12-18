@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
+import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
@@ -13,6 +14,7 @@ import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notic
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { LazyInnIcon } from "./ui/brand";
 import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
@@ -162,6 +164,7 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <FeedbackProvider>
         <Themed />
         <Background />
+        {SHOW_SYNC && <SyncPrompts />}
         {settings.finishedSetup && <AddonPanelHost />}
         {settings.finishedSetup && <CommandPalette />}
         {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}

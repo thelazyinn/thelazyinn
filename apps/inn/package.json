@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "desktop": "electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs && node e2e/sync.mjs"
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",

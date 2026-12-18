@@ -1,8 +1,9 @@
 import type { ChatSummary } from "@thelazyinn/core";
-import { Archive, FolderCog, MoreHorizontal, Pin, Search, SquarePen, X } from "lucide-react";
+import { Archive, FolderCog, MoreHorizontal, Pin, Search, Split, SquarePen, X } from "lucide-react";
 import { useState } from "react";
 import { useEngineEvent, useQuery } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
+import { askable, useSync } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
 import { Button, Chip, cx, IconButton, TextInput } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
@@ -186,6 +187,7 @@ function StoryRow({
   isActive: boolean;
   items: Parameters<typeof Menu>[0]["items"];
 }) {
+  const isWaiting = askable(useSync()).some((c) => c.kind === "story" && c.id === chat.id);
   return (
     <li className="group relative">
       <a
@@ -202,6 +204,9 @@ function StoryRow({
         <AvatarStack avatars={chat.avatars} title={chat.title} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5">
+            {isWaiting && (
+              <Split className="size-3 shrink-0 text-primary" aria-label="Changed on two devices" />
+            )}
             {chat.isPinned && <Pin className="size-3 shrink-0 text-primary" aria-label="Pinned" />}
             {chat.isArchived && (
               <Archive className="size-3 shrink-0 text-muted" aria-label="Archived" />

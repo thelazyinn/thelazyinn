@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { createSyncBridge, type PlatformBridge, PlatformError } from "@thelazyinn/platform";
 import { createNodeDbHost } from "./db.js";
 import { nodeFileStore } from "./files.js";
-import { nodeAddonFetch, nodeStreamFetch } from "./net.js";
+import { nodeAddonFetch, nodeStorageFetch, nodeStreamFetch } from "./net.js";
 import { nodeVault } from "./vault.js";
 
 export { createNodeDbHost, nodeDbFileSystem } from "./db.js";
 export { nodeFileStore } from "./files.js";
-export { nodeAddonFetch, nodeStreamFetch } from "./net.js";
+export { nodeAddonFetch, nodeStorageFetch, nodeStreamFetch } from "./net.js";
 export { nodeVault } from "./vault.js";
 
 export async function freeSpaceAt(dir: string): Promise<number | undefined> {
@@ -62,6 +62,7 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
     },
     sync: createSyncBridge(vault),
     streamFetch: (request) => nodeStreamFetch(request, vault),
+    storageFetch: (request) => nodeStorageFetch(request, vault),
     addonFetch: (request) => nodeAddonFetch(request, vault),
     addonSecrets: {
       set: (addonId, name, value, host) => vault.setAddonSecret(addonId, name, value, host),

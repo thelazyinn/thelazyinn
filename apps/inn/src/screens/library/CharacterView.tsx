@@ -84,6 +84,7 @@ export function CharacterView({ id }: { id: string }) {
           ? `${storiesUsing(stories, "character")} Stories with them stay readable, but you'll need to choose someone else before the next reply. This can't be undone.`
           : "This can't be undone.",
       yes: "Delete",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;

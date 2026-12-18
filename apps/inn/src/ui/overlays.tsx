@@ -17,6 +17,7 @@ import {
 } from "react";
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
+import { isSyncOn } from "../lib/sync";
 import { Button, cx, IconButton } from "./controls";
 import { SlidingPill } from "./motion";
 
@@ -222,7 +223,14 @@ export function Menu({
   );
 }
 
-type Question = { title: string; text: string; yes: string; isDanger?: boolean };
+type Question = {
+  title: string;
+  text: string;
+  yes: string;
+  isDanger?: boolean;
+  /** Deletes something that syncs, so it goes from the other devices too. */
+  isShared?: boolean;
+};
 type ToastAction = { label: string; onPress: () => void };
 type Feedback = {
   /** Asks a yes-or-no question. Always use it before deleting. */
@@ -303,7 +311,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       confirm: (next) =>
         new Promise((resolve) => {
           answer.current = resolve;
-          setQuestion(next);
+          const everywhere = next.isShared && isSyncOn();
+          setQuestion(
+            everywhere
+              ? { ...next, text: `${next.text} This deletes it from all your devices.` }
+              : next,
+          );
         }),
       toast: (text, options) => {
         const action = options?.action;

@@ -5,6 +5,7 @@ import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
 import { swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
+import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
@@ -21,6 +22,7 @@ import { bubbleSlot, dockSlot } from "../addons/windowSlots";
 import { pictureJobs } from "../pictures/jobs";
 import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
+import { StoryConflict } from "../sync/ConflictSheets";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
@@ -619,6 +621,7 @@ function StoryColumn({
             </div>
           </header>
         </PartSlot>
+        {SHOW_SYNC && <StoryConflict chatId={chatId} />}
 
         {takeover && takeoverProblem !== null && (
           <div

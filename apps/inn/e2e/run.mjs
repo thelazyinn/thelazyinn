@@ -13,6 +13,7 @@ import { createEngine, readBackup } from "@thelazyinn/core";
 import { createNodePlatform } from "@thelazyinn/node-host";
 import { fakeAi } from "../../../packages/core/tests/fake-ai.ts";
 import { freePort, launch, waitUntil } from "./cdp.mjs";
+import { firstStart, sendMessage, step } from "./steps.mjs";
 
 const { zipSync, strToU8 } = createRequire(
   new URL("../../../packages/core/package.json", import.meta.url),
@@ -82,36 +83,6 @@ wav.write("data", 36);
 wav.writeUInt32LE(8000, 40);
 const wavBase64 = wav.toString("base64");
 
-async function step(name, work) {
-  const started = Date.now();
-  await work();
-  console.log(`✓ ${name} (${Date.now() - started} ms)`);
-}
-
-async function firstStart(page) {
-  await page.waitForText("Connect an AI");
-  await page.click("Service");
-  await page.click("Another service");
-  await page.type("Name", "Test service");
-  await page.type("Address", ai.url);
-  await page.type("Key", KEY);
-  await page.click("Connect");
-  await page.click("Choose a model");
-  await page.waitForText("Remembers about");
-  await page.click("test-model");
-  await page.waitForText("Meet someone");
-  await page.type("What should they call you?", "Robin");
-  await page.click("Start the story");
-  await waitUntil("the story", () => page.evaluate("location.hash.startsWith('#/story/')"));
-}
-
-async function send(page, text, ...reply) {
-  ai.next(reply);
-  await page.type("Your message", text);
-  await page.click("Send");
-  await page.waitForText(reply.join(""));
-}
-
 /** Nothing from inside a closed-off frame may reach the app, its data or the network. */
 async function attackFrom(page) {
   await waitUntil("a running addon", () =>
@@ -166,8 +137,8 @@ try {
 
   await step("web: first start, connect an AI and write", async () => {
     const { app, page } = await open(web);
-    await firstStart(page);
-    await send(page, "Good evening", "The fire ", "crackles softly.");
+    await firstStart(page, ai, KEY);
+    await sendMessage(page, ai, "Good evening", "The fire ", "crackles softly.");
     const { headers, body } = ai.requests.at(-1);
     assert.equal(headers.authorization, `Bearer ${KEY}`);
     assert.match(JSON.stringify(body.messages), /Good evening/);
@@ -219,8 +190,8 @@ try {
 
   await step("desktop: first start, write, crash, and find it again", async () => {
     const { app, page } = await open(desktop);
-    await firstStart(page);
-    await send(page, "Hello there", "Snow taps ", "at the window.");
+    await firstStart(page, ai, KEY);
+    await sendMessage(page, ai, "Hello there", "Snow taps ", "at the window.");
     assert.equal(ai.requests.at(-1).headers.authorization, `Bearer ${KEY}`);
     await app.kill();
     const again = await open(desktop);
@@ -441,7 +412,7 @@ try {
       await installZip(crashyZip);
 
       await openStory("The fire crackles softly.");
-      await send(webPage, "Send letter", "Keep -- ", "||hush|| safe.");
+      await sendMessage(webPage, ai, "Send letter", "Keep -- ", "||hush|| safe.");
       await webPage.waitForText("A new letter");
       await webPage.waitForText("Keep -- ||hush|| safe.");
 
@@ -544,6 +515,7 @@ try {
         name: "Bard",
         nickname: "",
         description: "A minstrel.",
+        looks: "",
         personality: "",
         scenario: "",
         greetings: ["Start"],
