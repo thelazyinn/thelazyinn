@@ -178,16 +178,23 @@ function pick<T extends object>(target: T, allowed: readonly string[], op: strin
 
 const SYNC_OPS = [
   "create",
-  "join",
+  "joinWrapped",
+  "wrap",
+  "checkWrapped",
+  "stageRotation",
+  "hasRotation",
+  "commitRotation",
+  "cancelRotation",
   "leave",
   "status",
-  "showCode",
   "seal",
   "open",
   "fileName",
   "space",
   "roomId",
   "relay",
+  "sealSecret",
+  "openSecret",
 ];
 
 const VAULT_OPS = [
@@ -197,6 +204,7 @@ const VAULT_OPS = [
   "renameSecret",
   "status",
   "unlock",
+  "verifyPassphrase",
   "setPassphrase",
   "reset",
 ];

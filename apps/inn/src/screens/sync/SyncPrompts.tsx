@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { ask, useEngineEvent } from "../../lib/engine";
+import { useSettings } from "../../lib/settings";
 import { askable, refreshSync, useSync, watchSync } from "../../lib/sync";
 import { Button } from "../../ui/controls";
-import { Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { ConflictList, laterKey } from "./ConflictSheets";
 import { fillWords } from "./fillWords";
+import { ProgressBar, Spinner, useTimeNote } from "./parts";
 
 const SHOW_LOADING_AFTER = 1000;
 
@@ -15,13 +16,17 @@ export function SyncPrompts() {
   const { toast } = useFeedback();
   useEngineEvent("notice", ({ code }) => {
     if (code === "syncAddons") toast("Some addons couldn't start after syncing.");
+    if (code === "syncReplaced") toast("Your other device's choice replaced a change made here.");
   });
+  const settings = useSettings();
+  // The welcome page shows its own progress while a device joins.
+  const isWelcome = settings !== undefined && !settings.finishedSetup;
   return (
     <>
       <NewDevice />
       <Waiting />
-      <LoadingMessages />
-      <Filling />
+      {!isWelcome && <LoadingMessages />}
+      {!isWelcome && <Filling />}
     </>
   );
 }
@@ -47,7 +52,7 @@ function NewDevice() {
       isOpen={device !== undefined}
       onClose={notNow}
       title="Allow this new device?"
-      description={`${device?.name || "A new device"} joined with your sync code. If that wasn't you, choose Not now and remove it under Settings, Sync.`}
+      description={`${device?.name || "A new device"} joined with your sync passphrase. If that wasn't you, choose Not now and remove it under Settings, Sync.`}
       footer={
         <>
           <Button look="quiet" disabled={isBusy} onClick={notNow}>
@@ -81,6 +86,7 @@ function Filling() {
   const { fill } = useSync().status;
   const { attempt } = useFeedback();
   const [isBusy, setIsBusy] = useState(false);
+  const note = useTimeNote(fill?.isFiles ? "files" : "items", fill?.done, fill?.total);
   if (!fill) return null;
   const fillFromStorage = async () => {
     setIsBusy(true);
@@ -92,7 +98,14 @@ function Filling() {
   };
   return (
     <div className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline bg-card p-4 text-sm shadow-[var(--shadow-float)]">
-      <p role="status">{fillWords(fill)}</p>
+      <p role="status">
+        {fillWords(fill)}
+        {note && <span className="block text-muted">{note}</span>}
+      </p>
+      <ProgressBar
+        value={fill.isWaiting || fill.total === 0 ? undefined : fill.done / fill.total}
+        label="Getting everything from your other device"
+      />
       <Button
         look="quiet"
         size="sm"
@@ -119,7 +132,7 @@ function LoadingMessages() {
   if (!isLoading || !isLong) return null;
   return (
     <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-xl border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
-      <Loading label="Loading your messages" />
+      <Spinner label="Loading your messages" />
       <span>Loading your messages…</span>
     </div>
   );

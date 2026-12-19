@@ -4,7 +4,7 @@ import { s3Server } from "../../knapsync/tests/servers/s3.mjs";
 import type { TestServer } from "../../knapsync/tests/servers/serve.mjs";
 import { webdavServer } from "../../knapsync/tests/servers/webdav.mjs";
 import type { Engine, StorageInput } from "../src/index.js";
-import { connected, person, setup, tale } from "./engine-setup.js";
+import { connected, PASSPHRASE, person, setup, tale } from "./engine-setup.js";
 import { catchUp, library } from "./sync-setup.js";
 
 const servers: TestServer[] = [];
@@ -39,10 +39,9 @@ async function s3() {
 }
 
 async function join(phone: Awaited<ReturnType<typeof connected>>, input: StorageInput) {
-  const code = await phone.engine.request("sync.code");
   const laptop = await setup(undefined, phone.ai);
   await laptop.engine.request("sync.connect", input);
-  await laptop.engine.request("sync.join", { code, name: "laptop" });
+  await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
   await phone.engine.request("sync.now");
   const [asked] = await phone.engine.request("sync.devices");
   await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
@@ -53,7 +52,7 @@ async function join(phone: Awaited<ReturnType<typeof connected>>, input: Storage
 async function setUp(input: StorageInput) {
   const phone = await connected();
   await phone.engine.request("sync.connect", input);
-  await phone.engine.request("sync.setUp", { name: "phone" });
+  await phone.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
   return phone;
 }
 
@@ -130,12 +129,11 @@ describe("a device with stories of its own", () => {
     const { input } = await s3();
     const phone = await setUp(input);
     await phone.engine.request("characters.save", person("Guest"));
-    const code = await phone.engine.request("sync.code");
     const laptop = await connected();
     await laptop.engine.request("characters.save", person("Guest"));
     await tale(laptop.engine, "Bo");
     await laptop.engine.request("sync.connect", input);
-    await laptop.engine.request("sync.join", { code, name: "laptop" });
+    await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
     const copies = await laptop.engine.request("safetyCopies.list");
     expect(copies.map((copy) => copy.reason)).toContain("sync");
     await phone.engine.request("sync.now");

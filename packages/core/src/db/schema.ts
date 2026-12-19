@@ -467,3 +467,21 @@ export const MIGRATION_V4_TO_V5: readonly string[] = [
 
 /** The same tables as version 4: only the data moved. */
 export const SCHEMA_V5: readonly string[] = SCHEMA_V4;
+
+/**
+ * Version 6 adds the keys and secrets that travel between devices when the user turns that on.
+ * Each is sealed on the device that holds it; this table never holds one in the clear.
+ */
+export const MIGRATION_V5_TO_V6: readonly string[] = [
+  `CREATE TABLE synced_secrets (
+  ownerKind TEXT NOT NULL CHECK (ownerKind IN ('connection', 'addon')),
+  ownerId TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sealed TEXT NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  appliedAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ownerKind, ownerId, name)
+) STRICT`,
+];
+
+export const SCHEMA_V6: readonly string[] = [...SCHEMA_V5, ...MIGRATION_V5_TO_V6];

@@ -238,6 +238,8 @@ export class Turns {
   private releaseRunning: Promise<(() => Promise<void>) | undefined> | undefined;
   addons: AddonPort | undefined;
   studio: Pick<PictureStudio, "draft" | "paint"> | undefined;
+  /** Looks for a missing key where sync may hold it, and says why it isn't here. */
+  keyHint: ((connectionId: string) => Promise<string | undefined>) | undefined;
 
   constructor(
     private readonly store: Store,
@@ -936,9 +938,12 @@ export class Turns {
       const ready = await this.ai.ready(ref);
       const generation = generationFor(ready, story, who);
       if (ready.connection.usesKey && !(await this.platform.vault.hasSecret(ready.connection.id))) {
-        throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
-          details: { connectionId: ready.connection.id },
-        });
+        const keySync = await this.keyHint?.(ready.connection.id);
+        if (keySync !== "here") {
+          throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
+            details: { connectionId: ready.connection.id, ...(keySync && { keySync }) },
+          });
+        }
       }
       let cachedInjections: Promise<Injection[]> | undefined;
       const getInjections = (layered: LayeredPresetResult | undefined) => {

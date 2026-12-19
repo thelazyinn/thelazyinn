@@ -541,6 +541,8 @@ export class Addons implements AddonPort {
   private openChatId: string | null = null;
   chats: Chats | undefined;
   studio: PictureStudio | undefined;
+  /** Hears of an addon secret saved (`name`) or removed (`null` for all) here, to sync it. */
+  syncSecret: ((addonId: string, name: string | null) => Promise<void>) | undefined;
 
   constructor(
     readonly store: Store,
@@ -1111,11 +1113,13 @@ export class Addons implements AddonPort {
       if (!keepItemData) {
         if (item.installed !== null) eraseData = true;
         await this.platform.addonSecrets.delete(manifest.id);
+        await this.syncSecret?.(manifest.id, null);
         statements.push(...this.dataStatements(manifest.id));
       } else {
         for (const secret of await this.platform.addonSecrets.list(manifest.id)) {
           if (!manifest.hosts.includes(secret.host)) {
             await this.platform.addonSecrets.delete(manifest.id, secret.name);
+            await this.syncSecret?.(manifest.id, secret.name);
           }
         }
       }
@@ -1307,6 +1311,7 @@ export class Addons implements AddonPort {
     this.shut(input.id);
     for (const dep of deps) this.shut(dep.id);
     await this.platform.addonSecrets.delete(input.id);
+    await this.syncSecret?.(input.id, null);
     await this.store.batch(
       [
         { sql: "DELETE FROM addon_requires WHERE addonId = ?", params: [input.id] },
@@ -4620,6 +4625,7 @@ export class Addons implements AddonPort {
       } else {
         await this.platform.addonSecrets.delete(run.id, field.name);
       }
+      await this.syncSecret?.(run.id, field.name);
     }
     await store.batch(
       [["$settings", saved] as const, ["$servers", servers] as const].map(([key, value]) => ({

@@ -260,7 +260,7 @@ async function hasStory(page, text) {
   });
 }
 
-/** Both devices change the same card while one is offline, then the same question is asked. */
+/** Both devices change the same card while one is offline. One answer settles both. */
 async function conflict(first, second, secondStorage, secondName) {
   secondStorage.offline(true);
   await describe(second, "Sleeps by day.");
@@ -268,17 +268,19 @@ async function conflict(first, second, secondStorage, secondName) {
   await syncNow(first);
   secondStorage.offline(false);
   await second.go("settings/sync");
-  await second.click("Sync now");
+  await comeBack(second);
   await second.waitForText("Changed on two devices");
   await second.click("Keep this device's");
   await syncNow(second);
+  // The first device takes the answer without being asked, and says so.
   await first.go("settings/sync");
   await first.click("Sync now");
-  await first.waitForText("Changed on two devices");
-  await first.waitForText(`A choice was already made on ${secondName}`);
-  await first.click(`Use ${secondName}'s`);
-  await syncNow(first);
   await shows(first, "Sleeps by day.");
+  await first.go("settings/sync");
+  assert.ok(
+    !(await first.text()).includes("Changed on two devices"),
+    `${secondName}'s choice is applied without a question`,
+  );
   await shows(second, "Sleeps by day.");
 }
 
@@ -290,8 +292,8 @@ async function rewriteReply(page, story, text) {
   await page.waitForText(text);
 }
 
-/** A story rewritten on both is asked about when opened, and can keep both. */
-async function storyConflict(first, second, story, secondStorage, secondName) {
+/** A story rewritten on both is asked about when opened, and one answer settles both. */
+async function storyConflict(first, second, story, secondStorage) {
   secondStorage.offline(true);
   await rewriteReply(second, story, "Nobody does.");
   await rewriteReply(first, story, "The keeper does.");
@@ -304,8 +306,6 @@ async function storyConflict(first, second, story, secondStorage, secondName) {
   await syncNow(second);
   await first.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
   await comeBack(first);
-  await first.waitForText(`A choice was already made on ${secondName}`);
-  await first.click(`Use ${secondName}'s`, "button");
   await syncNow(first);
   for (const page of [first, second]) {
     await page.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
@@ -319,19 +319,45 @@ async function storyConflict(first, second, story, secondStorage, secondName) {
   });
 }
 
+/** With the switch on, a key for a service on this machine still stays here, and out of storage. */
+async function keysStayHome(first, second, bucket) {
+  await first.go("settings/sync");
+  await first.click("Sync API keys and addon secrets");
+  await syncNow(first);
+  await comeBack(second);
+  await second.go("settings/connections");
+  await second.waitForText("No connection yet");
+  const isSeen = await first.evaluate(
+    `document.documentElement.outerHTML.includes(${JSON.stringify(KEY)})`,
+  );
+  assert.equal(isSeen, false, "the key stays off the desktop page");
+  for (const { body } of bucket.requests)
+    assert.ok(!body.includes(KEY), "the key isn't sent clear");
+}
+
 async function setUp(page, storage) {
   await page.go("settings/sync");
   await page.click("Set up sync");
   await fillStorage(page, storage);
   await page.type("Name of this device", "Study");
-  await page.click("Start syncing");
-  await page.waitForText("Save your sync code");
-  const code = await waitUntil("the code", () =>
-    page.evaluate("document.querySelector('code')?.textContent"),
+  await page.waitForText("Nothing is synced in");
+  const passphrase = await waitUntil("the passphrase", () =>
+    page.evaluate(
+      `[...document.querySelectorAll('ul[aria-label="Your passphrase"] li')].map((li) => li.textContent).join("-")`,
+    ),
   );
-  await page.click("I saved it");
-  await page.click("Later");
-  return code;
+  assert.equal(
+    await page.evaluate(
+      `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start syncing")?.disabled`,
+    ),
+    true,
+    "a suggested passphrase has to be saved before sync starts",
+  );
+  await page.click("I've written it down");
+  await page.click("Start syncing");
+  await page.waitForText("Sync is set up");
+  await page.click("Done");
+  return passphrase;
 }
 
 /** Presses a button that only some runs show. */
@@ -372,7 +398,7 @@ try {
     await firstStart(first, ai, KEY);
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     await makeCharacter(first);
-    const code = await setUp(first, toFirst);
+    const passphrase = await setUp(first, toFirst);
     const isSeen = await first.evaluate(`(async () => {
       const found = JSON.stringify({ ...localStorage, ...sessionStorage }) + document.documentElement.outerHTML;
       return found.includes(${JSON.stringify(SECRET)});
@@ -382,11 +408,13 @@ try {
     const second = await browser("s3-web");
     await second.click("Already using The LazyInn");
     await fillStorage(second, toSecond);
-    await second.type("Sync code", code);
+    await second.type("Sync passphrase", passphrase.replaceAll("-", " ").toUpperCase());
     await second.type("Name of this device", "Sofa");
     await second.click("Join");
     await allow(first);
     await comeBack(second);
+    await second.waitForText("Everything is here");
+    await second.click("Done");
     await hasStory(second, "Someone patient does.");
     await shows(second, "Keeps the lighthouse.");
     await waitUntil("the picture", () =>
@@ -399,6 +427,7 @@ try {
       assert.ok(!body.includes(KEY), "the AI key isn't sent");
     }
 
+    await keysStayHome(first, second, bucket);
     await conflict(first, second, toSecond, "Sofa");
     for (const app of running) await app.kill();
     running.length = 0;
@@ -412,7 +441,7 @@ try {
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     const story = await first.evaluate("location.hash");
     await makeCharacter(first);
-    const code = await setUp(first, toFirst);
+    const passphrase = await setUp(first, toFirst);
     const isSeen = await first.evaluate(
       `document.documentElement.outerHTML.includes(${JSON.stringify(PASSWORD)})`,
     );
@@ -422,9 +451,9 @@ try {
     await firstStart(second, ai, KEY);
     await sendMessage(second, ai, "Is the tide in?", "Not ", "yet.");
     await second.go("settings/sync");
-    await second.click("Join my other device");
+    await second.click("Set up sync");
     await fillStorage(second, toSecond);
-    await second.type("Sync code", code);
+    await second.type("Sync passphrase", passphrase);
     await second.type("Name of this device", "Kitchen");
     await second.click("Join");
     await allow(first);
@@ -448,7 +477,7 @@ try {
     await shows(second, "Keeps the lighthouse.");
 
     await conflict(first, second, toSecond, "Kitchen");
-    await storyConflict(first, second, story, toSecond, "Kitchen");
+    await storyConflict(first, second, story, toSecond);
     for (const app of running) await app.kill();
     running.length = 0;
   });
@@ -456,25 +485,28 @@ try {
   await step("sync with a relay: a first sync, a quick change, and the relay gone", async () => {
     const server = await localRelay();
     const relay = await forwarder(server);
-    const storage = { kind: "s3", ...(await forwarder(bucket)) };
+    const relayBucket = await s3Server();
+    closing.push(() => relayBucket.close());
+    const storage = { kind: "s3", ...(await forwarder(relayBucket)) };
     writeFileSync(picturePath, noisePng(900));
     const first = await desktop("relay-desktop", relay.url);
     await firstStart(first, ai, KEY);
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     const story = await first.evaluate("location.hash");
     await makeCharacter(first);
-    const code = await setUp(first, storage);
-    assert.ok(code.endsWith(`@${relay.url}`), "the code carries the relay's address");
+    const passphrase = await setUp(first, storage);
 
     const second = await browser("relay-web");
     await second.click("Already using The LazyInn");
     await fillStorage(second, storage);
-    await second.type("Sync code", code);
+    await second.type("Sync passphrase", passphrase);
     await second.type("Name of this device", "Sofa");
     await second.click("Join");
-    await second.waitForText("Waiting for your other device");
+    await second.waitForText("and tap Allow");
     relay.cutAfter(200_000);
     await allow(first);
+    await second.waitForText("Everything is here");
+    await second.click("Done");
     await hasStory(second, "Someone patient does.");
     await waitUntil("the first sync to finish", async () => {
       const text = await second.text();

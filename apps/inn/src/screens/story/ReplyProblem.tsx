@@ -7,6 +7,7 @@ import { useActions } from "./actions";
 const LINKS = {
   connections: ["#/settings/connections", "Open connections"],
   unlock: ["#/settings/connections", "Unlock your keys"],
+  sync: ["#/settings/sync", "Open sync"],
   backup: ["#/settings/backup", "Open backup"],
   addons: ["#/settings/addons", "Open addons"],
 } as const;

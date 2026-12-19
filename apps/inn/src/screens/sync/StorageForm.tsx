@@ -4,6 +4,7 @@ import { ask, platform, useQuery } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { refreshSync } from "../../lib/sync";
 import { Button, Field, Segments, TextInput } from "../../ui/controls";
+import { Actions, Problem } from "./parts";
 
 type Kind = StorageConfig["kind"];
 
@@ -197,20 +198,17 @@ export function StorageForm({
               {field("password", "Secret access key", { type: "password" })}
             </>
           )}
-          {error && (
-            <p role="alert" className="text-[13px] leading-snug text-danger">
-              {error}
-            </p>
-          )}
-          <Button
-            look="primary"
-            type="submit"
-            isBusy={isBusy}
-            disabled={kind === "addon" && !chosenProvider}
-            className="self-start"
-          >
-            {kind === "drive" ? "Sign in with Google" : "Test and connect"}
-          </Button>
+          <Problem error={error} />
+          <Actions>
+            <Button
+              look="primary"
+              type="submit"
+              isBusy={isBusy}
+              disabled={kind === "addon" && !chosenProvider}
+            >
+              {kind === "drive" ? "Sign in with Google" : "Test and connect"}
+            </Button>
+          </Actions>
         </>
       )}
     </form>

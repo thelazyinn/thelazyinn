@@ -167,7 +167,7 @@ describe("schema version 4", () => {
     await openStore(up.db);
     expect(await shape(up)).toEqual(await shape(fresh));
     expect(SCHEMA_V4.length).toBeGreaterThan(SCHEMA_V3.length);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
   });
 
   it("keeps picture files that only a pictures row uses", async () => {

@@ -13,10 +13,11 @@ import {
   MIGRATION_V2_TO_V3,
   MIGRATION_V3_TO_V4,
   MIGRATION_V4_TO_V5,
-  SCHEMA_V5,
+  MIGRATION_V5_TO_V6,
+  SCHEMA_V6,
 } from "./schema.js";
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
@@ -24,6 +25,7 @@ export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   2: MIGRATION_V2_TO_V3,
   3: MIGRATION_V3_TO_V4,
   4: MIGRATION_V4_TO_V5,
+  5: MIGRATION_V5_TO_V6,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -147,7 +149,7 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V5.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V6.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {

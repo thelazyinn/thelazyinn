@@ -1,7 +1,17 @@
 import { pretendStorage } from "knapsync/testing";
 import { describe, expect, it } from "vitest";
 import type { Conflict, Engine } from "../src/index.js";
-import { connected, ended, PNG, person, say, setup, tale, words } from "./engine-setup.js";
+import {
+  connected,
+  ended,
+  PASSPHRASE,
+  PNG,
+  person,
+  say,
+  setup,
+  tale,
+  words,
+} from "./engine-setup.js";
 import { catchUp, library, two } from "./sync-setup.js";
 
 const open = (engine: Engine, chatId: string) => engine.request("chats.open", { id: chatId });
@@ -37,14 +47,13 @@ async function shared() {
   return { ...found, chatId, a: phone.engine, b: laptop.engine };
 }
 
-/** Both sides keep theirs until the question is answered, then the other agrees. */
+/** Both sides keep theirs until the question is answered, then the other follows by itself. */
 async function keepBoth(a: Engine, b: Engine) {
   await catchUp(a, b);
   expect(await a.request("sync.conflicts")).toMatchObject([{ kind: "story", canKeepBoth: true }]);
   expect(await b.request("sync.conflicts")).toHaveLength(1);
   await reply(a, "both");
   await catchUp(a, b);
-  await reply(b, "accept");
   await catchUp(b, a);
   expect(await a.request("sync.conflicts")).toEqual([]);
   expect(await b.request("sync.conflicts")).toEqual([]);
@@ -214,10 +223,9 @@ describe("edge cases", () => {
     const phone = await connected(undefined, { syncStorage: storage });
     const laptop = await setup(undefined, phone.ai, { syncStorage: storage });
     await tale(phone.engine, "Ada");
-    await phone.engine.request("sync.setUp", { name: "phone" });
+    await phone.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
     const own = await tale(laptop.engine, "Brin");
-    const code = await phone.engine.request("sync.code");
-    await laptop.engine.request("sync.join", { code, name: "laptop" });
+    await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
     await catchUp(laptop.engine, phone.engine);
     const [asked] = await phone.engine.request("sync.devices");
     await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
@@ -230,7 +238,7 @@ describe("edge cases", () => {
   });
 
   it("turns sync off on a device whose backup is restored, and asks when it joins again", async () => {
-    const { chatId, a, b, code } = await shared();
+    const { chatId, a, b } = await shared();
     const backup = await a.request("backup.create");
     await a.request("chats.update", { id: chatId, title: "Since the backup" });
     await catchUp(a, b);
@@ -238,7 +246,7 @@ describe("edge cases", () => {
     await a.request("backup.restore", { id: opened.id });
     expect(await a.request("sync.status")).toMatchObject({ state: "off" });
 
-    await a.request("sync.join", { code, name: "phone again" });
+    await a.request("sync.join", { name: "phone again", passphrase: PASSPHRASE });
     await catchUp(a, b);
     const [asked] = (await b.request("sync.devices")).filter((d) => !d.isAllowed);
     await b.request("sync.allow", { deviceId: asked?.id ?? "" });
@@ -270,32 +278,108 @@ describe("links between things that arrive together", () => {
 });
 
 describe("removing a device", () => {
-  it("moves the rest to a new code and leaves the removed one behind", async () => {
+  it("finishes a removal that was interrupted when the app starts again", async () => {
     const { phone, laptop, storage } = await two();
     const lost = await setup(undefined, phone.ai, { syncStorage: storage });
-    await lost.engine.request("sync.join", {
-      code: await phone.engine.request("sync.code"),
-      name: "lost",
-    });
+    await lost.engine.request("sync.join", { name: "lost", passphrase: PASSPHRASE });
     await catchUp(lost.engine, phone.engine);
     const found = (await phone.engine.request("sync.devices")).find((d) => d.name === "lost");
     await phone.engine.request("sync.allow", { deviceId: found?.id ?? "" });
     await catchUp(phone.engine, laptop.engine);
 
-    await phone.engine.request("sync.removeDevice", { deviceId: found?.id ?? "" });
-    const code = await phone.engine.request("sync.code");
+    const { delete: remove } = storage;
+    storage.delete = async () => {
+      throw new Error("The app was closed");
+    };
+    await expect(
+      phone.engine.request("sync.removeDevice", {
+        deviceId: found?.id ?? "",
+        passphrase: PASSPHRASE,
+      }),
+    ).rejects.toBeDefined();
+    const journal = () =>
+      phone.platform.db.query("main", "SELECT key FROM device_settings WHERE key = 'syncRotation'");
+    expect(await journal()).toHaveLength(1);
+    expect(await phone.platform.sync.hasRotation()).toBe(true);
+
+    storage.delete = remove;
+    await phone.platform.close();
+    const again = await setup(phone.dir, phone.ai, { syncStorage: storage });
+    const deadline = Date.now() + 10_000;
+    while (
+      (
+        await again.platform.db.query(
+          "main",
+          "SELECT key FROM device_settings WHERE key = 'syncRotation'",
+        )
+      ).length > 0
+    ) {
+      if (Date.now() > deadline) throw new Error("The removal was not finished");
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(await again.platform.sync.hasRotation()).toBe(false);
+
     expect(await laptop.engine.request("sync.now")).toMatchObject({
       state: "paused",
       reason: "moved",
     });
-    await laptop.engine.request("sync.join", { code, name: "laptop" });
+    await laptop.engine.request("sync.rejoin", { passphrase: PASSPHRASE });
+    expect(await lost.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "removed",
+    });
+  });
+
+  it("moves the rest to a new code and leaves the removed one behind", async () => {
+    const { phone, laptop, storage } = await two();
+    const lost = await setup(undefined, phone.ai, { syncStorage: storage });
+    await lost.engine.request("sync.join", { name: "lost", passphrase: PASSPHRASE });
+    await catchUp(lost.engine, phone.engine);
+    const found = (await phone.engine.request("sync.devices")).find((d) => d.name === "lost");
+    await phone.engine.request("sync.allow", { deviceId: found?.id ?? "" });
+    await catchUp(phone.engine, laptop.engine);
+
+    await expect(
+      phone.engine.request("sync.removeDevice", {
+        deviceId: found?.id ?? "",
+        passphrase: "not the passphrase",
+      }),
+    ).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
+    await phone.engine.request("sync.removeDevice", {
+      deviceId: found?.id ?? "",
+      passphrase: PASSPHRASE,
+    });
+    expect(await laptop.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "moved",
+    });
+    await expect(
+      laptop.engine.request("sync.changePassphrase", {
+        current: PASSPHRASE,
+        next: "a brand new passphrase",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    await laptop.engine.request("sync.rejoin", { passphrase: PASSPHRASE });
     const chatId = await tale(phone.engine, "Ada");
     await catchUp(phone.engine, laptop.engine);
     expect(await library(laptop.engine)).toEqual(await library(phone.engine));
 
-    await lost.engine.request("sync.now");
+    expect(await lost.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "removed",
+    });
+    await expect(
+      lost.engine.request("sync.rejoin", { passphrase: PASSPHRASE }),
+    ).rejects.toMatchObject({ code: "INVALID" });
     expect((await lost.engine.request("chats.list", {})).chats.map((c) => c.id)).not.toContain(
       chatId,
+    );
+
+    await lost.engine.request("sync.leave", { deleteCopy: true });
+    expect(await phone.engine.request("sync.probe")).toMatchObject({ found: true });
+    await phone.engine.request("sync.now");
+    expect(await phone.engine.request("sync.checkPassphrase", { passphrase: PASSPHRASE })).toBe(
+      true,
     );
   });
 });
@@ -320,8 +404,7 @@ describe("engines at random", () => {
       const sides: Pick<typeof laptop, "engine" | "platform">[] = [phone, laptop];
       if (count === 3) {
         const third = await setup(undefined, phone.ai, { syncStorage: storage });
-        const code = await phone.engine.request("sync.code");
-        await third.engine.request("sync.join", { code, name: "tablet" });
+        await third.engine.request("sync.join", { name: "tablet", passphrase: PASSPHRASE });
         await catchUp(third.engine, phone.engine);
         for (const found of await phone.engine.request("sync.devices")) {
           if (!found.isAllowed) await phone.engine.request("sync.allow", { deviceId: found.id });

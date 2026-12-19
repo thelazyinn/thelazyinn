@@ -39,6 +39,7 @@ export const LOCAL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     "allowAutoOpen",
   ],
   model_settings: ["sizeCorrection"],
+  synced_secrets: ["appliedAt"],
 };
 
 export const FILE_TABLE = {
@@ -61,6 +62,28 @@ const eraseAddonData = (ids: string[]) =>
             AND ${table}.updatedAt <= CAST(e.valueJson AS INTEGER))`,
     params: inJson(ids),
   }));
+
+/**
+ * Addresses that only mean something on one device or network, such as a model run on this
+ * computer. A connection to one stays where it was made.
+ */
+export const LOCAL_ADDRESS = (() => {
+  const host = (name: string) => [`%://${name}`, `%://${name}:%`, `%://${name}/%`];
+  const patterns = [
+    ...host("localhost"),
+    ...host("[::1]"),
+    ...host("0.0.0.0"),
+    "%.local",
+    "%.local:%",
+    "%.local/%",
+    "%://127.%",
+    "%://10.%",
+    "%://192.168.%",
+    "%://169.254.%",
+    ...Array.from({ length: 16 }, (_, n) => `%://172.${16 + n}.%`),
+  ];
+  return patterns.map((pattern) => `$row.baseUrl LIKE '${pattern}'`).join(" OR ");
+})();
 
 const RANDOM_ID = "lower(hex(randomblob(16)))";
 
@@ -267,7 +290,10 @@ const story = (newId: () => string): SyncKind => ({
   ],
 });
 
-export function syncKinds(newId: () => string): SyncKind[] {
+export function syncKinds(
+  newId: () => string,
+  options: { isLocalSynced?: boolean } = {},
+): SyncKind[] {
   return [
     {
       kind: "connection",
@@ -279,7 +305,26 @@ export function syncKinds(newId: () => string): SyncKind[] {
           "DELETE FROM model_settings WHERE connectionId = ?",
           "DELETE FROM connections WHERE id = ?",
         ].map((sql) => ({ sql, params: [id] })),
-      tables: [own("connections", ["name", "protocol", "baseUrl", "usesKey", "createdAt"])],
+      tables: [
+        own("connections", ["name", "protocol", "baseUrl", "usesKey", "createdAt"], {
+          ...(!options.isLocalSynced && { where: `NOT (${LOCAL_ADDRESS})` }),
+        }),
+      ],
+    },
+    {
+      // Keys and addon secrets, each sealed by the device layer. Only while the user allows it.
+      kind: "secret",
+      conflict: "newest",
+      removal: "wins",
+      tables: [
+        {
+          table: "synced_secrets",
+          key: ["ownerKind", "ownerId", "name"],
+          item: "$row.ownerKind || '/' || $row.ownerId || '/' || $row.name",
+          columns: ["sealed"],
+          stamp: ["updatedAt"],
+        },
+      ],
     },
     {
       kind: "folder",

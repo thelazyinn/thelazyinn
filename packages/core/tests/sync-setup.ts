@@ -1,7 +1,7 @@
 /** Engines that sync through a pretend storage. */
 import { type PretendStorage, pretendStorage } from "knapsync/testing";
 import type { Engine } from "../src/index.js";
-import { connected, setup } from "./engine-setup.js";
+import { connected, PASSPHRASE, setup } from "./engine-setup.js";
 
 /** What one engine shows of its stories, cards and pictures. */
 export async function library(engine: Engine) {
@@ -26,10 +26,18 @@ export async function library(engine: Engine) {
 
 export async function two(storage: PretendStorage = pretendStorage()) {
   const phone = await connected(undefined, { syncStorage: storage });
-  await phone.engine.request("sync.setUp", { name: "phone" });
-  const code = await phone.engine.request("sync.code");
+  await phone.engine.request("sync.setUp", {
+    name: "phone",
+    passphrase: PASSPHRASE,
+    kind: { app: "android", os: "android" },
+  });
+  const code = await phone.platform.sync.showCode();
   const laptop = await setup(undefined, phone.ai, { syncStorage: storage });
-  await laptop.engine.request("sync.join", { code, name: "laptop" });
+  await laptop.engine.request("sync.join", {
+    name: "laptop",
+    passphrase: PASSPHRASE,
+    kind: { app: "desktop", os: "mac" },
+  });
   await phone.engine.request("sync.now");
   const [asked] = await phone.engine.request("sync.devices");
   await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });

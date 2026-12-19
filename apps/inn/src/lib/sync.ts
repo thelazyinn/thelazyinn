@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import { ask, engine } from "./engine";
 
 /**
- * Sync is hidden from released apps until it has been tried on real devices. Setting
- * `inn.sync` to `on` in local storage shows it in a built app, which the end-to-end tests do.
+ * Sync is shown in every build. A build made with `LAZYINN_SYNC=0` hides it, and setting
+ * `inn.sync` to `on` in local storage shows it there.
  */
 export const SHOW_SYNC = __SYNC__ || isSwitchedOn();
 
@@ -22,18 +22,63 @@ export type SyncDevice = Awaited<ReturnType<typeof devicesNow>>[number];
 const devicesNow = () => ask("sync.devices");
 
 export type SyncInfo = {
+  /** False until sync has been read once, so a screen doesn't show "off" while it is still starting. */
+  isLoaded: boolean;
+  /** What is shown before that comes from the last time, so the screen isn't empty. */
+  isRemembered: boolean;
   status: SyncState;
   conflicts: Conflict[];
   devices: SyncDevice[];
 };
 
 const OFF: SyncInfo = {
+  isLoaded: false,
+  isRemembered: false,
   status: { state: "off", isWaiting: false, savedAt: null },
   conflicts: [],
   devices: [],
 };
 
-let info = OFF;
+const REMEMBERED = "inn.syncSummary";
+const FOLLOW_EVERY = 250;
+
+type Summary = { savedAt: number | null; devices: SyncDevice[] };
+
+/** Only what a screen needs to look right at once, for a device that syncs. */
+function remember(next: SyncInfo): void {
+  try {
+    if (next.status.state === "off") localStorage.removeItem(REMEMBERED);
+    else {
+      const summary: Summary = {
+        savedAt: next.status.savedAt,
+        devices: next.devices.filter((d) => d.isAllowed && !d.isRemoved),
+      };
+      localStorage.setItem(REMEMBERED, JSON.stringify(summary));
+    }
+  } catch {
+    // A full or blocked store only loses the head start.
+  }
+}
+
+/** What the last run saw, until the engine has answered. */
+function remembered(): SyncInfo {
+  try {
+    const saved = localStorage.getItem(REMEMBERED);
+    if (!saved) return OFF;
+    const { savedAt, devices } = JSON.parse(saved) as Summary;
+    return {
+      isLoaded: false,
+      isRemembered: true,
+      status: { state: "ready", isWaiting: false, savedAt },
+      conflicts: [],
+      devices,
+    };
+  } catch {
+    return OFF;
+  }
+}
+
+let info = remembered();
 const listeners = new Set<() => void>();
 let running: Promise<void> | undefined;
 let isStale = false;
@@ -51,11 +96,15 @@ export function refreshSync(): Promise<void> {
       isStale = false;
       const status = await ask("sync.status");
       const isOn = status.state !== "off";
-      set({
+      const next: SyncInfo = {
+        isLoaded: true,
+        isRemembered: false,
         status,
         devices: isOn ? await devicesNow() : [],
         conflicts: isOn && status.questions !== 0 ? await ask("sync.conflicts") : [],
-      });
+      };
+      remember(next);
+      set(next);
     }
   })()
     // The engine is closed for a moment while it restarts. The next event reads again.
@@ -68,7 +117,20 @@ export function refreshSync(): Promise<void> {
 
 /** Follows sync while the app is open. Returns how to stop. */
 export function watchSync(): () => void {
-  const off = engine.on("sync", () => void refreshSync());
+  // A long round reports every file, and the screens only need to follow a few times a second.
+  let lastAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const follow = () => {
+    timer = undefined;
+    lastAt = Date.now();
+    void refreshSync();
+  };
+  const off = engine.on("sync", () => {
+    if (timer) return;
+    const wait = lastAt + FOLLOW_EVERY - Date.now();
+    if (wait <= 0) follow();
+    else timer = setTimeout(follow, wait);
+  });
   // Leaving the app saves at once; coming back looks for news.
   const onVisibility = () => {
     void ask("sync.now")
@@ -79,8 +141,9 @@ export function watchSync(): () => void {
   void refreshSync();
   return () => {
     off();
+    clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibility);
-    set(OFF);
+    set(remembered());
   };
 }
 

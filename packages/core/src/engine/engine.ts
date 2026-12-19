@@ -21,6 +21,7 @@ import {
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
+import type { DeviceKind } from "../sync/device.js";
 import type { StorageInput } from "../sync/storage.js";
 import { AppSync, forgetSync } from "../sync/sync.js";
 import {
@@ -55,6 +56,10 @@ export type EngineOptions = {
   syncStorage?: SyncStorage;
   /** The relay a new sync code points at. */
   syncRelay?: string;
+  /** How slow a sync passphrase is made to guess. Lowered in tests. */
+  syncPassphraseRounds?: number;
+  /** Lets connections to addresses on this device or network sync, as tests need. */
+  syncLocalConnections?: boolean;
   /** Optional overrides for Google Drive's sign-in helper and API base. */
   syncDrive?: { helperUrl?: string; apiBase?: string };
 };
@@ -169,7 +174,12 @@ export function createEngine(options: EngineOptions) {
         storage: options.syncStorage,
         relay: options.syncRelay,
         drive: options.syncDrive,
+        passphraseRounds: options.syncPassphraseRounds,
+        isLocalSynced: options.syncLocalConnections,
+        refreshModels: (id) => ai.refreshModels(id),
       });
+      addons.syncSecret = (addonId, name) => sync.secrets.changed(addonId, name);
+      turns.keyHint = (id) => sync.keyHint(id);
       try {
         // Before the first write, so that nothing the start-up changes is missed.
         await sync.resume();
@@ -384,12 +394,16 @@ export function createEngine(options: EngineOptions) {
           params: [id, name, input.protocol, baseUrl, input.usesKey ? 1 : 0, now, now],
         },
       ]);
+      const { secrets } = on().sync;
+      if (key && input.usesKey) await secrets.publish("connection", id);
+      else await secrets.withdrawIfGone(id);
       events.changed("connections", id);
       return { id };
     },
     "connections.delete": async (input: { id: string }) => {
-      const { store } = on();
+      const { store, sync } = on();
       await platform.vault.deleteSecret(input.id);
+      await sync.secrets.withdraw("connection", input.id);
       await store.batch([
         ...store.unrecorded([
           {
@@ -496,6 +510,8 @@ export function createEngine(options: EngineOptions) {
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": (input: { passphrase: string }) => platform.vault.unlock(input.passphrase),
+    "keys.verifyPassphrase": (input: { passphrase: string }) =>
+      platform.vault.verifyPassphrase(input.passphrase),
     "keys.setPassphrase": (input: { passphrase: string | null }) =>
       platform.vault.setPassphrase(input.passphrase),
     "keys.reset": async (_: undefined) => {
@@ -679,16 +695,35 @@ export function createEngine(options: EngineOptions) {
     "sync.storage": (_: undefined) => on().sync.storage(),
     "sync.providers": (_: undefined) => on().sync.providers(),
     "sync.relay": (_: undefined) => on().sync.relay(),
-    "sync.setRelay": (input: { address: string }) => on().sync.setRelay(input.address),
+    "sync.setRelay": (input: { address: string | null }) => on().sync.setRelay(input.address),
     "sync.connect": (input: StorageInput) => on().sync.connectStorage(input),
-    "sync.setUp": (input: { name: string }) => on().sync.setUp({ name: input.name }),
-    "sync.join": async (input: { code: string; name: string }) => {
+    "sync.secrets": (_: undefined) => on().sync.secrets.isOn(),
+    "sync.setSecrets": (input: { on: boolean }) => on().sync.secrets.setOn(input.on),
+    "sync.probe": (_: undefined) => on().sync.probe(),
+    "sync.setUp": (input: {
+      name: string;
+      passphrase: string;
+      kind?: DeviceKind;
+      isInBackground?: boolean;
+    }) => on().sync.setUp(input),
+    "sync.join": async (input: {
+      name: string;
+      passphrase: string;
+      kind?: DeviceKind;
+      isInBackground?: boolean;
+    }) => {
       await keepSafetyCopy();
-      return on().sync.setUp(input);
+      return on().sync.join(input);
     },
+    "sync.rejoin": (input: { passphrase: string }) => on().sync.rejoin(input),
+    "sync.changePassphrase": (input: { current: string; next: string }) =>
+      on().sync.changePassphrase(input),
+    "sync.resetPassphrase": (input: { next: string }) => on().sync.resetPassphrase(input),
+    "sync.checkPassphrase": (input: { passphrase: string }) => on().sync.checkPassphrase(input),
+    "sync.listen": (input: { on: boolean }) => on().sync.listenForDevices(input.on),
     "sync.duplicates": (_: undefined) => on().sync.duplicates(),
     "sync.name": (_: undefined) => on().sync.name(),
-    "sync.code": (_: undefined) => on().sync.code(),
+    "sync.kind": (_: undefined) => on().sync.kind(),
     "sync.leave": (input: { deleteCopy?: boolean } | undefined) => on().sync.leave(input),
     "sync.devices": (_: undefined) => on().sync.devices(),
     "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
@@ -697,7 +732,8 @@ export function createEngine(options: EngineOptions) {
     "sync.conflicts": (_: undefined) => on().sync.conflicts(),
     "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>
       on().sync.answer(input),
-    "sync.removeDevice": (input: { deviceId: string }) => on().sync.removeDevice(input.deviceId),
+    "sync.removeDevice": (input: { deviceId: string; passphrase: string }) =>
+      on().sync.removeDevice(input.deviceId, input.passphrase),
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
       await close();

@@ -31,9 +31,9 @@ cd android && ./gradlew installDebug  # onto a connected phone
 
 `pnpm --filter @thelazyinn/inn e2e` (after `pnpm build`) drives the built web app in Electron's Chromium and the real desktop app through the Chrome DevTools Protocol, with no extra packages. It goes through the first start, connects a pretend AI on this computer, and writes a story. It then checks that stories survive killing the app, that a second browser window waits and can take over, that backups restore in both directions, that the desktop page can't see the AI key, and that a hostile addon (`e2e/attack.js`) gets nowhere. It needs Node 22.18 or newer. On Linux without a screen it runs under `xvfb-run`. `e2e/desktop-host.mjs` only answers the save dialog with a fixed path; `e2e/web-host.mjs` serves `dist/` on `127.0.0.1`.
 
-`e2e/sync.mjs`, run by the same command, syncs a browser with a desktop through a pretend S3 bucket and two desktops through a pretend WebDAV account, then changes the same card and story on both and answers the questions. Its last run starts knapsync's relay in Cloudflare's local runtime, so run `pnpm install` once in `packages/knapsync/relay`.
+`e2e/sync.mjs`, run by the same command, syncs a browser with a desktop through a pretend S3 bucket and two desktops through a pretend WebDAV account, then changes the same card and story on both, answers the question on one device and checks that the other follows. It also turns on key sync and checks that a key arrives without being typed. Its last run starts knapsync's relay in Cloudflare's local runtime, so run `pnpm install` once in `packages/knapsync/relay`.
 
-A sync code carries the relay's address. `LAZYINN_RELAY=relay.example.com pnpm build` puts it in new codes; without it, devices sync through storage alone. Setting `inn.relay` in local storage does the same to a built app.
+A sync code carries the relay's address (default `relay.thelazyinn.app`). `LAZYINN_RELAY=relay.example.com pnpm build` puts a different one in new codes, or `LAZYINN_RELAY=""` disables the default so devices sync through storage alone. Setting `inn.relay` in local storage does the same to a built app.
 
 ## Where things are
 

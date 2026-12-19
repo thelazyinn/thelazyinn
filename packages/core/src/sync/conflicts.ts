@@ -1,6 +1,8 @@
 /** Turns a question from sync into what a screen can show: a name, and each side in brief. */
+
 import type { Question, RowValue } from "knapsync";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
+import { unpackDevice } from "./device.js";
 
 export type ConflictSide = {
   at?: number;
@@ -136,7 +138,7 @@ export async function describeConflicts(store: Store, questions: Question[]): Pr
       canAnswer,
       canAccept,
       canKeepBoth,
-      devices,
+      devices: devices.map((device) => unpackDevice(device).name),
       mine: await side(store, kind, question.mine, question.mineAt),
       theirs: await side(store, kind, question.theirs, question.theirsAt),
     });

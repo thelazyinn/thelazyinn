@@ -8,7 +8,7 @@ import exampleSyncStorage from "../../sdk/examples/sync-storage/main.js";
 import exampleManifest from "../../sdk/examples/sync-storage/manifest.json" with { type: "json" };
 import { canLeak, readManifest } from "../src/addons/manifest.js";
 import type { Engine } from "../src/index.js";
-import { connected, person } from "./engine-setup.js";
+import { connected, PASSPHRASE, person } from "./engine-setup.js";
 import { testSandbox } from "./test-sandbox.js";
 
 function pack(code: string, more: Record<string, unknown> = {}) {
@@ -61,7 +61,7 @@ describe("example sync storage addon", () => {
 describe("sync slot in the engine", () => {
   it("syncs encrypted files through an addon that cannot read stories or the sync code", async () => {
     const sandbox = testSandbox();
-    const { engine } = await connected(undefined, { sandbox });
+    const { engine, platform } = await connected(undefined, { sandbox });
     const written: { path: string; bytes: Uint8Array }[] = [];
     const files = new Map<string, { bytes: Uint8Array; tag: string }>();
     let version = 0;
@@ -134,10 +134,10 @@ describe("sync slot in the engine", () => {
       providerId: "mem",
       name: "Memory Vault",
     });
-    await engine.request("sync.setUp", { name: "Laptop" });
+    await engine.request("sync.setUp", { name: "Laptop", passphrase: PASSPHRASE });
     await engine.request("sync.now");
 
-    const syncCode = await engine.request("sync.code");
+    const syncCode = await platform.sync.showCode();
     expect(written.length).toBeGreaterThan(0);
     expect(sawSyncCodeApi).toBe(false);
     expect(libraryError).toBeDefined();
@@ -150,7 +150,7 @@ describe("sync slot in the engine", () => {
 
   it("saves a custom relay address and embeds it in new sync codes", async () => {
     const sandbox = testSandbox();
-    const { engine } = await connected(undefined, { sandbox });
+    const { engine, platform } = await connected(undefined, { sandbox });
     const files = new Map<string, { bytes: Uint8Array; tag: string }>();
     const code = sandbox.add(
       defineAddon({
@@ -191,15 +191,71 @@ describe("sync slot in the engine", () => {
       addonId: "com.example.sync-test",
       providerId: "mem",
     });
-    await engine.request("sync.setUp", { name: "Laptop" });
-    const syncCode = await engine.request("sync.code");
+    await engine.request("sync.setUp", { name: "Laptop", passphrase: PASSPHRASE });
+    const syncCode = await platform.sync.showCode();
     expect((await parseCode(syncCode)).relay).toBe("relay.myinn.org");
     expect((await engine.request("sync.relay")).active).toBe("relay.myinn.org");
   });
 
+  it("uses the configured default relay, lets users turn it off for storage alone, and resets", async () => {
+    const sandbox = testSandbox();
+    const { engine, platform } = await connected(undefined, {
+      sandbox,
+      syncRelay: "relay.thelazyinn.app",
+    });
+    const files = new Map<string, { bytes: Uint8Array; tag: string }>();
+    const code = sandbox.add(
+      defineAddon({
+        register(inn: Inn) {
+          inn.slots.sync({
+            id: "mem",
+            name: "Mem",
+            list: (f) =>
+              [...files.entries()]
+                .filter(([p]) => p.startsWith(f))
+                .map(([path, e]) => ({ path, size: e.bytes.length, tag: e.tag })),
+            read: (p) => files.get(p) ?? null,
+            write: (p, b) => {
+              files.set(p, { bytes: b.slice(), tag: "1" });
+              return { tag: "1" };
+            },
+            delete: (p) => {
+              files.delete(p);
+            },
+          });
+        },
+      }),
+    );
+    await install(engine, pack(code));
+
+    expect(await engine.request("sync.relay")).toEqual({
+      address: "relay.thelazyinn.app",
+      isCustom: false,
+      active: "",
+    });
+
+    const cleared = await engine.request("sync.setRelay", { address: "" });
+    expect(cleared).toEqual({ address: "", isCustom: true, active: "" });
+
+    await engine.request("sync.connect", {
+      kind: "addon",
+      addonId: "com.example.sync-test",
+      providerId: "mem",
+    });
+    await engine.request("sync.setUp", { name: "Laptop", passphrase: PASSPHRASE });
+    const syncCode = await platform.sync.showCode();
+    expect((await parseCode(syncCode)).relay).toBe("");
+
+    expect(await engine.request("sync.setRelay", { address: null })).toEqual({
+      address: "relay.thelazyinn.app",
+      isCustom: false,
+      active: "",
+    });
+  });
+
   it("refuses registering a sync provider without the sync slot declared", async () => {
     const sandbox = testSandbox();
-    const { engine } = await connected(undefined, { sandbox });
+    const { engine, platform } = await connected(undefined, { sandbox });
     const code = sandbox.add(
       defineAddon({
         register(inn: Inn) {

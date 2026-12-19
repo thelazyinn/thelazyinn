@@ -45,6 +45,7 @@ export function createPageBridge(
       renameSecret: (from, to) => vault.renameSecret(from, to),
       status: () => vault.status(),
       unlock: (p) => vault.unlock(p),
+      verifyPassphrase: (p) => vault.verifyPassphrase(p),
       setPassphrase: (p) => vault.setPassphrase(p),
       reset: () => vault.reset(),
     },

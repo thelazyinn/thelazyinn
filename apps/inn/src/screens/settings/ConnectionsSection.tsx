@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
 import { useSettings } from "../../lib/settings";
+import { isSyncOn } from "../../lib/sync";
 import { Button } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
@@ -83,6 +84,7 @@ function ConnectionRow({
   const { attempt, confirm } = useFeedback();
   const settings = useSettings();
   const { data: models } = useQuery("models.list", { connectionId: connection.id }, ["models"]);
+  const { data: isKeySync } = useQuery("sync.secrets", undefined, ["settings"]);
   const [test, setTest] = useState(tests.get(connection.id));
   const [isBusy, setIsBusy] = useState(false);
 
@@ -145,6 +147,13 @@ function ConnectionRow({
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <li>
           {!connection.usesKey ? "No key needed" : connection.hasKey ? "Key saved" : "Key missing"}
+          {connection.usesKey && !connection.hasKey && isSyncOn() && (
+            <span className="block">
+              {isKeySync
+                ? "Key sync is on. The key comes from your other device when it next syncs, or enter it here."
+                : "Key sync is off. Turn it on in Settings, Sync to bring keys from your other device."}
+            </span>
+          )}
         </li>
         <li className="tabular-nums">{models ? `${models.length} models` : "Models unknown"}</li>
       </ul>

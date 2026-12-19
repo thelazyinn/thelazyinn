@@ -1,11 +1,32 @@
 import { readFileSync } from "node:fs";
-import { newCode } from "knapsync";
 import { pretendStorage } from "knapsync/testing";
 import { describe, expect, it } from "vitest";
-import { connected, PNG, person, say, setup, tale } from "./engine-setup.js";
+import { packDevice, unpackDevice } from "../src/sync/device.js";
+import { connected, PASSPHRASE, PNG, person, say, setup, tale } from "./engine-setup.js";
 import { catchUp, library, two } from "./sync-setup.js";
 
 const SENTENCE = "The lighthouse keeper never came down again";
+
+describe("device names", () => {
+  it("carry what kind of device it is to the others, and show only the name", async () => {
+    const { phone, laptop } = await two();
+    const seen = await phone.engine.request("sync.devices");
+    expect(seen).toMatchObject([{ name: "laptop", kind: { app: "desktop", os: "mac" } }]);
+    expect(await phone.engine.request("sync.name")).toBe("phone");
+    expect(await phone.engine.request("sync.kind")).toEqual({ app: "android", os: "android" });
+    const back = await laptop.engine.request("sync.devices");
+    expect(back).toMatchObject([{ name: "phone", kind: { app: "android", os: "android" } }]);
+  });
+
+  it("read a name that has no kind, or one it doesn't know, as a plain name", () => {
+    expect(unpackDevice("Kitchen")).toEqual({ name: "Kitchen" });
+    expect(unpackDevice("Kitchen\u001fmoon:phone")).toEqual({ name: "Kitchen" });
+    expect(unpackDevice(packDevice("A\u001fB", { app: "web", os: "linux" }))).toEqual({
+      name: "A B",
+      kind: { app: "web", os: "linux" },
+    });
+  });
+});
 
 describe("two engines", () => {
   it("end up with the same stories, cards and pictures", async () => {
@@ -94,7 +115,7 @@ describe("two engines", () => {
   it("keep the code and the sync state when the saved keys are locked", async () => {
     const storage = pretendStorage();
     const first = await connected(undefined, { syncStorage: storage });
-    await first.engine.request("sync.setUp", { name: "phone" });
+    await first.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
     await first.platform.vault.setPassphrase("open sesame");
     await first.platform.close();
     const again = await setup(first.dir, first.ai, { syncStorage: storage });
@@ -114,18 +135,124 @@ describe("two engines", () => {
       state: "paused",
       reason: "code",
     });
-    await phone.engine.request("sync.join", { code, name: "phone" });
+    await phone.engine.request("sync.join", { name: "phone", passphrase: PASSPHRASE });
     expect(await phone.engine.request("sync.status")).toMatchObject({ state: "ready" });
   });
 
-  it("refuse a mistyped code and change nothing", async () => {
-    const { engine, platform } = await setup(undefined, undefined, {
-      syncStorage: pretendStorage(),
-    });
-    const typo = `${(await newCode()).slice(0, -1)}`;
-    await expect(engine.request("sync.join", { code: typo, name: "x" })).rejects.toMatchObject({
-      code: "INVALID",
-    });
+  it("refuse a wrong passphrase, and a storage with no sync, and change nothing", async () => {
+    const storage = pretendStorage();
+    const { engine, platform } = await setup(undefined, undefined, { syncStorage: storage });
+    await expect(
+      engine.request("sync.join", { name: "x", passphrase: PASSPHRASE }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+
+    const first = await connected(undefined, { syncStorage: storage });
+    await first.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    await expect(
+      engine.request("sync.join", { name: "x", passphrase: "not the passphrase" }),
+    ).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
     expect(await platform.sync.status()).toBe("none");
+    expect(await engine.request("sync.probe")).toMatchObject({ found: true });
+  });
+
+  it("keep the sync in storage under a passphrase that can be changed from any device", async () => {
+    const { phone, laptop } = await two();
+    await expect(
+      phone.engine.request("sync.changePassphrase", {
+        current: "nope nope nope",
+        next: "another good passphrase",
+      }),
+    ).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
+    await expect(
+      phone.engine.request("sync.changePassphrase", { current: PASSPHRASE, next: "short" }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    await laptop.engine.request("sync.changePassphrase", {
+      current: PASSPHRASE,
+      next: "a brand new passphrase",
+    });
+    // The code stays, so nothing is asked of the other device.
+    expect(await phone.engine.request("sync.now")).toMatchObject({ state: "ready" });
+    expect(await phone.engine.request("sync.checkPassphrase", { passphrase: PASSPHRASE })).toBe(
+      false,
+    );
+    expect(
+      await phone.engine.request("sync.checkPassphrase", { passphrase: "a brand new passphrase" }),
+    ).toBe(true);
+  });
+
+  it("refuse to start a second sync where one already is", async () => {
+    const { storage } = await two();
+    const other = await connected(undefined, { syncStorage: storage });
+    await expect(
+      other.engine.request("sync.setUp", { name: "other", passphrase: PASSPHRASE }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    expect(await other.platform.sync.status()).toBe("none");
+  });
+
+  it("move every other device to a new code when the passphrase is lost", async () => {
+    const { phone, laptop } = await two();
+    const chatId = await tale(phone.engine, "Ada");
+    await catchUp(phone.engine, laptop.engine);
+    await laptop.engine.request("sync.resetPassphrase", { next: "a brand new passphrase" });
+    expect(await phone.engine.request("sync.checkPassphrase", { passphrase: PASSPHRASE })).toBe(
+      false,
+    );
+    expect(await phone.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "moved",
+    });
+    await expect(
+      phone.engine.request("sync.resetPassphrase", { next: "yet another passphrase" }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    await phone.engine.request("sync.rejoin", { passphrase: "a brand new passphrase" });
+    await say(phone.engine, chatId, "After the reset");
+    await catchUp(phone.engine, laptop.engine);
+    expect(await library(laptop.engine)).toEqual(await library(phone.engine));
+  });
+
+  it("clear a file its own cut-short setup left, but not another device's", async () => {
+    const storage = pretendStorage();
+    const phone = await connected(undefined, { syncStorage: storage });
+    await phone.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    const file = storage.files.get("join") as Uint8Array;
+    await phone.engine.request("sync.leave");
+    await expect(
+      phone.engine.request("sync.setUp", { name: "phone", passphrase: "another passphrase" }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+
+    await phone.platform.db.batch("main", [
+      {
+        sql: "INSERT INTO device_settings (key, valueJson, updatedAt) VALUES ('syncSetupFile', ?, 1)",
+        params: [JSON.stringify(Buffer.from(file).toString("base64"))],
+      },
+    ]);
+    await phone.engine.request("sync.setUp", { name: "phone", passphrase: "another passphrase" });
+    expect(await phone.engine.request("sync.checkPassphrase", { passphrase: PASSPHRASE })).toBe(
+      false,
+    );
+    expect(
+      await phone.engine.request("sync.checkPassphrase", { passphrase: "another passphrase" }),
+    ).toBe(true);
+    const notes = await phone.platform.db.query(
+      "main",
+      "SELECT key FROM device_settings WHERE key = 'syncSetupFile'",
+    );
+    expect(notes).toEqual([]);
+  });
+
+  it("can start with the first sync running behind", async () => {
+    const phone = await connected(undefined, { syncStorage: pretendStorage() });
+    const state = await phone.engine.request("sync.setUp", {
+      name: "phone",
+      passphrase: PASSPHRASE,
+      isInBackground: true,
+    });
+    expect(state.state).not.toBe("off");
+    const deadline = Date.now() + 10_000;
+    while ((await phone.engine.request("sync.status")).savedAt === null) {
+      if (Date.now() > deadline) throw new Error("The first round did not finish");
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(await phone.engine.request("sync.status")).toMatchObject({ state: "ready" });
   });
 });

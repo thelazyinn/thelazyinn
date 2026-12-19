@@ -20,7 +20,7 @@ import {
 import { syncDatabase } from "../src/sync/sync.js";
 import { connected, ended, PNG, person, say, setup, tale } from "./engine-setup.js";
 
-const kinds = syncKinds(() => newId(Date.now()));
+const kinds = syncKinds(() => newId(Date.now()), { isLocalSynced: true });
 
 type Started = Awaited<ReturnType<typeof setup>>;
 
@@ -378,7 +378,7 @@ describe("moving to version 5", () => {
     expect(opened).toMatchObject({ status: "ready", migratedFrom: 4 });
     const tree = await StoryTree.load(new Store(next.db), "c");
     expect(tree.children.get(null)?.map((row) => row.id)).toEqual(["m3", "m2", "m1"]);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     await next.close();
   });
 });

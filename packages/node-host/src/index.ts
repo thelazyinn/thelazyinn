@@ -1,6 +1,11 @@
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { createSyncBridge, type PlatformBridge, PlatformError } from "@thelazyinn/platform";
+import {
+  createSyncBridge,
+  type PlatformBridge,
+  PlatformError,
+  type SyncCodeAccess,
+} from "@thelazyinn/platform";
 import { createNodeDbHost } from "./db.js";
 import { nodeFileStore } from "./files.js";
 import { nodeAddonFetch, nodeStorageFetch, nodeStreamFetch } from "./net.js";
@@ -24,7 +29,9 @@ export async function freeSpaceAt(dir: string): Promise<number | undefined> {
  * The whole bridge in one Node process. Tests use it, and it is the reference for the Electron
  * split, where the same parts run in the main process and a database helper process.
  */
-export function createNodePlatform(dataDir: string): PlatformBridge & { close(): Promise<void> } {
+export function createNodePlatform(
+  dataDir: string,
+): PlatformBridge & { sync: SyncCodeAccess; close(): Promise<void> } {
   const host = createNodeDbHost(join(dataDir, "db"));
   const files = nodeFileStore(join(dataDir, "files"));
   const vault = nodeVault(join(dataDir, "vault"));
@@ -58,6 +65,7 @@ export function createNodePlatform(dataDir: string): PlatformBridge & { close():
       renameSecret: (from, to) => vault.renameSecret(from, to),
       status: () => vault.status(),
       unlock: (p) => vault.unlock(p),
+      verifyPassphrase: (p) => vault.verifyPassphrase(p),
       setPassphrase: (p) => vault.setPassphrase(p),
       reset: () => vault.reset(),
     },

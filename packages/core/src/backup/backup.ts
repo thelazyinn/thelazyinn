@@ -8,7 +8,7 @@ import type {
 import { strFromU8, strToU8, type Unzipped, unzipSync, type Zippable, zipSync } from "fflate";
 import { dropTriggers } from "knapsync";
 import { BUNDLED_ADDON_IDS } from "../addons/bundled.js";
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5 } from "../db/schema.js";
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6 } from "../db/schema.js";
 import {
   type Clock,
   CURRENT_SCHEMA,
@@ -31,6 +31,7 @@ export const DEVICE_ONLY_TABLES = [
   "drafts",
   "sent_prompts",
   "addon_windows",
+  "synced_secrets",
 ] as const;
 
 /** The full schema of each version a backup can come from. */
@@ -40,6 +41,7 @@ const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
   3: SCHEMA_V3,
   4: SCHEMA_V4,
   5: SCHEMA_V5,
+  6: SCHEMA_V6,
 };
 
 export type BackupManifest = {

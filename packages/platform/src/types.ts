@@ -14,7 +14,8 @@ export type PlatformErrorCode =
   | "REDIRECT_BLOCKED"
   | "INSECURE_ADDRESS"
   | "NETWORK_ERROR"
-  | "BAD_SYNC_CODE";
+  | "BAD_SYNC_CODE"
+  | "BAD_SECRET";
 
 export type SqlValue = string | number | null;
 export type SqlStatement = { sql: string; params?: readonly SqlValue[] };
@@ -81,6 +82,8 @@ export type VaultBridge = {
   renameSecret(from: string, to: string): Promise<void>;
   status(): Promise<VaultStatus>;
   unlock(passphrase: string): Promise<void>;
+  /** Whether this is the passphrase that locks the saved keys. False when none is set. */
+  verifyPassphrase(passphrase: string): Promise<boolean>;
   setPassphrase(passphrase: string | null): Promise<void>;
   reset(): Promise<void>;
 };
@@ -156,11 +159,31 @@ export type UpdateProgress = {
 export type SyncBridge = {
   /** Makes a new code and saves it. */
   create(relay?: string): Promise<void>;
-  /** Saves a code made on another device, as typed. */
-  join(code: string): Promise<void>;
+  /**
+   * Opens a code another device locked with a passphrase, and saves it. Throws WRONG_PASSPHRASE
+   * for a wrong passphrase.
+   */
+  joinWrapped(wrapped: Uint8Array, passphrase: string): Promise<void>;
+  /** Locks this device's code with a passphrase, for storage. The code itself never leaves. */
+  wrap(passphrase: string, rounds?: number): Promise<Uint8Array>;
+  /**
+   * Opens a locked code only to check the passphrase, and says whether it is this device's code.
+   * Throws WRONG_PASSPHRASE for a wrong passphrase.
+   */
+  checkWrapped(wrapped: Uint8Array, passphrase: string): Promise<{ isOwn: boolean }>;
+  /**
+   * Makes a new code and sets it aside, locked with the passphrase, for a move to a new code that
+   * a crash can't leave half done. The code in use is not touched until `commitRotation`.
+   */
+  stageRotation(passphrase: string, relay?: string, rounds?: number): Promise<Uint8Array>;
+  /** Whether a code is set aside. */
+  hasRotation(): Promise<boolean>;
+  /** Makes the set-aside code the code in use. */
+  commitRotation(): Promise<void>;
+  /** Drops a set-aside code that was never moved to. */
+  cancelRotation(): Promise<void>;
   leave(): Promise<void>;
   status(): Promise<"none" | "ready" | "locked">;
-  showCode(): Promise<string>;
   seal(path: string, bytes: Uint8Array): Promise<Uint8Array>;
   open(path: string, bytes: Uint8Array): Promise<Uint8Array>;
   fileName(fingerprint: string): Promise<string>;
@@ -168,7 +191,16 @@ export type SyncBridge = {
   roomId(): Promise<string>;
   /** The relay's address that the code ends with, or "". */
   relay(): Promise<string>;
+  /**
+   * Seals a saved key or addon secret under the sync code, to travel with the synced data. The
+   * name is the secret's own for an addon, and ignored for a connection. Null when there is none.
+   */
+  sealSecret(kind: SyncedSecretKind, id: string, name: string): Promise<string | null>;
+  /** Saves a secret sealed on another device. Throws VAULT_LOCKED when the vault is locked. */
+  openSecret(kind: SyncedSecretKind, id: string, name: string, sealed: string): Promise<void>;
 };
+
+export type SyncedSecretKind = "connection" | "addon";
 
 export type DriveAuthRequest = {
   /** Base address of the stateless sign-in helper, e.g. `https://thelazyinn.app`. */

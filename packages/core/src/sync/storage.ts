@@ -137,7 +137,7 @@ const CODES: Record<StorageError["code"], EngineErrorCode> = {
   other: "PROVIDER_ERROR",
 };
 
-function storageFailure(error: unknown): unknown {
+export function storageFailure(error: unknown): unknown {
   if (!(error instanceof StorageError)) return error;
   // An address the app refuses, or locked keys, say it better than "couldn't be reached".
   if (error.cause instanceof PlatformError && error.cause.code !== "NETWORK_ERROR") {

@@ -7,6 +7,7 @@ export type ErrorAction =
   | "cast"
   | "backup"
   | "unlock"
+  | "sync"
   | "addons"
   | "retry"
   | "continue";
@@ -170,6 +171,26 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
   INTERNAL: { title: "Something went wrong", help: "" },
 };
 
+/** Why a key is missing when sync is on, by what the engine found. */
+const KEY_SYNC: Record<string, Pick<ErrorText, "help" | "action">> = {
+  off: {
+    help: "Key sync is off, so keys stay on the device they were typed on. Turn it on under Settings, Sync, or enter the key here.",
+    action: "sync",
+  },
+  waiting: {
+    help: "Key sync is on, but this key hasn't arrived from your other device. Open The LazyInn there, then try again. Or enter the key here.",
+    action: "sync",
+  },
+  unreachable: {
+    help: "Your sync storage couldn't be reached, so the key couldn't be fetched. Check Settings, Sync, or enter the key here.",
+    action: "sync",
+  },
+  local: {
+    help: "This service is on this device or your own network, so its key is never synced. Enter it on this device.",
+    action: "connections",
+  },
+};
+
 /** The message itself says more than a general text for these. */
 const OWN_WORDS = new Set<EngineErrorCode>([
   "INVALID",
@@ -187,6 +208,9 @@ export function describeError(error: unknown): ErrorText {
   const known = data ? TEXT[data.code] : undefined;
   const said = error instanceof Error ? error.message : "";
   if (!known || !data) return { ...TEXT.INTERNAL, help: said };
+  const keyWords =
+    data.code === "KEY_MISSING" ? KEY_SYNC[String(data.details?.keySync)] : undefined;
+  if (keyWords) return { ...known, ...keyWords };
   const help = known.help || (error instanceof EngineError && OWN_WORDS.has(data.code) ? said : "");
   return { ...known, help, ...(data.providerMessage && { service: data.providerMessage }) };
 }
