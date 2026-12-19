@@ -129,7 +129,7 @@ export class Library {
         params: [theme.id, theme.name, json, now, now],
       });
     }
-    if (statements.length > 0) await store.batch(statements);
+    if (statements.length > 0) await store.batch(store.unrecorded(statements));
   }
 
   // Characters
@@ -267,10 +267,14 @@ export class Library {
       ],
     });
     if (input.id) {
-      statements.push({
-        sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
-        params: [name, avatarHash, now, id],
-      });
+      statements.push(
+        ...store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
+            params: [name, avatarHash, now, id],
+          },
+        ]),
+      );
     } else if (input.copyFromId) {
       const links = await store.all<{ lorebookId: string; isFromCard: number }>(
         "SELECT lorebookId, isFromCard FROM lorebook_links WHERE characterId = ?",
@@ -317,10 +321,12 @@ export class Library {
       [
         { sql: "DELETE FROM lorebook_links WHERE characterId = ?", params: [id] },
         ...books.flatMap(({ lorebookId }) => deleteBook(lorebookId)),
-        {
-          sql: "UPDATE chat_participants SET characterId = NULL WHERE characterId = ?",
-          params: [id],
-        },
+        ...this.store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET characterId = NULL WHERE characterId = ?",
+            params: [id],
+          },
+        ]),
         { sql: "DELETE FROM pictures WHERE characterId = ?", params: [id] },
         { sql: "DELETE FROM characters WHERE id = ?", params: [id] },
       ],
@@ -378,10 +384,14 @@ export class Library {
       ],
     });
     if (input.id) {
-      statements.push({
-        sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE personaId = ? AND leftAt IS NULL",
-        params: [name, avatarHash, now, id],
-      });
+      statements.push(
+        ...store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE personaId = ? AND leftAt IS NULL",
+            params: [name, avatarHash, now, id],
+          },
+        ]),
+      );
     }
     await store.batch(statements);
     this.events.changed("personas", id);
@@ -391,7 +401,12 @@ export class Library {
   async deletePersona(id: string): Promise<void> {
     await this.store.batch(
       [
-        { sql: "UPDATE chat_participants SET personaId = NULL WHERE personaId = ?", params: [id] },
+        ...this.store.unrecorded([
+          {
+            sql: "UPDATE chat_participants SET personaId = NULL WHERE personaId = ?",
+            params: [id],
+          },
+        ]),
         { sql: "DELETE FROM pictures WHERE personaId = ?", params: [id] },
         { sql: "DELETE FROM personas WHERE id = ?", params: [id] },
         ...forget("defaultPersonaId", id),
@@ -490,10 +505,12 @@ export class Library {
       throw new EngineError("INVALID", "Built-in presets can't be deleted");
     }
     await this.store.batch([
-      {
-        sql: "UPDATE chats SET presetId = NULL, presetValuesJson = '{}' WHERE presetId = ?",
-        params: [id],
-      },
+      ...this.store.unrecorded([
+        {
+          sql: "UPDATE chats SET presetId = NULL, presetValuesJson = '{}' WHERE presetId = ?",
+          params: [id],
+        },
+      ]),
       { sql: "DELETE FROM preset_addons WHERE presetId = ?", params: [id] },
       { sql: "DELETE FROM presets WHERE id = ?", params: [id] },
       ...forget("defaultPresetId", id),
@@ -926,7 +943,7 @@ function base64ToBytes(text: string): Uint8Array<ArrayBuffer> {
   }
 }
 
-const deleteBook = (id: string): SqlStatement[] =>
+export const deleteBook = (id: string): SqlStatement[] =>
   [
     "DELETE FROM lorebook_links WHERE lorebookId = ?",
     "DELETE FROM lorebook_entries WHERE lorebookId = ?",

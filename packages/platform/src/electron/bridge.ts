@@ -1,9 +1,10 @@
-import { BYTES_RESPONSE_LIMIT, limitResponse } from "../addon-net.js";
+import { BYTES_RESPONSE_LIMIT, limitResponse, STORAGE_RESPONSE_LIMIT } from "../addon-net.js";
 import { toPlatformError } from "../errors.js";
 import type {
   AddonFetchRequest,
   DatabaseBridge,
   PlatformBridge,
+  StorageFetchRequest,
   StreamFetchRequest,
 } from "../types.js";
 import { pickFilesWithInput } from "../web/dom.js";
@@ -68,7 +69,8 @@ function fetcher(api: DesktopApi, call: ReturnType<typeof caller>) {
     }
   });
 
-  return (kind: "stream" | "addon", request: StreamFetchRequest | AddonFetchRequest) =>
+  type Request = StreamFetchRequest | StorageFetchRequest | AddonFetchRequest;
+  return (kind: "stream" | "addon" | "storage", request: Request) =>
     new Promise<Response>((resolve, reject) => {
       const { signal, ...rest } = request;
       if (signal?.aborted) {
@@ -148,8 +150,10 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       saveSecret: vault("saveSecret"),
       hasSecret: vault("hasSecret"),
       deleteSecret: vault("deleteSecret"),
+      renameSecret: vault("renameSecret"),
       status: vault("status"),
       unlock: vault("unlock"),
+      verifyPassphrase: vault("verifyPassphrase"),
       setPassphrase: vault("setPassphrase"),
       reset: vault("reset"),
     } as PlatformBridge["vault"],
@@ -157,11 +161,36 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       const response = await fetchVia("stream", request);
       return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
     },
+    async storageFetch(request) {
+      return limitResponse(await fetchVia("storage", request), STORAGE_RESPONSE_LIMIT);
+    },
+    driveAuth: (request) => call("sync:driveAuth", request),
     addonFetch: (request) => fetchVia("addon", request),
     addonSecrets: {
       set: (...args) => call("addonSecrets", "set", ...args),
       list: (addonId) => call("addonSecrets", "list", addonId),
       delete: (...args) => call("addonSecrets", "delete", ...args),
+    },
+    sync: {
+      create: (relay) => call("sync", "create", relay),
+      joinWrapped: (wrapped, passphrase) => call("sync", "joinWrapped", wrapped, passphrase),
+      wrap: (passphrase, rounds) => call("sync", "wrap", passphrase, rounds),
+      checkWrapped: (wrapped, passphrase) => call("sync", "checkWrapped", wrapped, passphrase),
+      stageRotation: (passphrase, relay, rounds) =>
+        call("sync", "stageRotation", passphrase, relay, rounds),
+      hasRotation: () => call("sync", "hasRotation"),
+      commitRotation: () => call("sync", "commitRotation"),
+      cancelRotation: () => call("sync", "cancelRotation"),
+      leave: () => call("sync", "leave"),
+      status: () => call("sync", "status"),
+      seal: (path, bytes) => call("sync", "seal", path, bytes),
+      open: (path, bytes) => call("sync", "open", path, bytes),
+      fileName: (fingerprint) => call("sync", "fileName", fingerprint),
+      space: () => call("sync", "space"),
+      roomId: () => call("sync", "roomId"),
+      relay: () => call("sync", "relay"),
+      sealSecret: (kind, id, name) => call("sync", "sealSecret", kind, id, name),
+      openSecret: (kind, id, name, sealed) => call("sync", "openSecret", kind, id, name, sealed),
     },
     async keepRunning() {
       const id = await call<number>("keepRunning", "start");

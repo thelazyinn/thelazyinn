@@ -9,7 +9,7 @@ export type DesktopFetchEvent =
 
 export type DesktopFetchRequest = Omit<StreamFetchRequest, "signal"> & {
   id: string;
-  kind: "stream" | "addon";
+  kind: "stream" | "addon" | "storage";
 } & Record<string, unknown>;
 
 /**
@@ -32,6 +32,8 @@ export const DESKTOP_CHANNELS = [
   "files",
   "vault",
   "addonSecrets",
+  "sync",
+  "sync:driveAuth",
   "fetch:start",
   "fetch:abort",
   "keepRunning",

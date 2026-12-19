@@ -4,12 +4,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   freeSpaceAt,
   nodeAddonFetch,
+  nodeDriveAuth,
   nodeFileStore,
+  nodeStorageFetch,
   nodeStreamFetch,
   nodeVault,
 } from "@thelazyinn/node-host";
-import type { DesktopTitleBarTheme, UpdateInfo, UpdateProgress } from "@thelazyinn/platform";
-import { type AddonFetchRequest, errorText, type StreamFetchRequest } from "@thelazyinn/platform";
+import type {
+  DesktopTitleBarTheme,
+  DriveAuthRequest,
+  UpdateInfo,
+  UpdateProgress,
+} from "@thelazyinn/platform";
+import {
+  type AddonFetchRequest,
+  createSyncBridge,
+  errorText,
+  type StorageFetchRequest,
+  type StreamFetchRequest,
+} from "@thelazyinn/platform";
 import type { DesktopFetchEvent, DesktopFetchRequest } from "@thelazyinn/platform/electron";
 import {
   app,
@@ -66,6 +79,7 @@ if (!app.requestSingleInstanceLock()) {
 const dataDir = join(app.getPath("userData"), "data");
 const files = nodeFileStore(join(dataDir, "files"));
 const vault = nodeVault(join(dataDir, "vault"));
+const sync = createSyncBridge(vault);
 let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let closeToTray = false;
@@ -162,12 +176,35 @@ function pick<T extends object>(target: T, allowed: readonly string[], op: strin
   return fn.bind(target);
 }
 
+const SYNC_OPS = [
+  "create",
+  "joinWrapped",
+  "wrap",
+  "checkWrapped",
+  "stageRotation",
+  "hasRotation",
+  "commitRotation",
+  "cancelRotation",
+  "leave",
+  "status",
+  "seal",
+  "open",
+  "fileName",
+  "space",
+  "roomId",
+  "relay",
+  "sealSecret",
+  "openSecret",
+];
+
 const VAULT_OPS = [
   "saveSecret",
   "hasSecret",
   "deleteSecret",
+  "renameSecret",
   "status",
   "unlock",
+  "verifyPassphrase",
   "setPassphrase",
   "reset",
 ];
@@ -211,6 +248,22 @@ function registerHandlers(): void {
     }
   });
   handle("vault", (_e, op: string, ...args: unknown[]) => pick(vault, VAULT_OPS, op)(...args));
+  handle("sync", (_e, op: string, ...args: unknown[]) => pick(sync, SYNC_OPS, op)(...args));
+  handle("sync:driveAuth", async (event, request: DriveAuthRequest) => {
+    const controller = new AbortController();
+    const id = `drive-auth-${Date.now()}-${Math.random()}`;
+    fetches.set(id, { controller, owner: event.sender.id });
+    try {
+      await nodeDriveAuth(
+        request,
+        vault,
+        (url) => shell.openExternal(checkWebUrl(url).href),
+        controller.signal,
+      );
+    } finally {
+      fetches.delete(id);
+    }
+  });
   handle("addonSecrets", (_e, op: string, ...args: unknown[]) => {
     const map: Record<string, string> = {
       set: "setAddonSecret",
@@ -233,7 +286,9 @@ function registerHandlers(): void {
     const run =
       kind === "addon"
         ? nodeAddonFetch(withSignal as unknown as AddonFetchRequest, vault)
-        : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
+        : kind === "storage"
+          ? nodeStorageFetch(withSignal as unknown as StorageFetchRequest, vault)
+          : nodeStreamFetch(withSignal as unknown as StreamFetchRequest, vault);
     void (async () => {
       try {
         const response = await run;

@@ -238,6 +238,8 @@ export class Turns {
   private releaseRunning: Promise<(() => Promise<void>) | undefined> | undefined;
   addons: AddonPort | undefined;
   studio: Pick<PictureStudio, "draft" | "paint"> | undefined;
+  /** Looks for a missing key where sync may hold it, and says why it isn't here. */
+  keyHint: ((connectionId: string) => Promise<string | undefined>) | undefined;
 
   constructor(
     private readonly store: Store,
@@ -936,9 +938,12 @@ export class Turns {
       const ready = await this.ai.ready(ref);
       const generation = generationFor(ready, story, who);
       if (ready.connection.usesKey && !(await this.platform.vault.hasSecret(ready.connection.id))) {
-        throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
-          details: { connectionId: ready.connection.id },
-        });
+        const keySync = await this.keyHint?.(ready.connection.id);
+        if (keySync !== "here") {
+          throw new EngineError("KEY_MISSING", `${ready.connection.name} has no key`, {
+            details: { connectionId: ready.connection.id, ...(keySync && { keySync }) },
+          });
+        }
       }
       let cachedInjections: Promise<Injection[]> | undefined;
       const getInjections = (layered: LayeredPresetResult | undefined) => {
@@ -1558,16 +1563,21 @@ export class Turns {
       // Learn from the first request only: later rounds also count tool results.
       if (reported > 200 && usage.count === 1 && !built.parts.some((p) => p.pictures.length)) {
         const correction = (ready.sizeCorrection * reported) / built.estimate;
-        statements.push({
-          sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
+        // What a device learns about a model stays on it.
+        statements.push(
+          ...store.unrecorded([
+            {
+              sql: `INSERT INTO model_settings (connectionId, modelId, sizeCorrection, updatedAt) VALUES (?, ?, ?, ?)
                 ON CONFLICT (connectionId, modelId) DO UPDATE SET sizeCorrection = excluded.sizeCorrection, updatedAt = excluded.updatedAt`,
-          params: [
-            ref.connectionId,
-            ref.modelId,
-            Math.min(2.5, Math.max(0.4, correction)),
-            store.now(),
-          ],
-        });
+              params: [
+                ref.connectionId,
+                ref.modelId,
+                Math.min(2.5, Math.max(0.4, correction)),
+                store.now(),
+              ],
+            },
+          ]),
+        );
       }
       try {
         if (storageError) throw storageError;

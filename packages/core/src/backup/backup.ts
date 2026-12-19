@@ -6,8 +6,9 @@ import type {
   SqlValue,
 } from "@thelazyinn/platform";
 import { strFromU8, strToU8, type Unzipped, unzipSync, type Zippable, zipSync } from "fflate";
+import { dropTriggers } from "knapsync";
 import { BUNDLED_ADDON_IDS } from "../addons/bundled.js";
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from "../db/schema.js";
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6 } from "../db/schema.js";
 import {
   type Clock,
   CURRENT_SCHEMA,
@@ -19,6 +20,7 @@ import {
   USED_FILE_HASHES,
 } from "../db/store.js";
 import { sha256Hex } from "../library/characters.js";
+import { syncDatabase } from "../sync/sync.js";
 
 export const BACKUP_FORMAT = "lazyinn-backup/1";
 
@@ -29,6 +31,7 @@ export const DEVICE_ONLY_TABLES = [
   "drafts",
   "sent_prompts",
   "addon_windows",
+  "synced_secrets",
 ] as const;
 
 /** The full schema of each version a backup can come from. */
@@ -37,6 +40,8 @@ const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
   2: SCHEMA_V2,
   3: SCHEMA_V3,
   4: SCHEMA_V4,
+  5: SCHEMA_V5,
+  6: SCHEMA_V6,
 };
 
 export type BackupManifest = {
@@ -62,7 +67,8 @@ async function tableNames(bridge: DatabaseBridge, db: "main" | "work"): Promise<
   const rows = await bridge.query(
     db,
     `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-     AND name <> 'message_search' AND name NOT LIKE 'message_search_%' ORDER BY name`,
+     AND name <> 'message_search' AND name NOT LIKE 'message_search_%'
+     AND name NOT LIKE 'knapsync!_%' ESCAPE '!' ORDER BY name`,
   );
   return rows.map((r) => String(r.name));
 }
@@ -103,6 +109,8 @@ export async function createBackup(
       sql: "UPDATE messages SET status = 'stopped', searchText = ? WHERE id = ?",
       params: [searchTextOf(JSON.parse(String(row.partsJson)) as MessagePart[]), row.id as string],
     }));
+    // What is deleted from this copy must not count as deleted on this device.
+    statements.unshift(...(await dropTriggers(syncDatabase(bridge, "work"))));
     statements.push(...DEVICE_ONLY_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })));
     statements.push({ sql: "DELETE FROM addon_storage WHERE scope = 'local'" });
     // The backup carries only files that something uses.
@@ -252,6 +260,8 @@ export async function restoreBackup(
       const match = /^tables\/([a-z_]+)\.json$/.exec(name);
       if (!match) continue;
       const table = match[1] as string;
+      // Sync's own tables are never restored: sync is off until the user joins again.
+      if (table.startsWith("knapsync_")) continue;
       if (!tables.has(table))
         throw new BackupError("DAMAGED_BACKUP", `The backup has an unknown table: ${table}`);
       if ((DEVICE_ONLY_TABLES as readonly string[]).includes(table)) continue;

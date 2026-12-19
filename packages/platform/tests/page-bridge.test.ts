@@ -29,19 +29,21 @@ function memoryVault(): VaultCore {
 
 function setup() {
   const calls: { lane: string; url: string; request: PageRequest }[] = [];
+  const answer = { reply: () => new Response("ok") };
   const lane =
     (name: string): Send =>
     async (url, request) => {
       calls.push({ lane: name, url, request });
-      return new Response("ok");
+      return answer.reply();
     };
   const vault = memoryVault();
   const bridge = createPageBridge(vault, {
     stream: lane("stream"),
     addon: lane("addon"),
     bytes: lane("bytes"),
+    storage: lane("storage"),
   });
-  return { calls, vault, bridge };
+  return { calls, vault, bridge, answer };
 }
 
 describe("streamFetch bytes", () => {
@@ -100,11 +102,63 @@ describe("streamFetch bytes limit", () => {
           },
         }),
       );
-    const bridge = createPageBridge(memoryVault(), { stream: big, addon: big, bytes: big });
+    const bridge = createPageBridge(memoryVault(), {
+      stream: big,
+      addon: big,
+      bytes: big,
+      storage: big,
+    });
     const response = await bridge.streamFetch({
       url: "https://cdn.example.com/p.png",
       bytes: true,
     });
     await expect(response.arrayBuffer()).rejects.toThrow("larger than 40 MB");
+  });
+});
+
+describe("storageFetch", () => {
+  const origin = "https://bucket.example.com";
+  const s3Key = {
+    secret: "very-secret",
+    origin,
+    headerName: "authorization",
+    s3: { accessKeyId: "AKIA", region: "auto" },
+  };
+
+  it("signs with an S3 key and never sends the secret", async () => {
+    const { calls, vault, bridge } = setup();
+    await vault.saveSecret("sync", s3Key);
+    await bridge.storageFetch({
+      url: `${origin}/a/b`,
+      connectionId: "sync",
+      method: "PUT",
+      body: new Uint8Array([1]),
+    });
+    const sent = calls[0]?.request;
+    expect(sent?.headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIA\//);
+    expect(JSON.stringify(sent?.headers)).not.toContain("very-secret");
+    expect(sent?.redirect).toBe("error");
+  });
+
+  // A browser hands back a stream even for "204 No Content", which every delete answers.
+  it("takes a reply that has no content", async () => {
+    const { bridge, answer } = setup();
+    answer.reply = () => Object.defineProperty(new Response("x"), "status", { value: 204 });
+    const reply = await bridge.storageFetch({ url: `${origin}/a`, method: "DELETE" });
+    expect(reply.status).toBe(204);
+    expect(reply.body).toBeNull();
+  });
+
+  it("sends nothing to another address, and no sync key with other requests", async () => {
+    const { calls, vault, bridge } = setup();
+    await vault.saveSecret("sync", s3Key);
+    const elsewhere = { url: "https://evil.example.com/a", connectionId: "sync" };
+    await expect(bridge.storageFetch({ ...elsewhere, method: "GET" })).rejects.toMatchObject({
+      code: "ORIGIN_MISMATCH",
+    });
+    await expect(
+      bridge.streamFetch({ url: `${origin}/a`, connectionId: "sync" }),
+    ).rejects.toMatchObject({ code: "ORIGIN_MISMATCH" });
+    expect(calls).toHaveLength(0);
   });
 });

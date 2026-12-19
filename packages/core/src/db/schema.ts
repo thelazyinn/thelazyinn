@@ -453,3 +453,35 @@ export const MIGRATION_V3_TO_V4: readonly string[] = [
 ];
 
 export const SCHEMA_V4: readonly string[] = [...SCHEMA_V3, ...MIGRATION_V3_TO_V4];
+
+/**
+ * Version 5 orders swipes by when they were made, not by a number each device counts for itself,
+ * so messages made in the same moment are moved apart in the order they were written.
+ */
+export const MIGRATION_V4_TO_V5: readonly string[] = [
+  `UPDATE messages SET createdAt = createdAt + n.n FROM (
+  SELECT seq AS s, row_number() OVER (PARTITION BY chatId, parentMessageId, createdAt ORDER BY seq) - 1 AS n
+  FROM messages
+) n WHERE n.s = messages.seq AND n.n > 0`,
+];
+
+/** The same tables as version 4: only the data moved. */
+export const SCHEMA_V5: readonly string[] = SCHEMA_V4;
+
+/**
+ * Version 6 adds the keys and secrets that travel between devices when the user turns that on.
+ * Each is sealed on the device that holds it; this table never holds one in the clear.
+ */
+export const MIGRATION_V5_TO_V6: readonly string[] = [
+  `CREATE TABLE synced_secrets (
+  ownerKind TEXT NOT NULL CHECK (ownerKind IN ('connection', 'addon')),
+  ownerId TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sealed TEXT NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  appliedAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ownerKind, ownerId, name)
+) STRICT`,
+];
+
+export const SCHEMA_V6: readonly string[] = [...SCHEMA_V5, ...MIGRATION_V5_TO_V6];

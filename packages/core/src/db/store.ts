@@ -6,16 +6,26 @@ import type {
   SqlStatement,
   SqlValue,
 } from "@thelazyinn/platform";
+import { dropTriggers, unrecorded } from "knapsync";
 import { newId } from "../ids.js";
-import { MIGRATION_V1_TO_V2, MIGRATION_V2_TO_V3, MIGRATION_V3_TO_V4, SCHEMA_V4 } from "./schema.js";
+import {
+  MIGRATION_V1_TO_V2,
+  MIGRATION_V2_TO_V3,
+  MIGRATION_V3_TO_V4,
+  MIGRATION_V4_TO_V5,
+  MIGRATION_V5_TO_V6,
+  SCHEMA_V6,
+} from "./schema.js";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 6;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   1: MIGRATION_V1_TO_V2,
   2: MIGRATION_V2_TO_V3,
   3: MIGRATION_V3_TO_V4,
+  4: MIGRATION_V4_TO_V5,
+  5: MIGRATION_V5_TO_V6,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -26,6 +36,9 @@ export const systemClock: Clock = { now: () => Date.now() };
 
 /** The engine's one way to the database. Reads go to `main`, every change is one batch. */
 export class Store {
+  /** Set while sync is on. The database then notes every write, and this hears of each. */
+  syncing: { onWrite(): void } | undefined;
+
   constructor(
     readonly bridge: DatabaseBridge,
     readonly clock: Clock = systemClock,
@@ -47,8 +60,17 @@ export class Store {
     return (await this.all<T>(sql, params))[0];
   }
 
-  batch(statements: readonly SqlStatement[], options?: { erase?: boolean }): Promise<void> {
-    return this.bridge.batch("main", statements, options);
+  async batch(statements: readonly SqlStatement[], options?: { erase?: boolean }): Promise<void> {
+    await this.bridge.batch("main", statements, options);
+    this.syncing?.onWrite();
+  }
+
+  /**
+   * For writes the other devices make for themselves, such as a copy of a name kept in a story.
+   * Never nest these, and never leave a change of the user's in them.
+   */
+  unrecorded(statements: readonly SqlStatement[]): SqlStatement[] {
+    return this.syncing ? unrecorded(statements) : [...statements];
   }
 }
 
@@ -109,14 +131,25 @@ export async function openStore(
     return { status: "ready", persistent, createdNew: true };
   }
   if (version < schema.version) {
-    await runOnWork(bridge, "main", migrationStatements(schema, version), "migration");
+    // A migration rewrites rows, which must not count as the user's changes. Sync puts the
+    // triggers back when it starts.
+    const stop = await dropTriggers({
+      query: (sql, params) => bridge.query("main", sql, params),
+      batch: (statements) => bridge.batch("main", statements),
+    });
+    await runOnWork(
+      bridge,
+      "main",
+      [...stop, ...migrationStatements(schema, version)],
+      "migration",
+    );
     return { status: "ready", persistent, createdNew: false, migratedFrom: version };
   }
   return { status: "ready", persistent, createdNew: false };
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V4.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V6.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -191,7 +224,12 @@ export type StartupReport = {
 };
 
 /** Startup work: cut-off replies become `stopped`, old safety copies go, unused files go. */
-export async function startupCleanup(store: Store, files: FileStore): Promise<StartupReport> {
+export async function startupCleanup(
+  store: Store,
+  files: FileStore,
+  /** Files to keep although no row points at them yet. */
+  keep: readonly string[] = [],
+): Promise<StartupReport> {
   const stoppedReplies = await stopCutOffReplies(store);
   const now = store.now();
   let removedSafetyCopies = 0;
@@ -202,7 +240,7 @@ export async function startupCleanup(store: Store, files: FileStore): Promise<St
     }
   }
   const safetyCopies = await store.bridge.listSafetyCopies();
-  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files) : 0;
+  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep) : 0;
   return { stoppedReplies, removedSafetyCopies, removedFiles, safetyCopies };
 }
 
@@ -267,11 +305,16 @@ export const USED_FILE_HASHES = `
       AND t.value IN (SELECT hash FROM files)`;
 
 /** Removes `files` rows nothing uses, then stored files without a row. Leaves new files alone. */
-export async function cleanUpFiles(store: Store, files: FileStore): Promise<number> {
+export async function cleanUpFiles(
+  store: Store,
+  files: FileStore,
+  keep: readonly string[] = [],
+): Promise<number> {
   const cutoff = store.now() - DAY;
   const unused = await store.all<{ hash: string }>(
-    `SELECT hash FROM files WHERE createdAt < ? AND hash NOT IN (${USED_FILE_HASHES})`,
-    [cutoff],
+    `SELECT hash FROM files WHERE createdAt < ? AND hash NOT IN (${USED_FILE_HASHES})
+     AND hash NOT IN (SELECT value FROM json_each(?))`,
+    [cutoff, JSON.stringify(keep)],
   );
   if (unused.length > 0) {
     await store.batch(

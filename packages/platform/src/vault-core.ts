@@ -16,6 +16,9 @@ type AddonSecret = { value: string; host: string };
 type VaultData = {
   connections: Record<string, SavedKey>;
   addons: Record<string, Record<string, AddonSecret>>;
+  syncCode?: string;
+  /** A code being moved to: set aside before the old one is given up, so a crash loses neither. */
+  nextSyncCode?: string;
 };
 
 type VaultFile = {
@@ -68,7 +71,13 @@ const empty = (): VaultData => ({ connections: bare(), addons: bare() });
 function toBare(data: VaultData): VaultData {
   const addons = bare<Record<string, { value: string; host: string }>>();
   for (const [id, secrets] of Object.entries(data.addons ?? {})) addons[id] = bare(secrets);
-  return { connections: bare(data.connections), addons };
+  const { syncCode, nextSyncCode } = data;
+  return {
+    connections: bare(data.connections),
+    addons,
+    ...(syncCode && { syncCode }),
+    ...(nextSyncCode && { nextSyncCode }),
+  };
 }
 
 /**
@@ -175,6 +184,23 @@ export class VaultCore {
     });
   }
 
+  verifyPassphrase(passphrase: string): Promise<boolean> {
+    return this.serial(async () => {
+      await this.load();
+      if (!this.kdf) return false;
+      const raw = await this.storage.read();
+      if (!raw) return false;
+      const file = JSON.parse(new TextDecoder().decode(raw)) as VaultFile;
+      const key = await passphraseKey(passphrase, fromBase64(this.kdf.salt), this.kdf.iterations);
+      try {
+        await this.decrypt(file, key);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  }
+
   setPassphrase(passphrase: string | null): Promise<void> {
     return this.serial(async () => {
       await this.load();
@@ -237,6 +263,20 @@ export class VaultCore {
     });
   }
 
+  renameSecret(from: string, to: string): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const connections = this.unlocked().connections;
+      const found = connections[from];
+      if (!found) {
+        throw new PlatformError("SECRET_NOT_FOUND", "No key is saved for this connection");
+      }
+      connections[to] = found;
+      if (from !== to) delete connections[from];
+      await this.save();
+    });
+  }
+
   /** Device layer only. Never expose through a bridge. */
   readKey(connectionId: string): Promise<SavedKey> {
     return this.serial(async () => {
@@ -272,6 +312,67 @@ export class VaultCore {
       if (name === undefined) delete data.addons[addonId];
       else if (data.addons[addonId]) delete data.addons[addonId][name];
       await this.save();
+    });
+  }
+
+  syncStatus(): Promise<"none" | "ready" | "locked"> {
+    return this.serial(async () => {
+      await this.load();
+      if (!this.data) return "locked";
+      return this.data.syncCode ? "ready" : "none";
+    });
+  }
+
+  setSyncCode(code: string | null): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const data = this.unlocked();
+      if (code === null) {
+        delete data.syncCode;
+        delete data.nextSyncCode;
+      } else data.syncCode = code;
+      await this.save();
+    });
+  }
+
+  /** Sets a code aside to move to later. Null drops it. */
+  setNextSyncCode(code: string | null): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const data = this.unlocked();
+      if (code === null) delete data.nextSyncCode;
+      else data.nextSyncCode = code;
+      await this.save();
+    });
+  }
+
+  readNextSyncCode(): Promise<string | undefined> {
+    return this.serial(async () => {
+      await this.load();
+      return this.unlocked().nextSyncCode;
+    });
+  }
+
+  /** The set-aside code becomes the code, in one write. */
+  commitNextSyncCode(): Promise<void> {
+    return this.serial(async () => {
+      await this.load();
+      const data = this.unlocked();
+      if (!data.nextSyncCode) {
+        throw new PlatformError("SECRET_NOT_FOUND", "Sync has no new code to move to");
+      }
+      data.syncCode = data.nextSyncCode;
+      delete data.nextSyncCode;
+      await this.save();
+    });
+  }
+
+  readSyncCode(): Promise<string> {
+    return this.serial(async () => {
+      await this.load();
+      const { syncCode } = this.unlocked();
+      if (!syncCode) throw new PlatformError("SECRET_NOT_FOUND", "Sync has no code on this device");
+      return syncCode;
     });
   }
 

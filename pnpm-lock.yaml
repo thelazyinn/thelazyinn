@@ -215,6 +215,9 @@ importers:
       fflate:
         specifier: 0.8.4
         version: 0.8.4
+      knapsync:
+        specifier: workspace:*
+        version: link:../knapsync
       zod:
         specifier: ^4.0.0
         version: 4.6.7
@@ -222,6 +225,25 @@ importers:
       '@thelazyinn/node-host':
         specifier: workspace:*
         version: link:../node-host
+
+  packages/knapsync:
+    dependencies:
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
+    devDependencies:
+      '@biomejs/biome':
+        specifier: ^2.4.0
+        version: 2.6.10
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.1
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1)
 
   packages/node-host:
     dependencies:
@@ -252,6 +274,9 @@ importers:
       capacitor-stream-http:
         specifier: 0.2.2
         version: 0.2.2(patch_hash=ad128d8b046f42e00bfacc962a4b1ba1b65f705cc26bed06c248a0714e207fec)(@capacitor/core@9.2.0)
+      knapsync:
+        specifier: workspace:*
+        version: link:../knapsync
 
   packages/sdk: {}
 

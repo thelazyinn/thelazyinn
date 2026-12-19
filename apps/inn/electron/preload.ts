@@ -8,6 +8,8 @@ const allowed = new Set([
   "files",
   "vault",
   "addonSecrets",
+  "sync",
+  "sync:driveAuth",
   "fetch:start",
   "fetch:abort",
   "keepRunning",

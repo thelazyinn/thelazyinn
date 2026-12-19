@@ -1,0 +1,3 @@
+[submodule "packages/knapsync"]
+	path = packages/knapsync
+	url = https://github.com/thelazyinn/knapsync.git

@@ -24,6 +24,8 @@ const CODES = new Set<string>([
   "REDIRECT_BLOCKED",
   "INSECURE_ADDRESS",
   "NETWORK_ERROR",
+  "BAD_SYNC_CODE",
+  "BAD_SECRET",
 ]);
 
 export function isPlatformErrorCode(value: unknown): value is PlatformErrorCode {

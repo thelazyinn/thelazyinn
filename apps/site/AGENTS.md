@@ -3,7 +3,7 @@
 Package-specific rules for `apps/site`.
 
 ## Hard Rules
-- **Static files only:** no server code, no login, no analytics, no cookies, no third-party scripts, fonts or pictures loaded from another address. `localStorage` may hold the visitor's chosen look and nothing else.
+- **Static files only (one narrow exception):** every page is static with no login, no analytics, no cookies, and no third-party scripts, fonts or pictures loaded from another address. `localStorage` may hold the visitor's chosen look and nothing else. The only server code allowed is `api/drive/*` (approved in `.lazyinn-dev/features/sync.md`), a stateless Google Drive OAuth helper that keeps no data, cookies, or logs.
 - **Works without JavaScript:** every page reads fully with scripts off. Scripts only add the download button's system check, the look picker, the slider, the story paths and the reading-style buttons.
 - **Same look as the app:** use the `--inn-*` colour names and the eight looks from `packages/core/src/themes/palettes.json`. Never copy colour values by hand.
 - **Words are page text:** never put words inside a picture. Illustrations are built from HTML and SVG so they stay sharp and change with the look. Art is drawn by hand or by code and bundled with the site: no third-party script or CDN, and no emoji or Unicode glyphs as icons (use `Icon.astro`).

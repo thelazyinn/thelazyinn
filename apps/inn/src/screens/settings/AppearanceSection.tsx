@@ -152,6 +152,7 @@ export function AppearanceSection() {
       title: `Delete ${name}?`,
       text: "If you are using it, the inn goes back to its first theme.",
       yes: "Delete theme",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;

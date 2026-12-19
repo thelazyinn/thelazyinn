@@ -22,6 +22,8 @@ export const PNG = Buffer.from(
   "base64",
 );
 
+export const PASSPHRASE = "lantern pier harbor";
+
 export async function setup(
   dir = mkdtempSync(join(tmpdir(), "lazyinn-engine-")),
   given?: FakeAi,
@@ -35,6 +37,8 @@ export async function setup(
     platform,
     appVersion: "test",
     pictures: { prepare: async (picture) => picture },
+    syncPassphraseRounds: 1000,
+    syncLocalConnections: true,
     ...more,
   });
   const events: { name: string; data: unknown }[] = [];

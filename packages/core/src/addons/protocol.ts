@@ -425,10 +425,37 @@ export const RegisteredSchema = z.object({
   painters: z
     .array(z.object({ id, name: text(60).min(1), maxReferences: z.number().int().min(0).max(4) }))
     .max(10),
+  syncStorages: z
+    .array(
+      z.object({
+        id,
+        name: text(60).min(1),
+        description: text(200).optional(),
+        sharedLimit: z.boolean().optional(),
+      }),
+    )
+    .max(10)
+    .default([]),
   sharedAllow: z.array(text(200)).max(60),
   sharedOffers: z.array(text(200)).max(60),
 });
 export type Registered = z.infer<typeof RegisteredSchema>;
+
+export const SyncListSchema = z.array(
+  z.object({
+    path: text(1024),
+    size: z.number().int().min(0),
+    tag: text(512).optional(),
+  }),
+);
+
+export const SyncReadSchema = z.union([
+  z.null(),
+  z.literal("same"),
+  z.object({ bytes: z.string(), tag: text(512).optional() }),
+]);
+
+export const SyncWriteSchema = z.object({ tag: text(512).optional() });
 
 export const ToolResultSchema = z.object({
   text: text(200_000),

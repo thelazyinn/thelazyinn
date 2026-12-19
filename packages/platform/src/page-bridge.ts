@@ -5,9 +5,12 @@ import {
   checkAddonUrl,
   limitResponse,
   ParallelLimit,
+  STORAGE_RESPONSE_LIMIT,
 } from "./addon-net.js";
 import { PlatformError } from "./errors.js";
-import { applySavedKey, checkPlainHttp } from "./net.js";
+import { applySavedKey, authorizeStorage, checkPlainHttp } from "./net.js";
+import { runOAuthStorageFetch } from "./oauth.js";
+import { createSyncBridge } from "./sync-bridge.js";
 import type { PlatformBridge } from "./types.js";
 import type { VaultCore } from "./vault-core.js";
 
@@ -27,16 +30,22 @@ export type Send = (url: string, request: PageRequest) => Promise<Response>;
  */
 export function createPageBridge(
   vault: VaultCore,
-  send: { stream: Send; addon: Send; bytes: Send },
-): Pick<PlatformBridge, "vault" | "streamFetch" | "addonFetch" | "addonSecrets"> {
+  send: { stream: Send; addon: Send; bytes: Send; storage: Send },
+): Pick<
+  PlatformBridge,
+  "vault" | "streamFetch" | "storageFetch" | "addonFetch" | "addonSecrets" | "sync"
+> {
   const addonLimit = new ParallelLimit();
   return {
+    sync: createSyncBridge(vault),
     vault: {
       saveSecret: (id, key) => vault.saveSecret(id, key),
       hasSecret: (id) => vault.hasSecret(id),
       deleteSecret: (id) => vault.deleteSecret(id),
+      renameSecret: (from, to) => vault.renameSecret(from, to),
       status: () => vault.status(),
       unlock: (p) => vault.unlock(p),
+      verifyPassphrase: (p) => vault.verifyPassphrase(p),
       setPassphrase: (p) => vault.setPassphrase(p),
       reset: () => vault.reset(),
     },
@@ -57,6 +66,49 @@ export function createPageBridge(
         redirect: request.connectionId ? "error" : "follow",
       });
       return request.bytes ? limitResponse(response, BYTES_RESPONSE_LIMIT) : response;
+    },
+    async storageFetch(request) {
+      if (request.connectionId) {
+        const key = await vault.readKey(request.connectionId);
+        if (key.oauth) {
+          const response = await runOAuthStorageFetch({
+            url: request.url,
+            connectionId: request.connectionId,
+            key,
+            headers: request.headers,
+            vault,
+            sendToken: (url, init) => send.storage(url, { ...init, redirect: "error" }),
+            sendRequest: (headers) =>
+              send.storage(request.url, {
+                method: request.method,
+                headers,
+                body: request.body,
+                signal: request.signal,
+                redirect: "error",
+              }),
+          });
+          return limitResponse(response, STORAGE_RESPONSE_LIMIT);
+        }
+        const headers = await authorizeStorage(request, key);
+        checkPlainHttp(request.url);
+        const response = await send.storage(request.url, {
+          method: request.method,
+          headers,
+          body: request.body,
+          signal: request.signal,
+          redirect: "error",
+        });
+        return limitResponse(response, STORAGE_RESPONSE_LIMIT);
+      }
+      checkPlainHttp(request.url);
+      const response = await send.storage(request.url, {
+        method: request.method,
+        headers: request.headers ?? {},
+        body: request.body,
+        signal: request.signal,
+        redirect: "follow",
+      });
+      return limitResponse(response, STORAGE_RESPONSE_LIMIT);
     },
     addonFetch(request) {
       return addonLimit.run(request.addonId, async () => {

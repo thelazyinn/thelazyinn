@@ -17,6 +17,7 @@ import {
 } from "react";
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
+import { isSyncOn } from "../lib/sync";
 import { Button, cx, IconButton } from "./controls";
 import { SlidingPill } from "./motion";
 
@@ -32,6 +33,7 @@ export function Sheet({
   side = false,
   isWide: wideModal = false,
   isTall = false,
+  isDismissible = true,
   footer,
   children,
 }: {
@@ -42,6 +44,8 @@ export function Sheet({
   side?: boolean;
   isWide?: boolean;
   isTall?: boolean;
+  /** False while something has to finish: no close button, swipe, backdrop tap or Escape. */
+  isDismissible?: boolean;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -53,7 +57,11 @@ export function Sheet({
 
   if (!isDesktop) {
     return (
-      <BDrawer.Root open={open} onOpenChange={(open) => !open && onClose()} swipeDirection="down">
+      <BDrawer.Root
+        open={open}
+        onOpenChange={(open) => !open && isDismissible && onClose()}
+        swipeDirection="down"
+      >
         <BDrawer.VirtualKeyboardProvider>
           <BDrawer.Portal>
             <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
@@ -65,19 +73,21 @@ export function Sheet({
                 )}
               >
                 <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-                  <span className="h-1 w-9 rounded-full bg-line" />
+                  {isDismissible && <span className="h-1 w-9 rounded-full bg-line" />}
                 </div>
                 <header className="flex items-center gap-2 py-1 pr-2 pl-4">
                   <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
                     {title}
                   </BDrawer.Title>
-                  <BDrawer.Close
-                    render={
-                      <IconButton label="Close" size="sm">
-                        <X />
-                      </IconButton>
-                    }
-                  />
+                  {isDismissible && (
+                    <BDrawer.Close
+                      render={
+                        <IconButton label="Close" size="sm">
+                          <X />
+                        </IconButton>
+                      }
+                    />
+                  )}
                 </header>
                 <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
                   {description && (
@@ -101,7 +111,7 @@ export function Sheet({
   }
 
   return (
-    <BDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <BDialog.Root open={open} onOpenChange={(next) => !next && isDismissible && onClose()}>
       <BDialog.Portal>
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
@@ -120,13 +130,15 @@ export function Sheet({
             <BDialog.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
               {title}
             </BDialog.Title>
-            <BDialog.Close
-              render={
-                <IconButton label="Close" size="sm">
-                  <X />
-                </IconButton>
-              }
-            />
+            {isDismissible && (
+              <BDialog.Close
+                render={
+                  <IconButton label="Close" size="sm">
+                    <X />
+                  </IconButton>
+                }
+              />
+            )}
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
             {description && (
@@ -222,7 +234,14 @@ export function Menu({
   );
 }
 
-type Question = { title: string; text: string; yes: string; isDanger?: boolean };
+type Question = {
+  title: string;
+  text: string;
+  yes: string;
+  isDanger?: boolean;
+  /** Deletes something that syncs, so it goes from the other devices too. */
+  isShared?: boolean;
+};
 type ToastAction = { label: string; onPress: () => void };
 type Feedback = {
   /** Asks a yes-or-no question. Always use it before deleting. */
@@ -303,7 +322,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       confirm: (next) =>
         new Promise((resolve) => {
           answer.current = resolve;
-          setQuestion(next);
+          const everywhere = next.isShared && isSyncOn();
+          setQuestion(
+            everywhere
+              ? { ...next, text: `${next.text} This deletes it from all your devices.` }
+              : next,
+          );
         }),
       toast: (text, options) => {
         const action = options?.action;

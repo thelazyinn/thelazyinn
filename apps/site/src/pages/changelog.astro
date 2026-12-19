@@ -18,12 +18,60 @@ interface Release {
 
 const releases: readonly Release[] = [
   {
+    id: "v0-3-0",
+    name: "0.3.0",
+    date: "2026-12-19",
+    dateLabel: "19 December 2026",
+    tag: "v0.3.0",
+    note: "The newest release",
+    lead: "Your stories can follow you from one device to another, locked so that only you can read them.",
+    big: [
+      [
+        "Sync between devices.",
+        "Stories, characters, settings and pictures stay in step across desktop, Android and the web. Everything is locked on your device before it leaves, and there is no account with us.",
+      ],
+      [
+        "Your own storage.",
+        "Keep the locked files in Google Drive, on a WebDAV server such as Nextcloud, or in an S3 bucket. An addon can add another place.",
+      ],
+      [
+        "One passphrase.",
+        "The first device suggests six plain words. You copy them once, then type them on each new device. Anyone with your storage but not the passphrase can read nothing.",
+      ],
+      [
+        "Allow each new device.",
+        "A new device asks, and you allow it from one you already use. Settings shows every device with its name and kind, and you can remove one you have lost.",
+      ],
+      [
+        "See what it is doing.",
+        "Joining, saving and removing show each step, a bar, and how long is left. Close the app halfway and it picks up where it stopped.",
+      ],
+      [
+        "Two edits, your choice.",
+        "If a story changed on two devices, the app asks which to keep. Once you answer on one device, the others follow.",
+      ],
+      [
+        "Keys can travel too.",
+        "A switch, off unless you turn it on, sends your AI keys between your devices, locked with the same passphrase. Services on your own computer or network never travel.",
+      ],
+    ],
+    small: [
+      "Changes reach your other devices quickly when both are open, and through your storage otherwise.",
+      "A reply that needs a key this device doesn’t have now asks sync for it first, and says why if it can’t.",
+      "A device that was removed is told so, instead of being asked for the passphrase.",
+      "A lost passphrase can be reset. Your other devices then ask for the new one.",
+      "Stories you had before joining are kept, and a safety copy is made first.",
+    ],
+    heads:
+      "Sync is new. It has been tried between a Mac, a browser and an Android phone, but not yet over every storage service and network, so keep a backup of anything you can’t lose. If something looks wrong, tell us.",
+  },
+  {
     id: "v0-2-0",
     name: "0.2.0",
     date: "2026-12-17",
     dateLabel: "17 December 2026",
     tag: "v0.2.0",
-    note: "The newest release",
+    note: "Released",
     lead: "Pictures arrive, character cards get easier to look after, and the whole app gets a calmer, more careful look.",
     big: [
       [

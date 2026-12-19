@@ -141,6 +141,7 @@ function PresetPage({ id }: { id: string }) {
           ? `${storiesUsing(stories, "preset")} Stories that use it go back to the standard one. This can't be undone.`
           : "This can't be undone.",
       yes: "Delete",
+      isShared: true,
       isDanger: true,
     });
     if (yes && (await attempt(() => ask("presets.delete", { id })))) back();

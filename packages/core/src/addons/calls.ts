@@ -479,12 +479,9 @@ const HANDLERS: Record<string, Handler> = {
       throw new AddonError("HOST_NOT_ALLOWED", `${target} isn't one of the addon's sites`);
     }
     const secret = check(z.string().min(1).max(20_000), value);
-    await context.host.platform.addonSecrets.set(
-      context.run.id,
-      check(secretName, k),
-      secret,
-      target,
-    );
+    const named = check(secretName, k);
+    await context.host.platform.addonSecrets.set(context.run.id, named, secret, target);
+    await context.host.syncSecret?.(context.run.id, named);
   },
   "secrets.has": async (context, [k]) => {
     need(context, "network");
@@ -493,9 +490,11 @@ const HANDLERS: Record<string, Handler> = {
       (s) => s.name === wanted,
     );
   },
-  "secrets.delete": (context, [k]) => {
+  "secrets.delete": async (context, [k]) => {
     need(context, "network");
-    return context.host.platform.addonSecrets.delete(context.run.id, check(secretName, k));
+    const named = check(secretName, k);
+    await context.host.platform.addonSecrets.delete(context.run.id, named);
+    await context.host.syncSecret?.(context.run.id, named);
   },
   "secrets.list": async (context) => {
     need(context, "network");

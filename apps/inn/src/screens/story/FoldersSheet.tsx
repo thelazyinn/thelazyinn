@@ -27,6 +27,7 @@ export function FoldersSheet({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           title: `Delete the folder “${folder.name}”?`,
           text: "The folder is empty.",
           yes: "Delete folder",
+          isShared: true,
           isDanger: true,
         });
         if (yes) await attempt(() => ask("folders.delete", { id: folder.id, stories: "keep" }));
@@ -40,6 +41,7 @@ export function FoldersSheet({ isOpen, onClose }: { isOpen: boolean; onClose: ()
       title: `Delete ${folder.count} ${folder.count === 1 ? "story" : "stories"} for good?`,
       text: `Everything in “${folder.name}” goes: the stories, their messages and notes. This can't be undone.`,
       yes: "Delete folder and stories",
+      isShared: true,
       isDanger: true,
     });
     if (yes && (await attempt(() => ask("folders.delete", { id: folder.id, stories: "delete" })))) {

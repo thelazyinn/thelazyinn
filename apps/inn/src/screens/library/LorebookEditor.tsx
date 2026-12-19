@@ -77,6 +77,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
       title: `Delete ${initial.name}?`,
       text: `${stories > 0 ? `${storiesUsing(stories, "lorebook")} ` : ""}Its ${initial.entries.length} entries go with it. This can't be undone.`,
       yes: "Delete",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;

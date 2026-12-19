@@ -1,5 +1,6 @@
 import type { PlatformBridge } from "@thelazyinn/platform";
 import type { JsonValue } from "@thelazyinn/sdk";
+import type { Choice, SyncStorage } from "knapsync";
 import { Addons, type BundledAddon } from "../addons/host.js";
 import type { Sandbox } from "../addons/protocol.js";
 import {
@@ -20,6 +21,9 @@ import {
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { PictureStudio } from "../pictures/studio.js";
+import type { DeviceKind } from "../sync/device.js";
+import type { StorageInput } from "../sync/storage.js";
+import { AppSync, forgetSync } from "../sync/sync.js";
 import {
   Ai,
   type Connection,
@@ -48,6 +52,16 @@ export type EngineOptions = {
   bundledAddons?: readonly BundledAddon[];
   /** Where addons run. Without it they stay off. */
   sandbox?: Sandbox;
+  /** Where to sync to. */
+  syncStorage?: SyncStorage;
+  /** The relay a new sync code points at. */
+  syncRelay?: string;
+  /** How slow a sync passphrase is made to guess. Lowered in tests. */
+  syncPassphraseRounds?: number;
+  /** Lets connections to addresses on this device or network sync, as tests need. */
+  syncLocalConnections?: boolean;
+  /** Optional overrides for Google Drive's sign-in helper and API base. */
+  syncDrive?: { helperUrl?: string; apiBase?: string };
 };
 
 export type StartResult =
@@ -64,6 +78,7 @@ type Parts = {
   chats: Chats;
   addons: Addons;
   studio: PictureStudio;
+  sync: AppSync;
 };
 
 const MAX_FILE = 25 * 1024 ** 2;
@@ -89,6 +104,7 @@ export function createEngine(options: EngineOptions) {
     const old = parts;
     await old?.turns.stopAll();
     old?.addons.stopAll();
+    await old?.sync.close();
     parts = undefined;
     started = undefined;
   };
@@ -109,6 +125,7 @@ export function createEngine(options: EngineOptions) {
   platform.db.onClosed(() => {
     if (!parts) return;
     parts.addons.stopAll();
+    void parts.sync.close();
     parts = undefined;
     started = undefined;
     events.emit("released", { reason: "closed" });
@@ -149,13 +166,30 @@ export function createEngine(options: EngineOptions) {
       chats.addons = addons;
       addons.chats = chats;
       addons.studio = studio;
+      const sync = new AppSync({
+        platform,
+        store,
+        events,
+        addons,
+        storage: options.syncStorage,
+        relay: options.syncRelay,
+        drive: options.syncDrive,
+        passphraseRounds: options.syncPassphraseRounds,
+        isLocalSynced: options.syncLocalConnections,
+        refreshModels: (id) => ai.refreshModels(id),
+      });
+      addons.syncSecret = (addonId, name) => sync.secrets.changed(addonId, name);
+      turns.keyHint = (id) => sync.keyHint(id);
       try {
-        const startup = await startupCleanup(store, platform.files);
+        // Before the first write, so that nothing the start-up changes is missed.
+        await sync.resume();
+        const startup = await startupCleanup(store, platform.files, await sync.neededFiles());
         await library.seed();
         await addons.seed();
         const settings = await readSettings(store);
-        parts = { store, ai, turns, library, chats, addons, studio };
+        parts = { store, ai, turns, library, chats, addons, studio, sync };
         void addons.startAll().catch(() => undefined);
+        sync.start();
         const result: StartResult = {
           status: "ready",
           persistent: opened.persistent,
@@ -181,6 +215,20 @@ export function createEngine(options: EngineOptions) {
     events.changed("settings");
   };
 
+  /** Before a device with stories of its own takes in another device's. */
+  const keepSafetyCopy = async () => {
+    const { store } = on();
+    const [found] = await store.all("SELECT 1 AS n FROM chats LIMIT 1");
+    if (!found || (await on().sync.status()).state !== "off") return;
+    await close();
+    try {
+      await platform.db.createWork("main");
+      await platform.db.promoteWork("sync");
+    } finally {
+      await start();
+    }
+  };
+
   const requests = {
     "app.start": (_: undefined) => start(),
     "app.takeOver": (_: undefined) => start(true),
@@ -192,7 +240,10 @@ export function createEngine(options: EngineOptions) {
     "chats.addOpening": (input: Parameters<Chats["addOpening"]>[0]) => on().chats.addOpening(input),
     "chats.draftOpening": (input: Parameters<Turns["draftOpening"]>[0]) =>
       on().turns.draftOpening(input),
-    "chats.open": (input: { id: string }) => on().chats.open(input.id),
+    "chats.open": (input: { id: string }) => {
+      on().sync.look();
+      return on().chats.open(input.id);
+    },
     "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
     "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
     "chats.search": (input: { query: string }) => on().chats.search(input.query),
@@ -343,21 +394,27 @@ export function createEngine(options: EngineOptions) {
           params: [id, name, input.protocol, baseUrl, input.usesKey ? 1 : 0, now, now],
         },
       ]);
+      const { secrets } = on().sync;
+      if (key && input.usesKey) await secrets.publish("connection", id);
+      else await secrets.withdrawIfGone(id);
       events.changed("connections", id);
       return { id };
     },
     "connections.delete": async (input: { id: string }) => {
-      const { store } = on();
+      const { store, sync } = on();
       await platform.vault.deleteSecret(input.id);
+      await sync.secrets.withdraw("connection", input.id);
       await store.batch([
-        {
-          sql: "UPDATE chats SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
-          params: [input.id],
-        },
-        {
-          sql: "UPDATE chat_participants SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
-          params: [input.id],
-        },
+        ...store.unrecorded([
+          {
+            sql: "UPDATE chats SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+            params: [input.id],
+          },
+          {
+            sql: "UPDATE chat_participants SET connectionId = NULL, modelId = NULL WHERE connectionId = ?",
+            params: [input.id],
+          },
+        ]),
         { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [input.id] },
         { sql: "DELETE FROM model_settings WHERE connectionId = ?", params: [input.id] },
         {
@@ -453,6 +510,8 @@ export function createEngine(options: EngineOptions) {
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": (input: { passphrase: string }) => platform.vault.unlock(input.passphrase),
+    "keys.verifyPassphrase": (input: { passphrase: string }) =>
+      platform.vault.verifyPassphrase(input.passphrase),
     "keys.setPassphrase": (input: { passphrase: string | null }) =>
       platform.vault.setPassphrase(input.passphrase),
     "keys.reset": async (_: undefined) => {
@@ -588,7 +647,9 @@ export function createEngine(options: EngineOptions) {
     },
 
     "backup.create": async (_: undefined): Promise<SharedFile> => {
-      on();
+      if ((await on().sync.status()).state === "loading") {
+        throw new EngineError("BUSY", "Pictures are still arriving from your other device");
+      }
       const { name, bytes } = await createBackup(platform.db, platform.files, {
         appVersion: options.appVersion,
         clock,
@@ -621,6 +682,8 @@ export function createEngine(options: EngineOptions) {
       try {
         const { strangeAddons } = await restoreBackup(platform.db, platform.files, backup);
         for (const id of strangeAddons) await platform.addonSecrets.delete(id);
+        // The restored database has no sync, so the code goes too.
+        if ((await platform.sync.status()) === "ready") await platform.sync.leave();
       } catch (error) {
         await start();
         throw error;
@@ -628,11 +691,58 @@ export function createEngine(options: EngineOptions) {
       openedBackup = undefined;
       return start();
     },
+    "sync.status": (_: undefined) => on().sync.status(),
+    "sync.storage": (_: undefined) => on().sync.storage(),
+    "sync.providers": (_: undefined) => on().sync.providers(),
+    "sync.relay": (_: undefined) => on().sync.relay(),
+    "sync.setRelay": (input: { address: string | null }) => on().sync.setRelay(input.address),
+    "sync.connect": (input: StorageInput) => on().sync.connectStorage(input),
+    "sync.secrets": (_: undefined) => on().sync.secrets.isOn(),
+    "sync.setSecrets": (input: { on: boolean }) => on().sync.secrets.setOn(input.on),
+    "sync.probe": (_: undefined) => on().sync.probe(),
+    "sync.setUp": (input: {
+      name: string;
+      passphrase: string;
+      kind?: DeviceKind;
+      isInBackground?: boolean;
+    }) => on().sync.setUp(input),
+    "sync.join": async (input: {
+      name: string;
+      passphrase: string;
+      kind?: DeviceKind;
+      isInBackground?: boolean;
+    }) => {
+      // A wrong passphrase must not cost a safety copy and a restart.
+      await on().sync.checkJoin(input);
+      await keepSafetyCopy();
+      return on().sync.join({ ...input, isVerified: true });
+    },
+    "sync.rejoin": (input: { passphrase: string }) => on().sync.rejoin(input),
+    "sync.changePassphrase": (input: { current: string; next: string }) =>
+      on().sync.changePassphrase(input),
+    "sync.resetPassphrase": (input: { next: string }) => on().sync.resetPassphrase(input),
+    "sync.checkPassphrase": (input: { passphrase: string }) => on().sync.checkPassphrase(input),
+    "sync.listen": (input: { on: boolean }) => on().sync.listenForDevices(input.on),
+    "sync.duplicates": (_: undefined) => on().sync.duplicates(),
+    "sync.name": (_: undefined) => on().sync.name(),
+    "sync.kind": (_: undefined) => on().sync.kind(),
+    "sync.leave": (input: { deleteCopy?: boolean } | undefined) => on().sync.leave(input),
+    "sync.devices": (_: undefined) => on().sync.devices(),
+    "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
+    "sync.now": (input: { isAsked?: boolean } | undefined) => on().sync.now(input?.isAsked ?? true),
+    "sync.fillFromStorage": (_: undefined) => on().sync.fillFromStorage(),
+    "sync.conflicts": (_: undefined) => on().sync.conflicts(),
+    "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>
+      on().sync.answer(input),
+    "sync.removeDevice": (input: { deviceId: string; passphrase: string }) =>
+      on().sync.removeDevice(input.deviceId, input.passphrase),
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
       await close();
       try {
         await platform.db.restoreSafetyCopy(input.id);
+        // An older copy would reuse change numbers, so sync is off until the user joins again.
+        await forgetSync(platform);
       } catch (error) {
         await start();
         throw error;

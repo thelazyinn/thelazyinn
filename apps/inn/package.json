@@ -1,6 +1,6 @@
 {
   "name": "@thelazyinn/inn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "THE LAZY INN app: one React/Vite app for the web, desktop (Electron) and Android (Capacitor)",
   "author": "THE LAZY INN",
@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "desktop": "electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs && node e2e/sync.mjs"
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",

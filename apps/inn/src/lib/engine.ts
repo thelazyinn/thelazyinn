@@ -16,6 +16,12 @@ export const engine: Engine = createEngine({
   appVersion: __APP_VERSION__,
   bundledAddons: BUNDLED_ADDONS,
   sandbox: frameSandbox,
+  // `inn.relay` in local storage points a built app at another relay, as the tests do.
+  syncRelay: localStorage.getItem("inn.relay") ?? __RELAY__,
+  syncDrive: {
+    helperUrl: localStorage.getItem("inn.site") ?? __SITE__,
+    apiBase: localStorage.getItem("inn.driveApi") ?? undefined,
+  },
 });
 // For trying things in the console while developing. Not in the built app.
 if (import.meta.env.DEV) Object.assign(window, { ask: engine.request });
@@ -121,6 +127,15 @@ export function pictureUrl(hash: string): Promise<string> {
 
 export function usePicture(hash: string | null | undefined): string | undefined {
   const [loaded, setLoaded] = useState<{ hash: string; url: string }>();
+  // A picture that hadn't synced yet is asked for again when pictures arrive.
+  useEngineEvent("changed", ({ what }) => {
+    if (what !== "pictures" || !hash || loaded?.hash === hash) return;
+    // Still not here is nothing new: the first try reported it.
+    pictureUrl(hash).then(
+      (url) => setLoaded({ hash, url }),
+      () => undefined,
+    );
+  });
   useEffect(() => {
     if (!hash) return;
     let wanted = true;

@@ -174,3 +174,59 @@ export function createAddonSend(http: typeof CapacitorHttp): Send {
     return new Response(bytes, { status, headers });
   };
 }
+
+/** The app's own plugin: Android's built-in requests refuse PROPFIND and MKCOL. */
+export type InnRequestPlugin = {
+  request(options: {
+    id: string;
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    /** Base64, both ways. */
+    body?: string;
+    followRedirects: boolean;
+  }): Promise<{ status: number; headers: Record<string, string>; body: string }>;
+  cancel(options: { id: string }): Promise<void>;
+  openBrowser?(options: { url: string }): Promise<void>;
+  addListener?(
+    event: "redirect",
+    listener: (data: { url: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+};
+
+export function createStorageSend(plugin: InnRequestPlugin | undefined): Send {
+  return async (url, request) => {
+    if (!plugin) throw new PlatformError("NETWORK_ERROR", "This build can't reach storage");
+    const { signal, body } = request;
+    if (signal?.aborted) throw aborted();
+    const id = crypto.randomUUID();
+    const onAbort = () => void plugin.cancel({ id });
+    signal?.addEventListener("abort", onAbort);
+    try {
+      const reply = await plugin.request({
+        id,
+        url,
+        method: request.method,
+        headers: request.headers,
+        ...(body !== undefined && {
+          body: toBase64(typeof body === "string" ? new TextEncoder().encode(body) : body),
+        }),
+        followRedirects: request.redirect === "follow",
+      });
+      if (request.redirect === "error" && [301, 302, 303, 307, 308].includes(reply.status)) {
+        throw networkError("redirect rejected");
+      }
+      const isEmpty = NO_BODY.has(reply.status) || reply.status === 304;
+      return new Response(isEmpty ? null : fromBase64(reply.body), {
+        status: reply.status,
+        headers: reply.headers,
+      });
+    } catch (error) {
+      if (signal?.aborted) throw aborted();
+      if (error instanceof PlatformError) throw error;
+      throw networkError((error as Error).message);
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+    }
+  };
+}

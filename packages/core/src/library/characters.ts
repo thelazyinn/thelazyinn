@@ -160,10 +160,12 @@ export async function importCharacter(
           replacing,
         ],
       },
-      {
-        sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
-        params: [card.name, avatarHash, now, replacing],
-      },
+      ...store.unrecorded([
+        {
+          sql: "UPDATE chat_participants SET name = ?, avatarHash = ?, updatedAt = ? WHERE characterId = ?",
+          params: [card.name, avatarHash, now, replacing],
+        },
+      ]),
     );
   } else {
     statements.push({

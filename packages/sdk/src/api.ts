@@ -705,6 +705,8 @@ export interface Inn {
     pictureWriter(provider: PictureWriterProvider): Disposable;
     /** Adds a painter for the user to choose. Needs the `image` slot. */
     painter(provider: PainterProvider): Disposable;
+    /** Adds an encrypted sync storage backend. Needs the `sync` slot. */
+    sync(provider: SyncStorageProvider): Disposable;
   };
   readonly state: {
     readonly kv: KeyValueStore;
@@ -740,6 +742,34 @@ export interface Inn {
       delete(id: string): Promise<void>;
     };
   };
+}
+
+export interface SyncStorageEntry {
+  path: string;
+  size: number;
+  tag?: string;
+}
+
+/**
+ * Storage backend for encrypted cross-device sync. Every byte passed to `write` and returned from
+ * `read` is already encrypted by the app; the addon never sees plain stories or the sync code.
+ */
+export interface SyncStorage {
+  list(folder: string): Maybe<readonly SyncStorageEntry[]>;
+  read(path: string, tag?: string): Maybe<{ bytes: Uint8Array; tag?: string } | "same" | null>;
+  write(path: string, bytes: Uint8Array): Maybe<{ tag?: string }>;
+  delete(path: string): Maybe<void>;
+  /** True when all users share one rate limit, so the app waits between saves when safe. */
+  readonly sharedLimit?: boolean;
+}
+
+export interface SyncStorageProvider extends SyncStorage {
+  /** Stable within this addon. */
+  readonly id: string;
+  /** Label shown in Settings → Sync. */
+  readonly name: string;
+  /** Optional short sentence explaining the service. */
+  readonly description?: string;
 }
 
 export interface AddonDefinition {

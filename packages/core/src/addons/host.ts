@@ -1,4 +1,4 @@
-import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
+import { fromBase64, type PlatformBridge, type SqlStatement, toBase64 } from "@thelazyinn/platform";
 import type {
   Action,
   By,
@@ -21,6 +21,7 @@ import type {
   View,
   WindowOptions,
 } from "@thelazyinn/sdk";
+import { StorageError, type StorageErrorCode, type SyncStorage } from "knapsync";
 import { z } from "zod";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
 import type { Chats } from "../engine/chats.js";
@@ -60,6 +61,7 @@ import {
   StoryTree,
   setContextStart,
 } from "../stories/tree.js";
+import { ERASED } from "../sync/kinds.js";
 import { type CallContext, handleCall } from "./calls.js";
 import {
   type AddonLimits,
@@ -86,6 +88,9 @@ import {
   type Registered,
   RegisteredSchema,
   type Sandbox,
+  SyncListSchema,
+  SyncReadSchema,
+  SyncWriteSchema,
   ToolResultSchema,
   ViewSchema,
 } from "./protocol.js";
@@ -134,6 +139,7 @@ const LIMIT = {
   screen: 10_000,
   press: 120_000,
   catalog: 30_000,
+  sync: 60_000,
   ...PICTURE_LIMIT,
 };
 
@@ -535,6 +541,8 @@ export class Addons implements AddonPort {
   private openChatId: string | null = null;
   chats: Chats | undefined;
   studio: PictureStudio | undefined;
+  /** Hears of an addon secret saved (`name`) or removed (`null` for all) here, to sync it. */
+  syncSecret: ((addonId: string, name: string | null) => Promise<void>) | undefined;
 
   constructor(
     readonly store: Store,
@@ -576,7 +584,7 @@ export class Addons implements AddonPort {
       });
       statements.push(...this.requireStatements(manifest));
     }
-    if (statements.length > 0) await this.store.batch(statements);
+    if (statements.length > 0) await this.store.batch(this.store.unrecorded(statements));
   }
 
   private requireStatements(manifest: Manifest): SqlStatement[] {
@@ -651,6 +659,22 @@ export class Addons implements AddonPort {
       }
     }
     if (statements.length > 0) await this.store.batch(statements);
+  }
+
+  /** Brings what is kept in memory up to date with what sync wrote. */
+  async arrived(addonIds: readonly string[]): Promise<void> {
+    this.storyDisabled.clear();
+    const disabled = await this.store.all<{ addonId: string; chatId: string }>(
+      "SELECT addonId, chatId FROM chat_addons WHERE isEnabled = 0",
+    );
+    for (const row of disabled) this.storyDisabled.add(`${row.addonId}:${row.chatId}`);
+    for (const id of addonIds) {
+      const [row] = await this.store.all<Row>("SELECT * FROM addons WHERE id = ?", [id]);
+      if (row?.isEnabled) continue;
+      if (this.running.has(id)) this.shut(id);
+      // New or changed code must not use what was typed in for the old one.
+      if (!row || !this.approvalOf(row)) await this.platform.addonSecrets.delete(id);
+    }
   }
 
   async setAllowAutoOpen(addonId: string, allow: boolean): Promise<void> {
@@ -1089,11 +1113,13 @@ export class Addons implements AddonPort {
       if (!keepItemData) {
         if (item.installed !== null) eraseData = true;
         await this.platform.addonSecrets.delete(manifest.id);
+        await this.syncSecret?.(manifest.id, null);
         statements.push(...this.dataStatements(manifest.id));
       } else {
         for (const secret of await this.platform.addonSecrets.list(manifest.id)) {
           if (!manifest.hosts.includes(secret.host)) {
             await this.platform.addonSecrets.delete(manifest.id, secret.name);
+            await this.syncSecret?.(manifest.id, secret.name);
           }
         }
       }
@@ -1254,11 +1280,24 @@ export class Addons implements AddonPort {
   }
 
   private dataStatements(id: string): SqlStatement[] {
+    const now = this.store.now();
     return [
       { sql: "DELETE FROM addon_storage WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM node_state WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM chat_addons WHERE addonId = ?", params: [id] },
-      { sql: "DELETE FROM preset_addons WHERE addonId = ?", params: [id] },
+      // Unrecorded, or every story the addon was used in would count as changed. The other
+      // devices erase the same data when the note below reaches them.
+      ...this.store.unrecorded([
+        { sql: "DELETE FROM node_state WHERE addonId = ?", params: [id] },
+        { sql: "DELETE FROM chat_addons WHERE addonId = ?", params: [id] },
+        { sql: "DELETE FROM preset_addons WHERE addonId = ?", params: [id] },
+      ]),
+      ...(this.store.syncing
+        ? [
+            {
+              sql: "INSERT INTO addon_storage (addonId, scope, key, valueJson, updatedAt) VALUES (?, 'kv', ?, ?, ?)",
+              params: [id, ERASED, JSON.stringify(now), now],
+            },
+          ]
+        : []),
       { sql: "DELETE FROM addon_windows WHERE addonId = ?", params: [id] },
       { sql: "DELETE FROM addon_files WHERE addonId = ?", params: [id] },
     ];
@@ -1272,6 +1311,7 @@ export class Addons implements AddonPort {
     this.shut(input.id);
     for (const dep of deps) this.shut(dep.id);
     await this.platform.addonSecrets.delete(input.id);
+    await this.syncSecret?.(input.id, null);
     await this.store.batch(
       [
         { sql: "DELETE FROM addon_requires WHERE addonId = ?", params: [input.id] },
@@ -1623,6 +1663,7 @@ export class Addons implements AddonPort {
       catalog,
       pictureWriters,
       painters,
+      syncStorages,
     } = parsed.data;
     const need = (isFine: boolean, what: string) => {
       if (!isFine) throw new Error(`It tried to use ${what} without asking for it`);
@@ -1676,6 +1717,7 @@ export class Addons implements AddonPort {
       "the image slot",
     );
     need(pictureWriters.length === 0 || can("story.read"), "`story.read`");
+    need(syncStorages.length === 0 || approval.slots.includes("sync"), "the sync slot");
     for (const field of fields) {
       if (field.kind === "server") need(can("network"), "`network`");
       if (field.kind === "secret") {
@@ -3218,7 +3260,7 @@ export class Addons implements AddonPort {
     const parts = JSON.parse(row.partsJson) as MessagePart[];
     if (canRead) {
       const siblings = await this.store.all<{ id: string }>(
-        `SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS ? AND isDeleted = 0 ORDER BY seq`,
+        `SELECT id FROM messages WHERE chatId = ? AND parentMessageId IS ? AND isDeleted = 0 ORDER BY createdAt, id`,
         [chatId, row.parentMessageId],
       );
       const versionIds = siblings.map((s) => s.id);
@@ -4583,6 +4625,7 @@ export class Addons implements AddonPort {
       } else {
         await this.platform.addonSecrets.delete(run.id, field.name);
       }
+      await this.syncSecret?.(run.id, field.name);
     }
     await store.batch(
       [["$settings", saved] as const, ["$servers", servers] as const].map(([key, value]) => ({
@@ -4626,6 +4669,86 @@ export class Addons implements AddonPort {
     } catch (error) {
       throw this.fail(run, error);
     }
+  }
+
+  // Sync storage slot
+
+  listSyncStorages(): {
+    addonId: string;
+    providerId: string;
+    name: string;
+    description?: string;
+    sharedLimit?: boolean;
+  }[] {
+    const out: {
+      addonId: string;
+      providerId: string;
+      name: string;
+      description?: string;
+      sharedLimit?: boolean;
+    }[] = [];
+    for (const run of this.running.values()) {
+      if (!this.isCurrent(run) || run.process?.isDead || !run.registered) continue;
+      for (const provider of run.registered.syncStorages) {
+        out.push({
+          addonId: run.id,
+          providerId: provider.id,
+          name: provider.name,
+          ...(provider.description !== undefined && { description: provider.description }),
+          ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
+        });
+      }
+    }
+    return out;
+  }
+
+  getSyncStorage(addonId: string, providerId: string): SyncStorage | undefined {
+    const run = this.running.get(addonId);
+    if (!run || !this.isCurrent(run) || run.process?.isDead || !run.registered) return undefined;
+    const provider = run.registered.syncStorages.find((p) => p.id === providerId);
+    if (!provider) return undefined;
+    const work = { kind: "other" as const, chatId: null };
+    const mapError = (error: unknown): never => {
+      const wrapped = this.fail(run, error);
+      const rawCode = (error as { code?: string })?.code?.toLowerCase() ?? "";
+      const code: StorageErrorCode =
+        rawCode === "offline" || rawCode === "busy" || rawCode === "denied" || rawCode === "full"
+          ? rawCode
+          : "other";
+      throw new StorageError(code, wrapped.message, { cause: wrapped });
+    };
+    const call = async (op: string, payload: Record<string, unknown>) => {
+      try {
+        const active = this.running.get(addonId);
+        if (!active || !this.isCurrent(active) || active.process?.isDead) {
+          throw new StorageError("offline", `The sync addon "${provider.name}" isn't running`);
+        }
+        return (await this.perform(active, work, op, { id: providerId, ...payload }, LIMIT.sync)).r;
+      } catch (error) {
+        if (error instanceof StorageError) throw error;
+        return mapError(error);
+      }
+    };
+    return {
+      ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
+      async list(folder) {
+        return SyncListSchema.parse(await call("syncList", { folder }));
+      },
+      async read(path, tag) {
+        const found = SyncReadSchema.parse(await call("syncRead", { path, tag }));
+        if (found === null || found === "same") return found;
+        return {
+          bytes: fromBase64(found.bytes),
+          ...(found.tag !== undefined && { tag: found.tag }),
+        };
+      },
+      async write(path, bytes) {
+        return SyncWriteSchema.parse(await call("syncWrite", { path, bytes: toBase64(bytes) }));
+      },
+      async delete(path) {
+        await call("syncDelete", { path });
+      },
+    };
   }
 }
 

@@ -16,6 +16,7 @@ const REASONS: Record<string, string> = {
   setup: "First setup",
   migration: "Before an update",
   restore: "Before a restore",
+  sync: "Before syncing",
 };
 
 const dateText = (time: number) =>
@@ -177,7 +178,7 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
   return (
     <Section
       title="Safety copies"
-      help="The inn keeps a copy before it restores a backup or updates how stories are saved."
+      help="The inn keeps a copy before it restores a backup, updates how stories are saved, or first syncs with another device."
     >
       {copies.length === 0 ? (
         <p className="text-[13px] leading-snug text-muted">There are none right now.</p>

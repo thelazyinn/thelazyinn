@@ -3,10 +3,12 @@ import { useRef, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { swap } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
+import { SHOW_SYNC, useSync } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
 import { Button, cx, Field, TextInput } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { SyncSetup } from "../sync/SyncSetup";
 import { ConnectionForm } from "./ConnectionForm";
 import { ModelPicker } from "./ModelPicker";
 import { STARTERS } from "./starters";
@@ -25,7 +27,23 @@ const readSkip = (): boolean => {
 export function WelcomeScreen() {
   const settings = useSettings();
   const [skipped, setSkipped] = useState(readSkip);
+  const [isJoining, setIsJoining] = useState(false);
+  const { status, isLoaded } = useSync();
+  // A sync set up here before the app was closed carries on here, not behind the first step.
+  const [isDismissed, setIsDismissed] = useState(false);
+  const isResuming = SHOW_SYNC && isLoaded && status.state !== "off" && !isDismissed;
   if (!settings) return <Loading />;
+  if (SHOW_SYNC && (isJoining || isResuming)) {
+    return (
+      <JoinPage
+        isResuming={isResuming}
+        onCancel={() => {
+          setIsJoining(false);
+          setIsDismissed(true);
+        }}
+      />
+    );
+  }
   const step = stepFor({
     hasModel: settings.mainModel !== null,
     skippedConnect: skipped,
@@ -67,6 +85,39 @@ export function WelcomeScreen() {
         </header>
         {step === "connect" && <Connect onSkip={skip} />}
         {step === "starter" && <Starter />}
+        {SHOW_SYNC && status.state === "off" && (
+          <Button look="quiet" size="sm" className="self-center" onClick={() => setIsJoining(true)}>
+            Already using The LazyInn on another device?
+          </Button>
+        )}
+      </div>
+    </main>
+  );
+}
+
+/** For someone who has the app on another device already. A page of its own, so it can't be closed halfway. */
+function JoinPage({ isResuming, onCancel }: { isResuming: boolean; onCancel: () => void }) {
+  const { attempt } = useFeedback();
+  // What arrives from the other device is the setup, so this one has nothing left to do.
+  const joined = () => void attempt(() => saveSettings({ finishedSetup: true }));
+  return (
+    <main className="relative flex h-dvh flex-col items-center overflow-y-auto bg-bg px-4 py-10 pt-[max(2.5rem,var(--inn-safe-top))]">
+      <div className="inn-drag fixed inset-x-0 top-0 z-10 h-11" aria-hidden />
+      <div className="my-auto flex w-full max-w-md flex-col gap-6">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <BrandLockup iconSize={34} wordmarkClass="h-5" />
+          <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">
+            Sync with your other device
+          </h1>
+        </header>
+        <div className="rounded-2xl border border-hairline bg-card p-5 shadow-[var(--shadow-card)]">
+          <SyncSetup
+            isJoining={isResuming}
+            onDone={onCancel}
+            onJoined={joined}
+            onCancel={onCancel}
+          />
+        </div>
       </div>
     </main>
   );

@@ -1,4 +1,6 @@
+import { signS3 } from "knapsync/s3";
 import { PlatformError } from "./errors.js";
+import type { SavedKey, StorageFetchRequest } from "./types.js";
 
 export type AddressKind = "loopback" | "home" | "public";
 
@@ -83,17 +85,24 @@ export function checkPlainHttp(url: string, resolved?: string): void {
   }
 }
 
-/** Adds a saved key to request headers, after checking the origin it was saved for. */
-export function applySavedKey(
-  url: string,
-  headers: Record<string, string>,
-  key: { secret: string; origin: string; headerName: string; headerPrefix?: string },
-): Record<string, string> {
+function checkOrigin(url: string, key: SavedKey): void {
   if (originOf(url) !== key.origin) {
     throw new PlatformError(
       "ORIGIN_MISMATCH",
       `This key was saved for ${key.origin} and is never sent to ${originOf(url)}`,
     );
+  }
+}
+
+/** Adds a saved key to request headers, after checking the origin it was saved for. */
+export function applySavedKey(
+  url: string,
+  headers: Record<string, string>,
+  key: SavedKey,
+): Record<string, string> {
+  checkOrigin(url, key);
+  if (key.s3 || key.oauth) {
+    throw new PlatformError("ORIGIN_MISMATCH", "This key belongs to the sync storage");
   }
   const out: Record<string, string> = {};
   const name = key.headerName.toLowerCase();
@@ -102,4 +111,15 @@ export function applySavedKey(
   }
   out[key.headerName] = `${key.headerPrefix ?? ""}${key.secret}`;
   return out;
+}
+
+/** The headers of a storage request with its saved key: added, or used to sign. */
+export async function authorizeStorage(
+  request: StorageFetchRequest,
+  key: SavedKey,
+): Promise<Record<string, string>> {
+  const headers = request.headers ?? {};
+  if (!key.s3) return applySavedKey(request.url, headers, key);
+  checkOrigin(request.url, key);
+  return signS3({ ...request, headers }, { ...key.s3, secretAccessKey: key.secret });
 }

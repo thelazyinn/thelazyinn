@@ -14,7 +14,7 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-export const SLOTS = ["memory", "catalog", "image"] as const;
+export const SLOTS = ["memory", "catalog", "image", "sync"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export const WORKS_IN = ["story", "page"] as const;

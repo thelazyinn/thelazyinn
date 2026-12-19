@@ -26,5 +26,7 @@ export const FOOTER = [
   { label: "Docs", href: "/docs" },
   { label: "Changelog", href: "/changelog" },
   { label: "Download", href: SITE.download },
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
   { label: "GitHub", href: SITE.repo },
 ] as const;

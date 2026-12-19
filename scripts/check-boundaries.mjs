@@ -211,6 +211,39 @@ if (existsSync(addonsRoot)) {
   }
 }
 
+// 5. knapsync (a submodule, its own MIT repository) must work without this repository
+const knapsyncDir = join(ROOT, "packages/knapsync");
+if (existsSync(knapsyncDir) && !existsSync(join(knapsyncDir, "package.json"))) {
+  errors.push("packages/knapsync is empty. Run: git submodule update --init");
+} else if (existsSync(knapsyncDir)) {
+  const pkg = readJson(join(knapsyncDir, "package.json"));
+  for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+    for (const dep of Object.keys(pkg[field] ?? {})) {
+      if (dep !== "fflate") {
+        errors.push(`packages/knapsync: forbidden "${dep}" in ${field} (only fflate is allowed).`);
+      }
+    }
+  }
+  for (const dep of Object.keys(pkg.devDependencies ?? {})) {
+    if (dep.startsWith("@thelazyinn/")) {
+      errors.push(`packages/knapsync: forbidden "${dep}" in devDependencies.`);
+    }
+  }
+  for (const file of walkSourceFiles(knapsyncDir)) {
+    const rel = relative(ROOT, file);
+    const isSource = file.startsWith(join(knapsyncDir, "src"));
+    for (const { specifier } of extractImports(file)) {
+      if (specifier.startsWith("@thelazyinn/")) {
+        errors.push(`${rel}: knapsync may not import "${specifier}".`);
+      } else if (specifier.startsWith(".") && escapesPackage(file, specifier, knapsyncDir)) {
+        errors.push(`${rel}: relative import "${specifier}" escapes packages/knapsync.`);
+      } else if (isSource && specifier.startsWith("node:")) {
+        errors.push(`${rel}: forbidden Node built-in import "${specifier}" in browser code.`);
+      }
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error("Boundary check failed:");
   for (const err of errors) {
@@ -220,5 +253,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  "Boundary check passed: package docs, MIT SDK purity, browser purity, and addon isolation verified.",
+  "Boundary check passed: package docs, MIT SDK purity, browser purity, addon isolation, and knapsync independence verified.",
 );

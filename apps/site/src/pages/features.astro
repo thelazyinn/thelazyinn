@@ -14,6 +14,7 @@ const groups = [
   ["characters", "Characters"],
   ["pictures", "Pictures"],
   ["long-stories", "Long stories"],
+  ["sync", "Sync"],
   ["dice", "Dice and trackers"],
   ["looks", "Looks"],
   ["writing", "How the AI writes"],
@@ -28,7 +29,6 @@ const days = ["M", "T", "W", "T", "F", "S", "S"];
 const notYet = [
   "Automatic memory for very long stories",
   "Voices and dictation",
-  "Sync between devices",
   "The Android app. It’s built, but still needs testing on real phones.",
 ];
 ---
@@ -153,6 +153,15 @@ const notYet = [
             <p class="cut"><span>The AI starts reading here</span></p>
             <p class="label line-msg">Chapter two: the stairs</p>
           </div>
+        </Group>
+
+        <Group id="sync" title="On every device you use." intro="Your stories follow you, locked on the way, with no account with us.">
+          <li><strong>Desktop, Android and the web.</strong> Stories, characters, settings and pictures stay in step.</li>
+          <li><strong>Your own storage.</strong> Google Drive, a WebDAV server or an S3 bucket. The files are unreadable without your passphrase.</li>
+          <li><strong>Six words to remember.</strong> The app suggests them. You type them once on each new device.</li>
+          <li><strong>You allow each device.</strong> A new device waits until you say yes from one you already use, and you can remove a lost one.</li>
+          <li><strong>Two edits, your choice.</strong> If a story changed in two places, you choose which to keep.</li>
+          <li><strong>Keys are your call.</strong> Sending AI keys between devices is off until you turn it on.</li>
         </Group>
 
         <Group id="dice" title="Let chance decide." intro="For when a story needs rules, not only words.">

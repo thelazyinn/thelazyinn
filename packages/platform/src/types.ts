@@ -13,13 +13,15 @@ export type PlatformErrorCode =
   | "ORIGIN_MISMATCH"
   | "REDIRECT_BLOCKED"
   | "INSECURE_ADDRESS"
-  | "NETWORK_ERROR";
+  | "NETWORK_ERROR"
+  | "BAD_SYNC_CODE"
+  | "BAD_SECRET";
 
 export type SqlValue = string | number | null;
 export type SqlStatement = { sql: string; params?: readonly SqlValue[] };
 export type SqlRow = Record<string, SqlValue>;
 export type DbName = "main" | "work";
-export type PromoteReason = "setup" | "migration" | "restore";
+export type PromoteReason = "setup" | "migration" | "restore" | "sync";
 
 export type SafetyCopy = { id: string; reason: string; createdAt: number; bytes: number };
 
@@ -58,6 +60,17 @@ export type SavedKey = {
   origin: string;
   headerName: string;
   headerPrefix?: string;
+  /** For an S3 bucket: `secret` signs each request and is never sent. */
+  s3?: { accessKeyId: string; region: string };
+  /**
+   * For an OAuth service (Google Drive): `secret` is the refresh token; `accessToken` is renewed
+   * inside the device layer through `tokenUrl` and never sent to the page.
+   */
+  oauth?: {
+    tokenUrl: string;
+    accessToken?: string;
+    expiresAt?: number;
+  };
 };
 export type VaultStatus = "no-passphrase" | "locked" | "unlocked";
 
@@ -65,8 +78,12 @@ export type VaultBridge = {
   saveSecret(connectionId: string, key: SavedKey): Promise<void>;
   hasSecret(connectionId: string): Promise<boolean>;
   deleteSecret(connectionId: string): Promise<void>;
+  /** Moves a saved key from `from` to `to` without exposing it to the caller. */
+  renameSecret(from: string, to: string): Promise<void>;
   status(): Promise<VaultStatus>;
   unlock(passphrase: string): Promise<void>;
+  /** Whether this is the passphrase that locks the saved keys. False when none is set. */
+  verifyPassphrase(passphrase: string): Promise<boolean>;
   setPassphrase(passphrase: string | null): Promise<void>;
   reset(): Promise<void>;
 };
@@ -79,6 +96,16 @@ export type StreamFetchRequest = {
   body?: string | Uint8Array;
   /** Not streamed; the body may be bytes and the reply keeps its bytes. For pictures. */
   bytes?: boolean;
+  signal?: AbortSignal;
+};
+
+/** A request to the storage sync keeps its files in. Bytes go and come back whole. */
+export type StorageFetchRequest = {
+  url: string;
+  connectionId?: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "MKCOL";
+  headers?: Record<string, string>;
+  body?: Uint8Array;
   signal?: AbortSignal;
 };
 
@@ -125,14 +152,77 @@ export type UpdateProgress = {
   message?: string;
 };
 
+/**
+ * The sync code and what needs it. Encryption happens in the device layer: the code is the one
+ * secret that can be read back, because the user has to type it on another device.
+ */
+export type SyncBridge = {
+  /** Makes a new code and saves it. */
+  create(relay?: string): Promise<void>;
+  /**
+   * Opens a code another device locked with a passphrase, and saves it. Throws WRONG_PASSPHRASE
+   * for a wrong passphrase.
+   */
+  joinWrapped(wrapped: Uint8Array, passphrase: string): Promise<void>;
+  /** Locks this device's code with a passphrase, for storage. The code itself never leaves. */
+  wrap(passphrase: string, rounds?: number): Promise<Uint8Array>;
+  /**
+   * Opens a locked code only to check the passphrase, and says whether it is this device's code.
+   * Throws WRONG_PASSPHRASE for a wrong passphrase.
+   */
+  checkWrapped(wrapped: Uint8Array, passphrase: string): Promise<{ isOwn: boolean }>;
+  /**
+   * Makes a new code and sets it aside, locked with the passphrase, for a move to a new code that
+   * a crash can't leave half done. The code in use is not touched until `commitRotation`.
+   */
+  stageRotation(passphrase: string, relay?: string, rounds?: number): Promise<Uint8Array>;
+  /** Whether a code is set aside. */
+  hasRotation(): Promise<boolean>;
+  /** Makes the set-aside code the code in use. */
+  commitRotation(): Promise<void>;
+  /** Drops a set-aside code that was never moved to. */
+  cancelRotation(): Promise<void>;
+  leave(): Promise<void>;
+  status(): Promise<"none" | "ready" | "locked">;
+  seal(path: string, bytes: Uint8Array): Promise<Uint8Array>;
+  open(path: string, bytes: Uint8Array): Promise<Uint8Array>;
+  fileName(fingerprint: string): Promise<string>;
+  space(): Promise<string>;
+  roomId(): Promise<string>;
+  /** The relay's address that the code ends with, or "". */
+  relay(): Promise<string>;
+  /**
+   * Seals a saved key or addon secret under the sync code, to travel with the synced data. The
+   * name is the secret's own for an addon, and ignored for a connection. Null when there is none.
+   */
+  sealSecret(kind: SyncedSecretKind, id: string, name: string): Promise<string | null>;
+  /** Saves a secret sealed on another device. Throws VAULT_LOCKED when the vault is locked. */
+  openSecret(kind: SyncedSecretKind, id: string, name: string, sealed: string): Promise<void>;
+};
+
+export type SyncedSecretKind = "connection" | "addon";
+
+export type DriveAuthRequest = {
+  /** Base address of the stateless sign-in helper, e.g. `https://thelazyinn.app`. */
+  helperUrl: string;
+  /** Origin of the Drive API the saved token is bound to, e.g. `https://www.googleapis.com`. */
+  apiOrigin: string;
+  /** Vault slot to write the resulting refresh/access token into. */
+  connectionId: string;
+};
+
 export type PlatformBridge = {
   target: RuntimeTarget;
   db: DatabaseBridge;
   files: FileStore;
   vault: VaultBridge;
   streamFetch(request: StreamFetchRequest): Promise<Response>;
+  storageFetch(request: StorageFetchRequest): Promise<Response>;
+  /** Signs into Google Drive in the device layer and saves the token under `connectionId`. */
+  driveAuth(request: DriveAuthRequest): Promise<void>;
   addonFetch(request: AddonFetchRequest): Promise<Response>;
   addonSecrets: AddonSecretsBridge;
+  sync: SyncBridge;
   keepRunning(): Promise<() => Promise<void>>;
   notify(note: { title: string; body?: string; chatId?: string }): Promise<void>;
   notifications(options?: { ask?: boolean }): Promise<PermissionAnswer>;

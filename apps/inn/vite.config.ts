@@ -44,9 +44,13 @@ const contentSecurityPolicy: Plugin = {
   ],
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    // Sync is shown in development, or when a build asks for it, until it is proven on real devices.
+    __SYNC__: JSON.stringify(process.env.LAZYINN_SYNC !== "0"),
+    __RELAY__: JSON.stringify(process.env.LAZYINN_RELAY ?? "relay.thelazyinn.app"),
+    __SITE__: JSON.stringify(process.env.LAZYINN_SITE ?? "https://thelazyinn.app"),
   },
   plugins: [
     react(),
@@ -79,7 +83,7 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    conditions: ["@thelazyinn/source", "import", "module", "browser", "default"],
+    conditions: ["@thelazyinn/source", "knapsync-source", "import", "module", "browser", "default"],
   },
   optimizeDeps: {
     exclude: ["@sqlite.org/sqlite-wasm"],
@@ -97,4 +101,4 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
   },
-});
+}));

@@ -1,0 +1,127 @@
+---
+import LegalPage, { type LegalSection } from "../components/LegalPage.astro";
+
+const sections: readonly LegalSection[] = [
+  {
+    id: "who-we-are",
+    title: "Who we are",
+    paragraphs: [
+      "The Lazy Inn is a free, open-source, local-first AI roleplay and storytelling application operating as an independent project at https://thelazyinn.app, alongside the web app at https://web.thelazyinn.app and desktop and Android releases.",
+      "Privacy questions or data requests can be sent to hello@thelazyinn.app.",
+    ],
+  },
+  {
+    id: "local-first",
+    title: "No accounts and no tracking",
+    paragraphs: [
+      "The Lazy Inn has no user accounts, no cloud database holding your stories, no advertising, and no analytics or telemetry.",
+    ],
+    points: [
+      {
+        lead: "Stories and library:",
+        text: "Characters, personas, chats, branches, swipes, lorebooks, presets, pictures, and settings are stored locally on your own device (in SQLite and browser/device file storage).",
+      },
+      {
+        lead: "Secrets and keys:",
+        text: "AI API keys, WebDAV passwords, and S3 keys stay encrypted at rest in your device’s local vault and are never sent to The Lazy Inn or exposed to addons. If you turn on the optional switch to sync API keys and addon secrets, they are also locked with your sync key and kept in your own sync storage; the switch is off by default.",
+      },
+      {
+        lead: "Website storage:",
+        text: "thelazyinn.app serves static pages with no cookies and no third-party analytics scripts. It stores only your chosen visual look in localStorage under inn-theme.",
+      },
+    ],
+  },
+  {
+    id: "ai-providers",
+    title: "AI services you connect",
+    paragraphs: [
+      "When you ask for a reply, rewrite a card, or generate a picture, the app sends the relevant prompt context (such as the active story messages, characters, persona, notes, and any enabled addon prompt additions) directly from your device to the AI or image provider you configured.",
+      "We do not proxy or log your AI conversations. If you use a local model (such as Ollama or LM Studio on your own machine or local network), nothing leaves your network. Cloud AI providers have their own privacy, retention, and training policies—please review your chosen provider’s terms before connecting an API key.",
+    ],
+  },
+  {
+    id: "sync-and-drive",
+    title: "Sync and Google Drive",
+    paragraphs: [
+      "Cross-device sync is optional and off unless you turn it on. Everything that syncs is compressed and encrypted on your device using a sync key before it leaves. The sync key is kept in your storage in a small file locked with your sync passphrase, which we never see.",
+    ],
+    points: [
+      {
+        lead: "Google Drive (drive.appdata):",
+        text: "If you choose Google Drive sync, you grant The Lazy Inn access only to the app’s hidden application data folder (scope https://www.googleapis.com/auth/drive.appdata). We cannot see, read, or touch any other files in your Google Drive. Synced files are encrypted on your device before upload, so neither Google nor we can read your stories, characters, or pictures.",
+      },
+      {
+        lead: "Stateless Google sign-in helper:",
+        text: "Because Google OAuth requires a client secret that cannot be shipped inside client apps, https://thelazyinn.app/api/drive/* runs a small stateless OAuth/PKCE helper that exchanges one-time authorization codes and refreshes tokens with Google. It keeps no database, no cookies, and no logs of your tokens or account details, and returns tokens directly to your device over HTTPS with no-store headers.",
+      },
+      {
+        lead: "WebDAV, S3, and sync addons:",
+        text: "If you connect your own WebDAV server, S3 bucket, or a sync storage addon, only encrypted blobs and keyed-hash filenames are written to that destination. Storage credentials stay on your device.",
+      },
+      {
+        lead: "Sync relay (relay.thelazyinn.app):",
+        text: "When your sync code names a relay (such as the default relay.thelazyinn.app on Cloudflare Workers/Durable Objects, or your own self-hosted relay), active devices pass already-encrypted binary messages through memory so edits arrive quickly. The relay stores no messages or accounts; it observes only a hashed room ID (derived from your sync key and a random file in your storage), IP addresses, connection times, and encrypted message sizes.",
+      },
+    ],
+  },
+  {
+    id: "discover-and-addons",
+    title: "Discover, updates, and addons",
+    points: [
+      {
+        lead: "Discover and update checks:",
+        text: "Opening Discover or asking the app to check for updates downloads plain public catalog or release files from GitHub. No account identifier or story data is sent.",
+      },
+      {
+        lead: "Third-party addons:",
+        text: "Addons run inside isolated sandboxes and can only reach permissions or network hosts you explicitly approve when installing them. Any external host an approved addon contacts is governed by that addon’s and host’s privacy practices.",
+      },
+    ],
+  },
+  {
+    id: "retention-and-control",
+    title: "Your control and deletion",
+    paragraphs: [
+      "Because The Lazy Inn stores no user accounts or story copies on our servers, you hold full control over your data:",
+    ],
+    points: [
+      {
+        lead: "On your device:",
+        text: "Export a full .zip backup or delete stories, cards, and local data at any time from the app (or by clearing site/app data).",
+      },
+      {
+        lead: "In sync storage:",
+        text: "Turning off sync with the option to delete the remote copy removes your encrypted sync files. If you use Google Drive, you can also revoke The Lazy Inn’s access anytime in your Google Account third-party permissions, which deletes the hidden app folder.",
+      },
+    ],
+  },
+  {
+    id: "eligibility-and-changes",
+    title: "Adults only and changes",
+    paragraphs: [
+      "The Lazy Inn is intended strictly for adults. You must be at least 18 years old (or the age of legal majority where you live, if higher) to use it. We do not knowingly collect information from minors.",
+      "If this Privacy Policy changes—for example, when new features or hosted services are introduced—we will publish the updated version at https://thelazyinn.app/privacy with a new effective date.",
+    ],
+  },
+  {
+    id: "contact",
+    title: "Contact",
+    paragraphs: [
+      "Questions about privacy, Google Drive access, or this policy: write to hello@thelazyinn.app.",
+    ],
+  },
+];
+---
+
+<LegalPage
+  title="Privacy Policy — The Lazy Inn"
+  description="How The Lazy Inn handles your stories, API keys, sync encryption, and optional Google Drive access."
+  path="/privacy"
+  heading="Privacy policy."
+  lead="Your stories, characters, and API keys stay on your own device. There are no accounts, no analytics, and no tracking."
+  effectiveDate="2026-12-19"
+  effectiveLabel="19 December 2026"
+  otherLabel="Read the Terms of Service"
+  otherHref="/terms"
+  sections={sections}
+/>

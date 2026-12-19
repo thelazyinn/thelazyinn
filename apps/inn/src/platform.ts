@@ -26,6 +26,7 @@ export function choosePlatform(): PlatformBridge {
       foreground: registerPlugin<CapacitorPlugins["foreground"]>("ForegroundService"),
       notifications: registerPlugin<CapacitorPlugins["notifications"]>("LocalNotifications"),
       updater: registerPlugin<NonNullable<CapacitorPlugins["updater"]>>("InnUpdater"),
+      request: registerPlugin<NonNullable<CapacitorPlugins["request"]>>("InnRequest"),
       haptics: registerPlugin<NonNullable<CapacitorPlugins["haptics"]>>("Haptics"),
       http: CapacitorHttp,
       convertFileSrc: (uri) => Capacitor.convertFileSrc(uri),

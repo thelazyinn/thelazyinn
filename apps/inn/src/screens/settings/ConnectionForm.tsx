@@ -18,18 +18,35 @@ import {
 type Outcome = { ok: true; models: number } | { ok: false; why: ErrorText };
 
 /** Adds or changes a connection, saves it and tests it. `onDone` runs once a test has worked. */
-export function ConnectionForm({
-  existing,
-  onDone,
-  onCancel,
-}: {
+export function ConnectionForm(props: {
   existing?: ConnectionWithKey;
   onDone: (id: string) => void;
   onCancel?: () => void;
 }) {
   const { data: services } = useQuery("connections.services", undefined);
+  // The service of a saved connection is worked out from the list, so the list has to be here.
+  if (!services) return <Loading />;
+  return <LoadedForm {...props} services={services} />;
+}
+
+const sameAddress = (a: string, b: string) =>
+  a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
+
+type Service = { id: string; name: string; protocol: Protocol; baseUrl: string; usesKey: boolean };
+
+function LoadedForm({
+  existing,
+  onDone,
+  onCancel,
+  services,
+}: {
+  existing?: ConnectionWithKey;
+  onDone: (id: string) => void;
+  onCancel?: () => void;
+  services: readonly Service[];
+}) {
   const { attempt, confirm } = useFeedback();
-  const known = services?.find((row) => row.baseUrl === existing?.baseUrl);
+  const known = existing && services.find((row) => sameAddress(row.baseUrl, existing.baseUrl));
   const [serviceId, setServiceId] = useState<string | null>(
     existing ? (known?.id ?? CUSTOM) : null,
   );
@@ -44,7 +61,6 @@ export function ConnectionForm({
   const [missing, setMissing] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
 
-  if (!services) return <Loading />;
   const service = services.find((row) => row.id === serviceId);
   const hasKey = existing?.hasKey === true && usesKey && !isReplacing;
   const needsPicking = serviceId === null;
@@ -127,6 +143,42 @@ export function ConnectionForm({
   const keyPage = serviceId ? KEY_PAGES[serviceId] : undefined;
   const isLocal = (serviceId && LOCAL_SERVICES.has(serviceId)) || isLocalAddress(baseUrl);
 
+  const advanced = (
+    <>
+      <Field
+        label="Address"
+        help="The web address the service gives you, such as https://api.example.com/v1"
+      >
+        {(id) => (
+          <TextInput
+            id={id}
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
+        )}
+      </Field>
+      {(serviceId === CUSTOM || !service) && (
+        <Field label="Kind of service">
+          {(id) => (
+            <Choice
+              id={id}
+              value={protocol}
+              onChange={(value) => setProtocol(value as Protocol)}
+              options={Object.entries(PROTOCOL_LABELS).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
+          )}
+        </Field>
+      )}
+      <Toggle label="This service needs a key" checked={usesKey} onChange={setUsesKey} />
+    </>
+  );
+
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
       {!existing && (
@@ -156,41 +208,14 @@ export function ConnectionForm({
               <TextInput id={id} value={name} onChange={(event) => setName(event.target.value)} />
             )}
           </Field>
-          {(serviceId === CUSTOM || existing) && (
-            <>
-              <Field
-                label="Address"
-                help="The web address the service gives you, such as https://api.example.com/v1"
-              >
-                {(id) => (
-                  <TextInput
-                    id={id}
-                    type="url"
-                    inputMode="url"
-                    autoComplete="off"
-                    value={baseUrl}
-                    onChange={(event) => setBaseUrl(event.target.value)}
-                  />
-                )}
-              </Field>
-              {(serviceId === CUSTOM || !service) && (
-                <Field label="Kind of service">
-                  {(id) => (
-                    <Choice
-                      id={id}
-                      value={protocol}
-                      onChange={(value) => setProtocol(value as Protocol)}
-                      options={Object.entries(PROTOCOL_LABELS).map(([value, label]) => ({
-                        value,
-                        label,
-                      }))}
-                    />
-                  )}
-                </Field>
+          {serviceId === CUSTOM || (existing && !service)
+            ? advanced
+            : existing && (
+                <details className="rounded-xl border border-hairline p-3">
+                  <summary className="cursor-pointer text-[13px] text-muted">Advanced</summary>
+                  <div className="mt-3 flex flex-col gap-4">{advanced}</div>
+                </details>
               )}
-              <Toggle label="This service needs a key" checked={usesKey} onChange={setUsesKey} />
-            </>
-          )}
           {usesKey &&
             (hasKey ? (
               <div className="flex flex-col gap-2">

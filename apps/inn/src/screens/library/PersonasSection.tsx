@@ -180,6 +180,7 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
           ? `${storiesUsing(stories, "persona")} Stories keep the name and picture. This can't be undone.`
           : "This can't be undone.",
       yes: "Delete",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;

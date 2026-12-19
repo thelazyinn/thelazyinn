@@ -84,6 +84,7 @@ When sources conflict, follow this strict order:
 - Unknown changes in the working tree belong to the user or another session: continue touching only your own scope; if a conflict occurs in a file you did not modify, stop and ask.
 - Never run `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, `git add -A`, `git add .`, `git commit --no-verify`, `git commit --amend` (unless asked), or force push.
 - Never `git commit` or `git push` unless explicitly instructed — leave changes in the working tree for review. When explicitly asked to commit, run `git status`, stage exact paths (`git add <path1> <path2>`), and never append AI agent attribution trailers.
+- **knapsync submodule:** `packages/knapsync` is a separate public MIT repository that knows nothing about this app. It is empty until `git submodule update --init` (also in each new worktree). Committing a change to it takes two steps, in this order: push knapsync, then commit the new link here.
 - **Secrets:** Never run broad environment dumps (`env`, `set`, `export -p`). Query exact variable names only and redact values.
 
 ---

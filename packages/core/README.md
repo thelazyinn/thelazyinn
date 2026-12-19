@@ -29,6 +29,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `addons/frame.ts`, `addons/runtime.ts`, `addons/protocol.ts` | The closed-off frame, the `inn` object inside it, and the checked messages between the two. |
 | `addons/package.ts`, `addons/manifest.ts` | Reads addon zips and manifests. |
 | `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
+| `sync/*` | Which tables sync and how (`kinds.ts`), where to sync to (`storage.ts`), running knapsync (`sync.ts`) and the words for a conflict (`conflicts.ts`). |
 | `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |
 
 Tests run against the real SQLite engine through `@thelazyinn/node-host`.

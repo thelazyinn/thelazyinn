@@ -175,6 +175,12 @@ export default defineAddon({
 
 Requires **Node 22+** and **pnpm 10**.
 
+The sync engine, [knapsync](https://github.com/thelazyinn/knapsync), is a git submodule. Fetch it after cloning (also in each new worktree), and again when a pull changes it:
+
+```bash
+git submodule update --init
+```
+
 ```bash
 pnpm install
 pnpm dev                                        # web app at http://localhost:1420
@@ -213,6 +219,7 @@ thelazyinn/
 │   └── site/                 # Astro + Starlight website & docs (thelazyinn.app)
 ├── packages/
 │   ├── sdk/                  # @thelazyinn/sdk (MIT, zero deps, published to npm)
+│   ├── knapsync/             # encrypted sync engine (git submodule, MIT, its own repository)
 │   ├── core/                 # @thelazyinn/core (engine, SQLite storage, presets, addon host)
 │   ├── platform/             # @thelazyinn/platform (web, Electron & Android bridges)
 │   ├── node-host/            # @thelazyinn/node-host (desktop main process & test host)
@@ -262,7 +269,7 @@ Core features ship natively out of the box, provider ecosystems expose typed SDK
 - [ ] Text-to-speech (TTS)
 - [ ] Speech-to-text (STT / dictation)
 - [ ] Ambience & soundscape studio
-- [ ] Cross-device encrypted sync
+- [x] Cross-device encrypted sync
 - [ ] MCP client bridge
 
 </details>
@@ -297,3 +304,4 @@ You don’t have to write TypeScript to help The Lazy Inn grow—sharing charact
 
 - The app, website, docs, and core packages: **AGPL-3.0-or-later** ([LICENSE](./LICENSE))
 - The addon SDK (`packages/sdk`, `@thelazyinn/sdk`): **MIT** ([packages/sdk/LICENSE](./packages/sdk/LICENSE))
+- The sync engine (`packages/knapsync`): **MIT**, in [its own repository](https://github.com/thelazyinn/knapsync)

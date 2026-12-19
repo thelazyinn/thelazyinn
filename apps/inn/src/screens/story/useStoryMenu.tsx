@@ -44,6 +44,7 @@ export function useStoryMenu(onGone: (id: string) => void) {
       title: `Delete “${story.title}”?`,
       text: "The whole story, with its messages and notes, is deleted for good. This can't be undone.",
       yes: "Delete story",
+      isShared: true,
       isDanger: true,
     });
     if (yes && (await attempt(() => ask("chats.delete", { ids: [story.id] })))) onGone(story.id);

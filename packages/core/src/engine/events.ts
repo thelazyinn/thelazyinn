@@ -1,4 +1,5 @@
 import type { By, Part } from "@thelazyinn/sdk";
+import type { Status } from "knapsync";
 import type { EngineErrorData } from "./errors.js";
 
 export type TurnStage =
@@ -44,6 +45,8 @@ export type EngineEvents = {
     costUsd?: number | null;
     by?: By;
   };
+  /** Items another device changed have just been written here, as `kind:id`. */
+  arrived: { items: string[] };
   /** A new piece of an arriving reply. Text pieces say where they start; tools come whole. */
   reply: {
     chatId: string;
@@ -98,6 +101,7 @@ export type EngineEvents = {
     | { kind: "keep"; askId: string; what: "preset" | "lorebook"; itemName: string }
   );
   progress: { taskId: string; done: number; total: number };
+  sync: Status;
   released: { reason: "takenOver" | "closed" };
 };
 

@@ -1,7 +1,9 @@
 import { Lock, LockOpen } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
-import { Button, Field, TextInput } from "../../ui/controls";
+import { normalizePassphrase } from "../../lib/passphrase";
+import { isSyncOn } from "../../lib/sync";
+import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 
@@ -12,6 +14,7 @@ export function KeysCard() {
   const [passphrase, setPassphrase] = useState("");
   const [again, setAgain] = useState("");
   const [isSetting, setIsSetting] = useState(false);
+  const [isSyncPassphrase, setIsSyncPassphrase] = useState(false);
   const [problem, setProblem] = useState<string>();
 
   if (!status) return <Loading />;
@@ -31,11 +34,23 @@ export function KeysCard() {
     void run(() => ask("keys.unlock", { passphrase }), "Keys unlocked");
   };
 
-  const set = (event: FormEvent) => {
+  const set = async (event: FormEvent) => {
     event.preventDefault();
     if (passphrase.length < 6) return setProblem("Use at least 6 characters.");
-    if (passphrase !== again) return setProblem("The two passphrases don't match.");
+    if (!isSyncPassphrase && passphrase !== again) {
+      return setProblem("The two passphrases don't match.");
+    }
     setProblem(undefined);
+    if (isSyncPassphrase) {
+      const checked: { isSame?: boolean } = {};
+      const done = await attempt(async () => {
+        checked.isSame = await ask("sync.checkPassphrase", {
+          passphrase: normalizePassphrase(passphrase),
+        });
+      });
+      if (!done) return;
+      if (!checked.isSame) return setProblem("That isn't your sync passphrase.");
+    }
     void run(() => ask("keys.setPassphrase", { passphrase }), "Passphrase saved");
   };
 
@@ -101,12 +116,25 @@ export function KeysCard() {
       }
     >
       {isSetting ? (
-        <form onSubmit={set} className="flex flex-col gap-3">
+        <form onSubmit={(event) => void set(event)} className="flex flex-col gap-3">
           <p className="text-sm text-danger">
             If you forget the passphrase, nobody can get your keys back. You would enter them again.
           </p>
-          {field("Passphrase", passphrase, setPassphrase)}
-          {field("Passphrase again", again, setAgain, problem)}
+          {isSyncOn() && (
+            <Toggle
+              label="Use my sync passphrase"
+              help="The same one that opens your sync on a new device."
+              checked={isSyncPassphrase}
+              onChange={setIsSyncPassphrase}
+            />
+          )}
+          {field(
+            isSyncPassphrase ? "Sync passphrase" : "Passphrase",
+            passphrase,
+            setPassphrase,
+            isSyncPassphrase ? problem : undefined,
+          )}
+          {!isSyncPassphrase && field("Passphrase again", again, setAgain, problem)}
           <div className="flex justify-end gap-2">
             <Button look="quiet" onClick={() => setIsSetting(false)}>
               Cancel

@@ -388,6 +388,7 @@ function Viewer({
       title: "Remove this picture?",
       text: "It is deleted from the story. This can't be undone.",
       yes: "Remove",
+      isShared: true,
       isDanger: true,
     });
     if (!yes) return;
