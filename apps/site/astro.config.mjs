@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "The Lazy Inn",
-      description: "Documentation for using The Lazy Inn and building addons with SDK 0.4.0.",
+      description: "Documentation for using The Lazy Inn and building addons with SDK 0.4.1.",
       favicon: "/favicon.ico",
       credits: false,
       customCss: ["./src/styles/docs.css"],
@@ -55,7 +55,7 @@ export default defineConfig({
               label: "Packaging, testing, and sharing",
               slug: "docs/addons/packaging-and-publishing",
             },
-            { label: "SDK 0.4.0 API reference", slug: "docs/addons/sdk-reference" },
+            { label: "SDK 0.4.1 API reference", slug: "docs/addons/sdk-reference" },
             { label: "Upgrading from 0.3 to 0.4", slug: "docs/addons/upgrading-to-0-4" },
             { label: "Upgrading from 0.2 to 0.3", slug: "docs/addons/upgrading-to-0-3" },
           ],

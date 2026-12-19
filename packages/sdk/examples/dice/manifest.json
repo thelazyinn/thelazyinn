@@ -2,7 +2,7 @@
   "id": "com.example.dice",
   "name": "Pocket Dice",
   "version": "1.0.0",
-  "sdkVersion": "^0.4.0",
+  "sdkVersion": "^0.4.1",
   "worksIn": ["story"],
   "description": "Type /d6 or /d20 to roll a die in your story.",
   "icon": "lucide:dices"

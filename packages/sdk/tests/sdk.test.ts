@@ -26,7 +26,7 @@ import {
 
 describe("constants", () => {
   it("names the version and the permissions an addon can ask for", () => {
-    expect(SDK_API_VERSION).toBe("0.4.0");
+    expect(SDK_API_VERSION).toBe("0.4.1");
     expect(PERMISSIONS).toEqual([
       "story.read",
       "story.write",
