@@ -1,6 +1,6 @@
 export const SITE = {
   name: "The Lazy Inn",
-  version: "0.2.0",
+  version: "0.3.0",
   url: "https://thelazyinn.app",
   download: "/download",
   repo: "https://github.com/thelazyinn/thelazyinn",
