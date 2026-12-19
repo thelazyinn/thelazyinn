@@ -1,0 +1,152 @@
+---
+import Base from "../layouts/Base.astro";
+
+export interface LegalPoint {
+  lead?: string;
+  text: string;
+}
+
+export interface LegalSection {
+  id: string;
+  title: string;
+  paragraphs?: readonly string[];
+  points?: readonly LegalPoint[];
+}
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  heading: string;
+  lead: string;
+  effectiveDate: string;
+  effectiveLabel: string;
+  otherLabel: string;
+  otherHref: string;
+  sections: readonly LegalSection[];
+}
+
+const {
+  title,
+  description,
+  path,
+  heading,
+  lead,
+  effectiveDate,
+  effectiveLabel,
+  otherLabel,
+  otherHref,
+  sections,
+} = Astro.props;
+---
+
+<Base title={title} description={description} path={path}>
+  <div class="field">
+    <div class="wrap">
+      <header class="top stack" style="--gap: 1.25rem">
+        <h1>{heading}</h1>
+        <p class="lead">{lead}</p>
+        <p class="label muted meta">
+          <span>
+            Effective <time datetime={effectiveDate}>{effectiveLabel}</time>
+          </span>
+          <span aria-hidden="true">·</span>
+          <a class="link" href={otherHref}>{otherLabel}</a>
+        </p>
+      </header>
+
+      <div class="sections">
+        {
+          sections.map((section) => (
+            <section class="legal-section" id={section.id} aria-labelledby={`${section.id}-title`}>
+              <div class="aside">
+                <h2 id={`${section.id}-title`}>{section.title}</h2>
+              </div>
+              <div class="body stack" style="--gap: 1rem">
+                {section.paragraphs?.map((paragraph) => <p>{paragraph}</p>)}
+                {section.points && section.points.length > 0 ? (
+                  <ul class="points">
+                    {section.points.map((point) => (
+                      <li>
+                        {point.lead ? <strong>{point.lead} </strong> : null}
+                        {point.text}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .field {
+    overflow-x: clip;
+    background:
+      radial-gradient(
+        36rem 26rem at 16% 12%,
+        color-mix(in oklab, var(--bloom) 13%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        34rem 24rem at 86% 60%,
+        color-mix(in oklab, var(--inn-primary) 8%, transparent),
+        transparent 70%
+      );
+  }
+  .top {
+    padding-block: clamp(3.5rem, 8vw, 6rem) clamp(1.5rem, 3vw, 2.5rem);
+    max-width: 46rem;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+  }
+  .sections {
+    padding-bottom: clamp(3rem, 8vw, 6rem);
+  }
+  .legal-section {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(1.75rem, 4.5vw, 3rem);
+    border-top: 1px solid var(--inn-hair);
+    scroll-margin-top: calc(var(--header) + 1rem);
+  }
+  .aside h2 {
+    font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  }
+  .body {
+    min-width: 0;
+    max-width: 44rem;
+    color: color-mix(in oklab, var(--inn-text) 88%, var(--inn-bg));
+  }
+  .points {
+    display: grid;
+    gap: 0.625rem;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .points li::marker {
+    color: var(--inn-primary);
+  }
+  .points strong {
+    color: var(--inn-text);
+  }
+  @media (min-width: 56rem) {
+    .legal-section {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: clamp(2.5rem, 6vw, 5rem);
+      align-items: start;
+    }
+    .aside {
+      position: sticky;
+      top: calc(var(--header) + 2rem);
+    }
+  }
+</style>

@@ -1,0 +1,113 @@
+---
+import LegalPage, { type LegalSection } from "../components/LegalPage.astro";
+
+const sections: readonly LegalSection[] = [
+  {
+    id: "acceptance",
+    title: "Acceptance",
+    paragraphs: [
+      "By accessing or using The Lazy Inn website (https://thelazyinn.app), the web app (https://web.thelazyinn.app), the desktop or Android apps, the Google Drive sign-in helper, or the default sync relay (relay.thelazyinn.app), you agree to these Terms of Service and our Privacy Policy.",
+      "If you do not agree, do not use the software or hosted services.",
+    ],
+  },
+  {
+    id: "eligibility",
+    title: "Eligibility",
+    paragraphs: [
+      "The Lazy Inn is intended strictly for adults. You must be at least 18 years old, or the age of legal majority where you live, whichever is higher, and you are responsible for complying with the laws where you live.",
+    ],
+  },
+  {
+    id: "software-and-licence",
+    title: "Open-source software",
+    paragraphs: [
+      "The Lazy Inn is free, open-source software. The application and website are licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later); the extension SDK (@thelazyinn/sdk) and the sync engine/relay (knapsync) are licensed under the MIT License.",
+      "We may update, change, or discontinue features, builds, or optional hosted helpers (such as the Google Drive sign-in helper or default relay) at any time.",
+    ],
+  },
+  {
+    id: "your-content-and-keys",
+    title: "Your stories, keys, and sync passphrase",
+    points: [
+      {
+        lead: "Ownership:",
+        text: "You retain all rights you hold in the characters, stories, prompts, presets, and pictures you create or import.",
+      },
+      {
+        lead: "AI providers and local models:",
+        text: "The Lazy Inn does not supply AI models or sell credits. When you connect an API key or endpoint, you are responsible for any fees, rate limits, and compliance with that provider’s terms. AI-generated text and images may be inaccurate or unexpected—you are responsible for how you evaluate and use them.",
+      },
+      {
+        lead: "Backups and sync passphrases:",
+        text: "Because your data is stored locally and encrypted with a key that only your sync passphrase can open, we cannot recover lost data or reset a lost passphrase. If you lose every synced device and your passphrase, your encrypted storage cannot be decrypted.",
+      },
+    ],
+  },
+  {
+    id: "discover-and-addons",
+    title: "Discover and third-party addons",
+    paragraphs: [
+      "The Discover catalog lists public characters, presets, looks, lorebooks, and addons shared under their stated open licences via our GitHub repository. If you submit items to Discover, you confirm you have the right to share them under the licence you state and follow our published content policy.",
+      "Third-party addons you install from files or links are provided by their respective authors. Review an addon’s requested permissions and hosts before approving it.",
+    ],
+  },
+  {
+    id: "acceptable-use",
+    title: "Acceptable use",
+    paragraphs: [
+      "You may not use The Lazy Inn, https://thelazyinn.app, the Google Drive sign-in helper, or relay.thelazyinn.app to:",
+    ],
+    points: [
+      {
+        text: "Create, transmit, or distribute child sexual abuse material (CSAM) or sexualize minors in any way.",
+      },
+      {
+        text: "Facilitate real-world violence, exploitation, trafficking, harassment, doxxing, fraud, or unlawful activity.",
+      },
+      {
+        text: "Distribute malware, probe or attack infrastructure, or bypass rate limits or room limits on our hosted helper or relay.",
+      },
+      {
+        text: "Infringe others’ intellectual property or privacy rights.",
+      },
+    ],
+  },
+  {
+    id: "hosted-helpers",
+    title: "Hosted helper and relay availability",
+    paragraphs: [
+      "The Google Drive OAuth helper on https://thelazyinn.app and the default sync relay at relay.thelazyinn.app are provided free of charge on a best-effort basis to support encrypted sync without storing your data.",
+      "We may rate-limit or block abusive traffic to protect availability. Because both the relay and storage integrations are open source, you can always sync through storage alone or run your own relay on Cloudflare.",
+    ],
+  },
+  {
+    id: "disclaimer-and-liability",
+    title: "Disclaimer and limitation of liability",
+    paragraphs: [
+      "To the maximum extent permitted by applicable law, The Lazy Inn and its hosted helpers are provided “as is” and “as available”, without warranties of any kind, express or implied, including uninterrupted availability, fitness for a particular purpose, or non-infringement.",
+      "To the maximum extent permitted by applicable law, The Lazy Inn’s maintainers and contributors will not be liable for any indirect, incidental, special, consequential, or data-loss damages arising out of or related to your use of the software or hosted services.",
+    ],
+  },
+  {
+    id: "changes-and-contact",
+    title: "Changes and contact",
+    paragraphs: [
+      "We may update these Terms from time to time by publishing a revised version at https://thelazyinn.app/terms with a new effective date. Continued use of the software or hosted helpers after an update constitutes acceptance.",
+      "Questions about these Terms: contact hello@thelazyinn.app.",
+    ],
+  },
+];
+---
+
+<LegalPage
+  title="Terms of Service — The Lazy Inn"
+  description="Terms for using The Lazy Inn open-source software, website, Google Drive sign-in helper, and sync relay."
+  path="/terms"
+  heading="Terms of service."
+  lead="Plain terms for open-source, local-first storytelling software and the small helpers that connect your devices."
+  effectiveDate="2026-12-19"
+  effectiveLabel="19 December 2026"
+  otherLabel="Read the Privacy Policy"
+  otherHref="/privacy"
+  sections={sections}
+/>

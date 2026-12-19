@@ -269,7 +269,7 @@ Core features ship natively out of the box, provider ecosystems expose typed SDK
 - [ ] Text-to-speech (TTS)
 - [ ] Speech-to-text (STT / dictation)
 - [ ] Ambience & soundscape studio
-- [ ] Cross-device encrypted sync
+- [x] Cross-device encrypted sync
 - [ ] MCP client bridge
 
 </details>

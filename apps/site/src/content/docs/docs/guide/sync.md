@@ -3,10 +3,10 @@ title: Syncing between devices
 description: Keep stories, characters, and settings in step across desktop, Android, and web using your own encrypted storage.
 ---
 
-The Lazy Inn can sync your stories across devices with **no account with us**. Everything is compressed and encrypted on your device before it leaves, using a sync code only you hold.
+The Lazy Inn can sync your stories across devices with **no account with us**. Everything is compressed and encrypted on your device before it leaves, using a key that only your sync passphrase can open.
 
-:::note[Early preview]
-Sync is currently hidden in released builds while it is tested on real devices. You can enable it in a local or custom build with `LAZYINN_SYNC=1`, or by setting `inn.sync` to `on` in `localStorage`.
+:::note[New in 0.3.0]
+Sync is new. If something goes wrong, your stories on each device stay as they are, and Settings, Sync says what happened.
 :::
 
 ## Choosing a storage service
@@ -33,7 +33,7 @@ WebDAV providers (including Koofr, pCloud, Yandex, and Jianguoyun) block cross-o
 
 ### Google Drive
 
-1. Open **Settings → Sync** and choose **Set up sync** (or **Join my other device**).
+1. Open **Settings → Sync** and choose **Set up sync**.
 2. Choose **Google Drive** and tap **Sign in with Google**.
 3. Approve access to the app's own hidden folder (`drive.appdata`). The app cannot see or touch your other Drive files.
 
@@ -76,40 +76,56 @@ Services like Koofr temporarily block your account after several failed password
 | Stories, branches, swipes, edits, titles, participants, notes, story settings, and story-scoped addon state | Active theme, light/dark mode, app font, reading font, and chat style |
 | Characters, personas, portraits, and message pictures | Text size, spacing, width, and reply-display preferences |
 | Lorebooks, presets, built-in preset defaults, saved texts, folders, and custom looks | Unsent drafts, last sent prompt, and fetched model catalog |
-| AI connection addresses and model choices (without API keys) | AI API keys and storage sign-ins/passwords |
+| AI connection addresses and model choices. API keys and addon secrets too, only if you turn that on (see below). Connections to a model on this device or your home network never sync | Storage sign-ins and passwords, and API keys unless you turn that on |
 | Installed third-party addons (arriving disabled until approved) | Addon window positions and local-only addon storage |
 | Usage history | Vibration, notifications, update settings, tray, and mature-content switch |
 
 ## Privacy: what each party can see
 
-- **Your devices:** everything, decrypted in memory with the key derived from your sync code. On desktop, encryption and storage credentials stay inside the main process.
-- **Your storage service:** only encrypted files, scrambled file names (keyed hashes), timestamps, and approximate sizes (padded so known pictures can't be picked out by exact byte size).
-- **The relay:** only a hashed room ID (derived from both the sync code and a random file inside your storage, so someone with the code alone cannot join), connection times, IP addresses, and encrypted message sizes. It stores nothing.
+- **Your devices:** everything, decrypted in memory with the key that your passphrase opens. On desktop, encryption and storage credentials stay inside the main process.
+- **Your storage service:** only encrypted files (including one small file that holds your sync key, locked with your passphrase), scrambled file names (keyed hashes), timestamps, and approximate sizes (padded so known pictures can't be picked out by exact byte size).
+- **The relay:** only a hashed room ID (derived from both the sync key and a random file inside your storage, so someone with the key alone cannot join), connection times, IP addresses, and encrypted message sizes. It stores nothing.
 - **Us:** nothing. For Google Drive, our website runs a stateless sign-in helper that exchanges OAuth codes and refreshes tokens with no database, cookies, or logs.
+
+## Your sync passphrase
+
+When you set up sync, the app suggests a passphrase of six common English words, such as `oak-fern-lamp-seal-moth-gold`. It won't start until you copy it or say you wrote it down. On a new device you can type the words with spaces, capitals or without gaps. You can write your own instead (at least 10 characters), or reuse your device-lock passphrase if you have one. The app uses it to lock the sync key, then keeps that locked key in your storage. **Write the passphrase down.** Nobody, including us, can recover it, and anyone who has both your storage and your passphrase can read your stories.
+
+Your device-lock passphrase (which protects API keys on one device) and your sync passphrase are separate. The app offers to reuse one for the other, but never does it by itself.
+
+To change it, open **Settings → Sync → Sync passphrase**, type the current one and choose a new one. Your other devices keep working without doing anything; new devices need the new one. If you no longer have the passphrase, see “Removing a device or losing your passphrase” below.
 
 ## Setting up a new device
 
-1. On the first device, finish **Set up sync** and save your **sync code** somewhere safe (such as a password manager). Nobody—including us—can recover it if you lose every device.
-2. On the second device, open **Settings → Sync** (or the link on the welcome screen), choose **Join my other device**, connect the **same storage**, and enter your sync code.
-3. Approve the **"Allow this new device?"** prompt on your existing device.
-4. Keep The Lazy Inn open on your existing device while the new one catches up over the relay. If your other device isn't available, tap **"My other device isn't available"** to read everything directly from storage instead.
+1. On the first device, finish **Set up sync** and keep the passphrase somewhere safe, such as a password manager.
+2. On the second device, open **Settings → Sync** (or the link on the welcome screen), choose **Set up sync**, and sign in to the **same storage**. The app finds your sync and asks for the passphrase and a name for the device.
+3. Approve the **"Allow this new device?"** prompt on your existing device. Keep **Settings → Sync** open there, and the prompt appears in a moment.
+4. Keep The Lazy Inn open on your existing device while the new one catches up. The new device shows each step, a bar and about how long is left. If you close the app halfway, it carries on from the same place when you open it again. If your other device isn't available, tap **"My other device isn't available"** to read everything directly from storage instead.
+
+If you sign in to storage that holds no sync yet, the app says so and offers to start one there.
 
 If the new device already has stories, the app makes an automatic safety copy first and keeps both sets.
 
+## API keys and addon secrets
+
+By default, API keys and addon secrets stay on the device that has them. Under **Settings → Sync → API keys and addon secrets** you can turn on **Sync API keys and addon secrets**. It is the same on every device. Keys are locked on the device that holds them and open only with your sync key, so anyone who has both your passphrase and your storage can read them. Connections to a model on this device or your own network (Ollama, LM Studio, localhost) are never synced.
+
+When a key arrives, the app fetches that connection's model list. Turning the switch off removes the copies from your storage; keys stay on the devices that have them. Deleting a key on one device doesn't delete it on another.
+
 ## Conflicts and deleting
 
-When two devices change the same thing while offline, **the app always asks**—nothing is silently overwritten:
+When two devices change the same thing while offline, **the app asks you once**, on whichever device you use first:
 
 - **Stories:** asked when you open the story, with **Use this device's**, **Use the other's**, **Keep both** (keeps clashing edits as a swipe), or **Decide later**.
 - **Characters, settings, and everything else:** shown together in **Changed on two devices**, where you pick one side for all or choose item by item.
-- **Every affected device asks** before replacing its own unsent changes.
+- **Your answer applies on your other devices.** They take your choice without asking again and show a short note. If you changed something there after the question came up, that is still asked about.
 - **Deleting always wins:** if one device deletes a story or card and another edits it offline, it is deleted everywhere without a question.
 
-## Removing a device or losing your code
+## Removing a device or losing your passphrase
 
-- **Lost a device:** remove it in **Settings → Sync → Devices**. The app wipes the old encrypted space, creates a brand-new sync code, and uploads everything under it. Your remaining devices pause and ask for the new code. Removing a device cannot erase data already saved on it.
-- **Lost the code:** any still-connected device can display it under **Settings → Sync → Show the code**.
-- **Lost every device and the code:** the encrypted copy in storage cannot be recovered.
+- **Lost a device:** remove it in **Settings → Sync → Devices** and enter your passphrase. The app wipes the old encrypted space, makes a new sync key under the same passphrase, and uploads everything under it. Your remaining devices pause and ask for the passphrase once. The removed device is told it was removed and isn't asked for the passphrase. To sync again, it has to turn sync off and join as a new device, which you must allow. It can't read what follows, but removing it cannot erase data already saved on it. If you close the app in the middle of a removal, it finishes the next time you open it.
+- **Lost the passphrase:** under **Settings → Sync → Sync passphrase**, choose **Change passphrase**, then **I don't remember it**. Every other device stops syncing until you type the new passphrase on it, and the app warns you before you continue.
+- **Lost every device and the passphrase:** the encrypted copy in storage cannot be recovered.
 
 ## Running your own relay
 
@@ -118,5 +134,5 @@ The relay is optional—it only speeds up delivery between open devices and fill
 The relay lives in the standalone `relay/` folder of the open-source [knapsync](https://github.com/thelazyinn/knapsync) repository and runs on **Cloudflare Workers with Durable Objects** (using hibernatable WebSockets so idle rooms sleep on the free plan).
 
 1. Deploy `relay/` to your own Cloudflare account following `relay/README.md` (and point your own domain, such as `relay.example.com`, at it).
-2. In The Lazy Inn, open **Settings → Sync → Relay → Use a custom relay**, enter `relay.example.com`, and save.
-3. The relay address is stored inside **new sync codes** when you set up sync. Every device joining with that code automatically uses the same relay.
+2. In The Lazy Inn, open **Settings → Sync → Relay**, enter `relay.example.com`, and save.
+3. The relay address is stored inside the sync key when you set up sync. Every device that joins uses the same relay.
