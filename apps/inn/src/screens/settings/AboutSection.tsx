@@ -1,6 +1,7 @@
 import { BrandLockup } from "../../ui/brand";
 import { Section } from "../../ui/layout";
 import { UpdateCheck } from "./UpdateCheck";
+import { WhatsNewButton } from "./WhatsNew";
 
 export function AboutSection() {
   return (
@@ -22,8 +23,9 @@ export function AboutSection() {
             <dd className="text-text">GNU AGPL-3.0 or later (open source)</dd>
           </div>
         </dl>
-        <div className="border-t border-hairline pt-3">
+        <div className="flex flex-col items-start gap-3 border-t border-hairline pt-3">
           <UpdateCheck />
+          <WhatsNewButton />
         </div>
       </Section>
       <Section title="What leaves this device">
