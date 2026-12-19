@@ -13,6 +13,7 @@ import { LibraryScreen } from "./screens/library/LibraryScreen";
 import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
+import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
 import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { LazyInnIcon } from "./ui/brand";
@@ -164,6 +165,7 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <FeedbackProvider>
         <Themed />
         <Background />
+        <WhatsNewOnUpdate />
         {SHOW_SYNC && <SyncPrompts />}
         {settings.finishedSetup && <AddonPanelHost />}
         {settings.finishedSetup && <CommandPalette />}
