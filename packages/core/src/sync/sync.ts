@@ -52,6 +52,10 @@ export const syncDatabase = (bridge: DatabaseBridge, db: "main" | "work" = "main
 /** Forgets everything sync kept, for a database that was brought back from an older copy. */
 export async function forgetSync(platform: PlatformBridge): Promise<void> {
   await uninstall(syncDatabase(platform.db));
+  await platform.db.batch("main", [
+    { sql: "DELETE FROM settings WHERE key = 'syncSecrets'" },
+    { sql: "DELETE FROM synced_secrets" },
+  ]);
   if ((await platform.sync.status()) === "ready") await platform.sync.leave();
 }
 
@@ -106,6 +110,7 @@ export type AppSyncOptions = {
   refreshModels(connectionId: string): Promise<unknown>;
 };
 
+const MOVED_ON = "The others moved to a new code. Type the passphrase to rejoin first.";
 const ROTATION_KEY = "syncRotation";
 const SETUP_NOTE_KEY = "syncSetupFile";
 
@@ -121,6 +126,7 @@ export class AppSync {
   private isConnected = false;
   private remembering: Promise<unknown> = Promise.resolve();
   private remembered = "";
+  private isFinishing = false;
   private connecting: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: AppSyncOptions) {
@@ -164,7 +170,7 @@ export class AppSync {
     if (!(await this.sync.isSetUp())) return undefined;
     if ((await this.secrets.whyMissing(connectionId)) === "local") return "local";
     // The switch itself may be on elsewhere and not yet here, so look before saying it is off.
-    const state = await this.now();
+    const state = await this.now(false);
     if (state.state !== "ready") return "unreachable";
     await this.secrets.applyPending();
     if (await this.options.platform.vault.hasSecret(connectionId)) return "here";
@@ -203,6 +209,12 @@ export class AppSync {
       () => undefined,
     );
     return run;
+  }
+
+  /** After any connecting that is under way, so it can't set the connection again afterwards. */
+  private async disconnected(): Promise<void> {
+    await this.connecting;
+    this.isConnected = false;
   }
 
   private async connectOnce(isAsked: boolean): Promise<"ready" | SyncState> {
@@ -261,10 +273,22 @@ export class AppSync {
     return (await this.sync.isFirstRound()) ? { ...status, isFirstRound: true } : status;
   }
 
-  /** Saves and looks for news now. */
-  async now(): Promise<SyncState> {
-    const state = await this.connect(true);
+  /**
+   * Saves and looks for news now. `isAsked` is false for what the app does by itself, so that a
+   * storage that refused the password isn't tried again until the user asks.
+   */
+  async now(isAsked = true): Promise<SyncState> {
+    const state = await this.connect(isAsked);
     if (state !== "ready") return state;
+    // A removal that was cut short is finished before anything else is saved.
+    if (!this.isFinishing && (await this.hasUnfinishedRemoval())) {
+      this.isFinishing = true;
+      try {
+        await this.finishRotation();
+      } finally {
+        this.isFinishing = false;
+      }
+    }
     const result = await this.sync.round({ save: true });
     await this.remembering;
     return result;
@@ -337,11 +361,26 @@ export class AppSync {
   /** Tries the details and keeps them, then carries on syncing with them. */
   async connectStorage(input: StorageInput): Promise<SyncState> {
     const { platform, store } = this.options;
+    // The file that holds the code is moved along, so the passphrase keeps working there.
+    let wrapped: Uint8Array | undefined;
+    if (!this.options.storage && (await this.sync.isSetUp())) {
+      wrapped = await this.readJoin(await this.joinStorage()).catch(() => undefined);
+    }
     await connectStorage(platform, store, input, this.options.drive, (a, p) =>
       this.options.addons.getSyncStorage(a, p),
     );
-    this.isConnected = false;
+    await this.disconnected();
     this.sync.disconnect();
+    if (wrapped) {
+      const storage = await this.joinStorage();
+      if (!(await this.readJoin(storage))) {
+        try {
+          await storage.write(JOIN_FILE, wrapped);
+        } catch (error) {
+          throw storageFailure(error);
+        }
+      }
+    }
     return this.now();
   }
 
@@ -422,7 +461,7 @@ export class AppSync {
     if (!(await this.sync.isSetUp())) return;
     const code = await this.options.platform.sync.status();
     if (code !== "none") throw new EngineError("INVALID", "Sync is already set up");
-    this.isConnected = false;
+    await this.disconnected();
     await this.sync.leave();
   }
 
@@ -518,18 +557,27 @@ export class AppSync {
     }
   }
 
+  /** Whether a device can join with this passphrase, before anything on this device is touched. */
+  async checkJoin(input: { passphrase: string }): Promise<void> {
+    const bytes = await this.readJoin(await this.joinStorage());
+    if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
+    await this.openJoin(bytes, input.passphrase);
+  }
+
   /** A new device: opens the code in storage with the passphrase. */
   async join(input: {
     name: string;
     passphrase: string;
     kind?: DeviceKind;
     isInBackground?: boolean;
+    /** The passphrase was just checked with `checkJoin`, so it isn't worked out again. */
+    isVerified?: boolean;
   }): Promise<SyncState> {
     const { platform } = this.options;
     const storage = await this.joinStorage();
     const bytes = await this.readJoin(storage);
     if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
-    await this.openJoin(bytes, input.passphrase);
+    if (!input.isVerified) await this.openJoin(bytes, input.passphrase);
     await this.startOver();
     await this.joinWith(bytes, input.passphrase);
     await this.sync.setUp(packDevice(input.name, input.kind));
@@ -549,7 +597,7 @@ export class AppSync {
     const bytes = await this.readJoin(storage);
     if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
     await this.joinWith(bytes, input.passphrase);
-    this.isConnected = false;
+    await this.disconnected();
     return this.now();
   }
 
@@ -564,10 +612,7 @@ export class AppSync {
     if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage");
     const { isOwn } = await this.openJoin(bytes, input.current);
     if (!isOwn) {
-      throw new EngineError(
-        "INVALID",
-        "The others moved to a new code. Type the passphrase to rejoin first.",
-      );
+      throw new EngineError("INVALID", MOVED_ON);
     }
     await this.writeJoin(storage, input.next);
   }
@@ -580,10 +625,7 @@ export class AppSync {
     this.checkNewPassphrase(input.next);
     const state = await this.now();
     if (state.reason === "moved" || state.reason === "removed") {
-      throw new EngineError(
-        "INVALID",
-        "The others moved to a new code. Type the passphrase to rejoin first.",
-      );
+      throw new EngineError("INVALID", MOVED_ON);
     }
     if (state.state !== "ready") return state;
     return this.rotate(null, input.next);
@@ -616,11 +658,17 @@ export class AppSync {
       throw new EngineError("VAULT_LOCKED", "Unlock saved keys with your passphrase first");
     }
     if (deleteCopy) await this.deleteCopy();
-    this.isConnected = false;
+    await this.disconnected();
     this.options.store.syncing = undefined;
     await this.sync.leave();
+    await this.options.store.batch([
+      // Sharing keys is a setting of the sync that is being left.
+      { sql: "DELETE FROM settings WHERE key = 'syncSecrets'" },
+      { sql: "DELETE FROM synced_secrets" },
+    ]);
     await this.options.platform.sync.leave();
     await forgetStorage(this.options.platform, this.options.store);
+    this.options.events.changed("settings");
   }
 
   private async deleteCopy(): Promise<void> {
@@ -637,7 +685,7 @@ export class AppSync {
     const { reason } = await this.now();
     const isCurrent = reason !== "moved" && reason !== "removed";
     this.sync.disconnect();
-    this.isConnected = false;
+    await this.disconnected();
     const space = await platform.sync.space();
     for (const { path } of await storage.list(`${space}/`)) await storage.delete(path);
     if (isCurrent) await storage.delete(JOIN_FILE);
@@ -701,18 +749,33 @@ export class AppSync {
    * Written down before anything changes, so closing the app halfway is finished at the next start.
    */
   async removeDevice(deviceId: string, passphrase: string): Promise<SyncState> {
-    const state = await this.connect();
-    if (state !== "ready") return state;
+    await this.needReady();
     const storage = await this.joinStorage();
     // Before anything is emptied, so a wrong passphrase changes nothing.
     const bytes = await this.readJoin(storage);
     if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage");
-    await this.openJoin(bytes, passphrase);
+    const { isOwn } = await this.openJoin(bytes, passphrase);
+    if (!isOwn) throw new EngineError("INVALID", MOVED_ON);
     return this.rotate(deviceId, passphrase);
+  }
+
+  /** Looks, and says plainly when sync can't be used now, or the others have moved on. */
+  private async needReady(): Promise<void> {
+    const state = await this.now();
+    if (state.reason === "moved" || state.reason === "removed") {
+      throw new EngineError("INVALID", MOVED_ON);
+    }
+    if (state.state !== "ready") {
+      throw new EngineError(
+        "INVALID",
+        "Sync isn't working right now. Look at its status under Settings, Sync, then try again.",
+      );
+    }
   }
 
   /** Moves to a new code under `passphrase`, removing a device when one is named. */
   private async rotate(deviceId: string | null, passphrase: string): Promise<SyncState> {
+    if (await this.hasUnfinishedRemoval()) await this.finishRotation();
     const isSharingKeys = await this.secrets.isOn();
     if (isSharingKeys) {
       // Keys are sealed under the code, so they are sealed again under the new one.
@@ -765,7 +828,7 @@ export class AppSync {
       const storage = await this.joinStorage();
       await this.connect();
       await this.sync.removeDevice(rotation.deviceId);
-      this.isConnected = false;
+      await this.disconnected();
       try {
         await storage.write(JOIN_FILE, fromBase64(rotation.wrapped));
       } catch (error) {
@@ -781,7 +844,12 @@ export class AppSync {
 
   async allow(deviceId: string): Promise<SyncState> {
     const state = await this.connect();
-    if (state !== "ready") return state;
+    if (state !== "ready") {
+      throw new EngineError(
+        "INVALID",
+        "Sync isn't working right now, so this can't be allowed yet.",
+      );
+    }
     return this.sync.allow(deviceId);
   }
 
@@ -790,7 +858,7 @@ export class AppSync {
   }
 
   async close(): Promise<void> {
-    this.isConnected = false;
+    await this.disconnected();
     await this.sync.close();
     await this.remembering;
   }

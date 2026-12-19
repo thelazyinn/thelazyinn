@@ -278,6 +278,35 @@ describe("links between things that arrive together", () => {
 });
 
 describe("removing a device", () => {
+  it("finishes a removal that was interrupted the next time it syncs", async () => {
+    const { phone, laptop, storage } = await two();
+    const lost = await setup(undefined, phone.ai, { syncStorage: storage });
+    await lost.engine.request("sync.join", { name: "lost", passphrase: PASSPHRASE });
+    await catchUp(lost.engine, phone.engine);
+    const found = (await phone.engine.request("sync.devices")).find((d) => d.name === "lost");
+    await phone.engine.request("sync.allow", { deviceId: found?.id ?? "" });
+    await catchUp(phone.engine, laptop.engine);
+
+    const { delete: remove } = storage;
+    storage.delete = async () => {
+      throw new Error("The app was closed");
+    };
+    await expect(
+      phone.engine.request("sync.removeDevice", {
+        deviceId: found?.id ?? "",
+        passphrase: PASSPHRASE,
+      }),
+    ).rejects.toBeDefined();
+    storage.delete = remove;
+    expect(await phone.engine.request("sync.now")).toMatchObject({ state: "ready" });
+    const left = await phone.platform.db.query(
+      "main",
+      "SELECT key FROM device_settings WHERE key = 'syncRotation'",
+    );
+    expect(left).toEqual([]);
+    expect(await phone.platform.sync.hasRotation()).toBe(false);
+  });
+
   it("finishes a removal that was interrupted when the app starts again", async () => {
     const { phone, laptop, storage } = await two();
     const lost = await setup(undefined, phone.ai, { syncStorage: storage });
@@ -358,6 +387,10 @@ describe("removing a device", () => {
         current: PASSPHRASE,
         next: "a brand new passphrase",
       }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    // A device that hasn't caught up can't start a second move.
+    await expect(
+      laptop.engine.request("sync.removeDevice", { deviceId: "any", passphrase: PASSPHRASE }),
     ).rejects.toMatchObject({ code: "INVALID" });
     await laptop.engine.request("sync.rejoin", { passphrase: PASSPHRASE });
     const chatId = await tale(phone.engine, "Ada");

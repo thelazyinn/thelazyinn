@@ -52,7 +52,7 @@ function NewDevice() {
       isOpen={device !== undefined}
       onClose={notNow}
       title="Allow this new device?"
-      description={`${device?.name || "A new device"} joined with your sync passphrase. If that wasn't you, choose Not now and remove it under Settings, Sync.`}
+      description={`${device?.name || "A new device"} joined with your sync passphrase. If that wasn't you, choose Not now, then reset your passphrase under Settings, Sync, because whoever has it can read your stories.`}
       footer={
         <>
           <Button look="quiet" disabled={isBusy} onClick={notNow}>

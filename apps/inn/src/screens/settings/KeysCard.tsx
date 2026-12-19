@@ -1,6 +1,7 @@
 import { Lock, LockOpen } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
+import { normalizePassphrase } from "../../lib/passphrase";
 import { isSyncOn } from "../../lib/sync";
 import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading, Section } from "../../ui/layout";
@@ -43,7 +44,9 @@ export function KeysCard() {
     if (isSyncPassphrase) {
       const checked: { isSame?: boolean } = {};
       const done = await attempt(async () => {
-        checked.isSame = await ask("sync.checkPassphrase", { passphrase });
+        checked.isSame = await ask("sync.checkPassphrase", {
+          passphrase: normalizePassphrase(passphrase),
+        });
       });
       if (!done) return;
       if (!checked.isSame) return setProblem("That isn't your sync passphrase.");

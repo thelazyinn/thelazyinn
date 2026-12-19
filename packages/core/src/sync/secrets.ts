@@ -69,6 +69,8 @@ export class SecretSync {
   /** Seals a key or secret that was just saved, so the other devices get it. */
   async publish(kind: SyncedSecretKind, id: string, name = ""): Promise<void> {
     if (!(await this.isOn()) || !(await this.isTravelling(kind, id))) return;
+    // Without a code on this device there is nothing to seal under, and saving the key must not fail.
+    if ((await this.options.platform.sync.status()) !== "ready") return;
     await this.seal(kind, id, nameOf(kind, name));
   }
 

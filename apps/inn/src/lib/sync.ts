@@ -133,7 +133,7 @@ export function watchSync(): () => void {
   });
   // Leaving the app saves at once; coming back looks for news.
   const onVisibility = () => {
-    void ask("sync.now")
+    void ask("sync.now", { isAsked: false })
       .catch(() => undefined)
       .then(refreshSync);
   };

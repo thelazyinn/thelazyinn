@@ -240,6 +240,17 @@ describe("two engines", () => {
     expect(notes).toEqual([]);
   });
 
+  it("doesn't make a safety copy or change anything for a wrong passphrase", async () => {
+    const { storage } = await two();
+    const other = await connected(undefined, { syncStorage: storage });
+    await tale(other.engine, "Eve");
+    await expect(
+      other.engine.request("sync.join", { name: "other", passphrase: "not the passphrase" }),
+    ).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
+    expect(await other.engine.request("safetyCopies.list")).toEqual([]);
+    expect(await other.engine.request("sync.status")).toMatchObject({ state: "off" });
+  });
+
   it("can start with the first sync running behind", async () => {
     const phone = await connected(undefined, { syncStorage: pretendStorage() });
     const state = await phone.engine.request("sync.setUp", {

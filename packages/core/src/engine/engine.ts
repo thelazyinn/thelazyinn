@@ -712,8 +712,10 @@ export function createEngine(options: EngineOptions) {
       kind?: DeviceKind;
       isInBackground?: boolean;
     }) => {
+      // A wrong passphrase must not cost a safety copy and a restart.
+      await on().sync.checkJoin(input);
       await keepSafetyCopy();
-      return on().sync.join(input);
+      return on().sync.join({ ...input, isVerified: true });
     },
     "sync.rejoin": (input: { passphrase: string }) => on().sync.rejoin(input),
     "sync.changePassphrase": (input: { current: string; next: string }) =>
@@ -727,7 +729,7 @@ export function createEngine(options: EngineOptions) {
     "sync.leave": (input: { deleteCopy?: boolean } | undefined) => on().sync.leave(input),
     "sync.devices": (_: undefined) => on().sync.devices(),
     "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
-    "sync.now": (_: undefined) => on().sync.now(),
+    "sync.now": (input: { isAsked?: boolean } | undefined) => on().sync.now(input?.isAsked ?? true),
     "sync.fillFromStorage": (_: undefined) => on().sync.fillFromStorage(),
     "sync.conflicts": (_: undefined) => on().sync.conflicts(),
     "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>

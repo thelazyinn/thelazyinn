@@ -89,6 +89,53 @@ describe("keys that travel with sync", () => {
     expect(await laptop.engine.request("connections.list")).toEqual([]);
   });
 
+  it("are left behind when sync is turned off, so saving a key still works", async () => {
+    const { phone } = await two();
+    await phone.engine.request("sync.setSecrets", { on: true });
+    await phone.engine.request("sync.leave");
+    expect(await phone.engine.request("sync.secrets")).toBe(false);
+    expect(await rows(phone)).toEqual([]);
+    await phone.engine.request("connections.save", {
+      id: phone.connectionId,
+      name: "Test service",
+      protocol: "openai-completions",
+      baseUrl: phone.ai.url,
+      usesKey: true,
+      key: "another-key",
+    });
+    expect(await phone.platform.vault.hasSecret(phone.connectionId)).toBe(true);
+  });
+
+  it("don't sync for more kinds of address on a home network", async () => {
+    const storage = pretendStorage();
+    const phone = await connected(undefined, { syncStorage: storage, syncLocalConnections: false });
+    for (const baseUrl of [
+      "http://nas.lan:11434/v1",
+      "http://box.home.arpa/v1",
+      "http://100.100.1.2:8080/v1",
+      "http://[fd12::1]:8080/v1",
+    ]) {
+      await phone.engine.request("connections.save", {
+        name: baseUrl,
+        protocol: "openai-completions",
+        baseUrl,
+        usesKey: false,
+      });
+    }
+    await phone.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    const laptop = await setup(undefined, phone.ai, {
+      syncStorage: storage,
+      syncLocalConnections: false,
+    });
+    await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
+    await phone.engine.request("sync.now");
+    const [asked] = await phone.engine.request("sync.devices");
+    await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
+    await catchUp(phone.engine, laptop.engine);
+    const names = (await laptop.engine.request("connections.list")).map((c) => c.name);
+    expect(names.filter((name) => name.startsWith("http"))).toEqual([]);
+  });
+
   it("arrive once the saved keys are unlocked", async () => {
     const storage = pretendStorage();
     const phone = await connected(undefined, { syncStorage: storage });

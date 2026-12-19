@@ -181,7 +181,7 @@ function Status() {
         <Button
           className="self-start"
           isBusy={isBusy}
-          onClick={() => void work(() => ask("sync.now"))}
+          onClick={() => void work(() => ask("sync.now", { isAsked: true }))}
         >
           <RefreshCw aria-hidden />
           Sync now
@@ -303,7 +303,7 @@ function Devices() {
         description={
           isBusy
             ? "Keep this open until it finishes. Nothing is lost if it takes a while."
-            : "It stops getting your changes. Everything moves to a new key that it can't open. Your other devices ask for your passphrase once. What is already on that device stays there."
+            : "It stops getting your changes. Everything moves to a new key. Your other devices ask for your passphrase once. What is already on that device stays there. If its owner knows your passphrase they can join again, so reset the passphrase when you don't trust them."
         }
       >
         {isBusy ? (
