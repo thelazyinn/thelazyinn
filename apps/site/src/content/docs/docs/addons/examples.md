@@ -1,9 +1,9 @@
 ---
-title: SDK 0.4.0 examples cookbook
-description: Copy-pasteable TypeScript examples covering every namespace in @thelazyinn/sdk 0.4.0.
+title: SDK 0.4.1 examples cookbook
+description: Copy-pasteable TypeScript examples covering every namespace in @thelazyinn/sdk 0.4.1.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.4.0` · Every TypeScript snippet below is typechecked directly against `@thelazyinn/sdk`.
+> **Applies to:** `@thelazyinn/sdk` `0.4.1` · Every TypeScript snippet below is typechecked directly against `@thelazyinn/sdk`.
 
 Use this cookbook alongside the [API reference](/docs/addons/sdk-reference). Each section shows a focused, complete pattern for a specific part of the SDK.
 

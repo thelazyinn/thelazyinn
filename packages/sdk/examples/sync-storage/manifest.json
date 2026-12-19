@@ -2,7 +2,7 @@
   "id": "com.example.sync-storage",
   "name": "Example Sync Storage",
   "version": "1.0.0",
-  "sdkVersion": "^0.4.0",
+  "sdkVersion": "^0.4.1",
   "worksIn": ["page"],
   "description": "Keeps encrypted sync files in memory as an example of the sync slot.",
   "icon": "lucide:cloud",

@@ -1,6 +1,6 @@
 ---
 title: The Lazy Inn documentation
-description: Guides for using The Lazy Inn and building addons with @thelazyinn/sdk 0.4.0.
+description: Guides for using The Lazy Inn and building addons with @thelazyinn/sdk 0.4.1.
 ---
 
 Welcome to the documentation for **The Lazy Inn**—a free, open-source, local-first app for roleplay and storytelling with AI.
@@ -20,15 +20,15 @@ Everything lives in one searchable place, split into two halves:
 - [Coming from SillyTavern](/docs/guide/coming-from-sillytavern) — what moves over cleanly and what does not.
 - [Troubleshooting](/docs/guide/troubleshooting) — fixes for macOS Gatekeeper, Android updates, CORS, and locked passphrases.
 
-## Building addons (SDK `0.4.0`)
+## Building addons (SDK `0.4.1`)
 
-- [Build an addon in 10 minutes](/docs/addons/quickstart) — scaffold, bundle, zip, and install your first addon with `@thelazyinn/sdk@0.4.0`.
+- [Build an addon in 10 minutes](/docs/addons/quickstart) — scaffold, bundle, zip, and install your first addon with `@thelazyinn/sdk@0.4.1`.
 - [How addons work](/docs/addons/how-it-works) — sandbox rules, permissions, limits, branching story state, and concurrency.
 - [Tools, views, and windows](/docs/addons/tools-and-windows) — typed AI tools, theme-matched `View`s, windows, commands, and pages.
 - [Drawing, hooks, and presets](/docs/addons/drawing-and-hooks) — customize the 17 chat parts, message looks, custom frames, takeovers, hooks, and preset extensions.
-- [SDK 0.4.0 examples cookbook](/docs/addons/examples) — copy-pasteable TypeScript examples for forms, pages, takeovers, hooks, chat controls, secrets/network, library, shared state, and memory/catalog/image slots.
+- [SDK 0.4.1 examples cookbook](/docs/addons/examples) — copy-pasteable TypeScript examples for forms, pages, takeovers, hooks, chat controls, secrets/network, library, shared state, and memory/catalog/image slots.
 - [Packaging, testing, and sharing](/docs/addons/packaging-and-publishing) — `.zip` layout, validation limits, local testing, and sharing via GitHub Releases.
-- [SDK 0.4.0 API reference](/docs/addons/sdk-reference) — concise map of every export in `@thelazyinn/sdk`.
+- [SDK 0.4.1 API reference](/docs/addons/sdk-reference) — concise map of every export in `@thelazyinn/sdk`.
 - [Upgrading addons from 0.3 to 0.4](/docs/addons/upgrading-to-0-4) — what the `image` slot adds. Nothing breaks.
 - [Upgrading addons from 0.2 to 0.3](/docs/addons/upgrading-to-0-3) — breaking changes and migration checklist.
 

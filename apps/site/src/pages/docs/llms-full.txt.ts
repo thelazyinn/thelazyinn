@@ -43,7 +43,7 @@ export const GET: APIRoute = async () => {
 
   const header = [
     `# ${SITE.name} — Full Documentation`,
-    `Generated from ${SITE.url}/docs · SDK 0.4.0`,
+    `Generated from ${SITE.url}/docs · SDK 0.4.1`,
     "",
     "---",
     "",
