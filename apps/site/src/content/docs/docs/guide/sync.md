@@ -34,7 +34,7 @@ WebDAV providers (including Koofr, pCloud, Yandex, and Jianguoyun) block cross-o
 ### Google Drive
 
 1. Open **Settings → Sync** and choose **Set up sync**.
-2. Choose **Google Drive** and tap **Sign in with Google**.
+2. Choose **Google Drive** and tap **Connect Google Drive**.
 3. Approve access to the app's own hidden folder (`drive.appdata`). The app cannot see or touch your other Drive files.
 
 Google deletes the hidden app folder if you revoke the app's access from your Google account. Your devices still hold your local copies and upload them again when you reconnect.
