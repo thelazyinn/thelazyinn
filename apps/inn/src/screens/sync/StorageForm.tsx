@@ -206,7 +206,7 @@ export function StorageForm({
               isBusy={isBusy}
               disabled={kind === "addon" && !chosenProvider}
             >
-              {kind === "drive" ? "Sign in with Google" : "Test and connect"}
+              {kind === "drive" ? "Connect Google Drive" : "Test and connect"}
             </Button>
           </Actions>
         </>
