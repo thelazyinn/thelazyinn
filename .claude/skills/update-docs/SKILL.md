@@ -35,7 +35,7 @@ Don't guess UI labels. Use only button and menu names that appear in a commit me
 
 Tick off each, skip what doesn't apply.
 
-**Changelog** (`apps/site/src/pages/changelog.astro`): add or edit an entry in the `releases` array, newest first. Fields: `id`, `name`, `date`/`dateLabel`/`tag` (omit date and tag for unreleased work), `note`, `lead` (one warm sentence), `big` (`[bold title, sentence]` pairs), `small` (one line each), optional `heads` (an honest caveat). Handwritten tone, plain words, no jargon. Older entries stay as they are.
+**Changelog** (`apps/site/src/data/releases.ts`, shown by `changelog.astro` and, after an update, inside the app): add or edit an entry in the `releases` array, newest first. Fields: `id`, `name`, `date`/`dateLabel` (omit both for unreleased work; the tag is `v` plus `name`), `note`, `lead` (one warm sentence), `big` (`[bold title, sentence]` pairs), `small` (one line each), optional `heads` (an honest caveat). Handwritten tone, plain words, no jargon. Older entries stay as they are.
 
 **Features page** (`apps/site/src/pages/features.astro`): add or extend a `<Group>` and add it to the `groups` list when it is new. Remove anything from the `notYet` list that now exists. Update the meta `description` if a headline area is new. A visual mock must be built from HTML and CSS using `--inn-*` tokens, with no words inside the art.
 
@@ -54,11 +54,11 @@ Tick off each, skip what doesn't apply.
 
 ## 4. Releasing a version (only when the user says so)
 
-If the user is cutting a release, ask which number if they haven't said (use a minor bump for a new feature set, a patch for fixes). Then change all of:
+If the user is cutting a release, ask which number if they haven't said (use a minor bump for a new feature set, a patch for fixes). Then change:
 
 - `apps/inn/package.json` `version`. This is the single source: the release workflow builds the tag from it, and the Android version code is derived from it.
-- `apps/site/src/site.ts` `SITE.version`. This builds the download links, so the release assets for that version must exist before the site deploys, or the links 404. Warn the user about the ordering.
-- The changelog entry: `name`, `tag`, `date`, `dateLabel`, `note`.
+- Nothing else holds the app version: `apps/site/src/site.ts` reads it from `apps/inn/package.json`. The download links therefore point at the new version as soon as the site deploys, so they 404 until the release workflow finishes. Warn the user about the ordering.
+- The changelog entry in `apps/site/src/data/releases.ts`: `name`, `date`, `dateLabel`, `note`. A test fails if the version in `package.json` has no entry.
 
 Do not create the tag or release. The release is a manual `workflow_dispatch` of `.github/workflows/release.yml`, run by the user.
 
