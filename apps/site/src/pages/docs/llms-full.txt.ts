@@ -1,5 +1,6 @@
 import { getCollection } from "astro:content";
 import type { APIRoute } from "astro";
+import { SDK_VERSION } from "../../sdk";
 import { SITE } from "../../site";
 
 const ORDER = [
@@ -43,7 +44,7 @@ export const GET: APIRoute = async () => {
 
   const header = [
     `# ${SITE.name} — Full Documentation`,
-    `Generated from ${SITE.url}/docs · SDK 0.4.1`,
+    `Generated from ${SITE.url}/docs · SDK ${SDK_VERSION}`,
     "",
     "---",
     "",

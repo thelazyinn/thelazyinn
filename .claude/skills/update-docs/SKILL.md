@@ -46,7 +46,7 @@ Tick off each, skip what doesn't apply.
 - `apps/site/src/content/docs/docs/index.md` link list
 - `ORDER` in `apps/site/src/pages/docs/llms-full.txt.ts`
 
-**Addon docs**: only when the SDK changed (`packages/sdk`). Keep the SDK version consistent in `docs/index.md`, `astro.config.mjs` (description and sidebar badge), `README.md` (SDK sections and docs table), and `llms.txt.ts`/`llms-full.txt.ts` if they name a version.
+**Addon docs**: only when the SDK changed (`packages/sdk`). Don't write the SDK version into docs, the README or example manifests; the site config and the `llms` files read it from `packages/sdk/package.json`. A release bumps `version` there and `SDK_API_VERSION` in `packages/sdk/src/manifest.ts` (a test fails if they differ). Bump an example's `sdkVersion` only when it needs something new.
 
 **README** (`README.md`): the "Why" bullets, tour, docs table, SDK sections and roadmap checkboxes. Tick a roadmap item only when it has shipped.
 
@@ -54,10 +54,10 @@ Tick off each, skip what doesn't apply.
 
 ## 4. Releasing a version (only when the user says so)
 
-If the user is cutting a release, ask which number if they haven't said (use a minor bump for a new feature set, a patch for fixes). Then change all of:
+If the user is cutting a release, ask which number if they haven't said (use a minor bump for a new feature set, a patch for fixes). Then change:
 
 - `apps/inn/package.json` `version`. This is the single source: the release workflow builds the tag from it, and the Android version code is derived from it.
-- `apps/site/src/site.ts` `SITE.version`. This builds the download links, so the release assets for that version must exist before the site deploys, or the links 404. Warn the user about the ordering.
+- Nothing else holds the app version: `apps/site/src/site.ts` reads it from `apps/inn/package.json`. The download links therefore point at the new version as soon as the site deploys, so they 404 until the release workflow finishes. Warn the user about the ordering.
 - The changelog entry: `name`, `tag`, `date`, `dateLabel`, `note`.
 
 Do not create the tag or release. The release is a manual `workflow_dispatch` of `.github/workflows/release.yml`, run by the user.

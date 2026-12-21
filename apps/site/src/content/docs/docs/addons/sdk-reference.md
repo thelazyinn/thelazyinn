@@ -1,9 +1,9 @@
 ---
-title: SDK 0.4.1 API reference
-description: Concise reference for every export in @thelazyinn/sdk 0.4.1.
+title: SDK API reference
+description: Concise reference for every export in @thelazyinn/sdk.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.4.1` · [npm](https://www.npmjs.com/package/@thelazyinn/sdk) · [TypeScript source on GitHub](https://github.com/thelazyinn/thelazyinn/tree/main/packages/sdk/src)
+> **Applies to:** `@thelazyinn/sdk` · [npm](https://www.npmjs.com/package/@thelazyinn/sdk) · [TypeScript source on GitHub](https://github.com/thelazyinn/thelazyinn/tree/main/packages/sdk/src)
 
 `@thelazyinn/sdk` is a small, zero-dependency, MIT-licensed package. Your editor gets full autocomplete directly from its bundled `.d.ts` files; this page is a quick map of the entire surface.
 
@@ -13,7 +13,7 @@ description: Concise reference for every export in @thelazyinn/sdk 0.4.1.
 | :--- | :--- | :--- |
 | `defineAddon(addon)` | Function | Default export of `main.js`. Receives `{ register(inn: Inn): Maybe<void> }`. |
 | `defineFrame(run)` | Function | Default export of any frame file declared in `manifest.frames`. Receives `(frame: FrameApi) => Maybe<void>`. |
-| `SDK_API_VERSION` | `"0.4.1"` | Current SDK version constant. |
+| `SDK_API_VERSION` | string | Current SDK version constant. |
 | `PERMISSIONS` | Tuple | All 9 permission strings (`story.read`, `story.write`, `chat.control`, `chat.look`, `prompt`, `ai`, `library.read`, `library.write`, `network`). |
 | `SLOTS` | Tuple | `["memory", "catalog", "image", "sync"]`. |
 | `WORKS_IN` | Tuple | `["story", "page"]`. |
