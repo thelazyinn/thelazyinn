@@ -1,5 +1,6 @@
 import { getCollection } from "astro:content";
 import type { APIRoute } from "astro";
+import { SDK_VERSION } from "../../sdk";
 import { SITE } from "../../site";
 
 export const GET: APIRoute = async () => {
@@ -25,12 +26,12 @@ export const GET: APIRoute = async () => {
     `- Website: ${SITE.url}`,
     `- Web app: ${SITE.web}`,
     `- Source repository: ${SITE.repo}`,
-    `- Addon SDK: @thelazyinn/sdk@0.4.1 (${SITE.sdk})`,
+    `- Addon SDK: @thelazyinn/sdk@${SDK_VERSION} (${SITE.sdk})`,
     "",
     "## Using the app",
     ...guide.map(formatLink),
     "",
-    "## Building addons (SDK 0.4.1)",
+    `## Building addons (SDK ${SDK_VERSION})`,
     ...addons.map(formatLink),
     "",
   ];

@@ -9,6 +9,7 @@ import pictureServiceManifest from "../examples/picture-service/manifest.json" w
 };
 import syncStorage from "../examples/sync-storage/main.js";
 import syncStorageManifest from "../examples/sync-storage/manifest.json" with { type: "json" };
+import sdkPackage from "../package.json" with { type: "json" };
 import {
   BUILTIN_TEMPLATE_VARS,
   defineAddon,
@@ -24,9 +25,12 @@ import {
   type View,
 } from "../src/index.js";
 
+const onThisLine = (range: string): boolean =>
+  range.startsWith(`^${SDK_API_VERSION.split(".").slice(0, 2).join(".")}.`);
+
 describe("constants", () => {
   it("names the version and the permissions an addon can ask for", () => {
-    expect(SDK_API_VERSION).toBe("0.4.1");
+    expect(SDK_API_VERSION).toBe(sdkPackage.version);
     expect(PERMISSIONS).toEqual([
       "story.read",
       "story.write",
@@ -139,7 +143,7 @@ describe("the contract types", () => {
 
 describe("examples", () => {
   it("keep the example manifests honest", () => {
-    expect(diceManifest.sdkVersion).toBe(`^${SDK_API_VERSION}`);
+    expect(onThisLine(diceManifest.sdkVersion)).toBe(true);
     expect(diceManifest).not.toHaveProperty("permissions");
   });
 
@@ -174,7 +178,7 @@ describe("examples", () => {
   });
 
   it("picture service adds a writer and a painter that keeps what the service sends", async () => {
-    expect(pictureServiceManifest.sdkVersion).toBe(`^${SDK_API_VERSION}`);
+    expect(onThisLine(pictureServiceManifest.sdkVersion)).toBe(true);
     expect(pictureServiceManifest.slots).toEqual(["image"]);
     const fake = createFakeInn();
     const sent: { url: string; body?: string }[] = [];

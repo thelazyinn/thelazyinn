@@ -1,9 +1,9 @@
 ---
 title: Build an addon in 10 minutes
-description: Create, bundle, zip, and install your first addon with @thelazyinn/sdk 0.4.1.
+description: Create, bundle, zip, and install your first addon with @thelazyinn/sdk.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.4.1` (`MIT` license, zero runtime dependencies)
+> **Applies to:** `@thelazyinn/sdk` (`MIT` license, zero runtime dependencies)
 
 Every addon in The Lazy Inn—including the three bundled ones—is a small `.zip` package containing a `manifest.json` and an ES module `main.js`. You can build and install your own in a few minutes.
 
@@ -41,7 +41,7 @@ Create `manifest.json` at the root of the project. This example is taken directl
 Key fields:
 
 - `id` — reverse-domain identifier (`a-z`, `0-9`, `.`, `-`, 2–64 chars). Never start with `thelazyinn.` (reserved for bundled addons).
-- `sdkVersion` — semver range matched against `0.4.1` (while pre-1.0, `^0.4.0` matches `0.4.x`). The app also still runs addons written for `^0.3.0`.
+- `sdkVersion` — semver range matched against the SDK version (while pre-1.0, `^0.4.0` matches `0.4.x`). The app also still runs addons written for `^0.3.0`.
 - `worksIn` — `["story"]`, `["page"]`, or both. An addon without `"story"` never runs inside stories.
 - `permissions` — omit if your addon does not need any. Slash commands only read their own arguments, so Pocket Dice asks for **zero permissions**.
 

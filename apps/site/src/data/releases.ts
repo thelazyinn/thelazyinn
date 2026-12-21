@@ -8,6 +8,7 @@ export interface Release {
   big: readonly (readonly [string, string])[];
   small: readonly string[];
   heads?: string;
+  tag?: string;
 }
 
 export const releases: readonly Release[] = [
@@ -16,6 +17,7 @@ export const releases: readonly Release[] = [
     name: "0.3.0",
     date: "2026-12-19",
     dateLabel: "19 December 2026",
+    tag: "v0.3.0",
     note: "The newest release",
     lead: "Your stories can follow you from one device to another, locked so that only you can read them.",
     big: [
@@ -63,6 +65,7 @@ export const releases: readonly Release[] = [
     name: "0.2.0",
     date: "2026-12-17",
     dateLabel: "17 December 2026",
+    tag: "v0.2.0",
     note: "Released",
     lead: "Pictures arrive, character cards get easier to look after, and the whole app gets a calmer, more careful look.",
     big: [
@@ -129,6 +132,7 @@ export const releases: readonly Release[] = [
     name: "0.1.2",
     date: "2026-12-15",
     dateLabel: "15 December 2026",
+    tag: "v0.1.2",
     note: "Released",
     lead: "The app can update itself when you say so, and the documentation has a home.",
     big: [
@@ -157,6 +161,7 @@ export const releases: readonly Release[] = [
     name: "0.1.1",
     date: "2026-12-15",
     dateLabel: "15 December 2026",
+    tag: "v0.1.1",
     note: "Released",
     lead: "Things we found by using the app on a real phone and a real Mac.",
     big: [
@@ -190,6 +195,7 @@ export const releases: readonly Release[] = [
     name: "0.1.0",
     date: "2026-12-15",
     dateLabel: "15 December 2026",
+    tag: "v0.1.0",
     note: "The first release",
     lead: "The whole inn, on the web, on a computer and on Android.",
     big: [

@@ -1,5 +1,6 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import sdk from "../../packages/sdk/package.json" with { type: "json" };
 
 export default defineConfig({
   site: "https://thelazyinn.app",
@@ -10,7 +11,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "The Lazy Inn",
-      description: "Documentation for using The Lazy Inn and building addons with SDK 0.4.1.",
+      description: `Documentation for using The Lazy Inn and building addons with SDK ${sdk.version}.`,
       favicon: "/favicon.ico",
       credits: false,
       customCss: ["./src/styles/docs.css"],
@@ -55,7 +56,7 @@ export default defineConfig({
               label: "Packaging, testing, and sharing",
               slug: "docs/addons/packaging-and-publishing",
             },
-            { label: "SDK 0.4.1 API reference", slug: "docs/addons/sdk-reference" },
+            { label: `SDK ${sdk.version} API reference`, slug: "docs/addons/sdk-reference" },
             { label: "Upgrading from 0.3 to 0.4", slug: "docs/addons/upgrading-to-0-4" },
             { label: "Upgrading from 0.2 to 0.3", slug: "docs/addons/upgrading-to-0-3" },
           ],
