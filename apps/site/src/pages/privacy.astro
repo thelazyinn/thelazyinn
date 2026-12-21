@@ -55,6 +55,10 @@ const sections: readonly LegalSection[] = [
         text: "Because Google OAuth requires a client secret that cannot be shipped inside client apps, https://thelazyinn.app/api/drive/* runs a small stateless OAuth/PKCE helper that exchanges one-time authorization codes and refreshes tokens with Google. It keeps no database, no cookies, and no logs of your tokens or account details, and returns tokens directly to your device over HTTPS with no-store headers.",
       },
       {
+        lead: "How we use Google user data:",
+        text: "The Lazy Inn uses its Google Drive access only to store and read your own encrypted sync files so your devices stay in step. We do not sell Google user data, use it for advertising, use it to train AI models, or let anyone read it. The Lazy Inn’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
+      },
+      {
         lead: "WebDAV, S3, and sync addons:",
         text: "If you connect your own WebDAV server, S3 bucket, or a sync storage addon, only encrypted blobs and keyed-hash filenames are written to that destination. Storage credentials stay on your device.",
       },
@@ -119,8 +123,8 @@ const sections: readonly LegalSection[] = [
   path="/privacy"
   heading="Privacy policy."
   lead="Your stories, characters, and API keys stay on your own device. There are no accounts, no analytics, and no tracking."
-  effectiveDate="2026-12-19"
-  effectiveLabel="19 December 2026"
+  effectiveDate="2026-12-21"
+  effectiveLabel="21 December 2026"
   otherLabel="Read the Terms of Service"
   otherHref="/terms"
   sections={sections}
