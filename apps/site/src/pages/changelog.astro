@@ -29,16 +29,16 @@ import { SITE } from "../site";
             <section class="release" id={release.id} aria-labelledby={`${release.id}-title`}>
               <div class="when">
                 <h2 id={`${release.id}-title`}>
-                  {release.tag ? <span class="num">{release.name}</span> : release.name}
+                  {release.date ? <span class="num">{release.name}</span> : release.name}
                 </h2>
                 {release.date && release.dateLabel ? (
                   <p class="label muted">
                     <time datetime={release.date}>{release.dateLabel}</time>
                   </p>
                 ) : null}
-                <p class="label state" data-next={release.tag ? undefined : ""}>{release.note}</p>
-                {release.tag ? (
-                  <a class="link label" href={`${SITE.releases}/tag/${release.tag}`}>
+                <p class="label state" data-next={release.date ? undefined : ""}>{release.note}</p>
+                {release.date ? (
+                  <a class="link label" href={`${SITE.releases}/tag/v${release.name}`}>
                     Release notes <Icon name="arrow-right" />
                   </a>
                 ) : null}

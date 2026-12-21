@@ -1,6 +1,8 @@
+import app from "../../inn/package.json";
+
 export const SITE = {
   name: "The Lazy Inn",
-  version: "0.3.0",
+  version: app.version,
   url: "https://thelazyinn.app",
   download: "/download",
   repo: "https://github.com/thelazyinn/thelazyinn",
