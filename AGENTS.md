@@ -1,106 +1,70 @@
 # AGENTS.md — THE LAZY INN
 
-Single source of truth for AI agents and contributors (`CLAUDE.md` and `.gemini/settings.json` point here). Package-specific contracts live in each package's `AGENTS.md` and `README.md`; detailed schemas and locked decisions live in `docs/architecture.md` and `.lazyinn-dev/memory/DECISIONS.md`.
+Rules for AI agents and contributors. `CLAUDE.md` and `.gemini/settings.json` point here. Each package has its own `AGENTS.md` and `README.md`; read the ones on the path to the files you change.
 
----
+## Public and private
 
-## 1. Authority Order & Session Context
+- **In this repository:** everything needed to build, change and review the code. How it works is in `docs/architecture.md`, why in `docs/decisions.md`, how to contribute in `CONTRIBUTING.md`.
+- **In the maintainer's private tracker (project `LAZY`):** ideas, roadmap, specs still being discussed, launch and business notes. Nothing from it goes into tracked files, issues or pull requests unless the maintainer says so, because this repository is public.
+- A technical decision that changes how code should be written goes into `docs/decisions.md` in the same pull request.
+- `.lazyinn-dev/` holds older private notes. It stays git-ignored.
 
-When sources conflict, follow this strict order:
-1. Explicit current user decision
-2. Local decisions log (`.lazyinn-dev/memory/DECISIONS.md`)
-3. Architecture docs (`docs/architecture.md`)
-4. Target package `AGENTS.md`
-5. Existing code
+**If you have the tracker** (maintainer's sessions), read its Rules page before starting and follow the issue you were given. If you were given a tracker issue and can't reach the tracker, say so and stop rather than guessing what it says.
 
-- **Fast first response on kickoffs & discussions:** On session start or a phase kickoff, orient from `.lazyinn-dev/` session memory (skip `.lazyinn-dev/logs/` unless debugging a failure), then respond immediately with the phase goal and first question/proposal — never spend minutes silently crawling packages before replying.
-- **Edit-time package context:** Only when about to edit or create files in a subdirectory, read the `README.md` and `AGENTS.md` files along the path to that target directory.
-- An explicit user decision overrides this document. Confirm first only if following it would be destructive, hard to reverse, or weaken security or licensing; otherwise proceed and name the rule being set aside.
-- Record each decision in `DECISIONS.md` when it is made. After meaningful work, log what happened and any open questions in `.lazyinn-dev/memory/SESSION_LOG.md`, and save verification output to `.lazyinn-dev/logs/build.log`. Phase status lives only in `.lazyinn-dev/docs/roadmap.md`; don't repeat it elsewhere. Never remove `.lazyinn-dev/` from `.gitignore` or commit its contents.
+**If you don't** (contributors), this repository and its GitHub issues are all you need.
 
----
+## Commands
 
-## 2. Think Before Coding, Rigor & Pragmatism
+| Need | Run |
+| :--- | :--- |
+| Full check, same as CI | `pnpm verify` |
+| One test file | `pnpm vitest run <path>` |
+| Lint and format files you touched | `pnpm biome check --write <paths>` (`pnpm format` rewrites the whole repo) |
+| Web app | `pnpm dev` |
 
-**Don't hide assumptions or confusion. Surface tradeoffs.**
-- Ask when the answer would change product behavior, a public API, user data, security, or anything hard to reverse. Otherwise pick the sensible option, state the assumption, and continue.
-- If a request has several plausible meanings that lead to different work, present them — don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- When the user asks a question, answer it first before making edits or running implementation commands.
-- When responding to user feedback or an analysis, explicitly say whether you agree or disagree before saying what you changed.
-- **Honest Rigor (No Sycophancy):** Stress-test ideas, strategies, and opinions before affirming them. Put real problems first and back them with evidence; when an idea is sound, say so plainly and don't invent objections. When corrected, state the corrected logic directly — no apologies, no flattery.
-- **Research & compare when needed:** For non-trivial architectural or tooling choices, present concise side-by-side trade-offs (pros, cons, gotchas, clear recommendation) one decision at a time. Do **not** launch unprompted web searches or broad multi-file audits on a kickoff turn — ask/propose first, and run research only when asked or when hitting a concrete unknown.
-- **Indie-pragmatism check:** Flag unnecessary complexity, operational/moderation overhead, legal bureaucracy, or fragile cross-platform native hassle and propose simpler alternatives.
+- Tests and typecheck use each package's `src/`, so no build is needed first. Only `pnpm verify` checks the built `dist/`.
+- For UI changes, also run the app and look at it at mobile and desktop widths, because passing checks don't show that a screen works.
+- Verify storage, streaming and build changes against the real thing (a clean build, rows read back, a real stream), not only mocks.
+- When you report done, show the output of the check that proves it.
 
----
+## How to work with the maintainer
 
-## 3. Independent Review (Goldfish)
+- A question gets an answer before any edit. On feedback, say whether you agree before saying what you changed.
+- Ask when the answer changes product behaviour, a public API, user data or security, or is hard to undo. Otherwise pick the sensible option and say which.
+- Point out a simpler approach, unnecessary complexity, or running costs when you see them.
+- Build what was asked. Suggest extras instead of adding them.
+- At the start of a discussion, answer from what you already have. Research when asked or when you hit a real unknown.
+- Test risky assumptions about native plugins, streaming or storage with a throwaway spike before building an interface on them.
 
-- The main agent does the work itself. Delegate only when the output would flood its context.
-- **When:** before locking a public contract, and before signing off security-sensitive code, database schema or migration changes, or a large diff. Skip it for routine changes.
-- **How:** use a fresh agent with no conversation history, given *only* the document or diff and its referenced source material, to find missing assumptions, unclear requirements, and implementation risks.
-- **Paraphrase First:** for documents, require two headings (`What this proposes` and `How the existing system works, per this document`, 2–5 sentences each). A wrong paraphrase is a finding.
-- Check each finding against the code before acting on it; a reviewer without context can be wrong.
+## Code
 
----
+- Surface failures from storage, migrations, secrets and native bridges as typed errors that reach the screen. Only the addon isolation boundary catches and reports an addon's fault.
+- A bug fix starts with a test that fails.
+- Tests wait for the event or poll with a deadline, never sleep, and never use the internet or a paid AI service.
+- Fix the code instead of silencing a check (suppressions, `.skip`, `.only`, `any`, weaker assertions).
+- Ask before adding a dependency, and say why no existing one fits.
+- Keep comments rare. Say why, not what.
 
-## 4. Simplicity, Surgical Changes & Read-First Discipline
+## What the app must stay
 
-**Minimum code that solves the problem. Nothing speculative.**
-- Work strictly one phase at a time. No features beyond what was asked. Avoid creative additions unless explicitly requested.
-- No abstractions for single-use code. No "flexibility" or "configurability" that wasn't requested. No error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it.
-- Prioritize code correctness and clarity. Speed and efficiency are secondary priorities unless otherwise specified.
+- **Local first.** Core runs on the device with no login and no server of ours.
+- **A calm roleplay app**, not a dashboard or a general assistant.
+- **The SDK is MIT** and never depends on the app, native code or Node. Bundled addons use only the public SDK, so we use the same boundary outside authors do.
+- **Browser and WebView safe.** Core, SDK, addons and UI import nothing from Node. Device features go through `@thelazyinn/platform`.
+- **Keys stay secret.** Encrypted on the device, never visible to addons, logs or plain backups, and no dependence on the OS keychain. On Android and the web the app's page adds the key to a request; on desktop only the main process does.
+- **Stories are trees in the database.** It is the source of truth for branches, several participants and state rollback on swipes.
+- **The engine changes state through typed tool calls**, never by parsing tags out of prose. Core assembles prompts with a cache-friendly prefix; addons add context only at the extension points.
 
-**Touch only what you must. Clean up only your own mess.**
-- Don't "improve" adjacent code, comments, or formatting. Don't refactor things that aren't broken. Match existing style, even if you'd do it differently.
-- Remove imports, variables, or functions that YOUR changes made unused. If you notice unrelated dead code, mention it — don't delete it.
-- Always ask before removing functionality or code that appears intentional.
-- No repo-wide search/replace scripts; keep edits small and reviewable. **The test: Every changed line should trace directly to the user's request.**
+## Git and safety
 
-**Read first & verify installed types (at implementation/audit time — never speculatively on kickoff):**
-- Before editing files you have not inspected, making wide-ranging changes, or conducting an explicit audit, read the target files in full — do not rely on search snippets.
-- Before recommending a fix design, check how sibling implementations handle the same concern, and follow that pattern. If you deviate, say why.
-- When implementing against external APIs, check `node_modules` for installed types and bundled docs; don't guess. Never remove or downgrade code to fix type errors from outdated deps — upgrade or ask instead.
+- Changes you didn't make belong to the maintainer or another session. Leave them, and ask if they collide with yours.
+- Don't use `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, `git add -A`, `git add .`, `--no-verify` or force push: they lose or bundle up other people's work.
+- Commit and push only when asked, with exact paths and no AI attribution lines.
+- `main` takes changes only through a pull request with passing checks.
+- `packages/knapsync` is a separate public repository that knows nothing about this app. Run `git submodule update --init` in each new checkout. To change it, push there first, then commit the new link here.
+- Never print environment dumps or secret values.
+- `../the-lazy-inn` and `../lazyinn-cloud` are old projects kept for reference. Don't change them.
 
----
+## Review
 
-## 5. Error Handling, Verification & Quality Gates
-
-- **No silent fallbacks:** Never silently discard errors on fallible operations (storage, migrations, secrets, native bridges). Propagate typed errors loudly, and ensure async failures propagate to the UI layer so users get meaningful feedback (only explicit extension crash-isolation boundaries catch and surface addon faults).
-- **Define success criteria. Loop until verified:** For bug fixes, write a test that reproduces it, confirm it fails before the fix, then make it pass. For validation, write tests for invalid inputs first.
-- **Do not write flaky tests:** Do not use `setTimeout` or sleep to wait for a condition; poll with a deadline or `await` the event itself. You are not testing time passing, you are testing the condition.
-- **No live network in tests:** Never contact the public internet or live paid AI APIs in automated tests — use deterministic faux providers.
-- **Never weaken quality gates:** No `any` unless absolutely necessary; never silence failures with lint/type suppressions, `.skip`/`.only`, `--no-verify`, or weakened/deleted assertions to force CI green. Fix the underlying code (or ask if a contract intentionally changed).
-- **Break retry loops:** When a command fails, read the raw error and change strategy; if two approaches fail, stop and surface the blocker with raw output.
-- **Dependency & artifact hygiene:** Ask before adding any new dependency (especially in public MIT packages or native shells). Treat lockfile changes as reviewed code. Never hand-edit compiled outputs, generated types, or `node_modules` — fix source and regenerate.
-- **Scoped loops & full gate:** Iterate with targeted tests; never launch watch or interactive CLIs in blocking shells. Run `pnpm verify` as the final gate, and verify storage, streaming, and build changes against real execution (clean-build checks, real database rows read back, real streams — never mock return values alone). Never claim scaffolded or stubbed code is complete.
-- **Before reporting done:** Re-read every changed file top to bottom as a stranger would, and inspect `git status` and `git diff` to verify every hunk is intentional and no stray debug logs remain.
-- **Minimal comments:** Default to zero comments; comment only non-obvious invariants or external workarounds (tests may keep one line describing behavior under test).
-
----
-
-## 6. Git, Concurrent Sessions & Secret Safety
-
-- Unknown changes in the working tree belong to the user or another session: continue touching only your own scope; if a conflict occurs in a file you did not modify, stop and ask.
-- Never run `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, `git add -A`, `git add .`, `git commit --no-verify`, `git commit --amend` (unless asked), or force push.
-- Never `git commit` or `git push` unless explicitly instructed — leave changes in the working tree for review. When explicitly asked to commit, run `git status`, stage exact paths (`git add <path1> <path2>`), and never append AI agent attribution trailers.
-- **knapsync submodule:** `packages/knapsync` is a separate public MIT repository that knows nothing about this app. It is empty until `git submodule update --init` (also in each new worktree). Committing a change to it takes two steps, in this order: push knapsync, then commit the new link here.
-- **Secrets:** Never run broad environment dumps (`env`, `set`, `export -p`). Query exact variable names only and redact values.
-
----
-
-## 7. Compaction & File Maintenance
-
-- Preserve across context compaction: active phase, touched file paths, exact failing check output, and open contract decisions.
-- Target under 200 lines here: only write down what an agent can't find by reading the repo or would otherwise rediscover every session, and push subsystem specifics into nested package `AGENTS.md` files.
-
----
-
-## 8. App-Specific Guardrails (THE LAZY INN)
-
-- **Local-First Roleplay Sanctuary:** Core must launch and run 100% locally with zero login wall and zero required backend servers. Preserve the calm, chat-first experience ("Sanctuary, Not a Dashboard") across Desktop, Mobile, and Web — never turn the app into a general-purpose assistant.
-- **License & Extension Boundaries:** The public extension SDK is **MIT-licensed** and must stay free of internal core, platform, native shell, or Node runtime dependencies. Bundled first-party addons must consume *only* the public SDK so we strictly dogfood the external extension boundary. Every workspace package must maintain a `README.md` and `AGENTS.md`.
-- **Browser / WebView Purity:** Shared core, SDK, addon, and UI code must remain browser/WebView-safe with zero Node-only runtime imports; native capabilities route strictly through the platform adapter layer.
-- **Secret Isolation:** User API keys stay encrypted at rest on device and isolated from extensions and WebView scripts — never expose raw secrets to addons, logs, or unencrypted backups, and avoid OS Keychain/Keystore dependencies. On Android and the web the app's own page adds the key to a request; on desktop only the main process does.
-- **Roleplay Engine Principles:** Use typed tool calls for structured agent actions and world-state mutations — never scrape XML or pseudo-tags out of prose. Durable local storage is the source of truth for branching conversations, multi-participant chats, and swipe state rollback. Core owns declarative prompt assembly with cache-friendly prefix ordering; extensions augment context only through designated extension points.
-- **Read-Only Legacy References:** Sibling legacy repositories (`../the-lazy-inn`, `../lazyinn-cloud`) are strictly read-only references when porting proven logic or design tokens — never modify them unless explicitly asked.
+Before locking a public contract, or signing off security-sensitive code, a database migration or a large diff, have a fresh agent with no conversation history review only that document or diff. Ask it to first restate what the change does, since a wrong summary is a finding too, and check each finding against the code.
