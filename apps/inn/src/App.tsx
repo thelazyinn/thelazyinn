@@ -10,7 +10,11 @@ import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
-import { useReplyNotices, useStartupUpdateCheck } from "./screens/settings/notices";
+import {
+  useNetworkNotices,
+  useReplyNotices,
+  useStartupUpdateCheck,
+} from "./screens/settings/notices";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
@@ -183,6 +187,7 @@ function Themed() {
 /** Work that goes on whichever screen is open. */
 function Background() {
   useReplyNotices();
+  useNetworkNotices();
   useStartupUpdateCheck();
   const closeToTray = useSettings()?.closeToTray === true;
   useEffect(() => {

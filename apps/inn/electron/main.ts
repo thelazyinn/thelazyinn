@@ -182,6 +182,7 @@ const SYNC_OPS = [
   "wrap",
   "checkWrapped",
   "stageRotation",
+  "wrapStaged",
   "hasRotation",
   "commitRotation",
   "cancelRotation",
@@ -474,6 +475,24 @@ function lockDown(): void {
   });
 }
 
+const SAVE_WITHIN = 3000;
+
+/** Lets sync save the last change before the page goes. Without internet, quitting still works. */
+async function saveBeforeLeaving(): Promise<void> {
+  const contents = mainWindow?.webContents;
+  if (!contents || contents.isLoading() || contents.isCrashed()) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const enough = new Promise<void>((done) => {
+    timer = setTimeout(done, SAVE_WITHIN);
+  });
+  const saved = contents.executeJavaScript("window.lazyinnSaveNow?.()").catch(() => undefined);
+  await Promise.race([saved, enough]);
+  clearTimeout(timer);
+}
+
+/** The window is hidden and saving. Showing it again keeps it. */
+let isClosing = false;
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -506,10 +525,16 @@ function createWindow(): void {
       replyRunning: blockers.size > 0,
       closeToTray,
     });
-    if (action === "close") return;
+    if (action === "close" && stopping) return;
     event.preventDefault();
     mainWindow?.hide();
-    addTray();
+    if (action !== "close") return addTray();
+    if (isClosing) return;
+    isClosing = true;
+    void saveBeforeLeaving().finally(() => {
+      if (isClosing) mainWindow?.destroy();
+      isClosing = false;
+    });
   });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
@@ -523,6 +548,7 @@ function showWindow(): void {
     createWindow();
     return;
   }
+  isClosing = false;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -589,8 +615,13 @@ app.on("before-quit", (event) => {
   if (stopping) return;
   stopping = true;
   event.preventDefault();
-  for (const entry of fetches.values()) entry.controller.abort();
-  void db.stop().finally(() => app.quit());
+  mainWindow?.hide();
+  void saveBeforeLeaving()
+    .then(() => {
+      for (const entry of fetches.values()) entry.controller.abort();
+      return db.stop();
+    })
+    .finally(() => app.quit());
 });
 
 void app.whenReady().then(() => {

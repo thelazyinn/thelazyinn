@@ -178,6 +178,7 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       checkWrapped: (wrapped, passphrase) => call("sync", "checkWrapped", wrapped, passphrase),
       stageRotation: (passphrase, relay, rounds) =>
         call("sync", "stageRotation", passphrase, relay, rounds),
+      wrapStaged: () => call("sync", "wrapStaged"),
       hasRotation: () => call("sync", "hasRotation"),
       commitRotation: () => call("sync", "commitRotation"),
       cancelRotation: () => call("sync", "cancelRotation"),

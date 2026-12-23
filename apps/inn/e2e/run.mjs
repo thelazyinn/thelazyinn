@@ -32,6 +32,7 @@ const root = mkdtempSync(join(tmpdir(), "lazyinn-e2e-"));
 const downloads = join(root, "downloads");
 const webPort = await freePort();
 const KEY = "test-key-for-e2e";
+const { version } = JSON.parse(readFileSync(join(here, "../package.json"), "utf8"));
 const ai = await fakeAi();
 
 const web = () =>
@@ -129,7 +130,13 @@ const running = [];
 const open = async (start) => {
   const app = await start();
   running.push(app);
-  return { app, page: await app.page() };
+  const page = await app.page();
+  // A crash can lose the note that this version's notes were read, and they would cover the page.
+  await waitUntil("the app", async () => (await page.text()).length > 0);
+  await page.evaluate(
+    `localStorage.setItem("seenVersion", ${JSON.stringify(version)}); location.reload(); true`,
+  );
+  return { app, page };
 };
 
 try {

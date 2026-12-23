@@ -27,6 +27,8 @@ export type SecretSyncOptions = {
   refreshModels(connectionId: string): Promise<unknown>;
   /** Lets connections to addresses on this device or network travel too, as tests need. */
   isLocalSynced?: boolean;
+  /** Whether the sync has a password. Without one, whoever runs the storage could open the keys. */
+  isProtected(): Promise<boolean>;
 };
 
 /** A connection has one key, so its row has no name. */
@@ -51,6 +53,12 @@ export class SecretSync {
     if (isOn) {
       if ((await platform.sync.status()) !== "ready") {
         throw new EngineError("INVALID", "Set up sync first");
+      }
+      if (!(await this.options.isProtected())) {
+        throw new EngineError(
+          "INVALID",
+          "Add a sync password first, so only you can read your keys",
+        );
       }
       // Fails here, before anything changes, when the saved keys are locked.
       await this.publishMissing();
@@ -111,6 +119,22 @@ export class SecretSync {
     for (const { ownerKind, ownerId, name } of rows) {
       if (!(await this.seal(ownerKind, ownerId, name)))
         await this.withdraw(ownerKind, ownerId, name);
+    }
+  }
+
+  /** Seals again what this device holds and nobody can open under the code in use. */
+  async sealUnreadable(): Promise<void> {
+    const { platform, store } = this.options;
+    const rows = await store.all<Pick<Row, "ownerKind" | "ownerId" | "name" | "sealed">>(
+      "SELECT ownerKind, ownerId, name, sealed FROM synced_secrets",
+    );
+    for (const { ownerKind, ownerId, name, sealed } of rows) {
+      try {
+        await platform.sync.openSecret(ownerKind, ownerId, name, sealed);
+      } catch (error) {
+        if (!(error instanceof PlatformError && error.code === "BAD_SECRET")) throw error;
+        await this.seal(ownerKind, ownerId, name);
+      }
     }
   }
 
@@ -200,8 +224,11 @@ export class SecretSync {
 
   private async seal(kind: SyncedSecretKind, id: string, name: string): Promise<boolean> {
     const { platform, store } = this.options;
+    if (!(await this.options.isProtected())) return false;
     const sealed = await platform.sync.sealSecret(kind, id, name);
     if (sealed === null) return false;
+    // Taken off in the meantime, so it may have been sealed under a code that lies open.
+    if (!(await this.options.isProtected())) return false;
     const now = store.now();
     await store.batch([
       {

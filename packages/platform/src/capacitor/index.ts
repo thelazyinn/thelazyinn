@@ -88,6 +88,10 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
   const host = new DbHostCore(createCapacitorDbFiles(plugins.sqlite, filesystem));
   const vault = createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc));
   const storageSend = createStorageSend(plugins.request);
+  // The page's own events don't come while a VPN is on.
+  for (const name of ["online", "offline"] as const) {
+    void plugins.request?.addListener?.(name, () => window.dispatchEvent(new Event(name)));
+  }
   let keeping = 0;
   let lastNote = 1;
 

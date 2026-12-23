@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generatePassphrase, normalizePassphrase } from "../src/lib/passphrase";
+import { normalizePassphrase } from "../src/lib/passphrase";
 import { WORDS } from "../src/lib/words";
 
 describe("the word list", () => {
@@ -9,32 +9,18 @@ describe("the word list", () => {
   });
 });
 
-describe("a suggested passphrase", () => {
-  it("is six different listed words with dashes", () => {
-    for (let i = 0; i < 100; i++) {
-      const words = generatePassphrase().split("-");
-      expect(words).toHaveLength(6);
-      expect(new Set(words).size).toBe(6);
-      for (const word of words) expect(WORDS).toContain(word);
-    }
-  });
-
-  it("is different each time", () => {
-    expect(new Set(Array.from({ length: 200 }, generatePassphrase)).size).toBe(200);
-  });
+describe("a passphrase the app once suggested", () => {
+  const made = "giver-lapel-clump-prude-siren-dizzy";
 
   it("reads back the same however it was typed", () => {
-    for (let i = 0; i < 100; i++) {
-      const made = generatePassphrase();
-      const words = made.split("-");
-      expect(normalizePassphrase(made)).toBe(made);
-      expect(normalizePassphrase(words.join(" "))).toBe(made);
-      expect(normalizePassphrase(`  ${words.join(", ").toUpperCase()} `)).toBe(made);
-      expect(normalizePassphrase(words.join(""))).toBe(made);
-    }
+    const words = made.split("-");
+    expect(normalizePassphrase(made)).toBe(made);
+    expect(normalizePassphrase(words.join(" "))).toBe(made);
+    expect(normalizePassphrase(`  ${words.join(", ").toUpperCase()} `)).toBe(made);
+    expect(normalizePassphrase(words.join(""))).toBe(made);
   });
 
-  it("leaves a passphrase of the person's own as typed", () => {
+  it("is told from a password of the person's own, which is left as typed", () => {
     for (const own of ["My Own Secret 42!", "xylophone"]) {
       expect(normalizePassphrase(own)).toBe(own);
     }

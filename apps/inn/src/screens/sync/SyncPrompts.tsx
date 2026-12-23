@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { ask, useEngineEvent } from "../../lib/engine";
+import { useEngineEvent } from "../../lib/engine";
+import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
-import { askable, refreshSync, useSync, watchSync } from "../../lib/sync";
-import { Button } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { askable, newDevices, useSync, watchSync } from "../../lib/sync";
+import { useFeedback } from "../../ui/overlays";
 import { ConflictList, laterKey } from "./ConflictSheets";
-import { fillWords } from "./fillWords";
-import { ProgressBar, Spinner, useTimeNote } from "./parts";
+import { Spinner } from "./parts";
 
 const SHOW_LOADING_AFTER = 1000;
 
@@ -25,46 +24,24 @@ export function SyncPrompts() {
     <>
       <NewDevice />
       <Waiting />
-      {!isWelcome && <LoadingMessages />}
-      {!isWelcome && <Filling />}
+      {!isWelcome && <FirstLook />}
     </>
   );
 }
 
+/** Says that a device joined, with the way to take it off again. */
 function NewDevice() {
-  const { devices } = useSync();
-  const { attempt } = useFeedback();
-  const [later, setLater] = useState<string[]>([]);
-  const [isBusy, setIsBusy] = useState(false);
-  const device = devices.find((d) => !d.isAllowed && !d.isRemoved && !later.includes(d.id));
-  const notNow = () => device && setLater((ids) => [...ids, device.id]);
-  const allow = async () => {
-    if (!device) return;
-    setIsBusy(true);
-    await attempt(async () => {
-      await ask("sync.allow", { deviceId: device.id });
-      await refreshSync();
-    });
-    setIsBusy(false);
-  };
-  return (
-    <Sheet
-      isOpen={device !== undefined}
-      onClose={notNow}
-      title="Allow this new device?"
-      description={`${device?.name || "A new device"} joined with your sync passphrase. If that wasn't you, choose Not now, then reset your passphrase under Settings, Sync, because whoever has it can read your stories.`}
-      footer={
-        <>
-          <Button look="quiet" disabled={isBusy} onClick={notNow}>
-            Not now
-          </Button>
-          <Button look="primary" isBusy={isBusy} onClick={() => void allow()}>
-            Allow
-          </Button>
-        </>
-      }
-    />
-  );
+  const info = useSync();
+  const { toast } = useFeedback();
+  useEffect(() => {
+    for (const device of newDevices(info)) {
+      toast(`${device.name || "A new device"} joined your sync.`, {
+        action: { label: "See devices", onPress: () => go("settings", "sync") },
+        timeout: 15_000,
+      });
+    }
+  }, [info, toast]);
+  return null;
 }
 
 /** Asked when the app opens. Stories are asked about when they are opened. */
@@ -81,59 +58,23 @@ function Waiting() {
   );
 }
 
-/** A new device being sent everything by another one. */
-function Filling() {
-  const { fill } = useSync().status;
-  const { attempt } = useFeedback();
-  const [isBusy, setIsBusy] = useState(false);
-  const note = useTimeNote(fill?.isFiles ? "files" : "items", fill?.done, fill?.total);
-  if (!fill) return null;
-  const fillFromStorage = async () => {
-    setIsBusy(true);
-    await attempt(async () => {
-      await ask("sync.fillFromStorage");
-      await refreshSync();
-    });
-    setIsBusy(false);
-  };
-  return (
-    <div className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-hairline bg-card p-4 text-sm shadow-[var(--shadow-float)]">
-      <p role="status">
-        {fillWords(fill)}
-        {note && <span className="block text-muted">{note}</span>}
-      </p>
-      <ProgressBar
-        value={fill.isWaiting || fill.total === 0 ? undefined : fill.done / fill.total}
-        label="Getting everything from your other device"
-      />
-      <Button
-        look="quiet"
-        size="sm"
-        className="self-start"
-        isBusy={isBusy}
-        onClick={fillFromStorage}
-      >
-        My other device isn't available
-      </Button>
-    </div>
-  );
-}
-
-function LoadingMessages() {
-  const { state, fill } = useSync().status;
-  const isLoading = state === "loading" && !fill;
+/** This device joined and hasn't seen all stories yet. Pictures come later and need no message. */
+function FirstLook() {
+  const { status } = useSync();
+  const isLooking =
+    status.isFirstRound === true && (status.state === "ready" || status.state === "loading");
   const [isLong, setIsLong] = useState(false);
   useEffect(() => {
     setIsLong(false);
-    if (!isLoading) return;
+    if (!isLooking) return;
     const timer = setTimeout(() => setIsLong(true), SHOW_LOADING_AFTER);
     return () => clearTimeout(timer);
-  }, [isLoading]);
-  if (!isLoading || !isLong) return null;
+  }, [isLooking]);
+  if (!isLooking || !isLong) return null;
   return (
     <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-xl border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
-      <Spinner label="Loading your messages" />
-      <span>Loading your messages…</span>
+      <Spinner label="Getting your stories" />
+      <span>Getting your stories…</span>
     </div>
   );
 }

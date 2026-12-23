@@ -10,6 +10,7 @@ import { useFeedback } from "../../ui/overlays";
 /** The optional passphrase that locks saved keys. */
 export function KeysCard() {
   const { data: status, reload } = useQuery("keys.status", undefined, ["connections"]);
+  const { data: hasSyncPassword } = useQuery("sync.hasPassphrase", undefined, ["settings"]);
   const { attempt, confirm, toast } = useFeedback();
   const [passphrase, setPassphrase] = useState("");
   const [again, setAgain] = useState("");
@@ -49,7 +50,7 @@ export function KeysCard() {
         });
       });
       if (!done) return;
-      if (!checked.isSame) return setProblem("That isn't your sync passphrase.");
+      if (!checked.isSame) return setProblem("That isn't your sync password.");
     }
     void run(() => ask("keys.setPassphrase", { passphrase }), "Passphrase saved");
   };
@@ -120,16 +121,16 @@ export function KeysCard() {
           <p className="text-sm text-danger">
             If you forget the passphrase, nobody can get your keys back. You would enter them again.
           </p>
-          {isSyncOn() && (
+          {isSyncOn() && hasSyncPassword && (
             <Toggle
-              label="Use my sync passphrase"
+              label="Use my sync password"
               help="The same one that opens your sync on a new device."
               checked={isSyncPassphrase}
               onChange={setIsSyncPassphrase}
             />
           )}
           {field(
-            isSyncPassphrase ? "Sync passphrase" : "Passphrase",
+            isSyncPassphrase ? "Sync password" : "Passphrase",
             passphrase,
             setPassphrase,
             isSyncPassphrase ? problem : undefined,

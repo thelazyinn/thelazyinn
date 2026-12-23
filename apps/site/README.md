@@ -30,3 +30,5 @@ pnpm --filter @thelazyinn/site preview  # serves dist/
 ## Deploying
 
 Vercel (Decision #135). Leave Web Analytics and Speed Insights off: the site promises no tracking.
+
+The sign-in helper adds to the anonymous totals in `apps/counter` when `COUNT_URL` and `COUNT_KEY` are set, and counts nothing without them.

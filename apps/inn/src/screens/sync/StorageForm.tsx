@@ -13,11 +13,8 @@ const ABOUT: Record<Kind, string> = {
     "The easiest option. Uses a hidden app folder in your Google Drive, separate from your other files.",
   webdav: "For Nextcloud, Synology, Koofr and others.",
   s3: "A storage bucket, such as Cloudflare R2 or Amazon S3. For technical users.",
-  addon: "A storage service provided by an installed addon. It only ever sees encrypted files.",
+  addon: "A storage service provided by an installed addon.",
 };
-
-const DRIVE_SAVING_NOTE =
-  "With one device, your stories are saved to Drive every 10 minutes and when you leave the app. With more devices, they're saved more often.";
 
 const isWeb = platform.target === "web";
 
@@ -144,9 +141,7 @@ export function StorageForm({
         </p>
       ) : (
         <>
-          {kind === "drive" ? (
-            <p className="text-[13px] leading-snug text-muted">{DRIVE_SAVING_NOTE}</p>
-          ) : kind === "addon" ? (
+          {kind === "drive" ? null : kind === "addon" ? (
             providers.length === 0 ? (
               <p className="text-[13px] leading-snug text-muted">
                 No sync storage addon is running right now. Turn one on under Addons first.

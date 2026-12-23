@@ -81,8 +81,6 @@ describe("keys that travel with sync", () => {
     });
     await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
     await phone.engine.request("sync.now");
-    const [asked] = await phone.engine.request("sync.devices");
-    await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
     await phone.engine.request("sync.setSecrets", { on: true });
     await catchUp(phone.engine, laptop.engine);
     expect(await rows(phone)).toEqual([]);
@@ -129,8 +127,6 @@ describe("keys that travel with sync", () => {
     });
     await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
     await phone.engine.request("sync.now");
-    const [asked] = await phone.engine.request("sync.devices");
-    await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
     await catchUp(phone.engine, laptop.engine);
     const names = (await laptop.engine.request("connections.list")).map((c) => c.name);
     expect(names.filter((name) => name.startsWith("http"))).toEqual([]);
@@ -144,8 +140,6 @@ describe("keys that travel with sync", () => {
     const first = await setup(dir, phone.ai, { syncStorage: storage });
     await first.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
     await phone.engine.request("sync.now");
-    const [asked] = await phone.engine.request("sync.devices");
-    await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
     await catchUp(first.engine, phone.engine);
     await first.engine.request("keys.setPassphrase", { passphrase: "lock the keys" });
     await first.platform.close();

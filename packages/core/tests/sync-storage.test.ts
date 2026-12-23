@@ -43,8 +43,6 @@ async function join(phone: Awaited<ReturnType<typeof connected>>, input: Storage
   await laptop.engine.request("sync.connect", input);
   await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
   await phone.engine.request("sync.now");
-  const [asked] = await phone.engine.request("sync.devices");
-  await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
   await catchUp(laptop.engine, phone.engine);
   return laptop;
 }
@@ -137,8 +135,6 @@ describe("a device with stories of its own", () => {
     const copies = await laptop.engine.request("safetyCopies.list");
     expect(copies.map((copy) => copy.reason)).toContain("sync");
     await phone.engine.request("sync.now");
-    const [asked] = await phone.engine.request("sync.devices");
-    await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
     await catchUp(laptop.engine, phone.engine as Engine);
     const found = await laptop.engine.request("sync.duplicates");
     expect(found.map((one) => one.name)).toContain("Guest");

@@ -1,16 +1,6 @@
 import { WORDS } from "./words";
 
-const WORD_COUNT = 6;
 const KNOWN = new Set(WORDS);
-
-/** A number below `limit`, without the bias of `%` on a random number. */
-function below(limit: number): number {
-  const cap = 0x1_0000_0000 - (0x1_0000_0000 % limit);
-  const one = new Uint32Array(1);
-  do crypto.getRandomValues(one);
-  while ((one[0] as number) >= cap);
-  return (one[0] as number) % limit;
-}
 
 /** The ways run-together letters split into listed words, counted up to two. */
 function splits(letters: string): string[][] {
@@ -29,18 +19,8 @@ function splits(letters: string): string[][] {
   return found[letters.length] as string[][];
 }
 
-/** Six common words, about 62 bits, one way to read them even without dashes: `oak-fern-lamp-seal-moth-gold`. */
-export function generatePassphrase(): string {
-  for (;;) {
-    const words = Array.from({ length: WORD_COUNT }, () => WORDS[below(WORDS.length)] as string);
-    if (new Set(words).size === WORD_COUNT && splits(words.join("")).length === 1) {
-      return words.join("-");
-    }
-  }
-}
-
 /**
- * A passphrase made of listed words reads the same however it was typed: spaces, commas, capitals
+ * The app used to suggest six listed words, so a password made of them reads the same however it was typed: spaces, commas, capitals
  * or no gap at all. Anything else is left exactly as typed. Used wherever a passphrase is set or
  * entered, so both ends agree.
  */

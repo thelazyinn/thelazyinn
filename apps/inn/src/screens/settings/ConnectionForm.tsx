@@ -15,12 +15,10 @@ import {
   PROTOCOL_LABELS,
 } from "./services";
 
-type Outcome = { ok: true; models: number } | { ok: false; why: ErrorText };
-
 /** Adds or changes a connection, saves it and tests it. `onDone` runs once a test has worked. */
 export function ConnectionForm(props: {
   existing?: ConnectionWithKey;
-  onDone: (id: string) => void;
+  onDone: (id: string, models: number) => void;
   onCancel?: () => void;
 }) {
   const { data: services } = useQuery("connections.services", undefined);
@@ -41,7 +39,7 @@ function LoadedForm({
   services,
 }: {
   existing?: ConnectionWithKey;
-  onDone: (id: string) => void;
+  onDone: (id: string, models: number) => void;
   onCancel?: () => void;
   services: readonly Service[];
 }) {
@@ -57,7 +55,7 @@ function LoadedForm({
   const [key, setKey] = useState("");
   const [isReplacing, setIsReplacing] = useState(false);
   const [savedId, setSavedId] = useState(existing?.id);
-  const [outcome, setOutcome] = useState<Outcome>();
+  const [problem, setProblem] = useState<ErrorText>();
   const [missing, setMissing] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
 
@@ -67,7 +65,7 @@ function LoadedForm({
 
   const choose = (id: string) => {
     setServiceId(id);
-    setOutcome(undefined);
+    setProblem(undefined);
     const next = services.find((row) => row.id === id);
     if (!next) {
       if (!existing) {
@@ -89,7 +87,7 @@ function LoadedForm({
       return;
     }
     setMissing(undefined);
-    setOutcome(undefined);
+    setProblem(undefined);
     setIsBusy(true);
     let id = savedId;
     const saved = await attempt(async () => {
@@ -110,10 +108,9 @@ function LoadedForm({
     if (saved && id) {
       try {
         const { models } = await ask("connections.test", { id });
-        setOutcome({ ok: true, models });
-        onDone(id);
+        onDone(id, models);
       } catch (error) {
-        setOutcome({ ok: false, why: describeError(error) });
+        setProblem(describeError(error));
       }
     }
     setIsBusy(false);
@@ -264,27 +261,19 @@ function LoadedForm({
               </Field>
             ))}
           {isLocal && <LocalNotes serviceId={serviceId} />}
-          {outcome &&
-            (outcome.ok ? (
-              <p role="status" className="text-sm text-primary">
-                Connected. The service offers {outcome.models} model
-                {outcome.models === 1 ? "" : "s"}.
-              </p>
-            ) : (
-              <div role="alert" className="rounded-xl border border-danger/50 p-3 text-sm">
-                <p className="font-medium text-danger">{outcome.why.title}</p>
-                {outcome.why.help && <p className="mt-0.5">{outcome.why.help}</p>}
-                {outcome.why.service && (
-                  <p className="mt-1 break-words text-muted">
-                    The service said: {outcome.why.service}
-                  </p>
-                )}
-              </div>
-            ))}
+          {problem && (
+            <div role="alert" className="rounded-xl border border-danger/50 p-3 text-sm">
+              <p className="font-medium text-danger">{problem.title}</p>
+              {problem.help && <p className="mt-0.5">{problem.help}</p>}
+              {problem.service && (
+                <p className="mt-1 break-words text-muted">The service said: {problem.service}</p>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             {onCancel && (
               <Button look="quiet" onClick={onCancel}>
-                {outcome?.ok ? "Close" : "Cancel"}
+                Cancel
               </Button>
             )}
             <Button type="submit" look="primary" isBusy={isBusy}>

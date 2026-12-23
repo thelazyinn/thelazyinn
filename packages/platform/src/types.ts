@@ -160,22 +160,27 @@ export type SyncBridge = {
   /** Makes a new code and saves it. */
   create(relay?: string): Promise<void>;
   /**
-   * Opens a code another device locked with a passphrase, and saves it. Throws WRONG_PASSPHRASE
-   * for a wrong passphrase.
+   * Opens the file another device left in storage, and saves the code in it. `null` when it has
+   * no passphrase. Throws WRONG_PASSPHRASE when it isn't opened.
    */
-  joinWrapped(wrapped: Uint8Array, passphrase: string): Promise<void>;
-  /** Locks this device's code with a passphrase, for storage. The code itself never leaves. */
-  wrap(passphrase: string, rounds?: number): Promise<Uint8Array>;
+  joinWrapped(wrapped: Uint8Array, passphrase: string | null): Promise<void>;
+  /**
+   * The file that lets another device join, for storage: this device's code, locked with a
+   * passphrase. With `null` it is open to whoever can read that storage.
+   */
+  wrap(passphrase: string | null, rounds?: number): Promise<Uint8Array>;
   /**
    * Opens a locked code only to check the passphrase, and says whether it is this device's code.
    * Throws WRONG_PASSPHRASE for a wrong passphrase.
    */
-  checkWrapped(wrapped: Uint8Array, passphrase: string): Promise<{ isOwn: boolean }>;
+  checkWrapped(wrapped: Uint8Array, passphrase: string | null): Promise<{ isOwn: boolean }>;
   /**
    * Makes a new code and sets it aside, locked with the passphrase, for a move to a new code that
    * a crash can't leave half done. The code in use is not touched until `commitRotation`.
    */
-  stageRotation(passphrase: string, relay?: string, rounds?: number): Promise<Uint8Array>;
+  stageRotation(passphrase: string | null, relay?: string, rounds?: number): Promise<Uint8Array>;
+  /** The open file for the code that is set aside, so that nobody has to keep a copy of it. */
+  wrapStaged(): Promise<Uint8Array>;
   /** Whether a code is set aside. */
   hasRotation(): Promise<boolean>;
   /** Makes the set-aside code the code in use. */

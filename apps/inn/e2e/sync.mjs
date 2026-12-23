@@ -3,7 +3,8 @@
 // Cloudflare's local runtime. Each device reaches the storage through its own forwarder, so a
 // test can take one of them offline.
 // Run after `pnpm build`: `pnpm --filter @thelazyinn/inn e2e`. The relay needs
-// `pnpm install` once in `packages/knapsync/relay`.
+// `pnpm install` once in `packages/knapsync/relay`. `node e2e/sync.mjs s3` runs one part alone
+// (`s3`, `webdav` or `relay`), so the parts can run side by side.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -26,11 +27,15 @@ const PICTURE = Buffer.from(
 const KEY = "test-key-for-e2e";
 const SECRET = "test-secret-key";
 const PASSWORD = "test-password";
+const SYNC_PASSWORD = "lamp by the sea";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "lazyinn-sync-e2e-"));
 const picturePath = join(root, "portrait.png");
 const ai = await fakeAi();
+const only = process.argv.slice(2);
+const part = (key, name, work) =>
+  only.length === 0 || only.includes(key) ? step(name, work) : undefined;
 const running = [];
 const closing = [];
 
@@ -212,8 +217,8 @@ async function syncNow(page) {
   await waitUntil("sync to finish", () =>
     page.evaluate(`(() => {
       const button = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Sync now"));
-      const status = document.querySelector('[role="status"]')?.textContent ?? "";
-      return Boolean(button && !button.disabled && /Saved to storage|Up to date/.test(status));
+      const isUpToDate = [...document.querySelectorAll("h2, h3")].some((h) => h.textContent.trim() === "Up to date");
+      return Boolean(button && !button.disabled && isUpToDate);
     })()`),
   );
 }
@@ -335,29 +340,30 @@ async function keysStayHome(first, second, bucket) {
     assert.ok(!body.includes(KEY), "the key isn't sent clear");
 }
 
-async function setUp(page, storage) {
+async function setUp(page, storage, password) {
   await page.go("settings/sync");
   await page.click("Set up sync");
   await fillStorage(page, storage);
-  await page.type("Name of this device", "Study");
   await page.waitForText("Nothing is synced in");
-  const passphrase = await waitUntil("the passphrase", () =>
-    page.evaluate(
-      `[...document.querySelectorAll('ul[aria-label="Your passphrase"] li')].map((li) => li.textContent).join("-")`,
-    ),
-  );
-  assert.equal(
-    await page.evaluate(
-      `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start syncing")?.disabled`,
-    ),
-    true,
-    "a suggested passphrase has to be saved before sync starts",
-  );
-  await page.click("I've written it down");
+  await page.type("Name of this device", "Study");
+  if (password) {
+    await page.click("Add a password so only you can read your copy");
+    await page.type("Sync password", password);
+    await page.type("Sync password again", password);
+  }
   await page.click("Start syncing");
   await page.waitForText("Sync is set up");
   await page.click("Done");
-  return passphrase;
+}
+
+/** Joins the sync in the storage. The other device takes no part in it. */
+async function joinSync(page, storage, name, password) {
+  await fillStorage(page, storage);
+  await page.waitForText("Found your sync");
+  if (password) await page.type("Sync password", password);
+  else assert.ok(!(await page.text()).includes("Sync password"), "no password is asked for");
+  await page.type("Name of this device", name);
+  await page.click("Join");
 }
 
 /** Presses a button that only some runs show. */
@@ -366,18 +372,6 @@ async function clickIfShown(page, label) {
     `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === ${JSON.stringify(label)})`,
   );
   if (isShown) await page.click(label, "button");
-}
-
-async function allow(page) {
-  await waitUntil("the question about the new device", async () => {
-    await comeBack(page);
-    return (await page.text()).includes("Allow this new device?");
-  });
-  await page.click("Allow", "button");
-  await waitUntil(
-    "the answer to be taken",
-    async () => !(await page.text()).includes("Allow this new device?"),
-  );
 }
 
 try {
@@ -391,14 +385,14 @@ try {
     () => account.close(),
   );
 
-  await step("sync over S3: a browser joins a desktop from the welcome screen", async () => {
+  await part("s3", "sync over S3: a browser joins a desktop from the welcome screen", async () => {
     const toFirst = { kind: "s3", ...(await forwarder(bucket)) };
     const toSecond = { kind: "s3", ...(await forwarder(bucket)) };
     const first = await desktop("s3-desktop");
     await firstStart(first, ai, KEY);
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     await makeCharacter(first);
-    const passphrase = await setUp(first, toFirst);
+    await setUp(first, toFirst, SYNC_PASSWORD);
     const isSeen = await first.evaluate(`(async () => {
       const found = JSON.stringify({ ...localStorage, ...sessionStorage }) + document.documentElement.outerHTML;
       return found.includes(${JSON.stringify(SECRET)});
@@ -407,13 +401,8 @@ try {
 
     const second = await browser("s3-web");
     await second.click("Already using The LazyInn");
-    await fillStorage(second, toSecond);
-    await second.type("Sync passphrase", passphrase.replaceAll("-", " ").toUpperCase());
-    await second.type("Name of this device", "Sofa");
-    await second.click("Join");
-    await allow(first);
-    await comeBack(second);
-    await second.waitForText("Everything is here");
+    await joinSync(second, toSecond, "Sofa", SYNC_PASSWORD);
+    await second.waitForText("Everything is on this device");
     await second.click("Done");
     await hasStory(second, "Someone patient does.");
     await shows(second, "Keeps the lighthouse.");
@@ -433,7 +422,7 @@ try {
     running.length = 0;
   });
 
-  await step("sync over WebDAV: two desktops with stories of their own", async () => {
+  await part("webdav", "sync over WebDAV: two desktops with stories of their own", async () => {
     const toFirst = { kind: "webdav", ...(await forwarder(account)) };
     const toSecond = { kind: "webdav", ...(await forwarder(account)) };
     const first = await desktop("dav-first");
@@ -441,7 +430,7 @@ try {
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     const story = await first.evaluate("location.hash");
     await makeCharacter(first);
-    const passphrase = await setUp(first, toFirst);
+    await setUp(first, toFirst);
     const isSeen = await first.evaluate(
       `document.documentElement.outerHTML.includes(${JSON.stringify(PASSWORD)})`,
     );
@@ -452,11 +441,7 @@ try {
     await sendMessage(second, ai, "Is the tide in?", "Not ", "yet.");
     await second.go("settings/sync");
     await second.click("Set up sync");
-    await fillStorage(second, toSecond);
-    await second.type("Sync passphrase", passphrase);
-    await second.type("Name of this device", "Kitchen");
-    await second.click("Join");
-    await allow(first);
+    await joinSync(second, toSecond, "Kitchen");
     // Both chose an AI on their own, so joining asks which to use.
     await second.waitForText("Changed on two devices");
     await second.waitForText("Test service");
@@ -478,72 +463,85 @@ try {
 
     await conflict(first, second, toSecond, "Kitchen");
     await storyConflict(first, second, story, toSecond);
+
+    await first.go("settings/sync");
+    await first.click("Remove", "button");
+    await first.waitForText("Remove Kitchen?");
+    await first.click("Remove", "[role=dialog] button");
+    await first.waitForText("Kitchen removed");
+    await second.go("settings/sync");
+    await comeBack(second);
+    await second.waitForText("Sync was turned off on this device");
+    await hasStory(second, "Not yet.");
     for (const app of running) await app.kill();
     running.length = 0;
   });
 
-  await step("sync with a relay: a first sync, a quick change, and the relay gone", async () => {
-    const server = await localRelay();
-    const relay = await forwarder(server);
-    const relayBucket = await s3Server();
-    closing.push(() => relayBucket.close());
-    const storage = { kind: "s3", ...(await forwarder(relayBucket)) };
-    writeFileSync(picturePath, noisePng(900));
-    const first = await desktop("relay-desktop", relay.url);
-    await firstStart(first, ai, KEY);
-    await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
-    const story = await first.evaluate("location.hash");
-    await makeCharacter(first);
-    const passphrase = await setUp(first, storage);
+  await part(
+    "relay",
+    "sync with a relay: a quick change, a lost connection, and the relay gone",
+    async () => {
+      const server = await localRelay();
+      const relay = await forwarder(server);
+      const relayBucket = await s3Server();
+      closing.push(() => relayBucket.close());
+      const storage = { kind: "s3", ...(await forwarder(relayBucket)) };
+      const toSecond = { kind: "s3", ...(await forwarder(relayBucket)) };
+      writeFileSync(picturePath, noisePng(900));
+      const first = await desktop("relay-desktop", relay.url);
+      await firstStart(first, ai, KEY);
+      await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
+      const story = await first.evaluate("location.hash");
+      await makeCharacter(first);
+      await setUp(first, storage, SYNC_PASSWORD);
+      await syncNow(first);
 
-    const second = await browser("relay-web");
-    await second.click("Already using The LazyInn");
-    await fillStorage(second, storage);
-    await second.type("Sync passphrase", passphrase);
-    await second.type("Name of this device", "Sofa");
-    await second.click("Join");
-    await second.waitForText("and tap Allow");
-    relay.cutAfter(200_000);
-    await allow(first);
-    await second.waitForText("Everything is here");
-    await second.click("Done");
-    await hasStory(second, "Someone patient does.");
-    await waitUntil("the first sync to finish", async () => {
-      const text = await second.text();
-      return !text.includes("your other device until") && !text.includes("Waiting for your other");
-    });
-    await shows(second, "Keeps the lighthouse.");
-    await waitUntil("the picture", () =>
-      second.evaluate(
-        "[...document.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 1)",
-      ),
-    );
-    assert.equal(relay.cuts(), 1, "the first sync was cut off once");
+      const second = await browser("relay-web");
+      await second.click("Already using The LazyInn");
+      await joinSync(second, toSecond, "Sofa", SYNC_PASSWORD);
+      toSecond.cutAfter(200_000);
+      await second.waitForText("Your stories are here");
+      await waitUntil("the way out of the setup", async () => {
+        const text = await second.text();
+        return text.includes("Start reading") || text.includes("Everything is on this device");
+      });
+      await second.evaluate(
+        `[...document.querySelectorAll("button")].find((b) => /^(Start reading|Done)$/.test(b.textContent.trim())).click(); true`,
+      );
+      await hasStory(second, "Someone patient does.");
+      await shows(second, "Keeps the lighthouse.");
+      await waitUntil("the picture", () =>
+        second.evaluate(
+          "[...document.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 1)",
+        ),
+      );
+      assert.equal(toSecond.cuts(), 1, "the first sync was cut off once");
 
-    await second.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
-    await second.waitForText("patient does.");
-    const before = Date.now();
-    await first.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
-    await sendMessage(first, ai, "And at night?", "The same ", "one.");
-    await second.waitForText("The same one.");
-    const took = Date.now() - before;
-    console.log(`  a reply reached the other device ${took} ms after sending began`);
+      await second.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
+      await second.waitForText("patient does.");
+      const before = Date.now();
+      await first.evaluate(`location.hash = ${JSON.stringify(story)}; true`);
+      await sendMessage(first, ai, "And at night?", "The same ", "one.");
+      await second.waitForText("The same one.");
+      const took = Date.now() - before;
+      console.log(`  a reply reached the other device ${took} ms after sending began`);
 
-    const messages = relay.sent().flatMap(webSocketMessages);
-    assert.ok(messages.length > 3, "the devices talked through the relay");
-    for (const message of messages) {
-      for (const secret of ["lighthouse", "patient does", "And at night", KEY, SECRET]) {
-        assert.ok(!message.includes(secret), "nothing readable went through the relay");
+      const messages = relay.sent().flatMap(webSocketMessages);
+      assert.ok(messages.length > 3, "the devices talked through the relay");
+      for (const message of messages) {
+        for (const secret of ["lighthouse", "patient does", "And at night", KEY, SECRET]) {
+          assert.ok(!message.includes(secret), "nothing readable went through the relay");
+        }
       }
-    }
 
-    server.stop();
-    await sendMessage(first, ai, "Still there?", "Yes, ", "still here.");
-    await waitUntil("the reply, through storage", async () => {
-      await comeBack(second);
-      return (await second.text()).includes("Yes, still here.");
-    });
-  });
+      server.stop();
+      await sendMessage(first, ai, "Still there?", "Yes, ", "still here.");
+      await waitUntil("the reply, through storage", async () => {
+        await comeBack(second);
+        return (await second.text()).includes("Yes, still here.");
+      });
+    },
+  );
 
   console.log("All sync end-to-end checks passed.");
 } catch (error) {

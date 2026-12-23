@@ -177,5 +177,8 @@ export async function connect(url) {
     },
   };
   await send("Runtime.enable");
+  // The page acts as if it had the focus, so a menu doesn't close when the person at this computer
+  // clicks somewhere else.
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   return page;
 }

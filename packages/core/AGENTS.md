@@ -8,5 +8,6 @@ Package-specific rules for `packages/core`.
 - **Tool calls only:** Never parse XML/pseudo-tags out of assistant prose to mutate world state.
 - **Multi-participant always:** Never assume a single `characterId` per chat or only `"user" | "assistant"` senders.
 - **No legacy SillyTavern preset parser here:** Core only parses and validates `lazyinn-preset/v1`.
+- **A sync code is born locked or open and stays so.** Adding a password, resetting it or taking it off moves everyone to a new code (`move`). So keys sealed under a locked code can never be read later, and `seal` only has to know what kind of code this device has.
 - **Every table or column syncs or is listed as local** in `sync/kinds.ts`; a test fails when one is neither.
 - **Addon fault isolation:** A throwing addon hook, tool, or renderer must be caught and surfaced cleanly without crashing core chat turns.
