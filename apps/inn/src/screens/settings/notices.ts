@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { ask, engine, platform } from "../../lib/engine";
+import { watchNetwork } from "../../lib/network";
 import { useSettings } from "../../lib/settings";
+import { isSyncOn } from "../../lib/sync";
 import { useFeedback } from "../../ui/overlays";
 
 /**
@@ -20,6 +22,25 @@ export function useReplyNotices(): void {
         .catch((error) => console.warn("Couldn't show a notification", error));
     });
   }, [isOn]);
+}
+
+/** Says when the internet is gone and when it is back. */
+export function useNetworkNotices(): void {
+  const { toast } = useFeedback();
+  useEffect(
+    () =>
+      watchNetwork((isOnline) => {
+        if (isOnline) toast(isSyncOn() ? "Back online. Syncing now." : "Back online");
+        else {
+          toast(
+            isSyncOn()
+              ? "You’re offline. Changes stay on this device and sync when you’re back."
+              : "You’re offline",
+          );
+        }
+      }),
+    [toast],
+  );
 }
 
 let checked = false;

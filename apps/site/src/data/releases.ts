@@ -13,12 +13,50 @@ export interface Release {
 
 export const releases: readonly Release[] = [
   {
+    id: "v0-4-0",
+    name: "0.4.0",
+    date: "2026-12-24",
+    dateLabel: "24 December 2026",
+    tag: "v0.4.0",
+    note: "The newest release",
+    lead: "Sync is simpler and steadier: sign in to your storage on a new device, and your stories arrive.",
+    big: [
+      [
+        "If you sync, update all your devices first.",
+        "Install this version on every device before you add, remove or change anything in the sync settings. A device still on 0.3 doesn’t notice when you remove it.",
+      ],
+      [
+        "New devices join by themselves.",
+        "Sign in to the same storage and everything comes from there, stories first and pictures after. No other device has to be open, and there is nothing to allow. Your other devices tell you who joined.",
+      ],
+      [
+        "The password is up to you.",
+        "Sync works without one, but then anyone who gets into your storage, including the company that runs it, could read your stories. Add your own, at least 8 characters, and only you can. If you already sync, your passphrase stays as your password.",
+      ],
+      [
+        "Saved within seconds.",
+        "Every change goes to your storage a few seconds after you make it, on Google Drive too.",
+      ],
+    ],
+    small: [
+      "Syncing API keys needs a password. The app takes you to it when you turn that on.",
+      "Sync carries on as soon as the internet is back, and a short notice says when you go offline and when you return.",
+      "Once a new connection works, the app offers to take you to the models.",
+      "After an update, the app shows what is new once. You can read it again in Settings, App.",
+      "Removing a device turns sync off there and keeps its stories.",
+      "While sync is on, the app sends a few anonymous numbers once a day to help us improve it. To stop it, turn off “Help improve sync” in Settings, Sync.",
+      "One line in Settings says how sync is doing, and what to do when something is wrong.",
+    ],
+    heads:
+      "This version was tried with real Google Drive on a Mac and an Android phone, and with stories from 0.3. Other storage services were tested with stand-ins, so keep a backup of anything you can’t lose.",
+  },
+  {
     id: "v0-3-0",
     name: "0.3.0",
     date: "2026-12-19",
     dateLabel: "19 December 2026",
     tag: "v0.3.0",
-    note: "The newest release",
+    note: "Released",
     lead: "Your stories can follow you from one device to another, locked so that only you can read them.",
     big: [
       [

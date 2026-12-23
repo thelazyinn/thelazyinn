@@ -10,6 +10,7 @@ import {
   type Choice,
   createSync,
   type Database,
+  describeWrapped,
   type Status,
   type Sync,
   type SyncStorage,
@@ -28,9 +29,11 @@ import {
   buildStorage,
   connectStorage,
   type DriveEndpoints,
+  driveAccount,
   forgetStorage,
   type SavedStorage,
   STORAGE_SECRET,
+  type StorageConfig,
   type StorageInput,
   savedStorage,
   saveStorage,
@@ -40,14 +43,24 @@ import {
 /** Without a relay, how often to look for what other devices saved. */
 const LOOK_EVERY = 45_000;
 
-/** Where the sync code is kept in storage, locked with the passphrase. */
+/** Where the sync code is kept in storage, so that another device can join. */
 const JOIN_FILE = "join";
-export const MIN_PASSPHRASE = 10;
+export const MIN_PASSPHRASE = 8;
 
 export const syncDatabase = (bridge: DatabaseBridge, db: "main" | "work" = "main"): Database => ({
   query: (sql, params) => bridge.query(db, sql, params),
   batch: (statements, options) => bridge.batch(db, statements, options),
 });
+
+const JOIN_KEY = "syncJoin";
+const REMOVED_KEY = "syncRemoved";
+const ROTATION_KEY = "syncRotation";
+const SETUP_NOTE_KEY = "syncSetupFile";
+
+/** What this device noted about one sync, which means nothing to the next. */
+const FORGET_NOTES = {
+  sql: `DELETE FROM device_settings WHERE key IN ('${JOIN_KEY}', '${REMOVED_KEY}', '${ROTATION_KEY}')`,
+};
 
 /** Forgets everything sync kept, for a database that was brought back from an older copy. */
 export async function forgetSync(platform: PlatformBridge): Promise<void> {
@@ -55,6 +68,7 @@ export async function forgetSync(platform: PlatformBridge): Promise<void> {
   await platform.db.batch("main", [
     { sql: "DELETE FROM settings WHERE key = 'syncSecrets'" },
     { sql: "DELETE FROM synced_secrets" },
+    FORGET_NOTES,
   ]);
   if ((await platform.sync.status()) === "ready") await platform.sync.leave();
 }
@@ -63,8 +77,8 @@ export type SyncState = Omit<Status, "state" | "reason"> & {
   /** `waiting` means the saved keys are locked, so nothing can be encrypted yet. */
   state: Status["state"] | "waiting";
   /**
-   * `code`: the saved keys were reset, so the sync code has to be typed again. `storage`: where to
-   * sync to has to be entered again.
+   * `code`: the saved keys were reset, so this device has to join again. `storage`: where to sync
+   * to has to be entered again. `removed`: another device turned sync off here.
    */
   reason?: Status["reason"] | "code" | "storage";
 };
@@ -110,12 +124,28 @@ export type AppSyncOptions = {
   refreshModels(connectionId: string): Promise<unknown>;
 };
 
-const MOVED_ON = "The others moved to a new code. Type the passphrase to rejoin first.";
-const ROTATION_KEY = "syncRotation";
-const SETUP_NOTE_KEY = "syncSetupFile";
+const MOVED_ON = "The sync password was changed on another device. Enter the new one first.";
+const NO_PASSWORD = "This sync no longer has a password. Add one first.";
+const NO_SYNC = "There is no sync in this storage to join";
 
-/** A device removal that has been started: what it takes to finish after a restart. */
-type Rotation = { deviceId: string | null; wrapped: string; isSharingKeys: boolean };
+export type SyncFacts = { storage: StorageConfig["kind"]; devices: number; changesToday: number };
+
+/**
+ * A move to a new code that has been started: what it takes to finish after a restart. Without
+ * `wrapped` the new code has no password. Version 0.3 moved everyone to remove a device.
+ */
+type Rotation = { deviceId?: string | null; wrapped?: string; isSharingKeys: boolean };
+
+/**
+ * What this device last saw of the file others join with. `wrapped` puts it back when it is gone,
+ * and is left out for one without a password, since that would be the code itself. `space` says
+ * which code it is about: after a crash this device may hold another one, and then it says nothing.
+ */
+type Kept = { isLocked: boolean; space: string; wrapped?: string };
+
+async function fingerprint(bytes: Uint8Array): Promise<string> {
+  return toBase64(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes))));
+}
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, at) => byte === b[at]);
@@ -126,7 +156,15 @@ export class AppSync {
   private isConnected = false;
   private remembering: Promise<unknown> = Promise.resolve();
   private remembered = "";
-  private isFinishing = false;
+  private finishing: Promise<SyncState> | undefined;
+  /** Whether the file others join with was compared with this device's sync since connecting. */
+  private isJoinChecked = false;
+  /** That file belongs to another sync than the one this device is in. */
+  private isElsewhere = false;
+  private following: Promise<void> | undefined;
+  /** The lookup of the account signed in with. A new sign-in makes an earlier answer worthless. */
+  private accountLookup: object | undefined;
+  private built: { of: string; storage: SyncStorage } | undefined;
   private connecting: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: AppSyncOptions) {
@@ -137,6 +175,7 @@ export class AppSync {
       events: options.events,
       refreshModels: options.refreshModels,
       isLocalSynced: options.isLocalSynced,
+      codeKind: () => this.codeKind(),
     });
     this.sync = createSync({
       database: syncDatabase(platform.db),
@@ -148,6 +187,10 @@ export class AppSync {
       onChange: (items, replaced) => void this.arrived(items, replaced),
       onStatus: (status) => {
         options.events.emit("sync", status);
+        if (status.reason === "moved" || status.reason === "removed") {
+          // What went wrong is in the status, and the next look tries again.
+          void this.follow(status.reason).catch(() => undefined);
+        }
         // Progress alone doesn't change what there is to remember.
         const standing = `${status.state}/${status.reason ?? ""}`;
         if (standing === this.remembered) return;
@@ -170,8 +213,8 @@ export class AppSync {
     if (!(await this.sync.isSetUp())) return undefined;
     if ((await this.secrets.whyMissing(connectionId)) === "local") return "local";
     // The switch itself may be on elsewhere and not yet here, so look before saying it is off.
-    const state = await this.now(false);
-    if (state.state !== "ready") return "unreachable";
+    const state = await this.lookNow(false, false);
+    if (state.state !== "ready" && state.state !== "loading") return "unreachable";
     await this.secrets.applyPending();
     if (await this.options.platform.vault.hasSecret(connectionId)) return "here";
     return this.secrets.whyMissing(connectionId);
@@ -190,7 +233,7 @@ export class AppSync {
 
   /** A refused password is remembered, so that starting the app doesn't try it again. */
   private async remember({ state, reason }: Status): Promise<void> {
-    if (state !== "ready" && reason !== "denied") return;
+    if (state !== "ready" && state !== "loading" && reason !== "denied") return;
     const saved = await savedStorage(this.options.store);
     const isRefused = reason === "denied";
     if (saved && (saved.isRefused ?? false) !== isRefused) {
@@ -215,6 +258,7 @@ export class AppSync {
   private async disconnected(): Promise<void> {
     await this.connecting;
     this.isConnected = false;
+    this.isJoinChecked = false;
   }
 
   private async connectOnce(isAsked: boolean): Promise<"ready" | SyncState> {
@@ -225,13 +269,15 @@ export class AppSync {
       isWaiting: false,
       savedAt: null,
     });
-    if (!(await this.sync.isSetUp())) return not("off");
+    if (!(await this.sync.isSetUp())) {
+      return (await this.readNote<boolean>(REMOVED_KEY)) ? not("off", "removed") : not("off");
+    }
     const code = await platform.sync.status();
     if (code === "locked") return not("waiting");
     if (code === "none") return not("paused", "code");
+    if (this.isElsewhere) return not("paused", "moved");
     if (!this.isConnected) {
-      let { storage } = this.options;
-      if (!storage) {
+      if (!this.options.storage) {
         const saved = await savedStorage(store);
         if (!saved) return not("paused", "storage");
         if (saved.kind !== "addon" && !(await platform.vault.hasSecret(STORAGE_SECRET))) {
@@ -244,10 +290,8 @@ export class AppSync {
         ) {
           return not("paused", "storage");
         }
-        storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
-          this.options.addons.getSyncStorage(a, p),
-        );
       }
+      const storage = await this.joinStorage();
       this.sync.connect(storage, platform.sync);
       this.isConnected = true;
     }
@@ -256,14 +300,8 @@ export class AppSync {
 
   /** Looks for news without holding up the start of the app. */
   start(): void {
-    void this.connect()
-      .then(async (state) => {
-        if (state !== "ready") return undefined;
-        if (await this.hasUnfinishedRemoval()) return this.finishRotation();
-        return this.sync.round();
-      })
-      // The status says what went wrong.
-      .catch(() => undefined);
+    // The status says what went wrong.
+    void this.now(false).catch(() => undefined);
   }
 
   async status(): Promise<SyncState> {
@@ -275,23 +313,184 @@ export class AppSync {
 
   /**
    * Saves and looks for news now. `isAsked` is false for what the app does by itself, so that a
-   * storage that refused the password isn't tried again until the user asks.
+   * storage that refused the password isn't tried again until the user asks. `isBack` says that
+   * the internet or the app is back, so nothing waits for its next turn.
    */
-  async now(isAsked = true): Promise<SyncState> {
+  async now(isAsked = true, isBack = false): Promise<SyncState> {
+    if (isBack) this.sync.wake();
+    if (await this.hasUnfinishedMove()) await this.finishMove();
+    return this.lookNow(isAsked);
+  }
+
+  /** One round. With `withFiles` false it doesn't wait for pictures that are still on their way. */
+  private async lookNow(isAsked: boolean, withFiles = true): Promise<SyncState> {
     const state = await this.connect(isAsked);
     if (state !== "ready") return state;
-    // A removal that was cut short is finished before anything else is saved.
-    if (!this.isFinishing && (await this.hasUnfinishedRemoval())) {
-      this.isFinishing = true;
-      try {
-        await this.finishRotation();
-      } finally {
-        this.isFinishing = false;
+    // A password that was refused is tried once, by the round.
+    const isRefused = (await savedStorage(this.options.store))?.isRefused === true;
+    // Again when the user asks: two devices moving at once can replace each other's file.
+    if ((isAsked || !this.isJoinChecked) && !isRefused) await this.checkJoinFile();
+    if (!this.isElsewhere) {
+      const result = await this.sync.round({ save: isAsked, files: withFiles });
+      await this.remembering;
+      if (result.reason !== "moved" && result.reason !== "removed") {
+        if (result.state === "ready" || result.state === "loading") await this.noteAccount();
+        return result;
       }
+      await this.follow(result.reason);
+    } else await this.follow("moved");
+    return this.status();
+  }
+
+  /** Finds out once which Google account this is, so that a person can tell two of theirs apart. */
+  private async noteAccount(): Promise<void> {
+    const { platform, store, drive } = this.options;
+    const saved = await savedStorage(store);
+    if (saved?.kind !== "drive" || saved.account !== undefined || this.accountLookup) return;
+    const mine = {};
+    this.accountLookup = mine;
+    const account = await driveAccount(platform, drive);
+    const now = await savedStorage(store);
+    if (!account || now?.kind !== "drive" || this.accountLookup !== mine) return;
+    await saveStorage(store, { ...now, account });
+    this.options.events.changed("settings");
+  }
+
+  /**
+   * Compares the file others join with to this device's sync. One that is gone is put back, or
+   * nobody could join any more. One of another sync means that the others are there.
+   */
+  private async checkJoinFile(): Promise<void> {
+    // The file already holds the code this device is about to move to.
+    if (await this.isMoving()) return;
+    try {
+      const storage = await this.joinStorage();
+      const bytes = (await this.readJoin(storage)) ?? (await this.readJoin(storage));
+      const kept = await this.readNote<Kept>(JOIN_KEY);
+      if (!bytes) {
+        if (kept && (await this.codeKind()) !== "unknown")
+          await storage.write(JOIN_FILE, await this.fileOf(kept));
+      } else if (await this.isOurs(bytes)) await this.keepJoin(bytes);
+      else {
+        this.isElsewhere = true;
+        this.sync.disconnect();
+        await this.disconnected();
+        this.options.events.emit("sync", {
+          ...this.sync.status(),
+          state: "paused",
+          reason: "moved",
+        });
+        return;
+      }
+      this.isJoinChecked = true;
+    } catch {
+      // A storage that doesn't answer is what the round reports. A file that can't be read, or was
+      // cut short, says nothing.
     }
-    const result = await this.sync.round({ save: true });
-    await this.remembering;
-    return result;
+  }
+
+  /** Whether a file in storage belongs to this device's sync, as far as can be told unopened. */
+  private async isOurs(bytes: Uint8Array): Promise<boolean> {
+    const { isLocked, space } = describeWrapped(bytes);
+    if (!isLocked) return (await this.openJoin(bytes, null)).isOwn;
+    // A code that lies open never gets a password.
+    if ((await this.codeKind()) === "open") return false;
+    // Files from version 0.3 don't say.
+    return space === undefined || space === (await this.options.platform.sync.space());
+  }
+
+  private async fileOf(kept: Kept): Promise<Uint8Array> {
+    return kept.wrapped ? fromBase64(kept.wrapped) : this.options.platform.sync.wrap(null);
+  }
+
+  /** Notes the file of the code this device holds, or is about to take. */
+  private async keepJoin(bytes: Uint8Array): Promise<void> {
+    const { isLocked, space = await this.options.platform.sync.space() } = describeWrapped(bytes);
+    const kept: Kept = { isLocked, space, ...(isLocked && { wrapped: toBase64(bytes) }) };
+    const before = await this.readNote<Kept>(JOIN_KEY);
+    if (JSON.stringify(before) === JSON.stringify(kept)) return;
+    await this.saveNote(JOIN_KEY, kept);
+    // It may have been turned on while the password was being taken off.
+    if (!isLocked && (await this.secrets.isOn())) await this.secrets.setOn(false);
+    this.options.events.changed("settings");
+  }
+
+  /** Whether this sync has a password. Every sync made before version 0.4 has one. */
+  async hasPassphrase(): Promise<boolean> {
+    return (await this.codeKind()) !== "open";
+  }
+
+  /**
+   * Whether the code this device holds is one that only a password opens. Unknown after a crash
+   * between taking a code and noting it, until the file in storage was seen.
+   */
+  private async codeKind(): Promise<"locked" | "open" | "unknown"> {
+    const kept = await this.readNote<Kept>(JOIN_KEY);
+    if (!kept) return "locked";
+    const { sync } = this.options.platform;
+    const isOwn = (await sync.status()) === "ready" && kept.space === (await sync.space());
+    if (!isOwn) return "unknown";
+    return kept.isLocked ? "locked" : "open";
+  }
+
+  /** The others moved on, or this device was removed. Does what needs nobody's answer. */
+  private async follow(reason: "moved" | "removed"): Promise<void> {
+    // It is this device that is moving everyone. Not kept as `following`, because finishing the
+    // move may itself find that there is something to follow.
+    if (reason === "moved" && (await this.isMoving())) {
+      await this.finishMove();
+      return;
+    }
+    this.following ??= (
+      reason === "removed" ? this.turnOff({ isRemoved: true }) : this.followMove()
+    ).finally(() => {
+      this.following = undefined;
+    });
+    await this.following;
+  }
+
+  private async followMove(): Promise<void> {
+    if (!(await this.sync.isSetUp())) return;
+    const bytes = await this.readJoin(await this.joinStorage());
+    if (!bytes) return;
+    // Without this, whoever runs the storage could swap a file that has a password for an open
+    // one, and be sent everything under a code they know.
+    if (describeWrapped(bytes).isLocked || (await this.codeKind()) !== "open") return;
+    if ((await this.openJoin(bytes, null)).isOwn) return;
+    await this.takeJoin(bytes, null);
+    if ((await this.connect()) === "ready") await this.sync.round({ files: false });
+  }
+
+  /** Takes over the code in a file, and connects with it at the next look. */
+  private async takeJoin(bytes: Uint8Array, passphrase: string | null): Promise<void> {
+    const isOpen = !describeWrapped(bytes).isLocked;
+    if (isOpen && (await this.secrets.isOn())) await this.secrets.setOn(false);
+    await this.joinWith(bytes, passphrase);
+    await this.keepJoin(bytes);
+    this.isElsewhere = false;
+    this.sync.disconnect();
+    await this.disconnected();
+  }
+
+  private async readNote<T>(key: string): Promise<T | undefined> {
+    const [row] = await this.options.store.all<{ valueJson: string }>(
+      "SELECT valueJson FROM device_settings WHERE key = ?",
+      [key],
+    );
+    return row ? (JSON.parse(row.valueJson) as T) : undefined;
+  }
+
+  private async saveNote(key: string, value: unknown): Promise<void> {
+    const { store } = this.options;
+    await store.batch([
+      value === null
+        ? { sql: "DELETE FROM device_settings WHERE key = ?", params: [key] }
+        : {
+            sql: `INSERT INTO device_settings (key, valueJson, updatedAt) VALUES (?, ?, ?)
+                  ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
+            params: [key, JSON.stringify(value), store.now()],
+          },
+    ]);
   }
 
   /** A story was opened, or the app came to the front. */
@@ -361,27 +560,41 @@ export class AppSync {
   /** Tries the details and keeps them, then carries on syncing with them. */
   async connectStorage(input: StorageInput): Promise<SyncState> {
     const { platform, store } = this.options;
-    // The file that holds the code is moved along, so the passphrase keeps working there.
-    let wrapped: Uint8Array | undefined;
-    if (!this.options.storage && (await this.sync.isSetUp())) {
-      wrapped = await this.readJoin(await this.joinStorage()).catch(() => undefined);
-    }
-    await connectStorage(platform, store, input, this.options.drive, (a, p) =>
-      this.options.addons.getSyncStorage(a, p),
+    // Kept, so that the new storage gets the file others join with.
+    const keepOldJoin = async () => {
+      this.accountLookup = undefined;
+      if (!(await this.sync.isSetUp()) || (await this.readNote<Kept>(JOIN_KEY))) return;
+      if ((await savedStorage(store))?.isRefused) return;
+      const bytes = await this.readJoin(await this.joinStorage()).catch(() => undefined);
+      if (bytes && (await this.isOurs(bytes).catch(() => false))) await this.keepJoin(bytes);
+    };
+    await connectStorage(
+      platform,
+      store,
+      input,
+      this.options.drive,
+      (a, p) => this.options.addons.getSyncStorage(a, p),
+      keepOldJoin,
     );
     await this.disconnected();
     this.sync.disconnect();
-    if (wrapped) {
-      const storage = await this.joinStorage();
-      if (!(await this.readJoin(storage))) {
-        try {
-          await storage.write(JOIN_FILE, wrapped);
-        } catch (error) {
-          throw storageFailure(error);
-        }
-      }
-    }
+    this.built = undefined;
+    this.accountLookup = undefined;
+    this.isElsewhere = false;
     return this.now();
+  }
+
+  /** The numbers behind the daily report, which a person can turn off. Nothing says who or what. */
+  async facts(): Promise<SyncFacts | null> {
+    const { store } = this.options;
+    const saved = await savedStorage(store);
+    if (!saved || !(await this.sync.isSetUp())) return null;
+    const others = (await this.sync.devices()).filter((device) => !device.isRemoved);
+    return {
+      storage: saved.kind,
+      devices: others.length + 1,
+      changesToday: await this.sync.changedSince(store.now() - 24 * 60 * 60 * 1000),
+    };
   }
 
   /** Where this device reads and writes the file that holds the sync code. */
@@ -390,9 +603,14 @@ export class AppSync {
     if (this.options.storage) return this.options.storage;
     const saved = await savedStorage(store);
     if (!saved) throw new EngineError("INVALID", "Choose where to sync first");
-    return buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
+    // One for everything, because it remembers what it listed. An addon's own may have restarted.
+    const of = JSON.stringify({ ...saved, isRefused: undefined, account: undefined });
+    if (saved.kind !== "addon" && this.built?.of === of) return this.built.storage;
+    const storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
       this.options.addons.getSyncStorage(a, p),
     );
+    this.built = { of, storage };
+    return storage;
   }
 
   private async readJoin(storage: SyncStorage): Promise<Uint8Array | undefined> {
@@ -405,7 +623,10 @@ export class AppSync {
   }
 
   /** Whether the passphrase opens the file, and whether the code in it is this device's. */
-  private async openJoin(bytes: Uint8Array, passphrase: string): Promise<{ isOwn: boolean }> {
+  private async openJoin(
+    bytes: Uint8Array,
+    passphrase: string | null,
+  ): Promise<{ isOwn: boolean }> {
     try {
       return await this.options.platform.sync.checkWrapped(bytes, passphrase);
     } catch (error) {
@@ -414,7 +635,19 @@ export class AppSync {
     }
   }
 
-  private async joinWith(bytes: Uint8Array, passphrase: string): Promise<void> {
+  /**
+   * A password was typed for a file that now has none. Nobody agreed to that, and whoever runs the
+   * storage could have swapped the file for one whose code they know.
+   */
+  private needAgreement(bytes: Uint8Array, passphrase: string | null): void {
+    if (passphrase === null || describeWrapped(bytes).isLocked) return;
+    throw new EngineError(
+      "INVALID",
+      "This sync no longer has a password. Look again, then decide.",
+    );
+  }
+
+  private async joinWith(bytes: Uint8Array, passphrase: string | null): Promise<void> {
     try {
       await this.options.platform.sync.joinWrapped(bytes, passphrase);
     } catch (error) {
@@ -429,8 +662,8 @@ export class AppSync {
     }
   }
 
-  /** Locks this device's code with the passphrase and puts it in storage. */
-  private async writeJoin(storage: SyncStorage, passphrase: string): Promise<Uint8Array> {
+  /** Puts the file others join with in storage. */
+  private async writeJoin(storage: SyncStorage, passphrase: string | null): Promise<Uint8Array> {
     const bytes = await this.options.platform.sync.wrap(passphrase, this.options.passphraseRounds);
     try {
       await storage.write(JOIN_FILE, bytes);
@@ -441,7 +674,7 @@ export class AppSync {
   }
 
   /** Whether this storage already holds a sync, and what to call it for the user. */
-  async probe(): Promise<{ found: boolean; location: string }> {
+  async probe(): Promise<{ found: boolean; isLocked: boolean; location: string }> {
     const storage = await this.joinStorage();
     const saved = await savedStorage(this.options.store);
     const location = !saved
@@ -453,7 +686,12 @@ export class AppSync {
           : saved.kind === "s3"
             ? `${saved.bucket} at ${saved.endpoint}`
             : saved.name;
-    return { found: (await this.readJoin(storage)) !== undefined, location };
+    const bytes = await this.readJoin(storage);
+    return {
+      found: bytes !== undefined,
+      isLocked: bytes !== undefined && describeWrapped(bytes).isLocked,
+      location,
+    };
   }
 
   /** Forgets what an earlier setup left, when its code was lost with the saved keys. */
@@ -465,15 +703,16 @@ export class AppSync {
     await this.sync.leave();
   }
 
-  /** The first device: makes the code and keeps it in storage under the passphrase. */
+  /** The first device: makes the code and keeps it in storage, under a password if there is one. */
   async setUp(input: {
     name: string;
-    passphrase: string;
+    passphrase?: string | null;
     kind?: DeviceKind;
     isInBackground?: boolean;
   }): Promise<SyncState> {
     const { platform } = this.options;
-    this.checkNewPassphrase(input.passphrase);
+    const passphrase = input.passphrase ?? null;
+    if (passphrase !== null) this.checkNewPassphrase(passphrase);
     const storage = await this.joinStorage();
     const existing = await this.readJoin(storage);
     if (existing) {
@@ -491,8 +730,8 @@ export class AppSync {
     await platform.sync.create(address || undefined);
     let written: Uint8Array | undefined;
     try {
-      written = await this.writeJoin(storage, input.passphrase);
-      await this.setSetupNote(toBase64(written));
+      written = await this.writeJoin(storage, passphrase);
+      await this.saveNote(SETUP_NOTE_KEY, await fingerprint(written));
       // Two devices starting at once: whoever's file is there now is the sync. Listing first
       // makes a storage that can hold two files of one name show which one it keeps.
       await storage.list(`${await platform.sync.space()}/`);
@@ -506,37 +745,29 @@ export class AppSync {
       }
     } catch (error) {
       if (written) await this.dropJoin(storage, written);
-      await this.setSetupNote(null);
+      await this.saveNote(SETUP_NOTE_KEY, null);
       await platform.sync.leave();
       throw error;
     }
+    await this.startNotes(written);
     await this.sync.setUp(packDevice(input.name, input.kind));
-    await this.setSetupNote(null);
+    await this.saveNote(SETUP_NOTE_KEY, null);
     this.listen();
     return this.firstRound(input.isInBackground);
   }
 
-  /** The file a setup here wrote, kept until the setup is done so that a restart can tell it is its own. */
-  private async setSetupNote(wrapped: string | null): Promise<void> {
-    const { store } = this.options;
-    await store.batch([
-      wrapped === null
-        ? { sql: `DELETE FROM device_settings WHERE key = '${SETUP_NOTE_KEY}'` }
-        : {
-            sql: `INSERT INTO device_settings (key, valueJson, updatedAt) VALUES (?, ?, ?)
-                  ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
-            params: [SETUP_NOTE_KEY, JSON.stringify(wrapped), store.now()],
-          },
-    ]);
+  private async startNotes(file: Uint8Array): Promise<void> {
+    await this.options.store.batch([FORGET_NOTES]);
+    await this.keepJoin(file);
+    this.isElsewhere = false;
   }
 
   /** A file from a setup on this device that never finished. */
   private async isLeftBehind(bytes: Uint8Array): Promise<boolean> {
     if (await this.sync.isSetUp()) return false;
-    const [row] = await this.options.store.all<{ valueJson: string }>(
-      `SELECT valueJson FROM device_settings WHERE key = '${SETUP_NOTE_KEY}'`,
-    );
-    return row !== undefined && sameBytes(bytes, fromBase64(JSON.parse(row.valueJson) as string));
+    const note = await this.readNote<string>(SETUP_NOTE_KEY);
+    // Version 0.3 kept the whole file.
+    return note !== undefined && (note === (await fingerprint(bytes)) || note === toBase64(bytes));
   }
 
   /** The first round after setting up or joining. In the background, the status shows how far it is. */
@@ -558,47 +789,56 @@ export class AppSync {
   }
 
   /** Whether a device can join with this passphrase, before anything on this device is touched. */
-  async checkJoin(input: { passphrase: string }): Promise<void> {
+  async checkJoin(input: { passphrase?: string | null }): Promise<void> {
     const bytes = await this.readJoin(await this.joinStorage());
-    if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
-    await this.openJoin(bytes, input.passphrase);
+    if (!bytes) throw new EngineError("INVALID", NO_SYNC);
+    this.needAgreement(bytes, input.passphrase ?? null);
+    await this.openJoin(bytes, input.passphrase ?? null);
   }
 
-  /** A new device: opens the code in storage with the passphrase. */
+  /** A new device: takes the code from storage. */
   async join(input: {
     name: string;
-    passphrase: string;
+    passphrase?: string | null;
     kind?: DeviceKind;
     isInBackground?: boolean;
-    /** The passphrase was just checked with `checkJoin`, so it isn't worked out again. */
-    isVerified?: boolean;
   }): Promise<SyncState> {
-    const { platform } = this.options;
     const storage = await this.joinStorage();
     const bytes = await this.readJoin(storage);
-    if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
-    if (!input.isVerified) await this.openJoin(bytes, input.passphrase);
+    if (!bytes) throw new EngineError("INVALID", NO_SYNC);
+    const passphrase = input.passphrase ?? null;
+    this.needAgreement(bytes, passphrase);
+    await this.openJoin(bytes, passphrase);
     await this.startOver();
-    await this.joinWith(bytes, input.passphrase);
-    await this.sync.setUp(packDevice(input.name, input.kind));
+    await this.joinWith(bytes, passphrase);
+    await this.startNotes(bytes);
+    await this.sync.setUp(packDevice(input.name, input.kind), { isJoining: true });
     this.listen();
     return this.firstRound(input.isInBackground);
   }
 
-  /** This device is still the same one, but the others moved to a new code. */
-  async rejoin(input: { passphrase: string }): Promise<SyncState> {
-    if ((await this.now()).reason === "removed") {
+  /**
+   * This device is still the same one, but the others moved to a new code. `null` agrees to one
+   * without a password.
+   */
+  async rejoin(input: { passphrase?: string | null }): Promise<SyncState> {
+    const state = await this.now();
+    if (state.reason !== "moved") return state;
+    const passphrase = input.passphrase ?? null;
+    const bytes = await this.readJoin(await this.joinStorage());
+    if (!bytes) throw new EngineError("INVALID", NO_SYNC);
+    this.needAgreement(bytes, passphrase);
+    if ((await this.openJoin(bytes, passphrase)).isOwn) {
       throw new EngineError(
         "INVALID",
-        "This device was removed from sync. Turn sync off here to join again.",
+        "The other device is still changing the password. Try again in a minute.",
       );
     }
-    const storage = await this.joinStorage();
-    const bytes = await this.readJoin(storage);
-    if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage to join");
-    await this.joinWith(bytes, input.passphrase);
-    await this.disconnected();
-    return this.now();
+    await this.takeJoin(bytes, passphrase);
+    const joined = await this.now();
+    // Keys saved here while the others had moved on are sealed under the code that was left.
+    if (await this.secrets.isOn()) await this.secrets.sealUnreadable();
+    return joined;
   }
 
   /**
@@ -614,21 +854,33 @@ export class AppSync {
     if (!isOwn) {
       throw new EngineError("INVALID", MOVED_ON);
     }
-    await this.writeJoin(storage, input.next);
+    if (!describeWrapped(bytes).isLocked) {
+      // Its code lay open in storage, so a password needs a new code.
+      await this.keepJoin(bytes);
+      throw new EngineError("INVALID", NO_PASSWORD);
+    }
+    await this.keepJoin(await this.writeJoin(storage, input.next));
   }
 
   /**
-   * For a passphrase that is lost: everything moves to a new code under a new passphrase, and
-   * every other device has to type it before it syncs again.
+   * Adds a password, or sets a new one when it is lost: everything moves to a new code, and every
+   * other device has to type the password once.
    */
   async resetPassphrase(input: { next: string }): Promise<SyncState> {
     this.checkNewPassphrase(input.next);
-    const state = await this.now();
-    if (state.reason === "moved" || state.reason === "removed") {
-      throw new EngineError("INVALID", MOVED_ON);
-    }
-    if (state.state !== "ready") return state;
-    return this.rotate(null, input.next);
+    this.needPictures(await this.needReady());
+    return this.move(input.next);
+  }
+
+  /**
+   * Takes the password off, which also moves everything to a new code. A code that was locked is
+   * never shown openly, so nothing that was sealed under it can be read later, whatever another
+   * device was doing at that moment.
+   */
+  async removePassphrase(): Promise<SyncState> {
+    this.needPictures(await this.needReady());
+    if (!(await this.hasPassphrase())) return this.status();
+    return this.move(null);
   }
 
   /** Whether this is the passphrase of the sync in storage. */
@@ -648,7 +900,10 @@ export class AppSync {
   /** Stays in the relay room, so a device that is being added is heard at once. */
   async listenForDevices(isOn: boolean): Promise<void> {
     if (!isOn) return this.sync.listen(false);
-    if ((await this.connect()) === "ready") this.sync.listen(true);
+    if ((await this.connect()) !== "ready") return;
+    // The screen that listens also shows whether there is a password.
+    await this.checkJoinFile();
+    if (!this.isElsewhere) this.sync.listen(true);
   }
 
   /** `deleteCopy` also removes what is in storage. The data on every device stays. */
@@ -658,43 +913,50 @@ export class AppSync {
       throw new EngineError("VAULT_LOCKED", "Unlock saved keys with your passphrase first");
     }
     if (deleteCopy) await this.deleteCopy();
+    await this.turnOff();
+  }
+
+  private async turnOff({ isRemoved = false } = {}): Promise<void> {
+    if (isRemoved && !(await this.sync.isSetUp())) return;
     await this.disconnected();
     this.options.store.syncing = undefined;
     await this.sync.leave();
+    this.isElsewhere = false;
     await this.options.store.batch([
+      FORGET_NOTES,
       // Sharing keys is a setting of the sync that is being left.
       { sql: "DELETE FROM settings WHERE key = 'syncSecrets'" },
       { sql: "DELETE FROM synced_secrets" },
     ]);
     await this.options.platform.sync.leave();
     await forgetStorage(this.options.platform, this.options.store);
+    this.built = undefined;
+    if (isRemoved) {
+      await this.saveNote(REMOVED_KEY, true);
+      this.options.events.emit("sync", { ...this.sync.status(), reason: "removed" });
+    }
     this.options.events.changed("settings");
   }
 
   private async deleteCopy(): Promise<void> {
     const { platform, store } = this.options;
-    const saved = await savedStorage(store);
-    const storage =
-      this.options.storage ??
-      (saved &&
-        buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
-          this.options.addons.getSyncStorage(a, p),
-        ));
-    if (!storage) return;
+    if (!this.options.storage && !(await savedStorage(store))) return;
+    const storage = await this.joinStorage();
     // A device the others moved on from holds an old code, and the file now belongs to them.
     const { reason } = await this.now();
-    const isCurrent = reason !== "moved" && reason !== "removed";
+    if (reason === "removed") return;
+    if (reason !== "moved" && (await this.sync.devices()).some((device) => !device.isRemoved)) {
+      throw new EngineError(
+        "INVALID",
+        "Other devices still sync with this copy. Remove them first, or keep the copy.",
+      );
+    }
+    const isCurrent = reason !== "moved";
     this.sync.disconnect();
     await this.disconnected();
     const space = await platform.sync.space();
     for (const { path } of await storage.list(`${space}/`)) await storage.delete(path);
     if (isCurrent) await storage.delete(JOIN_FILE);
-  }
-
-  /** A new device stops waiting for another to send everything, and reads storage. */
-  async fillFromStorage(): Promise<SyncState> {
-    const state = await this.connect();
-    return state === "ready" ? this.sync.fillFromStorage() : state;
   }
 
   async devices() {
@@ -743,39 +1005,39 @@ export class AppSync {
     return this.sync.answer(input.item, input.choice, input.revision);
   }
 
-  /**
-   * Stops listening to a device. Everything moves to a new code, kept in storage under the same
-   * passphrase. The other devices type it once; the removed one can't read what follows.
-   * Written down before anything changes, so closing the app halfway is finished at the next start.
-   */
-  async removeDevice(deviceId: string, passphrase: string): Promise<SyncState> {
+  /** Turns sync off on another device. What it wrote stays, and nobody has to do anything. */
+  async removeDevice(deviceId: string): Promise<SyncState> {
     await this.needReady();
-    const storage = await this.joinStorage();
-    // Before anything is emptied, so a wrong passphrase changes nothing.
-    const bytes = await this.readJoin(storage);
-    if (!bytes) throw new EngineError("INVALID", "There is no sync in this storage");
-    const { isOwn } = await this.openJoin(bytes, passphrase);
-    if (!isOwn) throw new EngineError("INVALID", MOVED_ON);
-    return this.rotate(deviceId, passphrase);
+    return this.sync.removeDevice(deviceId);
   }
 
   /** Looks, and says plainly when sync can't be used now, or the others have moved on. */
-  private async needReady(): Promise<void> {
-    const state = await this.now();
-    if (state.reason === "moved" || state.reason === "removed") {
-      throw new EngineError("INVALID", MOVED_ON);
-    }
-    if (state.state !== "ready") {
+  private async needReady(): Promise<SyncState> {
+    if (await this.hasUnfinishedMove()) await this.finishMove();
+    const state = await this.lookNow(true, false);
+    if (state.reason === "moved") throw new EngineError("INVALID", MOVED_ON);
+    // Pictures that are still on their way don't matter here.
+    if (state.state !== "ready" && state.state !== "loading") {
       throw new EngineError(
         "INVALID",
         "Sync isn't working right now. Look at its status under Settings, Sync, then try again.",
       );
     }
+    return state;
   }
 
-  /** Moves to a new code under `passphrase`, removing a device when one is named. */
-  private async rotate(deviceId: string | null, passphrase: string): Promise<SyncState> {
-    if (await this.hasUnfinishedRemoval()) await this.finishRotation();
+  /** Moving empties the old place, which may hold the only copy of what hasn't arrived here yet. */
+  private needPictures({ state }: SyncState): void {
+    if (state !== "loading") return;
+    throw new EngineError(
+      "INVALID",
+      "Pictures are still arriving on this device. Try again when they are all here.",
+    );
+  }
+
+  /** Moves everything to a new code, under a password or without one. */
+  private async move(passphrase: string | null): Promise<SyncState> {
+    if (passphrase === null && (await this.secrets.isOn())) await this.secrets.setOn(false);
     const isSharingKeys = await this.secrets.isOn();
     if (isSharingKeys) {
       // Keys are sealed under the code, so they are sealed again under the new one.
@@ -790,67 +1052,81 @@ export class AppSync {
       await platform.sync.relay(),
       this.options.passphraseRounds,
     );
-    await this.saveRotation({ deviceId, wrapped: toBase64(wrapped), isSharingKeys });
-    return this.finishRotation();
+    // Written down before anything changes, so closing the app halfway is finished at the next start.
+    const rotation: Rotation = {
+      isSharingKeys,
+      ...(passphrase !== null && { wrapped: toBase64(wrapped) }),
+    };
+    await this.saveNote(ROTATION_KEY, rotation);
+    const state = await this.finishMove();
+    // Another device was first, so what the user asked for here didn't happen.
+    if (state.reason === "moved") throw new EngineError("INVALID", MOVED_ON);
+    return state;
   }
 
-  private async readRotation(): Promise<Rotation | undefined> {
-    const [row] = await this.options.store.all<{ valueJson: string }>(
-      `SELECT valueJson FROM device_settings WHERE key = '${ROTATION_KEY}'`,
-    );
-    return row ? (JSON.parse(row.valueJson) as Rotation) : undefined;
+  /** Whether a move to a new code was started and not finished, as when the app was closed. */
+  async hasUnfinishedMove(): Promise<boolean> {
+    return (await this.readNote(ROTATION_KEY)) !== undefined;
   }
 
-  private async saveRotation(rotation: Rotation | null): Promise<void> {
-    const { store } = this.options;
-    await store.batch([
-      rotation
-        ? {
-            sql: `INSERT INTO device_settings (key, valueJson, updatedAt) VALUES (?, ?, ?)
-                  ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson, updatedAt = excluded.updatedAt`,
-            params: [ROTATION_KEY, JSON.stringify(rotation), store.now()],
-          }
-        : { sql: `DELETE FROM device_settings WHERE key = '${ROTATION_KEY}'` },
-    ]);
+  /** The same, before this device took over the new code itself. */
+  private async isMoving(): Promise<boolean> {
+    return (await this.hasUnfinishedMove()) && this.options.platform.sync.hasRotation();
   }
 
-  /** Whether a removal was started and not finished, as when the app was closed in the middle. */
-  async hasUnfinishedRemoval(): Promise<boolean> {
-    return (await this.readRotation()) !== undefined;
+  private finishMove(): Promise<SyncState> {
+    this.finishing ??= this.finishMoveOnce().finally(() => {
+      this.finishing = undefined;
+    });
+    return this.finishing;
   }
 
-  /** Each step can be run again, so this carries on from wherever a removal stopped. */
-  private async finishRotation(): Promise<SyncState> {
+  /** Each step can be run again, so this carries on from wherever a move stopped. */
+  private async finishMoveOnce(): Promise<SyncState> {
     const { platform } = this.options;
-    const rotation = await this.readRotation();
+    const rotation = await this.readNote<Rotation>(ROTATION_KEY);
     if (!rotation) return this.status();
     if (await platform.sync.hasRotation()) {
+      const state = await this.connect(true);
+      if (state !== "ready") return state;
       const storage = await this.joinStorage();
-      await this.connect();
-      await this.sync.removeDevice(rotation.deviceId);
-      await this.disconnected();
+      const file = rotation.wrapped
+        ? fromBase64(rotation.wrapped)
+        : await platform.sync.wrapStaged();
+      const found = await this.readJoin(storage);
+      if (found && !sameBytes(found, file) && !(await this.isOurs(found))) {
+        // Another device moved everyone on while this one was away. Its code counts.
+        await platform.sync.cancelRotation();
+        await this.saveNote(ROTATION_KEY, null);
+        return this.lookNow(true, false);
+      }
       try {
-        await storage.write(JOIN_FILE, fromBase64(rotation.wrapped));
+        // First, because the others look for it as soon as they see that the old place is left.
+        await storage.write(JOIN_FILE, file);
       } catch (error) {
         throw storageFailure(error);
       }
-      await platform.sync.commitRotation();
+      // Nothing may connect between the two, or it would fill the old place again.
+      const moving = this.connecting.then(async () => {
+        await this.sync.moveOn();
+        this.isConnected = false;
+        this.isJoinChecked = false;
+        await platform.sync.commitRotation();
+        await this.keepJoin(file);
+      });
+      this.connecting = moving.catch(() => undefined);
+      await moving;
+    } else if (rotation.wrapped) {
+      // The app was closed right after the new code was taken, before it was noted.
+      const file = fromBase64(rotation.wrapped);
+      if (await this.isOurs(file)) await this.keepJoin(file);
     }
-    const moved = await this.now();
-    if (rotation.isSharingKeys) await this.secrets.sealAgain();
-    await this.saveRotation(null);
+    // It may have been turned on since the move began.
+    if (rotation.isSharingKeys || (await this.secrets.isOn())) await this.secrets.sealAgain();
+    const moved = await this.lookNow(true, false);
+    if (rotation.deviceId) await this.sync.removeDevice(rotation.deviceId);
+    await this.saveNote(ROTATION_KEY, null);
     return moved;
-  }
-
-  async allow(deviceId: string): Promise<SyncState> {
-    const state = await this.connect();
-    if (state !== "ready") {
-      throw new EngineError(
-        "INVALID",
-        "Sync isn't working right now, so this can't be allowed yet.",
-      );
-    }
-    return this.sync.allow(deviceId);
   }
 
   neededFiles(): Promise<string[]> {
@@ -860,6 +1136,7 @@ export class AppSync {
   async close(): Promise<void> {
     await this.disconnected();
     await this.sync.close();
+    await this.following?.catch(() => undefined);
     await this.remembering;
   }
 

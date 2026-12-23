@@ -1,4 +1,5 @@
 /** Engines that sync through a pretend storage. */
+import type { SyncStorage } from "knapsync";
 import { type PretendStorage, pretendStorage } from "knapsync/testing";
 import type { Engine } from "../src/index.js";
 import { connected, PASSPHRASE, setup } from "./engine-setup.js";
@@ -24,8 +25,12 @@ export async function library(engine: Engine) {
   };
 }
 
-export async function two(storage: PretendStorage = pretendStorage()) {
-  const phone = await connected(undefined, { syncStorage: storage });
+/** `phoneStorage` is the same storage, reached in a way the test can cut off. */
+export async function two(
+  storage: PretendStorage = pretendStorage(),
+  phoneStorage: SyncStorage = storage,
+) {
+  const phone = await connected(undefined, { syncStorage: phoneStorage });
   await phone.engine.request("sync.setUp", {
     name: "phone",
     passphrase: PASSPHRASE,
@@ -39,8 +44,6 @@ export async function two(storage: PretendStorage = pretendStorage()) {
     kind: { app: "desktop", os: "mac" },
   });
   await phone.engine.request("sync.now");
-  const [asked] = await phone.engine.request("sync.devices");
-  await phone.engine.request("sync.allow", { deviceId: asked?.id ?? "" });
   await catchUp(laptop.engine, phone.engine);
   return { storage, code, phone, laptop };
 }

@@ -1,7 +1,9 @@
 /** What the screens know about sync: its state, the open questions and the other devices. */
 import type { Conflict, EngineRequests, SyncState } from "@thelazyinn/core";
 import { useSyncExternalStore } from "react";
+import { deviceKind } from "./device";
 import { ask, engine } from "./engine";
+import { makeReport, takeTurn } from "./syncReport";
 
 /**
  * Sync is shown in every build. A build made with `LAZYINN_SYNC=0` hides it, and setting
@@ -15,6 +17,23 @@ function isSwitchedOn(): boolean {
   } catch {
     return false;
   }
+}
+
+const COUNT_URL = __COUNT__;
+/** False in a build that has nowhere to send the daily report. */
+export const CAN_REPORT = COUNT_URL !== "";
+
+async function report(): Promise<void> {
+  if (!CAN_REPORT || !takeTurn(Date.now())) return;
+  const facts = await ask("sync.facts");
+  if (!facts) return;
+  await fetch(`${COUNT_URL}/report`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(makeReport(facts, __APP_VERSION__, deviceKind())),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  });
 }
 
 type Choice = Parameters<EngineRequests["sync.answer"]>[0]["choice"];
@@ -51,7 +70,7 @@ function remember(next: SyncInfo): void {
     else {
       const summary: Summary = {
         savedAt: next.status.savedAt,
-        devices: next.devices.filter((d) => d.isAllowed && !d.isRemoved),
+        devices: next.devices.filter((d) => !d.isRemoved),
       };
       localStorage.setItem(REMEMBERED, JSON.stringify(summary));
     }
@@ -105,6 +124,8 @@ export function refreshSync(): Promise<void> {
       };
       remember(next);
       set(next);
+      // Nobody is waiting for it, and the next one is tomorrow.
+      if (status.state === "ready") void report().catch(() => undefined);
     }
   })()
     // The engine is closed for a moment while it restarts. The next event reads again.
@@ -131,18 +152,27 @@ export function watchSync(): () => void {
     if (wait <= 0) follow();
     else timer = setTimeout(follow, wait);
   });
-  // Leaving the app saves at once; coming back looks for news.
-  const onVisibility = () => {
-    void ask("sync.now", { isAsked: false })
-      .catch(() => undefined)
-      .then(refreshSync);
+  // Leaving the app saves at once; coming back, or getting the internet back, looks for news.
+  const look = async (isBack: boolean) => {
+    // A storage that asked for a break is tried again at its own time.
+    const { reason } = isBack ? await ask("sync.status").catch(() => ({}) as never) : {};
+    if (reason !== "busy") await ask("sync.now", { isAsked: false, isBack }).catch(() => undefined);
+    await refreshSync();
   };
+  const onVisibility = () => void look(!document.hidden);
+  const onOnline = () => void look(true);
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("online", onOnline);
+  // The desktop app calls this before it quits, and doesn't wait long.
+  window.lazyinnSaveNow = async () => {
+    if (isSyncOn()) await ask("sync.now", { isAsked: false }).catch(() => undefined);
+  };
   void refreshSync();
   return () => {
     off();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("online", onOnline);
     set(remembered());
   };
 }
@@ -164,6 +194,30 @@ export async function answerConflict(conflict: Conflict, choice: Choice): Promis
   const { item, revision } = conflict;
   await ask("sync.answer", { item, choice, revision });
   await refreshSync();
+}
+
+const KNOWN = "inn.syncDevices";
+
+/**
+ * The devices that joined since this was last asked. The ones there when this device itself joined
+ * aren't news.
+ */
+export function newDevices({ isLoaded, status, devices }: SyncInfo): SyncDevice[] {
+  if (!isLoaded || status.isFirstRound) return [];
+  try {
+    if (status.state === "off") {
+      localStorage.removeItem(KNOWN);
+      return [];
+    }
+    const saved = localStorage.getItem(KNOWN);
+    const ids = devices.map((device) => device.id);
+    const known = saved ? (JSON.parse(saved) as string[]) : ids;
+    localStorage.setItem(KNOWN, JSON.stringify([...new Set([...known, ...ids])]));
+    return devices.filter((device) => !device.isRemoved && !known.includes(device.id));
+  } catch {
+    // Without a store there is no telling what is new. The list still shows every device.
+    return [];
+  }
 }
 
 export const isSyncOn = (): boolean => info.status.state !== "off";

@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => ({
     // Sync is shown in development, or when a build asks for it, until it is proven on real devices.
     __SYNC__: JSON.stringify(process.env.LAZYINN_SYNC !== "0"),
     __RELAY__: JSON.stringify(process.env.LAZYINN_RELAY ?? "relay.thelazyinn.app"),
+    __COUNT__: JSON.stringify(process.env.LAZYINN_COUNT ?? "https://count.thelazyinn.app"),
     __SITE__: JSON.stringify(process.env.LAZYINN_SITE ?? "https://thelazyinn.app"),
   },
   plugins: [

@@ -10,6 +10,8 @@ export type TokenSend = (
 ) => Promise<Response>;
 
 const REFRESH_MARGIN_MS = 60_000;
+/** Several requests wait for one renewal, so it may not hang. */
+const REFRESH_WITHIN_MS = 30_000;
 const refreshes = new WeakMap<VaultCore, Map<string, Promise<SavedKey | null>>>();
 
 function base64Url(bytes: Uint8Array): string {
@@ -95,13 +97,17 @@ export async function exchangeDriveCode(options: {
   };
 }
 
-/** Renews an OAuth access token once across concurrent callers. Returns `null` on 401/denied. */
+/**
+ * Renews an OAuth access token once across concurrent callers. Returns `null` only when Google says
+ * that the sign-in no longer counts: any other refusal may pass.
+ */
 export function refreshOAuthKey(
   vault: VaultCore,
   connectionId: string,
   current: SavedKey,
   send: TokenSend,
   now: () => number = Date.now,
+  within = REFRESH_WITHIN_MS,
 ): Promise<SavedKey | null> {
   let map = refreshes.get(vault);
   if (!map) {
@@ -118,8 +124,9 @@ export function refreshOAuthKey(
       oauth.tokenUrl,
       { grant: "refresh", refresh_token: current.secret },
       send,
+      AbortSignal.timeout(within),
     );
-    if (status === 401 || status === 403 || data.error === "denied") return null;
+    if (data.error === "denied") return null;
     if (status !== 200 || !data.access_token) {
       throw new PlatformError("NETWORK_ERROR", `Token refresh failed (${status})`);
     }

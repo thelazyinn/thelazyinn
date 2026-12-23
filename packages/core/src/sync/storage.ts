@@ -21,7 +21,8 @@ export type DriveEndpoints = {
 };
 
 export type StorageConfig =
-  | { kind: "drive" }
+  /** `account` is the address signed in with. It is only shown, and stays on this device. */
+  | { kind: "drive"; account?: string }
   | { kind: "webdav"; url: string; name: string }
   | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string }
   | { kind: "addon"; addonId: string; providerId: string; name: string };
@@ -149,6 +150,28 @@ export function storageFailure(error: unknown): unknown {
   });
 }
 
+/** Which Google account this device signed in with, or nothing when Google doesn't say. */
+export async function driveAccount(
+  platform: PlatformBridge,
+  drive?: DriveEndpoints,
+): Promise<string | undefined> {
+  try {
+    const response = await platform.storageFetch({
+      url: `${driveUrls(drive).apiUrl}/about?fields=user(emailAddress)`,
+      connectionId: STORAGE_SECRET,
+      method: "GET",
+    });
+    if (response.status !== 200) return undefined;
+    const found = (await response.json()) as {
+      user?: { emailAddress?: string };
+    };
+    return found.user?.emailAddress;
+  } catch {
+    // Only a name on a screen. What is wrong with the storage shows in the status.
+    return undefined;
+  }
+}
+
 /** Writes, lists, reads back and deletes a small file, so a mistake shows now. */
 async function tryStorage(storage: SyncStorage): Promise<void> {
   const folder = `check-${crypto.randomUUID()}/`;
@@ -190,6 +213,8 @@ export async function connectStorage(
   given: StorageInput,
   drive?: DriveEndpoints,
   addonStorage?: AddonStorageLookup,
+  /** Runs once the new storage works, while the old one can still be read. */
+  beforeSwitch: () => Promise<void> = async () => {},
 ): Promise<void> {
   if (given.kind === "addon") {
     const config: StorageConfig = {
@@ -204,12 +229,14 @@ export async function connectStorage(
     } catch (error) {
       throw storageFailure(error);
     }
+    await beforeSwitch();
     await platform.vault.deleteSecret(STORAGE_SECRET).catch(() => undefined);
     await saveStorage(store, config);
     return;
   }
   if (given.kind === "drive") {
     const { helperUrl, apiOrigin } = driveUrls(drive);
+    // First, because a browser only opens the sign-in window right after a press.
     await platform.driveAuth({ helperUrl, apiOrigin, connectionId: TRIED_SECRET });
     try {
       await tryStorage(buildStorage(platform, { kind: "drive" }, TRIED_SECRET, drive));
@@ -217,6 +244,7 @@ export async function connectStorage(
       await platform.vault.deleteSecret(TRIED_SECRET).catch(() => undefined);
       throw storageFailure(error);
     }
+    await beforeSwitch();
     await platform.vault.renameSecret(TRIED_SECRET, STORAGE_SECRET);
     await saveStorage(store, { kind: "drive" });
     return;
@@ -232,6 +260,7 @@ export async function connectStorage(
   } finally {
     await platform.vault.deleteSecret(TRIED_SECRET);
   }
+  await beforeSwitch();
   await platform.vault.saveSecret(STORAGE_SECRET, secret);
   await saveStorage(store, config);
 }

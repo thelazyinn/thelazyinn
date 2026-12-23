@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { SyncStorage } from "knapsync";
 import { pretendStorage } from "knapsync/testing";
 import { describe, expect, it } from "vitest";
 import { packDevice, unpackDevice } from "../src/sync/device.js";
@@ -128,8 +129,42 @@ describe("two engines", () => {
     expect(await again.engine.request("sync.now")).toMatchObject({ state: "ready" });
   });
 
+  it("open Google's sign-in before anything else, or a browser blocks the window", async () => {
+    const { phone, storage } = await two();
+    await phone.platform.db.batch("main", [
+      { sql: "DELETE FROM device_settings WHERE key = 'syncJoin'", params: [] },
+    ]);
+    let reads = 0;
+    const { read } = storage;
+    storage.read = async (path, tag) => {
+      reads += 1;
+      return read(path, tag);
+    };
+    let used: number | undefined;
+    phone.platform.driveAuth = async () => {
+      used = reads;
+      throw new Error("closed");
+    };
+    await expect(phone.engine.request("sync.connect", { kind: "drive" })).rejects.toThrow();
+    expect(used).toBe(0);
+  });
+
+  it("tell the daily report only numbers and the kind of storage", async () => {
+    const { phone, laptop } = await two();
+    expect(await phone.engine.request("sync.facts")).toBeNull();
+    await laptop.platform.db.batch("main", [
+      {
+        sql: "INSERT OR REPLACE INTO device_settings (key, valueJson, updatedAt) VALUES ('syncStorage', ?, 1)",
+        params: [JSON.stringify({ kind: "webdav", url: "https://dav.example", name: "ada" })],
+      },
+    ]);
+    const facts = await laptop.engine.request("sync.facts");
+    expect(facts).toEqual({ storage: "webdav", devices: 2, changesToday: expect.any(Number) });
+    expect(facts?.changesToday).toBeGreaterThan(0);
+  });
+
   it("ask for the code again after the saved keys are reset", async () => {
-    const { phone, code } = await two();
+    const { phone } = await two();
     await phone.platform.vault.reset();
     expect(await phone.engine.request("sync.status")).toMatchObject({
       state: "paused",
@@ -164,7 +199,7 @@ describe("two engines", () => {
       }),
     ).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
     await expect(
-      phone.engine.request("sync.changePassphrase", { current: PASSPHRASE, next: "short" }),
+      phone.engine.request("sync.changePassphrase", { current: PASSPHRASE, next: "2 short" }),
     ).rejects.toMatchObject({ code: "INVALID" });
     await laptop.engine.request("sync.changePassphrase", {
       current: PASSPHRASE,
@@ -220,6 +255,7 @@ describe("two engines", () => {
       phone.engine.request("sync.setUp", { name: "phone", passphrase: "another passphrase" }),
     ).rejects.toMatchObject({ code: "INVALID" });
 
+    // Version 0.3 noted the whole file.
     await phone.platform.db.batch("main", [
       {
         sql: "INSERT INTO device_settings (key, valueJson, updatedAt) VALUES ('syncSetupFile', ?, 1)",
@@ -265,5 +301,243 @@ describe("two engines", () => {
       await new Promise((resolve) => setImmediate(resolve));
     }
     expect(await phone.engine.request("sync.status")).toMatchObject({ state: "ready" });
+  });
+});
+
+/** Two devices whose sync has no password. */
+async function open(storage: SyncStorage = pretendStorage()) {
+  const phone = await connected(undefined, { syncStorage: storage });
+  await phone.engine.request("sync.setUp", { name: "phone" });
+  const laptop = await setup(undefined, phone.ai, { syncStorage: storage });
+  await laptop.engine.request("sync.join", { name: "laptop" });
+  await catchUp(laptop.engine, phone.engine);
+  return { storage, phone, laptop };
+}
+
+const notes = async (side: { platform: Awaited<ReturnType<typeof setup>>["platform"] }) =>
+  JSON.stringify(await side.platform.db.query("main", "SELECT * FROM device_settings"));
+
+describe("a sync without a password", () => {
+  it("is joined by whoever gets into the storage, and keeps its code out of the database", async () => {
+    const { phone, laptop } = await open();
+    await tale(phone.engine, "Ada");
+    await catchUp(phone.engine, laptop.engine);
+    expect(await library(laptop.engine)).toEqual(await library(phone.engine));
+    expect(await laptop.engine.request("sync.probe")).toMatchObject({
+      found: true,
+      isLocked: false,
+    });
+    expect(await laptop.engine.request("sync.hasPassphrase")).toBe(false);
+    expect(await notes(phone)).not.toContain(await phone.platform.sync.showCode());
+  });
+
+  it("doesn't carry API keys", async () => {
+    const { phone } = await open();
+    await expect(phone.engine.request("sync.setSecrets", { on: true })).rejects.toMatchObject({
+      code: "INVALID",
+    });
+    expect(await phone.engine.request("sync.secrets")).toBe(false);
+  });
+
+  it("gets one later, which the other device types once", async () => {
+    const { phone, laptop } = await open();
+    const code = await phone.platform.sync.showCode();
+    const chatId = await tale(phone.engine, "Ada");
+    await phone.engine.request("sync.resetPassphrase", { next: "eight ch" });
+    expect(await phone.engine.request("sync.hasPassphrase")).toBe(true);
+    expect(await phone.platform.sync.showCode()).not.toBe(code);
+
+    expect(await laptop.engine.request("sync.now")).toMatchObject({ reason: "moved" });
+    await expect(laptop.engine.request("sync.rejoin", {})).rejects.toMatchObject({
+      code: "WRONG_PASSPHRASE",
+    });
+    await laptop.engine.request("sync.rejoin", { passphrase: "eight ch" });
+    await say(phone.engine, chatId, "Hello");
+    await catchUp(phone.engine, laptop.engine);
+    expect(await library(laptop.engine)).toEqual(await library(phone.engine));
+  });
+});
+
+describe("taking the password off", () => {
+  it("never shows a code that was locked", async () => {
+    const { phone, laptop, storage, code } = await two();
+    await phone.engine.request("sync.setSecrets", { on: true });
+    await catchUp(phone.engine, laptop.engine);
+    await phone.engine.request("sync.removePassphrase");
+    expect(await phone.engine.request("sync.secrets")).toBe(false);
+    expect(new TextDecoder().decode(storage.files.get("join"))).not.toContain(code);
+    expect(await notes(phone)).not.toContain(await phone.platform.sync.showCode());
+
+    // The laptop knew a password, so it only follows once its user agrees.
+    expect(await laptop.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "moved",
+    });
+    expect(await laptop.engine.request("sync.rejoin", {})).toMatchObject({ state: "ready" });
+  });
+});
+
+describe("the file others join with", () => {
+  it("is put back when it is gone", async () => {
+    const { phone, storage } = await two();
+    const file = storage.files.get("join") as Uint8Array;
+    storage.files.delete("join");
+    await phone.platform.close();
+    const again = await setup(phone.dir, phone.ai, { syncStorage: storage });
+    await again.engine.request("sync.now");
+    expect(storage.files.get("join")).toEqual(file);
+  });
+
+  it("brings a device that started a second sync over to the first", async () => {
+    const base = pretendStorage();
+    const phone = await connected(undefined, { syncStorage: base });
+    await phone.engine.request("sync.setUp", { name: "phone" });
+    await tale(phone.engine, "Ada");
+    // Google's search can lag behind a file that was just made.
+    let isHidden = true;
+    const lagging: SyncStorage = {
+      list: (folder) => base.list(folder),
+      read: async (path, tag) => (path === "join" && isHidden ? null : base.read(path, tag)),
+      write: async (path, bytes) => {
+        if (path === "join") isHidden = false;
+        return base.write(path, bytes);
+      },
+      delete: (path) => base.delete(path),
+    };
+    const laptop = await setup(undefined, phone.ai, { syncStorage: lagging });
+    await laptop.engine.request("sync.setUp", { name: "laptop" });
+    await phone.platform.close();
+    const again = await setup(phone.dir, phone.ai, { syncStorage: base });
+    expect(await again.engine.request("sync.now")).toMatchObject({ state: "ready" });
+    await catchUp(again.engine, laptop.engine);
+    expect(await library(laptop.engine)).toEqual(await library(again.engine));
+    expect(await laptop.engine.request("sync.devices")).toMatchObject([{ name: "phone" }]);
+  });
+
+  it("is not trusted when it suddenly comes without a password", async () => {
+    const { phone, storage } = await two();
+    const stranger = await connected(undefined, { syncStorage: pretendStorage() });
+    await stranger.platform.sync.create();
+    storage.files.set("join", await stranger.platform.sync.wrap(null));
+    const code = await phone.platform.sync.showCode();
+    await phone.platform.close();
+    const again = await setup(phone.dir, phone.ai, { syncStorage: storage });
+    expect(await again.engine.request("sync.now")).toMatchObject({
+      state: "paused",
+      reason: "moved",
+    });
+    expect(await again.platform.sync.showCode()).toBe(code);
+  });
+});
+
+describe("changing the password while others are looking", () => {
+  /** A storage in which nothing can be deleted until `open` is called. */
+  function held(base: SyncStorage) {
+    let open = () => {};
+    const shut = new Promise<void>((done) => {
+      open = done;
+    });
+    let reached = () => {};
+    const isWaiting = new Promise<void>((done) => {
+      reached = done;
+    });
+    const storage: SyncStorage = {
+      list: (folder) => base.list(folder),
+      read: (path, tag) => base.read(path, tag),
+      write: (path, bytes) => base.write(path, bytes),
+      delete: async (path) => {
+        reached();
+        await shut;
+        return base.delete(path);
+      },
+    };
+    return { storage, open, isWaiting };
+  }
+
+  it("lets them in with the new one as soon as they are asked for it", async () => {
+    const base = pretendStorage();
+    const { storage, open: letGo, isWaiting } = held(base);
+    const phone = await connected(undefined, { syncStorage: storage });
+    await phone.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    const laptop = await setup(undefined, phone.ai, { syncStorage: base });
+    await laptop.engine.request("sync.join", { name: "laptop", passphrase: PASSPHRASE });
+    await catchUp(laptop.engine, phone.engine);
+
+    const moving = phone.engine.request("sync.resetPassphrase", { next: "a brand new passphrase" });
+    await isWaiting;
+    expect(await laptop.engine.request("sync.now")).toMatchObject({ reason: "moved" });
+    const state = await laptop.engine.request("sync.rejoin", {
+      passphrase: "a brand new passphrase",
+    });
+    expect(state).toMatchObject({ state: "ready" });
+    letGo();
+    await moving;
+    await tale(phone.engine, "Ada");
+    await catchUp(phone.engine, laptop.engine);
+    await catchUp(laptop.engine, phone.engine);
+    expect(await library(laptop.engine)).toEqual(await library(phone.engine));
+  });
+
+  it("is finished at the next start when the app was closed in the middle", async () => {
+    const { phone, laptop, storage } = await two();
+    const { delete: remove } = storage;
+    storage.delete = async () => {
+      throw new Error("The app was closed");
+    };
+    await expect(
+      phone.engine.request("sync.resetPassphrase", { next: "a brand new passphrase" }),
+    ).rejects.toBeDefined();
+    expect(await phone.platform.sync.hasRotation()).toBe(true);
+    storage.delete = remove;
+    await phone.platform.close();
+    const again = await setup(phone.dir, phone.ai, { syncStorage: storage });
+    expect(await again.engine.request("sync.now")).toMatchObject({ state: "ready" });
+    expect(await again.platform.sync.hasRotation()).toBe(false);
+    expect(await notes(again)).not.toContain("syncRotation");
+    await laptop.engine.request("sync.rejoin", { passphrase: "a brand new passphrase" });
+    await tale(again.engine, "Ada");
+    await catchUp(again.engine, laptop.engine);
+    expect(await library(laptop.engine)).toEqual(await library(again.engine));
+  });
+});
+
+describe("turning sync off", () => {
+  it("takes the device off the others' lists", async () => {
+    const { phone, laptop } = await two();
+    await laptop.engine.request("sync.leave");
+    await phone.engine.request("sync.now");
+    expect(await phone.engine.request("sync.devices")).toMatchObject([
+      { name: "laptop", isRemoved: true },
+    ]);
+  });
+
+  it("doesn't delete a copy that other devices still use", async () => {
+    const { phone, laptop, storage } = await two();
+    await expect(laptop.engine.request("sync.leave", { deleteCopy: true })).rejects.toMatchObject({
+      code: "INVALID",
+    });
+    expect(await laptop.engine.request("sync.status")).toMatchObject({ state: "ready" });
+    await laptop.engine.request("sync.leave");
+    await phone.engine.request("sync.now");
+    await phone.engine.request("sync.leave", { deleteCopy: true });
+    expect([...storage.files.keys()]).toEqual([]);
+  });
+});
+
+describe("unlocking the saved keys", () => {
+  it("starts sync without being asked", async () => {
+    const storage = pretendStorage();
+    const first = await connected(undefined, { syncStorage: storage });
+    await first.engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    await first.engine.request("keys.setPassphrase", { passphrase: "lock the keys" });
+    await first.platform.close();
+    const again = await setup(first.dir, first.ai, { syncStorage: storage });
+    const isReady = new Promise<void>((done) => {
+      again.engine.on("sync", ({ state }) => {
+        if (state === "ready") done();
+      });
+    });
+    await again.engine.request("keys.unlock", { passphrase: "lock the keys" });
+    await isReady;
   });
 });

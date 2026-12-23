@@ -192,6 +192,10 @@ export type InnRequestPlugin = {
     event: "redirect",
     listener: (data: { url: string }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener?(
+    event: "online" | "offline",
+    listener: () => void,
+  ): Promise<{ remove: () => Promise<void> }>;
 };
 
 export function createStorageSend(plugin: InnRequestPlugin | undefined): Send {

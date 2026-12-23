@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, session } from "electron";
+import "./quiet.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const types = {
@@ -34,7 +35,8 @@ app.whenReady().then(() => {
     item.setSavePath(join(process.env.LAZYINN_DOWNLOADS, item.getFilename()));
   });
   server.listen(Number(process.env.LAZYINN_WEB_PORT), "127.0.0.1", () => {
-    const window = new BrowserWindow({ width: 900, height: 700, show: true });
+    const window = new BrowserWindow({ width: 900, height: 700, show: false });
+    window.show();
     void window.loadURL(`http://127.0.0.1:${process.env.LAZYINN_WEB_PORT}/`);
   });
 });

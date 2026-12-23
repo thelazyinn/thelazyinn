@@ -5,21 +5,21 @@ import { deviceKind } from "../../lib/device";
 import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { normalizePassphrase } from "../../lib/passphrase";
-import { askable, refreshSync, type SyncDevice, useSync } from "../../lib/sync";
+import { askable, CAN_REPORT, refreshSync, type SyncDevice, useSync } from "../../lib/sync";
 import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { ConflictList } from "./ConflictSheets";
 import { DeviceIcon, kindWords } from "./DeviceIcon";
 import {
-  ChoosePassphrase,
-  canUse,
-  EnterPassphrase,
-  newChoice,
-  type PassphraseChoice,
-  resolveChoice,
+  ChoosePassword,
+  EnterPassword,
+  type NewPassword,
+  NO_PASSWORD,
+  readPassword,
 } from "./PassphraseFields";
-import { Actions, ActivityLine, Step, Steps } from "./parts";
+import { Actions, ActivityLine, Problem } from "./parts";
+import { ReportToggle } from "./ReportToggle";
 import { StorageForm } from "./StorageForm";
 import { SyncSetup } from "./SyncSetup";
 
@@ -29,12 +29,13 @@ const timeText = (time: number) =>
 export function SyncSection() {
   const { status, isLoaded, isRemembered } = useSync();
   const [isSettingUp, setIsSettingUp] = useState(false);
+  const [passwordTask, setPasswordTask] = useState<PasswordTask>();
   const isOn = status.state !== "off";
   useEffect(() => void refreshSync(), []);
   // While this screen is open, a device that is being added is heard at once.
   useEffect(() => {
     if (!isOn) return;
-    // Only the instant prompt depends on this: the device is found by looking at storage anyway.
+    // Only seeing it at once depends on this: the device is found by looking at storage anyway.
     void ask("sync.listen", { on: true }).catch(() => undefined);
     return () => void ask("sync.listen", { on: false }).catch(() => undefined);
   }, [isOn]);
@@ -53,8 +54,14 @@ export function SyncSection() {
       <>
         <Section
           title="Your stories on your other devices"
-          help="Everything is encrypted on this device and kept in storage you choose. There is no account with us."
+          help="Your stories are kept in storage you choose. There is no account with us."
         >
+          {status.reason === "removed" && (
+            <p role="status" className="text-sm">
+              Sync was turned off on this device from another of your devices. Your stories are
+              still here.
+            </p>
+          )}
           <Button look="primary" className="self-start" onClick={() => setIsSettingUp(true)}>
             Set up sync
           </Button>
@@ -69,61 +76,72 @@ export function SyncSection() {
       <Questions />
       <Devices />
       <Duplicates />
-      <Passphrase />
-      <Keys />
+      <Password task={passwordTask} setTask={setPasswordTask} />
+      <Keys onAddPassword={() => setPasswordTask("add")} />
       <Storage />
       <Relay />
+      {CAN_REPORT && (
+        <Section title="Anonymous report">
+          <ReportToggle />
+        </Section>
+      )}
       <TurnOff />
     </>
   );
 }
 
-function words(status: SyncState): string {
-  if (status.state === "waiting") return "Unlock your saved keys to sync.";
-  if (status.activity && status.state === "ready") return "Syncing…";
-  if (status.fill) return "Getting everything from your other device.";
-  if (status.state === "loading") return "Loading your messages…";
-  if (status.state === "ready") {
-    if (status.isWaiting) return "Some changes are still to be saved.";
-    return status.savedAt ? `Saved to storage ${timeText(status.savedAt)}.` : "Up to date.";
+type Told = { title: string; text: string; needsYou?: boolean };
+
+/** Up to date, syncing, trying again by itself, or waiting for the person. */
+function tell(status: SyncState): Told {
+  const needsYou = (text: string): Told => ({ title: "Needs you", text, needsYou: true });
+  const again = (text: string): Told => ({ title: "Trying again", text });
+  if (status.state === "waiting") return needsYou("Unlock your saved keys to sync.");
+  if (status.state === "ready" || status.state === "loading") {
+    if (status.isFirstRound) {
+      return { title: "Syncing", text: "Looking for the stories from your other device." };
+    }
+    if (status.activity || status.isWaiting || status.state === "loading") {
+      return {
+        title: "Syncing",
+        text: status.state === "loading" ? "Some pictures are still arriving." : "Saving changes.",
+      };
+    }
+    const saved = status.savedAt ? `Last saved ${timeText(status.savedAt)}.` : "";
+    return { title: "Up to date", text: saved };
   }
   switch (status.reason) {
     case "denied":
-      return "The storage asked you to sign in again. Connect it again below.";
+      return needsYou("Your storage asked you to sign in again.");
     case "moved":
-      return "Sync moved to a new key, because a device was removed or the passphrase was reset. Enter your passphrase.";
-    case "removed":
-      return "This device was removed from sync, so it no longer gets your stories. What is already here stays here.";
+      return needsYou("The sync password was changed on another device.");
     case "code":
-      return "The saved keys were reset. Enter your sync passphrase again.";
+      return needsYou("The saved keys on this device were reset, so it has to join again.");
     case "storage":
-      return "Enter where to sync to again.";
+      return needsYou("Enter where to sync to again.");
     case "copy":
-      return "This is an older copy of your data. Turn sync off and join again.";
+      return needsYou("This is an older copy of your data. Turn sync off and join again.");
     case "newer":
-      return "A newer version of the app wrote this. Update to carry on syncing.";
-    case "offline":
-      return "The storage can't be reached. Changes wait on this device.";
-    case "busy":
-      return "The storage asked for a short break. Trying again soon.";
+      return needsYou("A newer version of the app wrote this. Update to carry on syncing.");
     case "full":
-      return "The storage is full. Changes wait on this device.";
+      return needsYou("The storage is full. Make room there. Changes wait on this device.");
+    case "offline":
+      return again("The storage can't be reached. Changes wait on this device.");
+    case "busy":
+      return again("The storage asked for a short break.");
     case "apply":
-      return `Something that arrived couldn't be saved here. ${status.message ?? ""}`;
+      return again(`Something that arrived couldn't be saved here. ${status.message ?? ""}`);
     default:
-      return `Sync ran into a problem. ${status.message ?? ""}`;
+      return again(`Sync ran into a problem. ${status.message ?? ""}`);
   }
 }
 
 function Status() {
   const { status, isLoaded } = useSync();
+  const { data: saved } = useQuery("sync.storage", undefined, ["settings"]);
   const { attempt } = useFeedback();
   const [isBusy, setIsBusy] = useState(false);
-  const [passphrase, setPassphrase] = useState("");
-  const { data: name } = useQuery("sync.name", undefined);
-  const needsPassphrase = status.reason === "moved" || status.reason === "code";
-  const isWrong = status.state === "problem" || status.state === "paused";
-
+  const { title, text, needsYou } = tell(status);
   const work = async (run: () => Promise<unknown>) => {
     setIsBusy(true);
     await attempt(async () => {
@@ -132,51 +150,36 @@ function Status() {
     });
     setIsBusy(false);
   };
-  const join = (event: FormEvent) => {
-    event.preventDefault();
-    void work(() =>
-      status.reason === "moved"
-        ? ask("sync.rejoin", { passphrase: normalizePassphrase(passphrase) })
-        : ask("sync.join", {
-            passphrase: normalizePassphrase(passphrase),
-            name: name ?? "",
-            kind: deviceKind(),
-          }),
-    );
-  };
-
+  const isJoining = status.reason === "moved" || status.reason === "code";
   return (
-    <Section title="Sync is on">
-      <p role="status" className={isWrong ? "text-sm text-danger" : "text-sm"}>
-        {isLoaded ? words(status) : "Checking…"}
-      </p>
+    <Section title={isLoaded ? title : "Checking…"}>
+      {isLoaded && (
+        <p role="status" className={needsYou ? "text-sm text-danger" : "text-sm"}>
+          {text}
+        </p>
+      )}
+      {saved?.kind === "drive" && saved.account && (
+        <p className="text-[13px] leading-snug break-words text-muted">
+          Google Drive, {saved.account}
+        </p>
+      )}
       <ActivityLine activity={status.activity} />
       {status.relay === "old" && (
         <p className="text-[13px] leading-snug text-muted">
           Your relay is out of date, so changes go through storage only.
         </p>
       )}
-      {status.reason === "removed" ? (
-        <>
-          <p className="text-[13px] leading-snug text-muted">
-            To sync this device again, turn sync off here, then join again. Your other device has to
-            allow it once more.
-          </p>
-          <Button
-            className="self-start"
-            isBusy={isBusy}
-            onClick={() => void work(() => ask("sync.leave", { deleteCopy: false }))}
-          >
-            Turn off sync here
-          </Button>
-        </>
-      ) : needsPassphrase ? (
-        <form className="flex flex-col gap-2" onSubmit={join}>
-          <EnterPassphrase value={passphrase} onChange={setPassphrase} />
-          <Button look="primary" type="submit" isBusy={isBusy} className="self-start">
-            Continue
-          </Button>
-        </form>
+      {isJoining ? (
+        <JoinAgain isMoved={status.reason === "moved"} />
+      ) : status.reason === "denied" && saved?.kind === "drive" ? (
+        <Button
+          look="primary"
+          className="self-start"
+          isBusy={isBusy}
+          onClick={() => void work(() => ask("sync.connect", { kind: "drive" }))}
+        >
+          Sign in to Google again
+        </Button>
       ) : (
         <Button
           className="self-start"
@@ -188,6 +191,53 @@ function Status() {
         </Button>
       )}
     </Section>
+  );
+}
+
+/** The others have a new password, or this device lost what it knew. */
+function JoinAgain({ isMoved }: { isMoved: boolean }) {
+  const { data: found, error: failed, reload } = useQuery("sync.probe", undefined);
+  const { data: name } = useQuery("sync.name", undefined);
+  const { attempt } = useFeedback();
+  const [password, setPassword] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  if (failed) {
+    return (
+      <Button className="self-start" onClick={() => void reload()}>
+        Try again
+      </Button>
+    );
+  }
+  if (!found) return null;
+  const join = async (event: FormEvent) => {
+    event.preventDefault();
+    setIsBusy(true);
+    const passphrase = found.isLocked ? normalizePassphrase(password) : null;
+    const isJoined = await attempt(async () => {
+      if (isMoved) await ask("sync.rejoin", { passphrase });
+      else await ask("sync.join", { passphrase, name: name ?? "", kind: deviceKind() });
+      await refreshSync();
+    });
+    // Another device may have added a password or taken it off since the storage was looked at.
+    if (!isJoined) await reload();
+    setIsBusy(false);
+  };
+  return (
+    <form className="flex flex-col gap-2" onSubmit={(event) => void join(event)}>
+      {found.isLocked ? (
+        <EnterPassword value={password} onChange={setPassword} />
+      ) : (
+        isMoved && (
+          <p className="text-[13px] leading-snug text-muted">
+            The password was taken off, so anyone who gets into your storage could read your
+            stories. Carry on only if that was you.
+          </p>
+        )
+      )}
+      <Button look="primary" type="submit" isBusy={isBusy} className="self-start">
+        {found.isLocked ? "Continue" : isMoved ? "Carry on without a password" : "Join again"}
+      </Button>
+    </form>
   );
 }
 
@@ -227,30 +277,19 @@ function Devices() {
   const { data: name } = useQuery("sync.name", undefined);
   const { attempt, toast } = useFeedback();
   const [removing, setRemoving] = useState<SyncDevice>();
-  const [passphrase, setPassphrase] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
-  const allow = (device: SyncDevice) =>
-    attempt(async () => {
-      await ask("sync.allow", { deviceId: device.id });
-      await refreshSync();
-    });
-  const remove = async (event: FormEvent) => {
-    event.preventDefault();
+  const remove = async () => {
     if (!removing) return;
     setIsBusy(true);
     const done = await attempt(async () => {
-      await ask("sync.removeDevice", {
-        deviceId: removing.id,
-        passphrase: normalizePassphrase(passphrase),
-      });
+      await ask("sync.removeDevice", { deviceId: removing.id });
       await refreshSync();
     });
     setIsBusy(false);
     if (!done) return;
     toast(`${removing.name} removed`);
     setRemoving(undefined);
-    setPassphrase("");
   };
   const shown = devices.filter((device) => !device.isRemoved);
 
@@ -271,14 +310,9 @@ function Devices() {
               <span className="block break-words">{device.name || "A new device"}</span>
               <span className="text-muted">
                 {device.kind ? `${kindWords(device.kind)} · ` : ""}
-                {device.isAllowed ? `Last used ${timeText(device.lastSeenAt)}` : "Not allowed yet"}
+                {`Last used ${timeText(device.lastSeenAt)}`}
               </span>
             </span>
-            {!device.isAllowed && (
-              <Button look="tint" size="sm" onClick={() => void allow(device)}>
-                Allow
-              </Button>
-            )}
             <Button look="danger" size="sm" onClick={() => setRemoving(device)}>
               Remove
             </Button>
@@ -287,64 +321,28 @@ function Devices() {
       </ul>
       {shown.length === 0 && (
         <p className="text-[13px] leading-snug text-muted">
-          No other device yet. On the other device, choose Set up sync, sign in to the same storage
-          and enter your passphrase. It shows up here to allow.
+          No other device yet. On the other device, choose Set up sync and sign in to the same
+          storage. It shows up here.
         </p>
       )}
       <Sheet
         isOpen={removing !== undefined}
         onClose={() => setRemoving(undefined)}
         isDismissible={!isBusy}
-        title={
-          isBusy
-            ? `Removing ${removing?.name ?? "this device"}`
-            : `Remove ${removing?.name ?? "this device"}?`
+        title={`Remove ${removing?.name || "this device"}?`}
+        description="Sync turns itself off there the next time the app is opened, if it has version 0.4 or newer. Its stories stay on it. Pictures it hasn't finished saving won't reach your other devices."
+        footer={
+          <>
+            <Button look="quiet" disabled={isBusy} onClick={() => setRemoving(undefined)}>
+              Cancel
+            </Button>
+            <Button look="danger" isBusy={isBusy} onClick={() => void remove()}>
+              Remove
+            </Button>
+          </>
         }
-        description={
-          isBusy
-            ? "Keep this open until it finishes. Nothing is lost if it takes a while."
-            : "It stops getting your changes. Everything moves to a new key. Your other devices ask for your passphrase once. What is already on that device stays there. If its owner knows your passphrase they can join again, so reset the passphrase when you don't trust them."
-        }
-      >
-        {isBusy ? (
-          <Removing />
-        ) : (
-          <form className="flex flex-col gap-5" onSubmit={(event) => void remove(event)}>
-            <EnterPassphrase
-              value={passphrase}
-              onChange={setPassphrase}
-              help="Your sync passphrase is needed to move to the new key."
-            />
-            <Actions>
-              <Button look="danger" type="submit">
-                Remove
-              </Button>
-              <Button look="quiet" onClick={() => setRemoving(undefined)}>
-                Cancel
-              </Button>
-            </Actions>
-          </form>
-        )}
-      </Sheet>
+      />
     </Section>
-  );
-}
-
-/** What happens while a device is removed: the old files go, then everything is saved again under a new key. */
-function Removing() {
-  const { status } = useSync();
-  const step = status.activity?.step;
-  const isClearing = step === undefined || step === "removing";
-  return (
-    <Steps>
-      <Step state="done" title="Passphrase checked" />
-      <Step state={isClearing ? "active" : "done"} title="Closing the old key">
-        {isClearing && <ActivityLine activity={status.activity} />}
-      </Step>
-      <Step state={isClearing ? "waiting" : "active"} title="Saving everything under the new key">
-        {!isClearing && <ActivityLine activity={status.activity} />}
-      </Step>
-    </Steps>
   );
 }
 
@@ -377,110 +375,125 @@ function Duplicates() {
   );
 }
 
-function Passphrase() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isLost, setIsLost] = useState(false);
-  const [current, setCurrent] = useState("");
-  const [choice, setChoice] = useState<PassphraseChoice>(newChoice);
-  const [error, setError] = useState<string>();
-  const [isBusy, setIsBusy] = useState(false);
+type PasswordTask = "add" | "change" | "reset" | "remove";
+
+const PASSWORD_TASKS: Record<PasswordTask, { title: string; about: string; done: string }> = {
+  add: {
+    title: "Add a sync password",
+    about:
+      "Everything in your storage is saved again, locked with this password. Your other devices ask for it once.",
+    done: "Password added. Type it once on your other devices.",
+  },
+  change: {
+    title: "Change your sync password",
+    about: "Your other devices carry on without doing anything.",
+    done: "Password changed. Your other devices carry on.",
+  },
+  reset: {
+    title: "Set a new sync password",
+    about:
+      "For a password you no longer have. Everything in your storage is saved again under the new one, and your other devices stop syncing until you type it there.",
+    done: "New password set. Type it once on your other devices.",
+  },
+  remove: {
+    title: "Turn the password off?",
+    about:
+      "Everything in your storage is saved again without it, and your other devices ask you to agree once. Anyone who gets into your storage could then read your stories. API keys stop syncing.",
+    done: "Password turned off. Agree to it once on your other devices.",
+  },
+};
+
+function Password({
+  task,
+  setTask,
+}: {
+  task: PasswordTask | undefined;
+  setTask: (next: PasswordTask | undefined) => void;
+}) {
+  const { data: hasPassword } = useQuery("sync.hasPassphrase", undefined, ["settings"]);
   const { status } = useSync();
   const { attempt, toast } = useFeedback();
-  const close = () => {
-    setIsOpen(false);
-    setIsLost(false);
+  const [current, setCurrent] = useState("");
+  const [chosen, setChosen] = useState<NewPassword>(NO_PASSWORD);
+  const [error, setError] = useState<string>();
+  const [isBusy, setIsBusy] = useState(false);
+  if (hasPassword === undefined) return null;
+  const open = (next?: PasswordTask) => {
+    setTask(next);
     setCurrent("");
+    setChosen(NO_PASSWORD);
     setError(undefined);
-    setChoice(newChoice());
   };
-  const change = async (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!task) return;
     setError(undefined);
+    const read = task === "remove" ? { password: "" } : readPassword(chosen);
+    if ("error" in read) return setError(read.error);
     setIsBusy(true);
-    try {
-      const resolved = await resolveChoice(choice);
-      if ("error" in resolved) return setError(resolved.error);
-      const done = await attempt(() =>
-        isLost
-          ? ask("sync.resetPassphrase", { next: resolved.passphrase })
-          : ask("sync.changePassphrase", {
-              current: normalizePassphrase(current),
-              next: resolved.passphrase,
-            }),
-      );
-      if (!done) return;
-      toast(
-        isLost
-          ? "Passphrase reset. Type the new one on your other devices."
-          : "Passphrase changed. Your other devices carry on.",
-      );
-      close();
-    } finally {
-      setIsBusy(false);
-    }
+    const isDone = await attempt(async () => {
+      if (task === "remove") await ask("sync.removePassphrase");
+      else if (task === "change") {
+        await ask("sync.changePassphrase", {
+          current: normalizePassphrase(current),
+          next: read.password,
+        });
+      } else await ask("sync.resetPassphrase", { next: read.password });
+      await refreshSync();
+    });
+    setIsBusy(false);
+    if (!isDone) return;
+    toast(PASSWORD_TASKS[task].done);
+    open();
   };
   return (
     <Section
-      title="Sync passphrase"
-      help="Locks the key that opens your stories. You type it once on each new device."
+      title="Sync password"
+      help={
+        hasPassword
+          ? "Only this password opens what is in your storage. You type it once on each new device."
+          : "None. Anyone who gets into your storage, the company that runs it included, could read your stories."
+      }
     >
-      <Button className="self-start" onClick={() => setIsOpen(true)}>
-        Change passphrase
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {hasPassword ? (
+          <>
+            <Button onClick={() => open("change")}>Change password</Button>
+            <Button look="quiet" onClick={() => open("remove")}>
+              Turn it off
+            </Button>
+          </>
+        ) : (
+          <Button onClick={() => open("add")}>Add a password</Button>
+        )}
+      </div>
       <Sheet
-        isOpen={isOpen}
+        isOpen={task !== undefined}
         isDismissible={!isBusy}
-        onClose={() => !isBusy && close()}
-        title={isLost ? "Reset your sync passphrase" : "Change your sync passphrase"}
-        description={
-          isLost
-            ? "Only for a passphrase you no longer have."
-            : "Your other devices keep working without doing anything."
-        }
+        onClose={() => !isBusy && open()}
+        title={task ? PASSWORD_TASKS[task].title : ""}
+        description={task ? PASSWORD_TASKS[task].about : ""}
       >
-        <form className="flex flex-col gap-4" onSubmit={(event) => void change(event)}>
-          {isLost ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-[13px] leading-snug text-danger"
-            >
-              Every other device stops syncing until you type the new passphrase on it. Their
-              stories stay on them, and sync carries on once they have the new one.
-            </p>
-          ) : (
-            <EnterPassphrase
-              label="Your current passphrase"
-              value={current}
-              onChange={setCurrent}
-            />
+        <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+          {task === "change" && (
+            <EnterPassword label="Your current password" value={current} onChange={setCurrent} />
           )}
-          <ChoosePassphrase choice={choice} onChange={setChoice} />
-          {error && (
-            <p role="alert" className="text-[13px] leading-snug text-danger">
-              {error}
-            </p>
-          )}
+          {task !== "remove" && <ChoosePassword value={chosen} onChange={setChosen} />}
+          <Problem error={error} />
           {isBusy && <ActivityLine activity={status.activity} />}
           <Actions>
             <Button
-              look={isLost ? "danger" : "primary"}
+              look={task === "remove" || task === "reset" ? "danger" : "primary"}
               type="submit"
               isBusy={isBusy}
-              disabled={!canUse(choice)}
             >
-              {isLost ? "Reset and sign other devices out" : "Change passphrase"}
+              {task === "remove" ? "Turn it off" : "Save password"}
             </Button>
-            <Button
-              look="quiet"
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                setIsLost(!isLost);
-                setError(undefined);
-              }}
-            >
-              {isLost ? "I do remember it" : "I don't remember it"}
-            </Button>
+            {task === "change" && (
+              <Button look="quiet" type="button" disabled={isBusy} onClick={() => open("reset")}>
+                I don't remember it
+              </Button>
+            )}
           </Actions>
         </form>
       </Sheet>
@@ -488,11 +501,21 @@ function Passphrase() {
   );
 }
 
-function Keys() {
+function Keys({ onAddPassword }: { onAddPassword: () => void }) {
   const { data: isOn, reload } = useQuery("sync.secrets", undefined, ["settings"]);
-  const { attempt } = useFeedback();
+  const { data: hasPassword } = useQuery("sync.hasPassphrase", undefined, ["settings"]);
+  const { attempt, confirm } = useFeedback();
   const [isBusy, setIsBusy] = useState(false);
   const change = async (on: boolean) => {
+    if (on && hasPassword === false) {
+      const yes = await confirm({
+        title: "Add a sync password first",
+        text: "It locks your API keys in your storage, so that only you can open them. Once it is set, turn this on.",
+        yes: "Add a password",
+      });
+      if (yes) onAddPassword();
+      return;
+    }
     setIsBusy(true);
     await attempt(async () => {
       await ask("sync.setSecrets", { on });
@@ -504,9 +527,13 @@ function Keys() {
     <Section title="API keys and addon secrets">
       <Toggle
         label="Sync API keys and addon secrets"
-        help="Off by default, and the same on every device. Keys travel locked with the sync code, so anyone who has both your passphrase and your storage can read them. Services on this device or your own network are never sent. Turning this off removes the copies from storage; keys stay on the devices that have them."
+        help={
+          hasPassword === false
+            ? "Needs a sync password, so that only you can open your keys."
+            : "The same on every device. Your sync password locks them, so anyone who has both it and your storage can read them. Services on this device or your own network are never sent. Turning this off removes the copies from storage; keys stay on the devices that have them."
+        }
         checked={isOn === true}
-        disabled={isBusy || isOn === undefined}
+        disabled={isBusy || isOn === undefined || hasPassword === undefined}
         onChange={(on) => void change(on)}
       />
     </Section>
@@ -517,9 +544,10 @@ const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3", addon
 
 function Storage() {
   const { status } = useSync();
-  const { data: saved, reload } = useQuery("sync.storage", undefined);
+  const { data: saved, reload } = useQuery("sync.storage", undefined, ["settings"]);
   const [isChanging, setIsChanging] = useState(false);
-  const mustEnter = status.reason === "denied" || status.reason === "storage";
+  const mustEnter =
+    (status.reason === "denied" && saved?.kind !== "drive") || status.reason === "storage";
   if (saved === undefined) return null;
   return (
     <Section title="Storage">
@@ -528,7 +556,7 @@ function Storage() {
           {STORAGE_NAMES[saved.kind]}
           <span className="block text-muted">
             {saved.kind === "drive"
-              ? "Hidden app folder"
+              ? (saved.account ?? "Hidden app folder")
               : saved.kind === "addon"
                 ? saved.name
                 : saved.kind === "webdav"
@@ -597,7 +625,7 @@ function Relay() {
   return (
     <Section
       title="Relay"
-      help="Passes encrypted changes between open devices so replies arrive quickly. The address is saved inside new sync codes; without one, devices sync through storage alone."
+      help="Passes encrypted changes between open devices so replies arrive quickly. It is never needed: everything also goes through your storage. The address is saved inside new sync codes; without one, devices sync through storage alone."
     >
       {data.active && (
         <p className="text-sm break-words">
@@ -655,10 +683,12 @@ function TurnOff() {
   const [isAsking, setIsAsking] = useState(false);
   const [deleteCopy, setDeleteCopy] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const { devices } = useSync();
+  const isLast = devices.every((device) => device.isRemoved);
   const { attempt, toast } = useFeedback();
   const turnOff = async () => {
     setIsBusy(true);
-    const done = await attempt(() => ask("sync.leave", { deleteCopy }));
+    const done = await attempt(() => ask("sync.leave", { deleteCopy: deleteCopy && isLast }));
     setIsBusy(false);
     if (!done) return;
     setIsAsking(false);
@@ -686,12 +716,14 @@ function TurnOff() {
           </>
         }
       >
-        <Toggle
-          label="Also delete the copy in storage"
-          help="Do this when no device of yours syncs any more. One that still does would upload it again."
-          checked={deleteCopy}
-          onChange={setDeleteCopy}
-        />
+        {isLast && (
+          <Toggle
+            label="Also delete the copy in storage"
+            help="No other device of yours uses it."
+            checked={deleteCopy}
+            onChange={setDeleteCopy}
+          />
+        )}
       </Sheet>
     </Section>
   );

@@ -209,7 +209,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 
 ## 10. After Version One
 
-- **Sync** arrives as a `SyncAdapter` addon. It may use the user's own cloud storage, a hosted service, or both. Version one only keeps its data ready for it.
+- **Sync** is the `packages/knapsync` engine, run by `packages/core/src/sync`. It keeps an encrypted copy in the user's own storage: Google Drive, WebDAV, S3, or a storage addon. `apps/counter` adds up anonymous totals about it.
 - Devices share data through sync. There is no device pairing or remote control.
 - **Story memory** condenses or recalls older scenes automatically. It works from the stored messages, so it can be added to existing stories.
 - Voice, long-term character memory, and multiplayer rooms build on the slots and participant model above. Scene images shipped with the `image` slot.

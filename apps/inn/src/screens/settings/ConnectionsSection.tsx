@@ -3,6 +3,7 @@ import { Check, KeyRound, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
+import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { isSyncOn } from "../../lib/sync";
 import { Button } from "../../ui/controls";
@@ -22,6 +23,21 @@ export function ConnectionsSection() {
     reload,
   } = useQuery("connections.list", undefined, ["connections"]);
   const [editing, setEditing] = useState<ConnectionWithKey | "new">();
+  const { confirm, toast } = useFeedback();
+
+  const connected = async (models: number) => {
+    const isNew = editing === "new";
+    setEditing(undefined);
+    const offers = `The service offers ${models} ${models === 1 ? "model" : "models"}.`;
+    if (!isNew) return toast(`Saved. ${offers}`);
+    const yes = await confirm({
+      title: "Connected",
+      text: `${offers} Do you want to choose the one that writes your stories now?`,
+      yes: "Choose a model",
+      no: "Not now",
+    });
+    if (yes) go("settings", "models");
+  };
 
   if (error) return <ErrorState error={error} onRetry={() => void reload()} />;
   if (!connections) return <Loading />;
@@ -65,7 +81,7 @@ export function ConnectionsSection() {
         {editing && (
           <ConnectionForm
             existing={editing === "new" ? undefined : editing}
-            onDone={() => undefined}
+            onDone={(_, models) => void connected(models)}
             onCancel={() => setEditing(undefined)}
           />
         )}

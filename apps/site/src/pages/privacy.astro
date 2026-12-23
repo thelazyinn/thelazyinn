@@ -14,7 +14,7 @@ const sections: readonly LegalSection[] = [
     id: "local-first",
     title: "No accounts and no tracking",
     paragraphs: [
-      "The Lazy Inn has no user accounts, no cloud database holding your stories, no advertising, and no analytics or telemetry.",
+      "The Lazy Inn has no user accounts, no cloud database holding your stories, no advertising, and no tracking. We add up a few anonymous totals about sync, listed under “What we count”. They are never tied to you.",
     ],
     points: [
       {
@@ -23,7 +23,7 @@ const sections: readonly LegalSection[] = [
       },
       {
         lead: "Secrets and keys:",
-        text: "AI API keys, WebDAV passwords, and S3 keys stay encrypted at rest in your device’s local vault and are never sent to The Lazy Inn or exposed to addons. If you turn on the optional switch to sync API keys and addon secrets, they are also locked with your sync key and kept in your own sync storage; the switch is off by default.",
+        text: "AI API keys, WebDAV passwords, and S3 keys stay encrypted at rest in your device’s local vault and are never sent to The Lazy Inn or exposed to addons. If you turn on the optional switch to sync API keys and addon secrets, they are also locked with your sync key and kept in your own sync storage. The switch is off by default and needs a sync password.",
       },
       {
         lead: "Website storage:",
@@ -43,20 +43,28 @@ const sections: readonly LegalSection[] = [
     id: "sync-and-drive",
     title: "Sync and Google Drive",
     paragraphs: [
-      "Cross-device sync is optional and off unless you turn it on. Everything that syncs is compressed and encrypted on your device using a sync key before it leaves. The sync key is kept in your storage in a small file locked with your sync passphrase, which we never see.",
+      "Cross-device sync is optional and off unless you turn it on. Everything that syncs is compressed and encrypted on your device using a sync key before it leaves. The sync key is kept in a small file in your own storage, so that your other devices can find it.",
     ],
     points: [
       {
-        lead: "Google Drive (drive.appdata):",
-        text: "If you choose Google Drive sync, you grant The Lazy Inn access only to the app’s hidden application data folder (scope https://www.googleapis.com/auth/drive.appdata). We cannot see, read, or touch any other files in your Google Drive. Synced files are encrypted on your device before upload, so neither Google nor we can read your stories, characters, or pictures.",
+        lead: "With a sync password:",
+        text: "The file with the sync key is locked with your password, which never leaves your devices. Neither the company that runs your storage nor we can read your stories, characters, or pictures.",
       },
       {
-        lead: "Stateless Google sign-in helper:",
-        text: "Because Google OAuth requires a client secret that cannot be shipped inside client apps, https://thelazyinn.app/api/drive/* runs a small stateless OAuth/PKCE helper that exchanges one-time authorization codes and refreshes tokens with Google. It keeps no database, no cookies, and no logs of your tokens or account details, and returns tokens directly to your device over HTTPS with no-store headers.",
+        lead: "Without one:",
+        text: "Anyone who gets into your storage could open the sync key and read what is there. That includes the company that runs it. We never look: we have no copy of your files and don’t keep your sign-in. You can add a password at any time in Settings, Sync.",
+      },
+      {
+        lead: "Google Drive (drive.appdata):",
+        text: "If you choose Google Drive sync, you grant The Lazy Inn access only to the app’s hidden application data folder (scope https://www.googleapis.com/auth/drive.appdata). We cannot see, read, or touch any other files in your Google Drive. Synced files are encrypted on your device before upload. Whether Google could open them depends on the sync password, as described above.",
+      },
+      {
+        lead: "Google sign-in helper:",
+        text: "Because Google OAuth requires a client secret that cannot be shipped inside client apps, https://thelazyinn.app/api/drive/* runs a small OAuth/PKCE helper that exchanges one-time authorization codes and refreshes tokens with Google. Your sign-in passes through it and is not kept: it has no database, no cookies, and no logs of your tokens or account details. It adds one to an anonymous total, and returns tokens directly to your device over HTTPS with no-store headers.",
       },
       {
         lead: "How we use Google user data:",
-        text: "The Lazy Inn uses its Google Drive access only to store and read your own encrypted sync files so your devices stay in step. We do not sell Google user data, use it for advertising, use it to train AI models, or let anyone read it. The Lazy Inn’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
+        text: "The Lazy Inn uses its Google Drive access only to store and read your own encrypted sync files so your devices stay in step, and to show you which account is connected. We do not sell Google user data, use it for advertising, use it to train AI models, or let anyone read it. The Lazy Inn’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
       },
       {
         lead: "WebDAV, S3, and sync addons:",
@@ -64,7 +72,24 @@ const sections: readonly LegalSection[] = [
       },
       {
         lead: "Sync relay (relay.thelazyinn.app):",
-        text: "When your sync code names a relay (such as the default relay.thelazyinn.app on Cloudflare Workers/Durable Objects, or your own self-hosted relay), active devices pass already-encrypted binary messages through memory so edits arrive quickly. The relay stores no messages or accounts; it observes only a hashed room ID (derived from your sync key and a random file in your storage), IP addresses, connection times, and encrypted message sizes.",
+        text: "When your sync code names a relay (such as the default relay.thelazyinn.app on Cloudflare Workers/Durable Objects, or your own self-hosted relay), active devices pass already-encrypted binary messages through memory so edits arrive quickly. The relay stores no messages or accounts, and adds one to an anonymous total for each connection. It observes only a hashed room ID (derived from your sync key and a random file in your storage), IP addresses, connection times, and encrypted message sizes.",
+      },
+    ],
+  },
+  {
+    id: "what-we-count",
+    title: "What we count",
+    paragraphs: [
+      "To know how many people use sync and whether it keeps working, we add up anonymous totals. They hold numbers and a few fixed words. They never hold your name, email, Google account, internet address, a device or room id, or anything you wrote. They are kept for three months on Cloudflare.",
+    ],
+    points: [
+      {
+        lead: "Always counted, on our own servers:",
+        text: "How many Google Drive sign-ins and renewals our sign-in helper handles, and how many devices connect to our relay and how many are open together. If you use neither, nothing is counted there.",
+      },
+      {
+        lead: "From the app, unless you turn it off:",
+        text: "Once a day, the kind of storage, how many devices you have, a rough range of changes, the app version, and the kind of device. It carries no id, so we can’t tell that two reports came from the same device. It is sent only while sync is on. It is on by default, and you can turn it off with “Help improve sync” while setting up sync or later in Settings, Sync.",
       },
     ],
   },
@@ -122,9 +147,9 @@ const sections: readonly LegalSection[] = [
   description="How The Lazy Inn handles your stories, API keys, sync encryption, and optional Google Drive access."
   path="/privacy"
   heading="Privacy policy."
-  lead="Your stories, characters, and API keys stay on your own device. There are no accounts, no analytics, and no tracking."
-  effectiveDate="2026-12-21"
-  effectiveLabel="21 December 2026"
+  lead="Your stories, characters, and API keys stay on your own device. There are no accounts and no tracking."
+  effectiveDate="2026-12-24"
+  effectiveLabel="24 December 2026"
   otherLabel="Read the Terms of Service"
   otherHref="/terms"
   sections={sections}

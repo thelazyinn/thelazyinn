@@ -157,4 +157,56 @@ describe("Google Drive sign-in helper", () => {
     expect(denied.status).toBe(401);
     expect(await denied.json()).toEqual({ error: "denied" });
   });
+
+  describe("counting", () => {
+    function counting(random: number, countFails = false) {
+      const counted: { url: string; body: string }[] = [];
+      const helper = createDriveHelper({
+        clientId: "cid-123",
+        clientSecret: "csecret-456",
+        tokenUrl: "https://oauth.example/token",
+        count: { url: "https://count.example", key: "k" },
+        random: () => random,
+        fetch: async (url, init) => {
+          if (String(url).startsWith("https://count.example")) {
+            counted.push({ url: String(url), body: String(init?.body) });
+            if (countFails) throw new TypeError("offline");
+            return new Response(null, { status: 204 });
+          }
+          return Response.json({ access_token: "secret-token", expires_in: 3600 });
+        },
+      });
+      const token = (body: object) =>
+        helper.token(
+          new Request("https://thelazyinn.app/api/drive/token", {
+            method: "POST",
+            body: JSON.stringify(body),
+          }),
+        );
+      return { counted, token };
+    }
+    const signIn = { grant: "code", code: "c", code_verifier: "v" };
+    const renewal = { grant: "refresh", refresh_token: "r" };
+
+    it("adds one for a sign-in and says nothing about who", async () => {
+      const { counted, token } = counting(0.9);
+      expect((await token(signIn)).status).toBe(200);
+      expect(counted).toEqual([
+        { url: "https://count.example/sign-in", body: '{"kind":"sign-in","weight":1}' },
+      ]);
+    });
+
+    it("counts one renewal in ten, as ten", async () => {
+      const skipped = counting(0.5);
+      await skipped.token(renewal);
+      expect(skipped.counted).toEqual([]);
+      const picked = counting(0.05);
+      await picked.token(renewal);
+      expect(picked.counted.map((c) => c.body)).toEqual(['{"kind":"renewal","weight":10}']);
+    });
+
+    it("signs in when the counter is down", async () => {
+      expect((await counting(0, true).token(signIn)).status).toBe(200);
+    });
+  });
 });

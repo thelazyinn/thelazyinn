@@ -1,6 +1,11 @@
 package app.thelazyinn;
 
+import android.content.Context;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.util.Base64;
 import com.getcapacitor.JSObject;
@@ -13,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import okhttp3.Call;
@@ -35,6 +41,43 @@ public class InnRequestPlugin extends Plugin {
         .retryOnConnectionFailure(false)
         .build();
     private final Map<String, Call> calls = new ConcurrentHashMap<>();
+
+    private final Set<Network> working = ConcurrentHashMap.newKeySet();
+
+    /** The page isn't told that the internet is gone or back while a VPN is on, since the VPN stays. */
+    private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network found) {
+            working.add(found);
+            notifyListeners("online", new JSObject());
+        }
+
+        @Override
+        public void onLost(Network lost) {
+            working.remove(lost);
+            if (working.isEmpty()) notifyListeners("offline", new JSObject());
+        }
+    };
+
+    @Override
+    public void load() {
+        // A request leaves VPNs out unless it asks for them.
+        NetworkRequest request = new NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            .build();
+        connectivity().registerNetworkCallback(request, network);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        connectivity().unregisterNetworkCallback(network);
+        super.handleOnDestroy();
+    }
+
+    private ConnectivityManager connectivity() {
+        return (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+    }
 
     @PluginMethod
     public void request(PluginCall call) {

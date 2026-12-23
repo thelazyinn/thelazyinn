@@ -34,6 +34,14 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Addons run sandboxed**, with a list of permissions the user approves.
 - **Desktop window rules.** The window can only load the app itself. Web links open in your browser, and only `http` and `https` addresses are opened.
 
+## Sync
+
+- **Storage holds everything, and nothing waits for the relay.** A device saves to the user's storage first, then sends the same small change to devices that are open. Why: a new device used to be filled by another open device, and waited for ever when there was none.
+- **Saved a few seconds after each change, on every service.** Google's limit is shared by everyone, so idle devices ask only about files they know (5 units) and list everything (100) every ten minutes. After a refusal, devices come back at different moments.
+- **Getting into the storage is enough to join**, on every service. There is no step to allow a device. Why: the prompt was often missed, and the password is the stronger lock.
+- **The sync password is optional.** Without one, whoever gets into the storage can read the stories, and every text must say so. API keys sync only with a password. Adding it or taking it off makes a new sync key, so nothing that was once locked can be opened later. It only opens that key, so saving and reading cost the same with or without it.
+- **Counting is anonymous and listed on the privacy page.** Our sign-in helper and relay add to totals. The app also sends its own report once a day while sync is on, unless the person turns it off. No ids, addresses or text, and the counter refuses anything unexpected.
+
 ## Replies and long stories
 
 - **Tool calls, not text scraping.** The engine changes story state through typed tool calls and never parses tags out of prose.

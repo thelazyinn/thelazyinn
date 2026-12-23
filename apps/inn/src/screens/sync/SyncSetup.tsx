@@ -1,22 +1,18 @@
-import { Check, Copy } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { deviceKind, useDeviceName } from "../../lib/device";
 import { ask, useQuery } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { normalizePassphrase } from "../../lib/passphrase";
-import { refreshSync, useSync } from "../../lib/sync";
-import { Button, Field, TextInput } from "../../ui/controls";
+import { CAN_REPORT, refreshSync, useSync } from "../../lib/sync";
+import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { fillWords } from "./fillWords";
 import {
-  ChoosePassphrase,
-  canUse,
-  EnterPassphrase,
-  newChoice,
-  type PassphraseChoice,
-  PassphraseWords,
-  resolveChoice,
+  ChoosePassword,
+  EnterPassword,
+  type NewPassword,
+  NO_PASSWORD,
+  readPassword,
 } from "./PassphraseFields";
 import {
   Actions,
@@ -27,14 +23,14 @@ import {
   Step,
   StepHeader,
   Steps,
-  useTimeNote,
 } from "./parts";
+import { ReportToggle } from "./ReportToggle";
 import { StorageForm } from "./StorageForm";
 
 type Stage =
   | { name: "storage" }
   | { name: "choose" }
-  | { name: "started"; passphrase: string; isSuggested: boolean }
+  | { name: "started"; isLocked: boolean }
   | { name: "joined" };
 
 /** From nothing to syncing: the storage, then a new sync or the one already in it. */
@@ -73,14 +69,14 @@ export function SyncSetup({
     );
   }
   if (step.name === "started") {
-    return <Started passphrase={step.passphrase} isSuggested={step.isSuggested} onDone={onDone} />;
+    return <Started isLocked={step.isLocked} onDone={onDone} />;
   }
   if (step.name === "joined")
     return <Joining onDone={onJoined ?? onDone} onLeft={() => setStep({ name: "storage" })} />;
   return (
     <Choose
       onBack={() => setStep({ name: "storage" })}
-      onStarted={(passphrase, isSuggested) => setStep({ name: "started", passphrase, isSuggested })}
+      onStarted={(isLocked) => setStep({ name: "started", isLocked })}
       onJoined={() => setStep({ name: "joined" })}
     />
   );
@@ -93,7 +89,7 @@ function Choose({
   onJoined,
 }: {
   onBack: () => void;
-  onStarted: (passphrase: string, isSuggested: boolean) => void;
+  onStarted: (isLocked: boolean) => void;
   onJoined: () => void;
 }) {
   const { data, error, reload } = useQuery("sync.probe", undefined);
@@ -125,7 +121,13 @@ function Choose({
   return (
     <div className="flex flex-col gap-5">
       {data.found ? (
-        <JoinForm location={data.location} onBack={onBack} onJoined={onJoined} />
+        <JoinForm
+          location={data.location}
+          isLocked={data.isLocked}
+          onBack={onBack}
+          onJoined={onJoined}
+          onFailed={() => void reload()}
+        />
       ) : (
         <StartForm location={data.location} onBack={onBack} onStarted={onStarted} />
       )}
@@ -133,7 +135,10 @@ function Choose({
   );
 }
 
-function useSubmit(run: () => Promise<void>) {
+function useSubmit(
+  run: () => Promise<void>,
+  wrongPassword = "That password isn't right. Check it and try again.",
+) {
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
   const submit = async (event: FormEvent) => {
@@ -144,7 +149,7 @@ function useSubmit(run: () => Promise<void>) {
       await run();
     } catch (failed) {
       if ((failed as { code?: string }).code === "WRONG_PASSPHRASE") {
-        setError("That passphrase isn't right. Check it and try again.");
+        setError(wrongPassword);
       } else {
         const { title, help } = describeError(failed);
         setError(`${title}. ${help}`);
@@ -183,35 +188,49 @@ function DeviceName({ value, onChange }: { value: string; onChange: (next: strin
 
 function JoinForm({
   location,
+  isLocked,
   onBack,
   onJoined,
+  onFailed,
 }: {
   location: string;
+  isLocked: boolean;
   onBack: () => void;
   onJoined: () => void;
+  /** Looks in the storage again: another device may have added a password or taken it off. */
+  onFailed: () => void;
 }) {
   const [name, setName] = useDeviceName();
-  const [passphrase, setPassphrase] = useState("");
+  const [password, setPassword] = useState("");
   const { status } = useSync();
-  const { error, isBusy, submit } = useSubmit(async () => {
-    await ask("sync.join", {
-      name: name.trim(),
-      passphrase: normalizePassphrase(passphrase),
-      kind: deviceKind(),
-      isInBackground: true,
-    });
-    await refreshSync();
-    onJoined();
-  });
+  const { error, isBusy, submit } = useSubmit(
+    async () => {
+      try {
+        await ask("sync.join", {
+          name: name.trim(),
+          passphrase: isLocked ? normalizePassphrase(password) : null,
+          kind: deviceKind(),
+          isInBackground: true,
+        });
+      } catch (failed) {
+        onFailed();
+        throw failed;
+      }
+      await refreshSync();
+      onJoined();
+    },
+    isLocked ? undefined : "This sync has a password now. Enter it to join.",
+  );
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
       <StepHeader title="Found your sync">
-        {location} already holds your stories. Enter the passphrase from your other device to join
-        it.
+        {location} already holds your stories.
+        {isLocked && " Enter the sync password you chose on your other device."}
       </StepHeader>
       <div className="flex flex-col gap-4">
-        <EnterPassphrase value={passphrase} onChange={setPassphrase} />
+        {isLocked && <EnterPassword value={password} onChange={setPassword} />}
         <DeviceName value={name} onChange={setName} />
+        {CAN_REPORT && <ReportToggle />}
       </div>
       {status.state === "off" && (
         <p className="text-[13px] leading-snug text-muted">
@@ -219,9 +238,7 @@ function JoinForm({
         </p>
       )}
       <Problem error={error} />
-      {isBusy && (
-        <Working>Checking your passphrase and connecting. This takes a few seconds.</Working>
-      )}
+      {isBusy && <Working>Connecting. This takes a few seconds.</Working>}
       <Actions>
         <Button look="primary" type="submit" isBusy={isBusy}>
           {isBusy ? "Joining…" : "Join"}
@@ -241,21 +258,22 @@ function StartForm({
 }: {
   location: string;
   onBack: () => void;
-  onStarted: (passphrase: string, isSuggested: boolean) => void;
+  onStarted: (isLocked: boolean) => void;
 }) {
   const [name, setName] = useDeviceName();
-  const [choice, setChoice] = useState<PassphraseChoice>(newChoice);
+  const [isLocked, setIsLocked] = useState(false);
+  const [chosen, setChosen] = useState<NewPassword>(NO_PASSWORD);
   const { error, setError, isBusy, submit } = useSubmit(async () => {
-    const resolved = await resolveChoice(choice);
-    if ("error" in resolved) return setError(resolved.error);
+    const read = isLocked ? readPassword(chosen) : { password: null };
+    if ("error" in read) return setError(read.error);
     await ask("sync.setUp", {
       name: name.trim(),
-      passphrase: resolved.passphrase,
+      passphrase: read.password,
       kind: deviceKind(),
       isInBackground: true,
     });
     await refreshSync();
-    onStarted(resolved.passphrase, choice.mode === "suggested");
+    onStarted(isLocked);
   });
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
@@ -264,15 +282,24 @@ function StartForm({
         sign in to the account you use on your other device.
       </StepHeader>
       <div className="flex flex-col gap-4">
-        <ChoosePassphrase choice={choice} onChange={setChoice} />
         <DeviceName value={name} onChange={setName} />
+        <Toggle
+          label="Add a password so only you can read your copy"
+          help={
+            isLocked
+              ? "Your stories are locked before they leave this device, and only this password opens them."
+              : "Without one, your other devices join by signing in to this storage. Anyone else who gets into it, the company that runs it included, could read your stories."
+          }
+          checked={isLocked}
+          onChange={setIsLocked}
+        />
+        {isLocked && <ChoosePassword value={chosen} onChange={setChosen} />}
+        {CAN_REPORT && <ReportToggle />}
       </div>
       <Problem error={error} />
-      {isBusy && (
-        <Working>Locking your passphrase and setting up. This takes a few seconds.</Working>
-      )}
+      {isBusy && <Working>Setting up. This takes a few seconds.</Working>}
       <Actions>
-        <Button look="primary" type="submit" isBusy={isBusy} disabled={!canUse(choice)}>
+        <Button look="primary" type="submit" isBusy={isBusy}>
           {isBusy ? "Setting up…" : "Start syncing"}
         </Button>
         <Button look="quiet" disabled={isBusy} onClick={onBack}>
@@ -283,31 +310,15 @@ function StartForm({
   );
 }
 
-/** The first device: the passphrase, once, while everything is saved to storage. */
-function Started({
-  passphrase,
-  isSuggested,
-  onDone,
-}: {
-  passphrase: string;
-  isSuggested: boolean;
-  onDone: () => void;
-}) {
-  const { attempt, toast } = useFeedback();
+/** The first device, while everything is saved to storage. */
+function Started({ isLocked, onDone }: { isLocked: boolean; onDone: () => void }) {
   const { status } = useSync();
-  const [isCopied, setIsCopied] = useState(false);
-  const isSaved = status.savedAt !== null && !status.activity;
+  const isSaved = status.savedAt !== null && !status.isWaiting && !status.activity;
   const isProblem = status.state === "problem" || status.state === "paused";
-  const copy = () =>
-    void attempt(async () => {
-      await navigator.clipboard.writeText(passphrase);
-      setIsCopied(true);
-      toast("Passphrase copied");
-    });
   return (
     <div className="flex flex-col gap-5">
       <StepHeader title="Sync is on">
-        Your stories are encrypted here before they leave this device.
+        From now on, every change is saved a few seconds after you make it.
       </StepHeader>
       <Steps>
         <Step state="done" title="Sync is set up" />
@@ -331,20 +342,9 @@ function Started({
           )}
         </Step>
       </Steps>
-      {isSuggested && (
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium">Your sync passphrase</span>
-          <PassphraseWords value={passphrase} />
-          <Button size="sm" className="self-start" onClick={copy}>
-            {isCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
-            Copy the passphrase
-          </Button>
-        </div>
-      )}
       <p className="text-[13px] leading-snug text-muted">
-        Keep your passphrase somewhere safe. To add a device, open Set up sync there, sign in to the
-        same storage and enter it. Then allow it here: keep Settings, Sync open and it shows up at
-        once.
+        To add a device, open Set up sync there and sign in to the same storage.
+        {isLocked && " It asks for your sync password once."} It doesn't need this device to be on.
       </p>
       <Actions>
         <Button look="primary" onClick={onDone}>
@@ -355,18 +355,18 @@ function Started({
   );
 }
 
-/** A new device: what is happening between joining and having everything. */
+/** A new device: stories first, then pictures, which nobody has to wait for. */
 function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void }) {
   const { status } = useSync();
   const { attempt } = useFeedback();
   const [isLeaving, setIsLeaving] = useState(false);
-  const [isReading, setIsReading] = useState(false);
-  const { fill } = status;
-  const fillNote = useTimeNote(fill?.isFiles ? "files" : "items", fill?.done, fill?.total);
-  const isDone = !fill && status.state === "ready" && !status.activity && !status.isFirstRound;
+  const { activity } = status;
   const isProblem = status.state === "problem" || status.state === "paused";
-  const isAllowed =
-    Boolean(fill && !fill.isWaiting) || isDone || (!fill && Boolean(status.activity));
+  const isLocked = status.state === "waiting";
+  const isConnected = status.state === "ready" || status.state === "loading";
+  const hasStories = isConnected && !status.isFirstRound;
+  const isDone = hasStories && status.state === "ready" && !activity;
+  const isEarly = status.isFirstRound === true && !isProblem && !activity;
   const leave = async () => {
     setIsLeaving(true);
     await attempt(async () => {
@@ -376,73 +376,46 @@ function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void })
     });
     setIsLeaving(false);
   };
-  const readStorage = async () => {
-    setIsReading(true);
-    await attempt(async () => {
-      await ask("sync.fillFromStorage");
-      await refreshSync();
-    });
-    setIsReading(false);
-  };
   return (
     <div className="flex flex-col gap-5">
-      <StepHeader title={isDone ? "You're in sync" : "Joining your sync"}>
+      <StepHeader title={hasStories ? "Your stories are here" : "Joining your sync"}>
         {isDone
-          ? "Your stories and pictures are on this device."
-          : "Keep this open until it finishes. It only takes a moment on a fast connection."}
+          ? "Everything is on this device."
+          : hasStories
+            ? "You can start now. Pictures keep arriving while you read."
+            : "This only takes a moment on a fast connection."}
       </StepHeader>
       <Steps>
         <Step state="done" title="Connected to your storage" />
-        <Step state={isAllowed ? "done" : "active"} title="Your other device allows this one">
-          {!isAllowed && (
+        <Step
+          state={hasStories ? "done" : isProblem || isLocked ? "waiting" : "active"}
+          title="Stories and cards"
+        >
+          {!hasStories && !isProblem && activity && <ActivityLine activity={activity} />}
+          {isEarly && (
             <p className="text-[13px] leading-snug text-muted">
-              Open The LazyInn on your other device and tap Allow. It asks at once when Settings,
-              Sync is open there.
+              Your other device is still saving its stories. They show up here once it has. Keep The
+              LazyInn open there until then.
             </p>
           )}
-          {!isAllowed && fill?.isWaiting && (
-            <Button
-              look="quiet"
-              size="sm"
-              className="self-start"
-              isBusy={isReading}
-              onClick={() => void readStorage()}
-            >
-              My other device isn't available
-            </Button>
-          )}
         </Step>
-        <Step
-          state={isDone ? "done" : isAllowed ? "active" : "waiting"}
-          title={isDone ? "Everything is here" : "Getting your stories and pictures"}
-        >
-          {isAllowed &&
-            !isDone &&
-            (fill ? (
-              <>
-                <p role="status" className="text-[13px] leading-snug text-muted">
-                  {fillWords(fill)}
-                  {fillNote && <span className="block">{fillNote}</span>}
-                </p>
-                <ProgressBar
-                  value={fill.total > 0 ? fill.done / fill.total : undefined}
-                  label="Getting your stories"
-                />
-              </>
-            ) : status.activity ? (
-              <ActivityLine activity={status.activity} />
-            ) : (
-              <ProgressBar label="Getting your stories" />
-            ))}
+        <Step state={isDone ? "done" : hasStories ? "active" : "waiting"} title="Pictures">
+          {hasStories && !isDone && activity && <ActivityLine activity={activity} />}
         </Step>
       </Steps>
       <Problem
-        error={isProblem ? "Sync ran into a problem. Open Settings, Sync for details." : undefined}
+        error={
+          isProblem
+            ? "Sync ran into a problem. Open Settings, Sync for details."
+            : isLocked
+              ? "Unlock your saved keys to carry on."
+              : undefined
+        }
       />
       <Actions>
-        {isDone ? (
+        {hasStories ? (
           <Button look="primary" onClick={onDone}>
-            Done
+            {isDone ? "Done" : "Start reading"}
           </Button>
         ) : (
           <Button look="quiet" isBusy={isLeaving} onClick={() => void leave()}>

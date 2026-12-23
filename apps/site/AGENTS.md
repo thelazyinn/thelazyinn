@@ -10,7 +10,7 @@ Package-specific rules for `apps/site`.
 - **Honest copy:** list only what is built and tested. A menu or footer link goes in `src/site.ts` only once the page it points to exists. No Windows download until Windows has been tested.
 - **Calm motion:** scrolling is never taken over, and `prefers-reduced-motion` is respected.
 - **Browser purity:** nothing here imports from `node:*` at runtime in the browser, and the SDK, core and app packages are never imported (only the palette JSON is read at build time).
-- **No telemetry on the site:** leave Vercel Web Analytics and Speed Insights off.
+- **No tracking on the site:** leave Vercel Web Analytics and Speed Insights off. The sign-in helper in `api/drive` may add to the anonymous totals in `apps/counter`, and nothing else is counted. What is counted is listed on the privacy page; change both together.
 
 ## Design Rules
 `DESIGN.md` holds the tokens, type roles and the inn scene. Before adding a section or a component, read it. The short version:

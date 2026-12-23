@@ -330,7 +330,11 @@ export class VaultCore {
       if (code === null) {
         delete data.syncCode;
         delete data.nextSyncCode;
-      } else data.syncCode = code;
+      } else {
+        data.syncCode = code;
+        // What was set aside was to replace another code.
+        delete data.nextSyncCode;
+      }
       await this.save();
     });
   }

@@ -238,6 +238,8 @@ type Question = {
   title: string;
   text: string;
   yes: string;
+  /** "Cancel" when left out. */
+  no?: string;
   isDanger?: boolean;
   /** Deletes something that syncs, so it goes from the other devices too. */
   isShared?: boolean;
@@ -377,7 +379,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           footer={
             <>
               <Button look="quiet" size="sm" onClick={() => reply(false)}>
-                Cancel
+                {question?.no ?? "Cancel"}
               </Button>
               <Button
                 look={question?.isDanger ? "danger" : "primary"}

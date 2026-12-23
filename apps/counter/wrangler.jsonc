@@ -1,0 +1,8 @@
+{
+  "name": "lazyinn-counter",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // No request logs: they would hold internet addresses.
+  "observability": { "enabled": false },
+  "analytics_engine_datasets": [{ "binding": "COUNTS", "dataset": "lazyinn_counts" }]
+}

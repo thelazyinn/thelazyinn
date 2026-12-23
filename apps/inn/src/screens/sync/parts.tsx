@@ -128,14 +128,14 @@ export function activityWords(activity: Activity): { text: string; value?: numbe
     case "uploading":
       return { text: `Uploading pictures${of}…`, value };
     case "saving":
-      return { text: "Saving your stories to storage. A long history takes a while…" };
+      return { text: "Saving your stories…" };
     case "downloading":
       return { text: `Downloading pictures${of}…`, value };
     case "applying":
       return { text: `Adding what arrived${of}…`, value };
     case "removing":
       return {
-        text: `Clearing the old key's files${counted ? `, ${done} of ${total}` : ""}…`,
+        text: `Clearing what the old password opened${counted ? `, ${done} of ${total}` : ""}…`,
         value,
       };
   }

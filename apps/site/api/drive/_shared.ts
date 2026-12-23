@@ -2,6 +2,7 @@
  * Stateless Google Drive OAuth helper for The Lazy Inn.
  * Keeps no database, cookies, or logs; only exchanges PKCE authorization codes and
  * refreshes access tokens so the Google client secret never ships inside the app.
+ * Adds one to an anonymous total for each, without saying whose it was.
  */
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -22,7 +23,14 @@ export type HelperConfig = {
   authUrl?: string;
   tokenUrl?: string;
   fetch?: typeof globalThis.fetch;
+  /** Where totals are added up (`apps/counter`). Without it nothing is counted. */
+  count?: { url: string; key: string };
+  random?: () => number;
 };
+
+/** One renewal in this many is counted, and stands for all of them. */
+const RENEWAL_WEIGHT = 10;
+const COUNT_WITHIN = 500;
 
 type StateEnvelope =
   | { mode: "web"; origin: string; state: string }
@@ -143,13 +151,34 @@ export function configFromEnv(): HelperConfig | null {
   const clientId = env?.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = env?.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
-  return { clientId, clientSecret };
+  const url = env?.COUNT_URL?.trim();
+  const key = env?.COUNT_KEY?.trim();
+  return { clientId, clientSecret, ...(url && key && { count: { url, key } }) };
 }
 
 export function createDriveHelper(config: HelperConfig) {
   const authUrl = config.authUrl ?? GOOGLE_AUTH_URL;
   const tokenUrl = config.tokenUrl ?? GOOGLE_TOKEN_URL;
   const doFetch = config.fetch ?? globalThis.fetch;
+  const random = config.random ?? Math.random;
+
+  /** Sends only what happened, never who. A total that is off by one matters less than signing in. */
+  async function count(grant: unknown): Promise<void> {
+    if (!config.count) return;
+    const isRenewal = grant === "refresh";
+    if (isRenewal && random() * RENEWAL_WEIGHT >= 1) return;
+    await doFetch(`${config.count.url}/sign-in`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.count.key}`,
+      },
+      body: JSON.stringify(
+        isRenewal ? { kind: "renewal", weight: RENEWAL_WEIGHT } : { kind: "sign-in", weight: 1 },
+      ),
+      signal: AbortSignal.timeout(COUNT_WITHIN),
+    }).catch(() => undefined);
+  }
 
   return {
     start(request: Request): Response {
@@ -286,7 +315,8 @@ export function createDriveHelper(config: HelperConfig) {
 
       const data = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
       if (!upstream.ok) {
-        if (data.error === "invalid_grant" || upstream.status === 401) {
+        // A 401 with another reason is about this helper, not about the person's sign-in.
+        if (data.error === "invalid_grant") {
           return jsonReply(request, 401, { error: "denied" });
         }
         return jsonReply(request, upstream.status === 429 ? 429 : 502, {
@@ -296,6 +326,7 @@ export function createDriveHelper(config: HelperConfig) {
       if (typeof data.access_token !== "string") {
         return jsonReply(request, 502, { error: "token_error" });
       }
+      await count(body.grant);
       return jsonReply(request, 200, {
         access_token: data.access_token,
         expires_in: typeof data.expires_in === "number" ? data.expires_in : 3600,

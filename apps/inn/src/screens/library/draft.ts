@@ -6,6 +6,9 @@ type Ask = () => Promise<boolean>;
 const drafts = new Map<string, { value: unknown; hash: string; ask: Ask }>();
 let isAsking = false;
 
+// The desktop app asks this before it closes.
+window.lazyinnHasDrafts = () => drafts.size > 0;
+
 // An editor with unsaved changes is put back on screen, with what was typed, until the user says
 // they want to leave.
 window.addEventListener("hashchange", () => {

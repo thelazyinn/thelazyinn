@@ -31,7 +31,13 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "lazyinn-e2e-"));
 const downloads = join(root, "downloads");
 const webPort = await freePort();
+const controlPort = await freePort();
+const control = async (what) =>
+  (
+    await fetch(`http://127.0.0.1:${controlPort}/${what}`, { signal: AbortSignal.timeout(2000) })
+  ).json();
 const KEY = "test-key-for-e2e";
+const { version } = JSON.parse(readFileSync(join(here, "../package.json"), "utf8"));
 const ai = await fakeAi();
 
 const web = () =>
@@ -44,6 +50,7 @@ const desktop = () =>
   launch(join(here, "desktop-host.mjs"), {
     LAZYINN_USER_DATA: join(root, "desktop"),
     LAZYINN_DOWNLOADS: downloads,
+    LAZYINN_CONTROL_PORT: String(controlPort),
   });
 const backups = () =>
   readdirSync(downloads).filter((name) => name.endsWith(".zip") && !name.startsWith("."));
@@ -129,7 +136,13 @@ const running = [];
 const open = async (start) => {
   const app = await start();
   running.push(app);
-  return { app, page: await app.page() };
+  const page = await app.page();
+  // A crash can lose the note that this version's notes were read, and they would cover the page.
+  await waitUntil("the app", async () => (await page.text()).length > 0);
+  await page.evaluate(
+    `localStorage.setItem("seenVersion", ${JSON.stringify(version)}); location.reload(); true`,
+  );
+  return { app, page };
 };
 
 try {
@@ -218,6 +231,81 @@ try {
       return (await page.text()).includes("The fire crackles softly.");
     });
     assert.ok(!(await page.text()).includes("Snow taps"));
+  });
+
+  await step("desktop: closing and quitting ask before unsaved changes are lost", async () => {
+    const page = await running.at(-1).page();
+    // Otherwise closing only hides the window, and nothing is lost.
+    await page.go("settings/app");
+    await page.click("Keep running in the tray");
+    await waitUntil("the setting", () =>
+      page.evaluate(`[...document.querySelectorAll('[role="switch"]')].some((one) =>
+        one.getAttribute("aria-checked") === "false" &&
+        one.parentElement?.parentElement?.textContent.includes("Keep running in the tray"))`),
+    );
+    await page.go("library/characters/new");
+    await page.type("Name", "Half finished");
+    for (const [times, way] of ["close?answer=0", "quit?answer=0"].entries()) {
+      await control(way);
+      await waitUntil("the question", async () => (await control("state")).asked === times + 1);
+      assert.deepEqual(await control("state"), { asked: times + 1, isOpen: true, isShown: true });
+      assert.equal(
+        await page.evaluate(
+          `[...document.querySelectorAll("input")].some((i) => i.value === "Half finished")`,
+        ),
+        true,
+      );
+    }
+    // Quitting while the closed window still saves must not ask again.
+    await page.evaluate("window.lazyinnSaveNow = () => new Promise(() => {}); true");
+    await control("close?answer=1");
+    await waitUntil("the window to hide", async () => !(await control("state")).isShown);
+    await control("quit");
+    await waitUntil("the quit to be heard", async () => (await control("state")).isOpen);
+    assert.equal((await control("state")).asked, 3);
+    await waitUntil("the app to quit", () =>
+      control("state").then(
+        () => false,
+        () => true,
+      ),
+    );
+    await open(desktop);
+  });
+
+  await step("desktop: a cancelled connection doesn't close the next one", async () => {
+    const page = await running.at(-1).page();
+    let answer;
+    const slow = createServer((_req, res) => {
+      answer = () => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ data: [{ id: "slow-model" }] }));
+      };
+    });
+    await new Promise((resolve) => slow.listen(0, "127.0.0.1", resolve));
+    const fill = async (name) => {
+      await page.click("Add a connection");
+      await page.click("Service");
+      await page.click("Another service");
+      await page.type("Name", name);
+    };
+    const count = (label) =>
+      page.evaluate(
+        `[...document.querySelectorAll("input")].filter((i) => i.value === ${JSON.stringify(label)}).length`,
+      );
+    await page.go("settings/connections");
+    await fill("Slow service");
+    await page.type("Address", `http://127.0.0.1:${slow.address().port}/v1`);
+    await page.type("Key", KEY);
+    await page.click("Connect");
+    await waitUntil("the request", () => answer !== undefined);
+    await page.click("Cancel", "[role=dialog] button");
+    await waitUntil("the form to close", async () => (await count("Slow service")) === 0);
+    await fill("Second one");
+    answer();
+    await page.waitForText("1 models");
+    assert.equal(await count("Second one"), 1);
+    assert.ok(!(await page.text()).includes("Do you want to choose the one"));
+    slow.close();
   });
 
   await step("desktop: its backup opens in the browser", async () => {

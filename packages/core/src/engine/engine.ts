@@ -509,7 +509,11 @@ export function createEngine(options: EngineOptions) {
       on().studio.usePortrait(input),
 
     "keys.status": (_: undefined) => platform.vault.status(),
-    "keys.unlock": (input: { passphrase: string }) => platform.vault.unlock(input.passphrase),
+    "keys.unlock": async (input: { passphrase: string }) => {
+      await platform.vault.unlock(input.passphrase);
+      // Sync waited for this.
+      parts?.sync.start();
+    },
     "keys.verifyPassphrase": (input: { passphrase: string }) =>
       platform.vault.verifyPassphrase(input.passphrase),
     "keys.setPassphrase": (input: { passphrase: string | null }) =>
@@ -702,40 +706,41 @@ export function createEngine(options: EngineOptions) {
     "sync.probe": (_: undefined) => on().sync.probe(),
     "sync.setUp": (input: {
       name: string;
-      passphrase: string;
+      passphrase?: string | null;
       kind?: DeviceKind;
       isInBackground?: boolean;
     }) => on().sync.setUp(input),
     "sync.join": async (input: {
       name: string;
-      passphrase: string;
+      passphrase?: string | null;
       kind?: DeviceKind;
       isInBackground?: boolean;
     }) => {
       // A wrong passphrase must not cost a safety copy and a restart.
       await on().sync.checkJoin(input);
       await keepSafetyCopy();
-      return on().sync.join({ ...input, isVerified: true });
+      return on().sync.join(input);
     },
-    "sync.rejoin": (input: { passphrase: string }) => on().sync.rejoin(input),
+    "sync.rejoin": (input: { passphrase?: string | null }) => on().sync.rejoin(input),
     "sync.changePassphrase": (input: { current: string; next: string }) =>
       on().sync.changePassphrase(input),
     "sync.resetPassphrase": (input: { next: string }) => on().sync.resetPassphrase(input),
+    "sync.removePassphrase": (_: undefined) => on().sync.removePassphrase(),
+    "sync.hasPassphrase": (_: undefined) => on().sync.hasPassphrase(),
     "sync.checkPassphrase": (input: { passphrase: string }) => on().sync.checkPassphrase(input),
     "sync.listen": (input: { on: boolean }) => on().sync.listenForDevices(input.on),
     "sync.duplicates": (_: undefined) => on().sync.duplicates(),
     "sync.name": (_: undefined) => on().sync.name(),
     "sync.kind": (_: undefined) => on().sync.kind(),
     "sync.leave": (input: { deleteCopy?: boolean } | undefined) => on().sync.leave(input),
+    "sync.facts": (_: undefined) => on().sync.facts(),
     "sync.devices": (_: undefined) => on().sync.devices(),
-    "sync.allow": (input: { deviceId: string }) => on().sync.allow(input.deviceId),
-    "sync.now": (input: { isAsked?: boolean } | undefined) => on().sync.now(input?.isAsked ?? true),
-    "sync.fillFromStorage": (_: undefined) => on().sync.fillFromStorage(),
+    "sync.now": (input: { isAsked?: boolean; isBack?: boolean } | undefined) =>
+      on().sync.now(input?.isAsked ?? true, input?.isBack),
     "sync.conflicts": (_: undefined) => on().sync.conflicts(),
     "sync.answer": (input: { item: string; choice: Choice; revision: string }) =>
       on().sync.answer(input),
-    "sync.removeDevice": (input: { deviceId: string; passphrase: string }) =>
-      on().sync.removeDevice(input.deviceId, input.passphrase),
+    "sync.removeDevice": (input: { deviceId: string }) => on().sync.removeDevice(input.deviceId),
     "safetyCopies.list": (_: undefined) => platform.db.listSafetyCopies(),
     "safetyCopies.restore": async (input: { id: string }): Promise<StartResult> => {
       await close();

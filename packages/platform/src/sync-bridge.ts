@@ -64,9 +64,19 @@ export function createSyncBridge(vault: VaultCore): SyncBridge & SyncCodeAccess 
     }
     await vault.setSyncCode(code);
   };
-  const unwrap = async (wrapped: Uint8Array, passphrase: string) => {
+  /** Opening a locked file is slow on purpose, so checking it and then joining does it once. */
+  let opened: { id: string; code: string } | undefined;
+  const unwrap = async (wrapped: Uint8Array, passphrase: string | null, isLast = false) => {
+    const text = new TextEncoder().encode(`${passphrase === null} ${passphrase} `);
+    const both = new Uint8Array([...text, ...wrapped]);
+    const id = toBase64(new Uint8Array(await crypto.subtle.digest("SHA-256", both)));
+    const known = opened?.id === id ? opened.code : undefined;
+    opened = undefined;
+    if (known) return known;
     try {
-      return await unwrapCode(wrapped, passphrase);
+      const code = await unwrapCode(wrapped, passphrase);
+      if (!isLast) opened = { id, code };
+      return code;
     } catch (cause) {
       if (!(cause instanceof PassphraseError)) throw cause;
       throw new PlatformError("WRONG_PASSPHRASE", cause.message, { cause });
@@ -78,7 +88,7 @@ export function createSyncBridge(vault: VaultCore): SyncBridge & SyncCodeAccess 
     },
     join,
     async joinWrapped(wrapped, passphrase) {
-      await join(await unwrap(wrapped, passphrase));
+      await join(await unwrap(wrapped, passphrase, true));
     },
     wrap: async (passphrase, rounds) => wrapCode(await vault.readSyncCode(), passphrase, rounds),
     async checkWrapped(wrapped, passphrase) {
@@ -90,6 +100,11 @@ export function createSyncBridge(vault: VaultCore): SyncBridge & SyncCodeAccess 
       const code = await newCode(relay);
       await vault.setNextSyncCode(code);
       return wrapCode(code, passphrase, rounds);
+    },
+    async wrapStaged() {
+      const code = await vault.readNextSyncCode();
+      if (!code) throw new PlatformError("SECRET_NOT_FOUND", "Sync has no new code to move to");
+      return wrapCode(code, null);
     },
     hasRotation: async () => (await vault.readNextSyncCode()) !== undefined,
     commitRotation: () => vault.commitNextSyncCode(),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applySavedKey } from "../src/net.js";
-import { createPkce, runOAuthStorageFetch } from "../src/oauth.js";
+import { createPkce, refreshOAuthKey, runOAuthStorageFetch } from "../src/oauth.js";
 import type { SavedKey } from "../src/types.js";
 import { VaultCore, type VaultStorage } from "../src/vault-core.js";
 
@@ -165,5 +165,32 @@ describe("OAuth storage keys", () => {
         sendRequest: async () => new Response("", { status: 200 }),
       }),
     ).rejects.toMatchObject({ code: "ORIGIN_MISMATCH" });
+  });
+
+  const expired: SavedKey = {
+    origin: "https://www.googleapis.com",
+    headerName: "authorization",
+    secret: "rt-1",
+    oauth: { tokenUrl: "https://thelazyinn.app/api/drive/token" },
+  };
+
+  it("gives up on a renewal that never answers", async () => {
+    const hangs = (_url: string, { signal }: { signal?: AbortSignal }) =>
+      new Promise<Response>((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    await expect(
+      refreshOAuthKey(memoryVault(), "drive", expired, hangs, Date.now, 1),
+    ).rejects.toBeDefined();
+  });
+
+  it("counts as signed out only when Google says so", async () => {
+    const replies = (status: number, error: string) => async () =>
+      new Response(JSON.stringify({ error }), { status });
+    const renew = (status: number, error: string) =>
+      refreshOAuthKey(memoryVault(), "drive", expired, replies(status, error));
+    expect(await renew(401, "denied")).toBeNull();
+    await expect(renew(403, "blocked")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
+    await expect(renew(502, "invalid_client")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
   });
 });
