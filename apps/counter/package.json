@@ -1,0 +1,8 @@
+{
+  "name": "@thelazyinn/counter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adds up anonymous totals about sync: how many, never who",
+  "license": "AGPL-3.0-or-later",
+  "type": "module"
+}
