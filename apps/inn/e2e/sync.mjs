@@ -184,7 +184,9 @@ async function device(name, host, env = {}, relay = "") {
   running.push(app);
   const page = await app.page();
   await waitUntil("the app", async () => (await page.text()).length > 0);
+  // The daily report would go to the real counter.
   await page.evaluate(`localStorage.setItem("inn.sync", "on");
+    localStorage.setItem("inn.syncReport", "off");
     localStorage.setItem("inn.relay", ${JSON.stringify(relay)}); location.reload(); true`);
   await page.waitForText("Connect an AI");
   return page;
@@ -418,6 +420,38 @@ try {
 
     await keysStayHome(first, second, bucket);
     await conflict(first, second, toSecond, "Sofa");
+    for (const app of running) await app.kill();
+    running.length = 0;
+  });
+
+  await part("joining", "a password that is added while another device joins", async () => {
+    const own = await webdavServer();
+    closing.push(() => own.close());
+    const first = await desktop("joining-first");
+    await firstStart(first, ai, KEY);
+    await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
+    await setUp(first, { kind: "webdav", ...(await forwarder(own)) });
+    const second = await desktop("joining-second");
+    await second.click("Already using The LazyInn");
+    await fillStorage(second, { kind: "webdav", ...(await forwarder(own)) });
+    await second.waitForText("Found your sync");
+    assert.ok(!(await second.text()).includes("Sync password"));
+
+    await first.go("settings/sync");
+    await first.click("Add a password");
+    await first.type("Sync password", SYNC_PASSWORD);
+    await first.type("Sync password again", SYNC_PASSWORD);
+    await first.click("Save password");
+    await first.waitForText("Password added");
+
+    await second.type("Name of this device", "Kitchen");
+    await second.click("Join");
+    await second.waitForText("This sync has a password now");
+    await second.type("Sync password", SYNC_PASSWORD);
+    await second.click("Join");
+    await second.waitForText("Everything is on this device");
+    await second.click("Done");
+    await hasStory(second, "Someone patient does.");
     for (const app of running) await app.kill();
     running.length = 0;
   });

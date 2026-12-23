@@ -399,6 +399,7 @@ function registerHandlers(): void {
   });
   handle("desktop:quitAndInstall", async () => {
     if (winUpdaterReady && process.platform === "win32" && app.isPackaged) {
+      if (!(await mayLeave())) return;
       stopping = true;
       for (const entry of fetches.values()) entry.controller.abort();
       await db.stop();
@@ -490,8 +491,62 @@ async function saveBeforeLeaving(): Promise<void> {
   clearTimeout(timer);
 }
 
-/** The window is hidden and saving. Showing it again keeps it. */
-let isClosing = false;
+const ANSWER_WITHIN = 1000;
+let asking: Promise<boolean> | undefined;
+
+/** Asks before unsaved changes in an editor are lost. A page that doesn't answer can be left. */
+async function mayLeave(): Promise<boolean> {
+  if (closing?.isAgreed) return true;
+  asking ??= askToLeave().finally(() => {
+    asking = undefined;
+  });
+  return asking;
+}
+
+async function askToLeave(): Promise<boolean> {
+  const window = mainWindow;
+  if (!window || window.webContents.isLoading() || window.webContents.isCrashed()) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const enough = new Promise<boolean>((done) => {
+    timer = setTimeout(() => done(false), ANSWER_WITHIN);
+  });
+  const hasDrafts = window.webContents
+    .executeJavaScript("window.lazyinnHasDrafts?.() === true")
+    .catch(() => false);
+  const isUnsaved = await Promise.race([hasDrafts, enough]);
+  clearTimeout(timer);
+  if (!isUnsaved || window.isDestroyed()) return true;
+  window.show();
+  // Electron never answers a question whose window is gone.
+  const isGone = new Promise<{ response: number }>((done) => {
+    window.once("closed", () => done({ response: 1 }));
+  });
+  const question = dialog.showMessageBox(window, {
+    type: "question",
+    message: "Leave without saving?",
+    detail: "Your changes will be lost.",
+    buttons: ["Stay", "Leave"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  const { response } = await Promise.race([question, isGone]);
+  return response === 1;
+}
+
+/** The closing that is under way. Opening the hidden window again ends it. */
+let closing: { isAgreed: boolean } | undefined;
+
+async function closeWindow(): Promise<void> {
+  const mine = { isAgreed: false };
+  closing = mine;
+  if ((await mayLeave()) && closing === mine) {
+    mine.isAgreed = true;
+    mainWindow?.hide();
+    await saveBeforeLeaving();
+    if (closing === mine) mainWindow?.destroy();
+  }
+  if (closing === mine) closing = undefined;
+}
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -527,14 +582,14 @@ function createWindow(): void {
     });
     if (action === "close" && stopping) return;
     event.preventDefault();
-    mainWindow?.hide();
-    if (action !== "close") return addTray();
-    if (isClosing) return;
-    isClosing = true;
-    void saveBeforeLeaving().finally(() => {
-      if (isClosing) mainWindow?.destroy();
-      isClosing = false;
-    });
+    if (action !== "close") {
+      mainWindow?.hide();
+      addTray();
+    } else if (!closing) void closeWindow();
+  });
+  // The person was asked already, and a page that holds on would keep the app from quitting.
+  mainWindow.webContents.on("will-prevent-unload", (event) => {
+    if (stopping) event.preventDefault();
   });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
@@ -548,7 +603,7 @@ function showWindow(): void {
     createWindow();
     return;
   }
-  isClosing = false;
+  if (!mainWindow.isVisible()) closing = undefined;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -613,16 +668,22 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", (event) => {
   if (stopping) return;
-  stopping = true;
   event.preventDefault();
-  mainWindow?.hide();
-  void saveBeforeLeaving()
-    .then(() => {
-      for (const entry of fetches.values()) entry.controller.abort();
-      return db.stop();
-    })
-    .finally(() => app.quit());
+  void quit();
 });
+
+async function quit(): Promise<void> {
+  if (!(await mayLeave()) || stopping) return;
+  stopping = true;
+  mainWindow?.hide();
+  try {
+    await saveBeforeLeaving();
+    for (const entry of fetches.values()) entry.controller.abort();
+    await db.stop();
+  } finally {
+    app.quit();
+  }
+}
 
 void app.whenReady().then(() => {
   lockDown();

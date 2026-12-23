@@ -1,5 +1,6 @@
 /** The app's own storage setup, over servers that behave like WebDAV and S3. */
 import { afterEach, describe, expect, it } from "vitest";
+import { driveServer } from "../../knapsync/tests/servers/drive.mjs";
 import { s3Server } from "../../knapsync/tests/servers/s3.mjs";
 import type { TestServer } from "../../knapsync/tests/servers/serve.mjs";
 import { webdavServer } from "../../knapsync/tests/servers/webdav.mjs";
@@ -138,5 +139,42 @@ describe("a device with stories of its own", () => {
     await catchUp(laptop.engine, phone.engine as Engine);
     const found = await laptop.engine.request("sync.duplicates");
     expect(found.map((one) => one.name)).toContain("Guest");
+  });
+});
+
+describe("the Google account that is shown", () => {
+  it("is the one signed in with now, however late an earlier answer comes", async () => {
+    const server = await driveServer();
+    servers.push(server);
+    const apiBase = server.url.replace(/\/+$/, "");
+    const phone = await connected(undefined, { syncDrive: { apiBase } });
+    const { platform, engine } = phone;
+    platform.driveAuth = async ({ connectionId }) => {
+      await platform.vault.saveSecret(connectionId, {
+        origin: new URL(apiBase).origin,
+        headerName: "authorization",
+        headerPrefix: "Bearer ",
+        secret: "test-drive-token",
+      });
+    };
+    const answers: ((account: string) => void)[] = [];
+    const fetch = platform.storageFetch.bind(platform);
+    platform.storageFetch = async (request) => {
+      if (!request.url.includes("/about?")) return fetch(request);
+      const emailAddress = await new Promise<string>((done) => answers.push(done));
+      return Response.json({ user: { emailAddress } }) as Awaited<ReturnType<typeof fetch>>;
+    };
+    const asked = (times: number) => expect.poll(() => answers.length).toBe(times);
+
+    await engine.request("sync.connect", { kind: "drive" });
+    const first = engine.request("sync.setUp", { name: "phone", passphrase: PASSPHRASE });
+    await asked(1);
+    const second = engine.request("sync.connect", { kind: "drive" });
+    await asked(2);
+    answers[1]?.("second@example.com");
+    await second;
+    answers[0]?.("first@example.com");
+    await first;
+    expect(await engine.request("sync.storage")).toMatchObject({ account: "second@example.com" });
   });
 });

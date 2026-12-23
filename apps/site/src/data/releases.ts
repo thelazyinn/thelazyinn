@@ -31,7 +31,7 @@ export const releases: readonly Release[] = [
       ],
       [
         "The password is up to you.",
-        "Sync works without one. Add your own, at least 8 characters, to lock your stories so that only you can read them. If you already sync, your passphrase stays as your password.",
+        "Sync works without one, but then anyone who gets into your storage, including the company that runs it, could read your stories. Add your own, at least 8 characters, and only you can. If you already sync, your passphrase stays as your password.",
       ],
       [
         "Saved within seconds.",

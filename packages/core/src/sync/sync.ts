@@ -162,7 +162,8 @@ export class AppSync {
   /** That file belongs to another sync than the one this device is in. */
   private isElsewhere = false;
   private following: Promise<void> | undefined;
-  private isAccountAsked = false;
+  /** The lookup of the account signed in with. A new sign-in makes an earlier answer worthless. */
+  private accountLookup: object | undefined;
   private built: { of: string; storage: SyncStorage } | undefined;
   private connecting: Promise<void> = Promise.resolve();
 
@@ -174,7 +175,7 @@ export class AppSync {
       events: options.events,
       refreshModels: options.refreshModels,
       isLocalSynced: options.isLocalSynced,
-      isProtected: async () => (await this.codeKind()) === "locked",
+      codeKind: () => this.codeKind(),
     });
     this.sync = createSync({
       database: syncDatabase(platform.db),
@@ -345,11 +346,12 @@ export class AppSync {
   private async noteAccount(): Promise<void> {
     const { platform, store, drive } = this.options;
     const saved = await savedStorage(store);
-    if (saved?.kind !== "drive" || saved.account !== undefined || this.isAccountAsked) return;
-    this.isAccountAsked = true;
+    if (saved?.kind !== "drive" || saved.account !== undefined || this.accountLookup) return;
+    const mine = {};
+    this.accountLookup = mine;
     const account = await driveAccount(platform, drive);
     const now = await savedStorage(store);
-    if (!account || now?.kind !== "drive") return;
+    if (!account || now?.kind !== "drive" || this.accountLookup !== mine) return;
     await saveStorage(store, { ...now, account });
     this.options.events.changed("settings");
   }
@@ -408,6 +410,8 @@ export class AppSync {
     const before = await this.readNote<Kept>(JOIN_KEY);
     if (JSON.stringify(before) === JSON.stringify(kept)) return;
     await this.saveNote(JOIN_KEY, kept);
+    // It may have been turned on while the password was being taken off.
+    if (!isLocked && (await this.secrets.isOn())) await this.secrets.setOn(false);
     this.options.events.changed("settings");
   }
 
@@ -558,6 +562,7 @@ export class AppSync {
     const { platform, store } = this.options;
     // Kept, so that the new storage gets the file others join with.
     const keepOldJoin = async () => {
+      this.accountLookup = undefined;
       if (!(await this.sync.isSetUp()) || (await this.readNote<Kept>(JOIN_KEY))) return;
       if ((await savedStorage(store))?.isRefused) return;
       const bytes = await this.readJoin(await this.joinStorage()).catch(() => undefined);
@@ -574,12 +579,12 @@ export class AppSync {
     await this.disconnected();
     this.sync.disconnect();
     this.built = undefined;
-    this.isAccountAsked = false;
+    this.accountLookup = undefined;
     this.isElsewhere = false;
     return this.now();
   }
 
-  /** The numbers behind the daily report a person can agree to. Nothing here says who or what. */
+  /** The numbers behind the daily report, which a person can turn off. Nothing says who or what. */
   async facts(): Promise<SyncFacts | null> {
     const { store } = this.options;
     const saved = await savedStorage(store);
@@ -628,6 +633,18 @@ export class AppSync {
       if (!(error instanceof PlatformError) || error.code !== "WRONG_PASSPHRASE") throw error;
       throw new EngineError("WRONG_PASSPHRASE", error.message, { cause: error });
     }
+  }
+
+  /**
+   * A password was typed for a file that now has none. Nobody agreed to that, and whoever runs the
+   * storage could have swapped the file for one whose code they know.
+   */
+  private needAgreement(bytes: Uint8Array, passphrase: string | null): void {
+    if (passphrase === null || describeWrapped(bytes).isLocked) return;
+    throw new EngineError(
+      "INVALID",
+      "This sync no longer has a password. Look again, then decide.",
+    );
   }
 
   private async joinWith(bytes: Uint8Array, passphrase: string | null): Promise<void> {
@@ -775,6 +792,7 @@ export class AppSync {
   async checkJoin(input: { passphrase?: string | null }): Promise<void> {
     const bytes = await this.readJoin(await this.joinStorage());
     if (!bytes) throw new EngineError("INVALID", NO_SYNC);
+    this.needAgreement(bytes, input.passphrase ?? null);
     await this.openJoin(bytes, input.passphrase ?? null);
   }
 
@@ -789,6 +807,7 @@ export class AppSync {
     const bytes = await this.readJoin(storage);
     if (!bytes) throw new EngineError("INVALID", NO_SYNC);
     const passphrase = input.passphrase ?? null;
+    this.needAgreement(bytes, passphrase);
     await this.openJoin(bytes, passphrase);
     await this.startOver();
     await this.joinWith(bytes, passphrase);
@@ -808,6 +827,7 @@ export class AppSync {
     const passphrase = input.passphrase ?? null;
     const bytes = await this.readJoin(await this.joinStorage());
     if (!bytes) throw new EngineError("INVALID", NO_SYNC);
+    this.needAgreement(bytes, passphrase);
     if ((await this.openJoin(bytes, passphrase)).isOwn) {
       throw new EngineError(
         "INVALID",
@@ -1101,7 +1121,8 @@ export class AppSync {
       const file = fromBase64(rotation.wrapped);
       if (await this.isOurs(file)) await this.keepJoin(file);
     }
-    if (rotation.isSharingKeys) await this.secrets.sealAgain();
+    // It may have been turned on since the move began.
+    if (rotation.isSharingKeys || (await this.secrets.isOn())) await this.secrets.sealAgain();
     const moved = await this.lookNow(true, false);
     if (rotation.deviceId) await this.sync.removeDevice(rotation.deviceId);
     await this.saveNote(ROTATION_KEY, null);

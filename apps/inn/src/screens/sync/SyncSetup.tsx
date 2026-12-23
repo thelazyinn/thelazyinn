@@ -126,6 +126,7 @@ function Choose({
           isLocked={data.isLocked}
           onBack={onBack}
           onJoined={onJoined}
+          onFailed={() => void reload()}
         />
       ) : (
         <StartForm location={data.location} onBack={onBack} onStarted={onStarted} />
@@ -134,7 +135,10 @@ function Choose({
   );
 }
 
-function useSubmit(run: () => Promise<void>) {
+function useSubmit(
+  run: () => Promise<void>,
+  wrongPassword = "That password isn't right. Check it and try again.",
+) {
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
   const submit = async (event: FormEvent) => {
@@ -145,7 +149,7 @@ function useSubmit(run: () => Promise<void>) {
       await run();
     } catch (failed) {
       if ((failed as { code?: string }).code === "WRONG_PASSPHRASE") {
-        setError("That password isn't right. Check it and try again.");
+        setError(wrongPassword);
       } else {
         const { title, help } = describeError(failed);
         setError(`${title}. ${help}`);
@@ -187,25 +191,36 @@ function JoinForm({
   isLocked,
   onBack,
   onJoined,
+  onFailed,
 }: {
   location: string;
   isLocked: boolean;
   onBack: () => void;
   onJoined: () => void;
+  /** Looks in the storage again: another device may have added a password or taken it off. */
+  onFailed: () => void;
 }) {
   const [name, setName] = useDeviceName();
   const [password, setPassword] = useState("");
   const { status } = useSync();
-  const { error, isBusy, submit } = useSubmit(async () => {
-    await ask("sync.join", {
-      name: name.trim(),
-      passphrase: isLocked ? normalizePassphrase(password) : null,
-      kind: deviceKind(),
-      isInBackground: true,
-    });
-    await refreshSync();
-    onJoined();
-  });
+  const { error, isBusy, submit } = useSubmit(
+    async () => {
+      try {
+        await ask("sync.join", {
+          name: name.trim(),
+          passphrase: isLocked ? normalizePassphrase(password) : null,
+          kind: deviceKind(),
+          isInBackground: true,
+        });
+      } catch (failed) {
+        onFailed();
+        throw failed;
+      }
+      await refreshSync();
+      onJoined();
+    },
+    isLocked ? undefined : "This sync has a password now. Enter it to join.",
+  );
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
       <StepHeader title="Found your sync">
@@ -347,7 +362,9 @@ function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void })
   const [isLeaving, setIsLeaving] = useState(false);
   const { activity } = status;
   const isProblem = status.state === "problem" || status.state === "paused";
-  const hasStories = !status.isFirstRound && !isProblem && status.state !== "off";
+  const isLocked = status.state === "waiting";
+  const isConnected = status.state === "ready" || status.state === "loading";
+  const hasStories = isConnected && !status.isFirstRound;
   const isDone = hasStories && status.state === "ready" && !activity;
   const isEarly = status.isFirstRound === true && !isProblem && !activity;
   const leave = async () => {
@@ -371,7 +388,7 @@ function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void })
       <Steps>
         <Step state="done" title="Connected to your storage" />
         <Step
-          state={hasStories ? "done" : isProblem ? "waiting" : "active"}
+          state={hasStories ? "done" : isProblem || isLocked ? "waiting" : "active"}
           title="Stories and cards"
         >
           {!hasStories && !isProblem && activity && <ActivityLine activity={activity} />}
@@ -387,7 +404,13 @@ function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void })
         </Step>
       </Steps>
       <Problem
-        error={isProblem ? "Sync ran into a problem. Open Settings, Sync for details." : undefined}
+        error={
+          isProblem
+            ? "Sync ran into a problem. Open Settings, Sync for details."
+            : isLocked
+              ? "Unlock your saved keys to carry on."
+              : undefined
+        }
       />
       <Actions>
         {hasStories ? (

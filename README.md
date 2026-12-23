@@ -34,7 +34,7 @@ Most roleplay frontends make you pick between *simple but rigid* and *powerful b
 - **Pictures when you want them** — Illustrate a story moment, paint character and persona portraits, or start a character from a few pictures. You choose the painter (any OpenAI-style images API or a Gemini image model), and nothing is made until you ask.
 - **Character tools** — Tidy up imported cards, rewrite a single field with AI, and write or generate your own story opening.
 - **Sandboxed, permission-gated addons** — Addons run in an isolated worker/iframe sandbox with **9 plain-language permissions**, spending/token caps, and typed AI tool calls—no XML scraping, no raw access to your API keys. **Lorebooks**, **RPG Dice & Trackers**, and **Preset Smith** come built in (dogfooding the exact same public MIT SDK).
-- **100% local-first & bring your own key** — No login wall, no cloud database, no subscription markup, no tracking. Stories live on your device, requests go straight to the AI service or local model you choose, and backups are single `.zip` files you own.
+- **100% local-first & bring your own key** — No login wall, no cloud database, no subscription markup, no tracking. Stories live on your device, requests go straight to the AI service or local model you choose, and backups are single `.zip` files you own. While sync is on, the app sends [a few anonymous numbers](https://thelazyinn.app/privacy) once a day; one switch in Settings, Sync turns that off.
 
 ---
 

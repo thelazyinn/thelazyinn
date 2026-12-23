@@ -27,8 +27,11 @@ export type SecretSyncOptions = {
   refreshModels(connectionId: string): Promise<unknown>;
   /** Lets connections to addresses on this device or network travel too, as tests need. */
   isLocalSynced?: boolean;
-  /** Whether the sync has a password. Without one, whoever runs the storage could open the keys. */
-  isProtected(): Promise<boolean>;
+  /**
+   * Whether the sync has a password. Without one, whoever runs the storage could open the keys.
+   * `unknown` while a new code is being taken.
+   */
+  codeKind(): Promise<"locked" | "open" | "unknown">;
 };
 
 /** A connection has one key, so its row has no name. */
@@ -50,16 +53,13 @@ export class SecretSync {
   /** Turns it on or off for every device. Turning it off removes the sealed copies from storage. */
   async setOn(isOn: boolean): Promise<void> {
     const { platform, store, events } = this.options;
+    const noPassword = () =>
+      new EngineError("INVALID", "Add a sync password first, so only you can read your keys");
     if (isOn) {
       if ((await platform.sync.status()) !== "ready") {
         throw new EngineError("INVALID", "Set up sync first");
       }
-      if (!(await this.options.isProtected())) {
-        throw new EngineError(
-          "INVALID",
-          "Add a sync password first, so only you can read your keys",
-        );
-      }
+      if ((await this.options.codeKind()) !== "locked") throw noPassword();
       // Fails here, before anything changes, when the saved keys are locked.
       await this.publishMissing();
     }
@@ -72,6 +72,14 @@ export class SecretSync {
       ...(isOn ? [] : [{ sql: "DELETE FROM synced_secrets" }]),
     ]);
     events.changed("settings");
+    if (!isOn) return;
+    // The password may have been taken off or changed while the keys were sealed. A move that isn't
+    // done yet sees that this is on, and does the same itself.
+    if ((await this.options.codeKind()) === "open") {
+      await this.setOn(false);
+      throw noPassword();
+    }
+    await this.sealUnreadable();
   }
 
   /** Seals a key or secret that was just saved, so the other devices get it. */
@@ -110,7 +118,7 @@ export class SecretSync {
     ]);
   }
 
-  /** After the sync code changed: seals every copy again, and drops those this device can't. */
+  /** After the sync code changed: seals every key here again, and drops copies this device can't. */
   async sealAgain(): Promise<void> {
     const { store } = this.options;
     const rows = await store.all<Pick<Row, "ownerKind" | "ownerId" | "name">>(
@@ -120,6 +128,7 @@ export class SecretSync {
       if (!(await this.seal(ownerKind, ownerId, name)))
         await this.withdraw(ownerKind, ownerId, name);
     }
+    await this.publishMissing();
   }
 
   /** Seals again what this device holds and nobody can open under the code in use. */
@@ -136,6 +145,7 @@ export class SecretSync {
         await this.seal(ownerKind, ownerId, name);
       }
     }
+    await this.publishMissing();
   }
 
   /** Whatever this device holds that has no sealed copy yet. */
@@ -224,11 +234,11 @@ export class SecretSync {
 
   private async seal(kind: SyncedSecretKind, id: string, name: string): Promise<boolean> {
     const { platform, store } = this.options;
-    if (!(await this.options.isProtected())) return false;
+    if ((await this.options.codeKind()) !== "locked") return false;
     const sealed = await platform.sync.sealSecret(kind, id, name);
     if (sealed === null) return false;
     // Taken off in the meantime, so it may have been sealed under a code that lies open.
-    if (!(await this.options.isProtected())) return false;
+    if ((await this.options.codeKind()) !== "locked") return false;
     const now = store.now();
     await store.batch([
       {

@@ -13,4 +13,6 @@ declare const __SITE__: string;
 interface Window {
   /** Saves what sync still has to save. */
   lazyinnSaveNow?: () => Promise<void>;
+  /** Whether an editor holds changes that were not saved. */
+  lazyinnHasDrafts?: () => boolean;
 }

@@ -213,11 +213,13 @@ function JoinAgain({ isMoved }: { isMoved: boolean }) {
     event.preventDefault();
     setIsBusy(true);
     const passphrase = found.isLocked ? normalizePassphrase(password) : null;
-    await attempt(async () => {
+    const isJoined = await attempt(async () => {
       if (isMoved) await ask("sync.rejoin", { passphrase });
       else await ask("sync.join", { passphrase, name: name ?? "", kind: deviceKind() });
       await refreshSync();
     });
+    // Another device may have added a password or taken it off since the storage was looked at.
+    if (!isJoined) await reload();
     setIsBusy(false);
   };
   return (

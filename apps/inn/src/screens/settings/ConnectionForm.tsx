@@ -1,6 +1,6 @@
 import type { ConnectionWithKey, Protocol } from "@thelazyinn/core";
 import { ExternalLink } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
 import { Button, Choice, Field, TextInput, Toggle } from "../../ui/controls";
@@ -58,6 +58,13 @@ function LoadedForm({
   const [problem, setProblem] = useState<ErrorText>();
   const [missing, setMissing] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
 
   const service = services.find((row) => row.id === serviceId);
   const hasKey = existing?.hasKey === true && usesKey && !isReplacing;
@@ -108,7 +115,8 @@ function LoadedForm({
     if (saved && id) {
       try {
         const { models } = await ask("connections.test", { id });
-        onDone(id, models);
+        // A form that was closed in the meantime must not close the next one.
+        if (isShown.current) onDone(id, models);
       } catch (error) {
         setProblem(describeError(error));
       }

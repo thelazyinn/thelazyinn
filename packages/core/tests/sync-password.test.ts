@@ -276,3 +276,105 @@ describe("a key changed while the others moved on", () => {
     );
   });
 });
+
+describe("turning key sync on while the password is taken off", () => {
+  it("ends with key sync off", async () => {
+    const world = await two();
+    const { phone } = world;
+    const { vault } = phone.platform;
+    const has = vault.hasSecret;
+    let reached = () => {};
+    let carryOn = () => {};
+    const isReached = new Promise<void>((done) => {
+      reached = done;
+    });
+    const mayCarryOn = new Promise<void>((done) => {
+      carryOn = done;
+    });
+    vault.hasSecret = async (id) => {
+      vault.hasSecret = has;
+      reached();
+      await mayCarryOn;
+      return has.call(vault, id);
+    };
+    const turningOn = phone.engine.request("sync.setSecrets", { on: true });
+    const refused = expect(turningOn).rejects.toMatchObject({ code: "INVALID" });
+    await isReached;
+    await phone.engine.request("sync.removePassphrase");
+    carryOn();
+    await refused;
+    expect(await phone.engine.request("sync.secrets")).toBe(false);
+    expect(await strangerGetsKey(world)).toBe(false);
+  });
+});
+
+describe("a password typed for a file that turns out to have none", () => {
+  it("joins nothing, so that nobody carries on without knowing", async () => {
+    const world = await two();
+    const { storage, phone, laptop } = world;
+    await phone.engine.request("sync.removePassphrase");
+    await laptop.engine.request("sync.now");
+    const before = await laptop.platform.sync.space();
+    await expect(
+      laptop.engine.request("sync.rejoin", { passphrase: "typed for a lock" }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    expect(await laptop.platform.sync.space()).toBe(before);
+
+    const tablet = await setup(undefined, phone.ai, { syncStorage: storage });
+    await expect(
+      tablet.engine.request("sync.join", { name: "tablet", passphrase: "typed for a lock" }),
+    ).rejects.toMatchObject({ code: "INVALID" });
+    expect(await tablet.platform.sync.status()).toBe("none");
+  });
+});
+
+describe("turning key sync on while a new password is set", () => {
+  const next = "brand new one";
+
+  it("stays on when it lands between the new code and its note", async () => {
+    const { phone } = await two();
+    const { vault, sync } = phone.platform;
+    const has = vault.hasSecret;
+    let reached = () => {};
+    let carryOn = () => {};
+    const isReached = new Promise<void>((done) => {
+      reached = done;
+    });
+    const mayCarryOn = new Promise<void>((done) => {
+      carryOn = done;
+    });
+    vault.hasSecret = async (id) => {
+      vault.hasSecret = has;
+      reached();
+      await mayCarryOn;
+      return has.call(vault, id);
+    };
+    const turningOn = phone.engine.request("sync.setSecrets", { on: true });
+    await isReached;
+    const commit = sync.commitRotation;
+    sync.commitRotation = async () => {
+      await commit.call(sync);
+      carryOn();
+      await turningOn;
+    };
+    await phone.engine.request("sync.resetPassphrase", { next });
+    expect(await phone.engine.request("sync.secrets")).toBe(true);
+    const [row] = await phone.platform.db.query("main", "SELECT sealed FROM synced_secrets");
+    await sync.openSecret("connection", phone.connectionId, "", String(row?.sealed));
+  });
+
+  it("still brings the key to the other device", async () => {
+    const { phone, laptop } = await two();
+    const { sync } = phone.platform;
+    const commit = sync.commitRotation;
+    sync.commitRotation = async () => {
+      await phone.engine.request("sync.setSecrets", { on: true });
+      await commit.call(sync);
+    };
+    await phone.engine.request("sync.resetPassphrase", { next });
+    await laptop.engine.request("sync.now");
+    await laptop.engine.request("sync.rejoin", { passphrase: next });
+    await catchUp(phone.engine, laptop.engine);
+    await expect.poll(() => laptop.platform.vault.hasSecret(phone.connectionId)).toBe(true);
+  });
+});
