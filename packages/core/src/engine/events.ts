@@ -29,7 +29,8 @@ export type Changed =
   | "addons"
   | "usage"
   | "pictures"
-  | "voices";
+  | "voices"
+  | "sounds";
 
 export type EngineEvents = {
   turn: {

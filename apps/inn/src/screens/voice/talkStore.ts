@@ -1,4 +1,4 @@
-import type { Sound, TalkLine } from "@thelazyinn/core";
+import type { Sound, TalkCue, TalkLine } from "@thelazyinn/core";
 import type { Dictating } from "./dictationStore";
 import type { Track } from "./playerStore";
 import { paceOf, type SpokenWord, startsOf, USUAL_PACE, wordsOf } from "./wordTimes";
@@ -56,6 +56,8 @@ type Deps = {
   /** Whether the narrator's words are for reading too. */
   showsNarrator: () => boolean;
   onMoment: (moment: Moment) => void;
+  /** The voice has reached a sound effect. */
+  onCue: (cue: TalkCue) => void;
   /** Something went wrong with what was said before, while the screen has moved on. */
   onProblem: (problem: unknown) => void;
 };
@@ -74,7 +76,7 @@ export const whoIsOut = ({ shown }: Talking): string | null => shown?.participan
 
 /** A spoken conversation, one turn after another. */
 export function createTalk(deps: Deps) {
-  const { chatId, dictation, player, onMoment, onProblem } = deps;
+  const { chatId, dictation, player, onMoment, onCue, onProblem } = deps;
   let state = START;
   /** Counts what the person starts and stops. Work that comes back late sees it is no longer wanted. */
   let run = 0;
@@ -88,6 +90,8 @@ export function createTalk(deps: Deps) {
   let isSending = false;
   /** How far the last line was heard. The player forgets it when it stops. */
   let last: { line: string; heard: number } | undefined;
+  /** The effects of the line that is heard, which are still to come. */
+  let cues: { line: string; left: TalkCue[] } | undefined;
   const paces = new Map<string | null, number>();
   const listeners = new Set<() => void>();
 
@@ -112,7 +116,12 @@ export function createTalk(deps: Deps) {
     const pace = paces.get(line.participantId) ?? USUAL_PACE;
     const starts = startsOf(words, { length, isWhole, pauses, pace, told: sound.words?.() });
     if (isWhole) paces.set(line.participantId, paceOf(words, length));
-    return { line, words, starts, seconds, at: starts.findLastIndex((start) => start <= seconds) };
+    const at = starts.findLastIndex((start) => start <= seconds);
+    return { line, words, starts, seconds, at, isOver: isWhole && seconds >= length - 0.1 };
+  };
+
+  const playCues = (reached: number) => {
+    while (cues?.left[0] && cues.left[0].at <= reached) onCue(cues.left.shift() as TalkCue);
   };
 
   const note = () => {
@@ -149,6 +158,7 @@ export function createTalk(deps: Deps) {
     const mine = run;
     lines = new Map();
     last = undefined;
+    cues = undefined;
     set({ phase: "thinking", line: null, nextId: null, isEmpty: false, problem: undefined });
     try {
       await settling;
@@ -176,6 +186,7 @@ export function createTalk(deps: Deps) {
       return;
     }
     if (mine !== run || state.phase === "failed") return;
+    playCues(Number.POSITIVE_INFINITY);
     onMoment("rest");
     set({ phase: "idle", nextId: null });
     if (deps.isHandsFree()) void listen();
@@ -289,7 +300,15 @@ export function createTalk(deps: Deps) {
       if (state.phase !== "thinking" && state.phase !== "speaking") return undefined;
       const now = note();
       if (!now) return undefined;
-      const { line, words } = now;
+      const { line, words, at, isOver } = now;
+      if (cues?.line !== line.id) {
+        playCues(Number.POSITIVE_INFINITY);
+        const mine = { line: line.id, left: [...line.cues] };
+        cues = mine;
+        void line.lateCues.then((late) => mine.left.push(...late));
+      }
+      const word = words[at];
+      playCues(isOver ? Number.POSITIVE_INFINITY : word ? word.end - word.text.length : -1);
       if (state.line?.id !== line.id) {
         const isSame = state.line?.participantId === line.participantId;
         if (!isSame) onMoment(line.participantId ? "speaker" : "narrator");

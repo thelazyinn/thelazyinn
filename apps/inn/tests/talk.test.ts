@@ -1,4 +1,4 @@
-import type { Sound, TalkLine } from "@thelazyinn/core";
+import type { Sound, TalkCue, TalkLine } from "@thelazyinn/core";
 import { describe, expect, it, vi } from "vitest";
 import type { Dictating } from "../src/screens/voice/dictationStore";
 import { holdNewest } from "../src/screens/voice/newest";
@@ -78,7 +78,14 @@ describe("when words are heard", () => {
 });
 
 const sound: Sound = { kind: "pcm", rate: 1, channels: 1, bytes: new ReadableStream() };
-const line: TalkLine = { id: "l1", participantId: "mara", text: "Come in now.", sound };
+const line: TalkLine = {
+  id: "l1",
+  participantId: "mara",
+  text: "Come in now.",
+  sound,
+  cues: [],
+  lateCues: Promise.resolve([]),
+};
 
 /** Something that ends when the test says so. */
 function gate<T>() {
@@ -89,19 +96,26 @@ function gate<T>() {
   return { open: (value: T) => open(value), passed };
 }
 
-function rig({ text = "Hello", isHandsFree = false, showsNarrator = false } = {}) {
+function rig({
+  text = "Hello",
+  isHandsFree = false,
+  showsNarrator = false,
+  cues = [] as TalkCue[],
+  lateCues = Promise.resolve([] as TalkCue[]),
+} = {}) {
   let words: Dictating | null = null;
   let silence: (() => void) | undefined;
   let track: Track | undefined;
   let finish = () => {};
   const moments: Moment[] = [];
+  const played: number[] = [];
   const cut = vi.fn(async () => {});
   const onProblem = vi.fn();
   const start = vi.fn(async () => {});
   const stop = vi.fn(async (): Promise<string | undefined> => text);
   const play = vi.fn();
   const say = vi.fn(async () => {
-    const lines = [line];
+    const lines = [{ ...line, cues, lateCues }];
     return new ReadableStream<TalkLine>({
       pull(controller) {
         const next = lines.shift();
@@ -117,6 +131,7 @@ function rig({ text = "Hello", isHandsFree = false, showsNarrator = false } = {}
     isHandsFree: () => isHandsFree,
     showsNarrator: () => showsNarrator,
     onMoment: (moment) => moments.push(moment),
+    onCue: ({ at }) => played.push(at),
     onProblem,
     dictation: {
       start: async (_id, _lost, onSilence) => {
@@ -168,6 +183,7 @@ function rig({ text = "Hello", isHandsFree = false, showsNarrator = false } = {}
     play,
     onProblem,
     moments,
+    played,
     at,
     is,
     finish: () => finish(),
@@ -205,6 +221,47 @@ describe("a conversation", () => {
     s.talk.press();
     expect(s.cut).toHaveBeenCalledWith({ line: "l1", heard: "Come in".length });
     await s.is("listening");
+  });
+
+  it("plays each sound once, when the voice reaches its place", async () => {
+    const cue = (at: number): TalkCue => ({
+      at,
+      place: "here",
+      loudness: "normal",
+      effect: Promise.resolve(null),
+    });
+    const s = rig({ cues: [cue(5)], lateCues: Promise.resolve([cue(12)]) });
+    s.talk.press();
+    await s.is("listening");
+    s.talk.press();
+    await vi.waitFor(() => {
+      s.at(0.1);
+      expect(s.talk.state().phase).toBe("speaking");
+    });
+    expect(s.played).toEqual([]);
+    s.at(1.4);
+    s.at(1.5);
+    expect(s.played).toEqual([5]);
+    s.finish();
+    await s.is("idle");
+    expect(s.played).toEqual([5, 12]);
+  });
+
+  it("plays no sound that the person cut off", async () => {
+    const s = rig({
+      cues: [{ at: 12, place: "here", loudness: "normal", effect: Promise.resolve(null) }],
+    });
+    s.talk.press();
+    await s.is("listening");
+    s.talk.press();
+    await vi.waitFor(() => {
+      s.at(0.1);
+      expect(s.talk.state().phase).toBe("speaking");
+    });
+    s.talk.press();
+    s.finish();
+    await s.is("listening");
+    expect(s.played).toEqual([]);
   });
 
   it("keeps the last words, and who said them, until someone else answers", async () => {

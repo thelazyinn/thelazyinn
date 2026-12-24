@@ -1,4 +1,4 @@
-import type { CastMember, ChatStyle, StoredMessage } from "@thelazyinn/core";
+import { type CastMember, type ChatStyle, type StoredMessage, withoutCues } from "@thelazyinn/core";
 import type { Action, Look, View } from "@thelazyinn/sdk";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
@@ -21,7 +21,7 @@ import { MessagePictures } from "../pictures/MessagePictures";
 import { MessageReading } from "../voice/MessageReading";
 import { Activity, useIsDrawnTool } from "./Activity";
 import { AddonButtons } from "./AddonBits";
-import { textOf, useActions } from "./actions";
+import { rawTextOf, textOf, useActions } from "./actions";
 import { type Held, HoldMenu } from "./HoldMenu";
 import { useBuzz } from "./haptics";
 import {
@@ -820,7 +820,8 @@ function Parts({
         const isLastPart = index === message.parts.length - 1;
         if (part.type === "text" && isDrawn) return null;
         if (part.type === "text") {
-          const sliceLen = part.text.length;
+          const text = withoutCues(part.text, isStreaming && isLastPart);
+          const sliceLen = text.length;
           const partMarks = marks
             .filter((m) => m.end > textStart && m.start < textStart + sliceLen)
             .map((m) => ({
@@ -830,10 +831,10 @@ function Parts({
             }));
           // `textOf` joins text parts with a newline, and marks are found in that.
           textStart += sliceLen + 1;
-          return part.text && isIn(index) ? (
+          return text && isIn(index) ? (
             <Prose
               key={key}
-              text={part.text}
+              text={text}
               allowImages={
                 message.role === "assistant" && message.parentMessageId === null && !isStreaming
               }
@@ -895,7 +896,7 @@ function Editor({
   onClose: () => void;
   onSave: (text: string, resend: boolean) => Promise<boolean>;
 }) {
-  const [text, setText] = useState(textOf(message));
+  const [text, setText] = useState(rawTextOf(message));
   const [isBusy, setBusy] = useState(false);
   const save = async (resend: boolean) => {
     setBusy(true);

@@ -18,6 +18,8 @@ export type Decided = {
 
 const FIRST_TRY = 10_000;
 const LEAST_ROOM = 500;
+/** OpenRouter and NanoGPT refuse a question with more than 255. */
+const MOST_OPTIONS = 250;
 
 const plain = (text: string) =>
   text
@@ -161,6 +163,48 @@ export async function decide(
   }
 }
 
+/** Cuts questions with too many options into several, and says which belong together. */
+function inParts(questions: Questions): { asked: Questions; partsOf: Map<string, string[]> } {
+  const asked: Record<string, DecisionQuestion> = {};
+  const partsOf = new Map<string, string[]>();
+  for (const [name, question] of Object.entries(questions)) {
+    const { options, none } = question;
+    const rest = Object.entries(options).filter(([option]) => option !== none);
+    const last = none === undefined ? [] : [[none, options[none] ?? ""]];
+    const count = Math.max(1, Math.ceil(rest.length / (MOST_OPTIONS - last.length)));
+    const names = Array.from({ length: count }, (_, at) => (at === 0 ? name : `${name}_${at + 1}`));
+    partsOf.set(name, names);
+    names.forEach((part, at) => {
+      const some = rest.filter((_, index) => index % count === at);
+      asked[part] =
+        count === 1 ? question : { ...question, options: Object.fromEntries([...some, ...last]) };
+    });
+  }
+  return { asked, partsOf };
+}
+
+/** The part that is surest wins. "None" wins only when every part says so. */
+function joinParts(
+  questions: Questions,
+  partsOf: ReadonlyMap<string, readonly string[]>,
+  found: Readonly<Record<string, DecisionAnswer>>,
+): Record<string, DecisionAnswer> {
+  return Object.fromEntries(
+    Object.entries(questions).flatMap(([name, { options, none }]) => {
+      const parts = partsOf.get(name) ?? [];
+      const answers = parts.flatMap((part) => {
+        const answer = found[part];
+        return answer && answer.choice in options ? [answer] : [];
+      });
+      const [best] = answers
+        .filter(({ choice }) => choice !== none)
+        .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0));
+      const answer = best ?? (answers.length === parts.length ? answers[0] : undefined);
+      return answer ? [[name, answer]] : [];
+    }),
+  );
+}
+
 async function askDecisionModel(
   { ai, turns }: { ai: Ai; turns: Turns },
   ref: ModelRef,
@@ -186,10 +230,11 @@ async function askDecisionModel(
   }
   const done = { ...used, connectionName: connection.name, modelId: ref.modelId };
   const signal = AbortSignal.any([input.signal, AbortSignal.timeout(FIRST_TRY)]);
+  const { asked, partsOf } = inParts(questions);
   try {
     const found = await adapter.decisions.decide(
       { platform: ai.platform, connection, modelId: ref.modelId, info, signal },
-      { state: state.trim() || "(nothing yet)", questions },
+      { state: state.trim() || "(nothing yet)", questions: asked },
     );
     await turns.logUsage({
       ...done,
@@ -198,11 +243,7 @@ async function askDecisionModel(
       outputTokens: found.outputTokens,
       costUsd: found.costUsd,
     });
-    return Object.fromEntries(
-      Object.entries(found.answers).filter(
-        ([name, { choice }]) => questions[name] && choice in questions[name].options,
-      ),
-    );
+    return joinParts(questions, partsOf, found.answers);
   } catch (error) {
     await turns.logUsage({ ...done, outcome: input.signal.aborted ? "stopped" : "failed" });
     throw error;

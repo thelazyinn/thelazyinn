@@ -39,6 +39,22 @@ You wait for three things: your words being written down, the answer, and the vo
 - The pictures are saved with the story but don’t appear in the chat. When you come back, the last one is there at once and isn’t painted again.
 - If a picture can’t be made, nothing happens and the old one stays.
 
+## Background sounds and effects
+
+Hear where the story is: rain on the roof, a fire, a street outside. When a door slams or steps come closer, you hear that too, at the right word.
+
+1. Choose a **decision model** in **Settings → Models**. It picks the sounds that fit, so there are none without it. OpenRouter and NanoGPT have such models.
+2. Turn on **Background sounds and effects** under **Voice mode**.
+3. Choose **Download all**, about 42 MB, or **Download as I play**. With all of them on your device they start at once and work offline.
+
+- Sounds step back while someone speaks, and nearly go silent while the microphone is on.
+- **Background** and **Effects** each have their own loudness, or can be off.
+- **Kinds of sounds** are Home, Modern world, Old times and adventure, and Dark and strange. Each story gets the kinds that fit it. Change them for one story with the settings button in voice mode.
+- When no sound fits, you hear nothing instead of a wrong one. An effect that arrives too late is left out.
+- **Remove downloaded sounds** frees the space again. Sounds are never part of a backup or of sync.
+
+The writer marks effects in the text with a tag such as `<sfx: door slams>`. You only see it when you edit a message. All sounds are in the public domain and come from [BigSoundBank](https://bigsoundbank.com).
+
 ## Other choices
 
 - **Send when I stop talking** sends after two seconds of quiet, and listens again after the answer. It is off at first, because a noisy room can confuse it.
@@ -50,6 +66,6 @@ Each spoken line is one request. In Google AI Studio, the Gemini voices can be l
 
 ## Privacy and cost
 
-Your voice goes to the dictation service you chose, the story to your story model, and the answer to the voice service. Your decision or helper model may also get short descriptions of the characters, to find fitting voices, and the last few messages, to choose who speaks next. With **Paint the place behind it all** on, it also decides whether the scene changed, your picture writer reads the story, and the painting service gets a description of the place. The app keeps no recording. Every exchange uses all three, and shows up under **Settings → Usage**.
+Your voice goes to the dictation service you chose, the story to your story model, and the answer to the voice service. Your decision or helper model may also get short descriptions of the characters, to find fitting voices, and the last few messages, to choose who speaks next. With **Paint the place behind it all** on, it also decides whether the scene changed, your picture writer reads the story, and the painting service gets a description of the place. With **Background sounds and effects** on, your decision model reads the last few messages after each reply, and once the character cards. Sounds come from our own server, which sees only which file is asked for. The app keeps no recording. Every exchange uses all three, and shows up under **Settings → Usage**.
 
 The microphone is only on while you talk. It turns off when you leave the app.

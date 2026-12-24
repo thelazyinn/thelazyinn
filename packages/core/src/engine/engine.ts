@@ -28,6 +28,9 @@ import { tidyPreset } from "../presets/tidy.js";
 import { ADAPTERS, abilitiesOf, adapterFor, serviceOf } from "../services/adapters.js";
 import { checkWorkflow } from "../services/comfyui.js";
 import type { Ability, Connection } from "../services/types.js";
+import type { SoundSection, SoundSource } from "../sounds/pack.js";
+import { SoundShelf } from "../sounds/shelf.js";
+import { Soundscape } from "../sounds/soundscape.js";
 import { Listener } from "../speech/listener.js";
 import { Reader } from "../speech/reader.js";
 import { StoryWords } from "../speech/story-words.js";
@@ -62,6 +65,8 @@ export type EngineOptions = {
   syncRelay?: string;
   /** Where the shared model database is. Without it, models have only what their service says. */
   modelDatabase?: string;
+  /** Background sounds and sound effects. Without it, stories stay silent. */
+  sounds?: SoundSource;
   /** How slow a sync passphrase is made to guess. Lowered in tests. */
   syncPassphraseRounds?: number;
   /** Lets connections to addresses on this device or network sync, as tests need. */
@@ -88,6 +93,7 @@ type Parts = {
   reader: Reader;
   listener: Listener;
   talk: Talk;
+  sounds: Soundscape;
   storyWords: StoryWords;
   setup: StorySetup;
   lore: Lore;
@@ -116,6 +122,7 @@ export function createEngine(options: EngineOptions) {
   const close = async () => {
     const old = parts;
     await old?.talk.close();
+    await old?.sounds.shelf.close();
     await old?.turns.stopAll();
     old?.addons.stopAll();
     old?.lore.close();
@@ -192,7 +199,9 @@ export function createEngine(options: EngineOptions) {
       const storyWords = new StoryWords(store, turns, events);
       const listener = new Listener(store, platform, ai, turns, storyWords);
       const backdrops = new Backdrops({ store, ai, turns }, studio);
-      const talk = new Talk(store, events, turns, chats, reader, listener, backdrops);
+      const shelf = new SoundShelf(store, platform, events, options.sounds);
+      const sounds = new Soundscape({ store, ai, turns }, events, chats, setup, shelf);
+      const talk = new Talk(store, events, turns, chats, reader, listener, backdrops, sounds);
       const addons = new Addons(
         store,
         platform,
@@ -232,7 +241,9 @@ export function createEngine(options: EngineOptions) {
       try {
         // Before the first write, so that nothing the start-up changes is missed.
         await sync.resume();
-        const startup = await startupCleanup(store, platform.files, await sync.neededFiles());
+        const startup = await startupCleanup(store, platform.files, await sync.neededFiles(), () =>
+          shelf.hashes(),
+        );
         await library.seed();
         const taken = await takeOverLoreAddon(store);
         if (taken.length > 0) await store.batch(taken);
@@ -250,6 +261,7 @@ export function createEngine(options: EngineOptions) {
           reader,
           listener,
           talk,
+          sounds,
           storyWords,
           setup,
           lore,
@@ -607,6 +619,18 @@ export function createEngine(options: EngineOptions) {
     "talk.write": (input: Parameters<Talk["write"]>[0]) => on().talk.write(input),
     "talk.say": (input: Parameters<Talk["say"]>[0]) => on().talk.say(input),
     "talk.cut": (input: Parameters<Talk["cut"]>[0]) => on().talk.cut(input),
+
+    /** Background sounds and effects. Null when this app has none. */
+    "sounds.about": ({ sections }: { sections: SoundSection[] }) =>
+      on().sounds.shelf.about(sections),
+    "sounds.download": ({ sections }: { sections: SoundSection[] }) =>
+      on().sounds.shelf.download(sections),
+    "sounds.stop": (_: undefined) => on().sounds.shelf.stop(),
+    "sounds.remove": (_: undefined) => on().sounds.shelf.remove(),
+    /** What belongs behind the story now. `sounds.look` finds it out. */
+    "sounds.scene": async ({ chatId }: { chatId: string }) => on().sounds.scene(chatId),
+    "sounds.look": ({ chatId }: { chatId: string }) => on().sounds.look(chatId),
+    "sounds.file": ({ id }: { id: string }) => on().sounds.file(id),
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": async (input: { passphrase: string }) => {

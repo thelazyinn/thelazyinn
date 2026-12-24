@@ -224,6 +224,8 @@ export type DictationJob = {
 export type DecisionQuestion = {
   readonly question: string;
   readonly options: Readonly<Record<string, string>>;
+  /** The option that means none of the others. A long list is asked in parts, each with this one. */
+  readonly none?: string;
 };
 export type DecisionAnswer = {
   choice: string;

@@ -8,15 +8,18 @@ import { MOST_IN_A_ROW, type TalkPlan, type Turns } from "../engine/turns.js";
 import type { Backdrops } from "../pictures/backdrop.js";
 import type { PictureSize } from "../pictures/types.js";
 import type { Sound } from "../services/types.js";
+import type { Cue } from "../sounds/cues.js";
+import type { HeardSound, Soundscape } from "../sounds/soundscape.js";
 import type { Listener } from "./listener.js";
 import type { CastPerson, Chosen, Reader } from "./reader.js";
 import { anyVoice, NARRATOR, scriptRequests } from "./script.js";
-import { cutLines, readLines, type SpokenLine, storyText } from "./talk-lines.js";
+import { cutLines, limitCues, readLines, type SpokenLine, storyText } from "./talk-lines.js";
 import { voicesFor } from "./voices.js";
 
 const CAST_WITHIN = 12_000;
 const VOICES_TOLD = 40;
 const WAITS = [1_500, 4_000];
+const MOST_EFFECTS = 2;
 
 const aborted = (signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -32,12 +35,22 @@ export type TalkLine = {
   participantId: string | null;
   text: string;
   sound: Sound;
+  cues: readonly TalkCue[];
+  /** Effects that stood alone after the last words, known once the reply is over. */
+  lateCues: Promise<readonly TalkCue[]>;
+};
+/** A sound effect in a line, `at` characters into its text. It may still be on its way. */
+export type TalkCue = Pick<Cue, "place" | "loudness"> & {
+  at: number;
+  effect: Promise<HeardSound | null>;
 };
 
 type Reply = TalkPlan & {
   participantId: string;
   messageId?: string;
   lines: SpokenLine[];
+  /** Settles once the whole reply is there. */
+  isWritten: Promise<void>;
 };
 type Waiting = { id: string; reply: Reply; index: number };
 type Session = {
@@ -64,6 +77,7 @@ export class Talk {
     private readonly reader: Reader,
     private readonly listener: Listener,
     private readonly backdrops: Backdrops,
+    private readonly sounds: Soundscape,
   ) {}
 
   /** Gets ready: everyone who can speak has a voice before the first word. */
@@ -254,7 +268,10 @@ export class Talk {
             : this.turns.reply({ chatId, speakerId: next, talk: reply }),
         isSent,
       );
-      if (status === "complete") void this.backdrops.look(chatId);
+      if (status === "complete") {
+        void this.backdrops.look(chatId);
+        void this.sounds.look(chatId);
+      }
       if (status === "failed") throw error ?? new EngineError("PROVIDER_ERROR", "The reply failed");
       if (status === "stopped" || signal.aborted) return;
       if (settings.groupReplies === "one" || round + 1 === MOST_IN_A_ROW) return;
@@ -270,6 +287,7 @@ export class Talk {
     people: readonly CastPerson[],
   ): Reply {
     const { noises } = chosen.traits;
+    const withEffects = this.sounds.isOn(settings) && settings.effectLevel !== "off";
     const read = (raw: string, isDone: boolean) => {
       const own = people.find(({ participantId }) => participantId === reply.participantId);
       const names = {
@@ -279,7 +297,7 @@ export class Talk {
       };
       const lines = readLines(raw, isDone, names);
       const kept = lines.filter(({ isNarrator }) => settings.talkNarrator || !isNarrator);
-      return isDone && kept.length === 0 ? lines : kept;
+      return limitCues(isDone && kept.length === 0 ? lines : kept, withEffects ? MOST_EFFECTS : 0);
     };
     const queueNew = (lines: SpokenLine[]) => {
       for (let index = reply.lines.length; index < lines.length; index += 1) {
@@ -290,11 +308,16 @@ export class Talk {
       reply.lines = lines;
       session.wake();
     };
+    let written = () => {};
     const reply: Reply = {
+      isWritten: new Promise((resolve) => {
+        written = resolve;
+      }),
       participantId: "",
       lines: [],
       withNarrator: settings.talkNarrator,
       noises,
+      withEffects,
       model: settings.talkModel,
       speaker: (id) => {
         reply.participantId = id;
@@ -304,6 +327,7 @@ export class Talk {
         reply.messageId = messageId;
         const lines = read(raw, true);
         queueNew(lines);
+        written();
         return storyText(lines);
       },
     };
@@ -321,6 +345,17 @@ export class Talk {
   ): Promise<TalkLine> {
     const line = reply.lines[index] as SpokenLine;
     const { signal } = session.stop;
+    // Looked for while the voice is made, so they are ready when the voice gets there.
+    const look = (cue: SpokenLine["cues"][number]): TalkCue => ({
+      at: cue.at,
+      place: cue.place,
+      loudness: cue.loudness,
+      effect: this.sounds.effect(chatId, cue, line.shown),
+    });
+    const cues = line.cues.map(look);
+    const lateCues = reply.isWritten.then(() =>
+      (reply.lines[index]?.cues.slice(cues.length) ?? []).map(look),
+    );
     const people = await this.reader.people(chatId, chosen, narrator, settings);
     const own = people.find(({ participantId }) => participantId === reply.participantId)?.voice;
     const who = line.isNarrator ? NARRATOR : reply.participantId;
@@ -361,6 +396,8 @@ export class Talk {
       participantId: line.isNarrator ? null : reply.participantId,
       text: line.shown,
       sound: sound ?? (await speak()),
+      cues,
+      lateCues,
     };
   }
 

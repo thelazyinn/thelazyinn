@@ -33,6 +33,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `lore/*` | Finds the lorebook entries a story mentions. Search patterns run in a worker that is stopped when one hangs. |
 | `presets/*` | Converts SillyTavern presets and tidies them with AI. |
 | `pictures/*`, `cards/looks.ts` | The scene sheet, the picture request for each kind of model, painting, and Looks. |
+| `sounds/*` | Background sounds and effects: the tag in the text, the list of sounds, downloading them, and choosing what fits |
 | `speech/*` | Reading aloud in one voice or performed from a checked script, dictation, and voice mode (`talk*.ts`), where a reply is read as lines and spoken while it is written. |
 | `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
 | `sync/*` | Which tables sync and how (`kinds.ts`), where to sync to (`storage.ts`), running knapsync (`sync.ts`) and the words for a conflict (`conflicts.ts`). |

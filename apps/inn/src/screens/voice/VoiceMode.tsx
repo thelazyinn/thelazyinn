@@ -18,11 +18,13 @@ import { microphoneWords } from "./dictation";
 import { faceOf } from "./faces";
 import { readColour } from "./lightWave";
 import { holdNewest } from "./newest";
+import { createSharpness } from "./sharpness";
 import { createStage, type Wish } from "./stage";
 import { type Face, stageLight } from "./stageLight";
 import { LogButton, TalkLog } from "./TalkLog";
 import { TalkSheet } from "./TalkSettings";
 import { type Moment, type Talking, whoIsOut } from "./talkStore";
+import { hasSounds, useSoundscape } from "./useSoundscape";
 import { type TalkSession, useStayAwake, useTalk } from "./useTalk";
 
 type Props = {
@@ -106,7 +108,8 @@ function Room({ chatId, meta, messages, onClose }: Props) {
     chatId,
     useCallback((moment) => onMoment.current(moment), []),
   );
-  const { talk } = session;
+  const { talk, scape } = session;
+  useSoundscape(scape, chatId, meta.own, state.phase);
   const [isSettings, setSettings] = useState(false);
   const [isLog, setLog] = useState(false);
   const logButton = useRef<HTMLButtonElement>(null);
@@ -119,7 +122,8 @@ function Room({ chatId, meta, messages, onClose }: Props) {
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
   }, []);
-  const hasBackdrop = useSettings()?.talkBackdrop === true;
+  const settings = useSettings();
+  const hasBackdrop = settings?.talkBackdrop === true;
   const { data: backdrop } = useQuery("talk.backdrop", hasBackdrop ? { chatId } : null, [
     "pictures",
   ]);
@@ -297,7 +301,14 @@ function Room({ chatId, meta, messages, onClose }: Props) {
               </m.span>
             )}
           </AnimatePresence>
-          <TalkButton ref={button} phase={state.phase} onPress={() => talk.press()} />
+          <TalkButton
+            ref={button}
+            phase={state.phase}
+            onPress={() => {
+              scape.unlock(settings !== undefined && hasSounds(settings, meta.own));
+              talk.press();
+            }}
+          />
           <LogButton ref={logButton} isOpen={isLog} onToggle={() => setLog(!isLog)} />
         </div>
         <Hint state={state} name={(people.find(({ id }) => id === state.nextId) ?? only)?.name} />
@@ -363,7 +374,9 @@ function SceneBehind({ hash }: { hash: string }) {
             exit={{ opacity: 0 }}
             transition={{ duration: 4, ease: "easeInOut" }}
           >
-            <img src={ready} alt="" className="inn-scene-picture size-full object-cover" />
+            <div className="inn-scene-drift size-full">
+              <img src={ready} alt="" className="inn-scene-picture size-full object-cover" />
+            </div>
           </m.div>
         )}
       </AnimatePresence>
@@ -638,14 +651,20 @@ function Stage({
 
     let width = 0;
     let height = 0;
-    let sharpness = 1;
+    const sharpness = createSharpness();
+    let sharp = 1;
+    let isFitting = true;
     const fit = () => {
+      isFitting = false;
       width = room.clientWidth;
       height = room.clientHeight;
       const most = Math.sqrt(MOST_PIXELS / Math.max(1, width * height));
-      light?.resize(width, height, Math.min(devicePixelRatio, 2, most) * sharpness);
+      light?.resize(width, height, Math.min(devicePixelRatio, 2, most) * sharp);
     };
-    const watch = new ResizeObserver(fit);
+    // A canvas goes blank when its size changes, so that waits until it is drawn on right after.
+    const watch = new ResizeObserver(() => {
+      isFitting = true;
+    });
     watch.observe(room);
 
     const pitches = new Uint8Array(256);
@@ -656,7 +675,8 @@ function Stage({
     const homes = new Map<string, Wish["centre"]>();
     let measuredAt = Number.NEGATIVE_INFINITY;
     let shown = { line: "", at: -1, step: 0, quietUntil: 0 };
-    let slow = 0;
+    let loudness = "";
+    let tint = "";
     let last = performance.now();
     let frame = 0;
 
@@ -701,12 +721,10 @@ function Stage({
     const draw = (at: number) => {
       frame = requestAnimationFrame(draw);
       const passed = Math.min(0.06, Math.max(0.001, (at - last) / 1000));
-      // Where the graphics chip can't keep up, softer light is better than a stutter.
-      slow = slow * 0.95 + ((at - last) / 1000) * 0.05;
+      const wanted = sharpness.next((at - last) / 1000);
       last = at;
-      if (slow > 0.028 && sharpness > 0.5 && at > 2500) {
-        sharpness *= 0.8;
-        slow = 0;
+      if (isFitting || wanted !== sharp) {
+        sharp = wanted;
         fit();
       }
       const { people: everyone, parts: refs } = now.current;
@@ -752,11 +770,17 @@ function Stage({
       const colours = who ? faces.current.get(who)?.colours : undefined;
       if (colours) {
         const [red, green, blue] = colours[0].map((part) => Math.round(part * 255));
-        room.style.setProperty("--voice-tint", `rgb(${red} ${green} ${blue})`);
+        const next = `rgb(${red} ${green} ${blue})`;
+        if (next !== tint) room.style.setProperty("--voice-tint", next);
+        tint = next;
       }
-      const loud = Math.max(own[0] ?? 0, own[1] ?? 0);
-      refs.button.current?.style.setProperty("--loud", loud.toFixed(3));
-      room.style.setProperty("--voice", Math.max(voice[0] ?? 0, voice[1] ?? 0).toFixed(3));
+      const loud = Math.max(own[0] ?? 0, own[1] ?? 0).toFixed(3);
+      if (loud !== loudness) refs.button.current?.style.setProperty("--loud", loud);
+      loudness = loud;
+      // Every element in the room takes this over, so it is only set where a plain face needs it.
+      if (!light) {
+        room.style.setProperty("--voice", Math.max(voice[0] ?? 0, voice[1] ?? 0).toFixed(3));
+      }
 
       stage.frame(
         {

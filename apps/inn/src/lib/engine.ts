@@ -6,6 +6,7 @@ import {
   type EngineRequests,
   frameSandbox,
   type PatternWorker,
+  type SoundPack,
 } from "@thelazyinn/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { choosePlatform } from "../platform";
@@ -20,6 +21,10 @@ export const engine: Engine = createEngine({
   patternWorker: () =>
     new Worker(new URL("../lore-worker.ts", import.meta.url), { type: "module" }) as PatternWorker,
   modelDatabase: "https://models.dev/experimental/v2.0",
+  sounds: {
+    address: localStorage.getItem("inn.sounds") ?? "https://sounds.thelazyinn.app",
+    load: async () => (await import("./sounds-pack-1.json")).default as SoundPack,
+  },
   // `inn.relay` in local storage points a built app at another relay, as the tests do.
   syncRelay: localStorage.getItem("inn.relay") ?? __RELAY__,
   syncDrive: {

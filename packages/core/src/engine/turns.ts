@@ -19,6 +19,7 @@ import type { Lore } from "../lore/lore.js";
 import { deservesPicture } from "../pictures/moment.js";
 import type { PictureStudio } from "../pictures/studio.js";
 import type { LayeredPresetResult } from "../presets/layer.js";
+import { withoutCues, withoutHalfCue } from "../sounds/cues.js";
 import {
   addMessage,
   addVersion,
@@ -168,7 +169,8 @@ export type Purpose =
   | "speech"
   | "script"
   | "dictation"
-  | "words";
+  | "words"
+  | "sounds";
 
 /** Where `usageRow` puts the cost among its values. */
 const COST_AT = 14;
@@ -198,6 +200,8 @@ export type TalkPlan = {
   withNarrator: boolean;
   /** The sounds the voice can make. */
   noises: readonly string[];
+  /** Whether the reply may ask for sound effects. */
+  withEffects: boolean;
   /** Voice mode's own model, when there is one. */
   model: ModelRef | null;
   speaker(participantId: string): void;
@@ -1166,6 +1170,7 @@ export class Turns {
             await hiddenPrompt(store, talk.withNarrator ? "speakWithNarrator" : "speakAlone"),
             talk.noises.length > 0 &&
               `[${who.name} can also make these sounds, written exactly like this among the words, and rarely: ${talk.noises.join(" ")}]`,
+            talk.withEffects && (await hiddenPrompt(store, "addSounds")),
           ]
             .filter(Boolean)
             .join("\n\n")
@@ -1367,7 +1372,7 @@ export class Turns {
         });
         if (usesLiveText) runLiveText();
         if (this.addons) {
-          const text = searchTextOf(reply.parts);
+          const text = withoutCues(searchTextOf(reply.parts), true);
           if (text !== lastFeedText) {
             lastFeedText = text;
             this.addons.emitFeed(
@@ -1627,6 +1632,7 @@ export class Turns {
           part.type !== "text" ? [part] : index === at ? [{ type: "text", text }] : [],
         );
       }
+      if (outcome !== "complete" || cutOff) reply.dropHalfCue();
       const cut = cutOff ? new EngineError("CUT_OFF", "The reply reached its length limit") : null;
       const problem = stopped ? null : (failure ?? cut);
       const status = outcome === "complete" ? (cut ? "stopped" : "complete") : outcome;
@@ -1868,7 +1874,7 @@ export class Turns {
         let sent = 0;
         let lastSend = 0;
         const push = () => {
-          const text = searchTextOf(reply.parts);
+          const text = withoutCues(searchTextOf(reply.parts), true);
           if (text.length <= sent) return;
           if (turn.stage !== "writing") this.stage(turn, "writing");
           this.events.emit("draft", {
@@ -1897,7 +1903,7 @@ export class Turns {
         push();
         const stopped = turn.stop.signal.aborted;
         const outcome = stopped ? "stopped" : error ? "failed" : "complete";
-        const generated = searchTextOf(reply.parts);
+        const generated = withoutCues(searchTextOf(reply.parts), true);
         const statements: SqlStatement[] = [
           this.usageStatement({
             purpose: "writeAsMe",
@@ -2257,6 +2263,13 @@ class Reply {
     for (const part of saved) {
       if (part.type === "tool_call") this.changeTool(part.id, "running", () => part);
     }
+  }
+
+  /** A tag for a sound that never got its end would be read as text. */
+  dropHalfCue(): void {
+    const last = this.parts.at(-1);
+    if (last?.type !== "text" || withoutCues(last.text, true) === withoutCues(last.text)) return;
+    this.parts = [...this.parts.slice(0, -1), { ...last, text: withoutHalfCue(last.text) }];
   }
 
   /** What this turn wrote after the parts that were there before. */

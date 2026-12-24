@@ -4,9 +4,11 @@ import { href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Field, Toggle } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { DecisionNotice } from "../settings/DecisionNotice";
 import { ModelPicker } from "../settings/ModelPicker";
 import { isGroup, StoryGroupReplies, StoryNarrator } from "../story/OwnChoices";
 import type { StoryMeta } from "../story/useStory";
+import { SoundSettings, StorySounds } from "./SoundSettings";
 import { VoiceCast } from "./VoiceCast";
 
 const JOBS: readonly {
@@ -83,6 +85,7 @@ export function TalkSettings() {
         checked={settings.talkNarrator}
         onChange={(talkNarrator) => save({ talkNarrator })}
       />
+      <SoundSettings />
       <TalkHabits />
     </>
   );
@@ -94,17 +97,25 @@ function BackdropChoice() {
   if (!settings) return null;
   const canPaint = settings.picturePainter !== null || settings.talkPainter !== null;
   return (
-    <Toggle
-      label="Paint the place behind it all"
-      help={
-        canPaint
-          ? "A dim picture of where the story is, and a new one when the scene changes. It is saved with the story, not in the chat. Each one costs as much as any other picture."
-          : "Choose a model for painting under Pictures first."
-      }
-      disabled={!canPaint}
-      checked={settings.talkBackdrop && canPaint}
-      onChange={(talkBackdrop) => save({ talkBackdrop })}
-    />
+    <>
+      <Toggle
+        label="Paint the place behind it all"
+        help={
+          canPaint
+            ? "A dim picture of where the story is, and a new one when the scene changes. It is saved with the story, not in the chat. Each one costs as much as any other picture."
+            : "Choose a model for painting under Pictures first."
+        }
+        disabled={!canPaint}
+        checked={settings.talkBackdrop && canPaint}
+        onChange={(talkBackdrop) => save({ talkBackdrop })}
+      />
+      {settings.talkBackdrop && canPaint && (
+        <DecisionNotice>
+          A decision model sees best when the scene has changed. Until you choose one, a slower
+          model does it.
+        </DecisionNotice>
+      )}
+    </>
   );
 }
 
@@ -159,6 +170,7 @@ export function TalkSheet({
       <div className="flex flex-col gap-5">
         <StoryNarrator chatId={chatId} meta={meta} />
         {isGroup(meta) && <StoryGroupReplies chatId={chatId} meta={meta} />}
+        <StorySounds chatId={chatId} meta={meta} />
         <BackdropChoice />
         <TalkHabits />
         {cast && <VoiceCast chatId={chatId} cast={cast} language={meta.own.voiceLanguage} isTalk />}

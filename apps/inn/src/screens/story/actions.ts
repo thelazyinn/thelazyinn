@@ -1,4 +1,4 @@
-import type { CastMember, StoredMessage } from "@thelazyinn/core";
+import { type CastMember, type StoredMessage, withoutCues } from "@thelazyinn/core";
 import { createContext, useContext } from "react";
 import type { ErrorAction } from "../../lib/errors";
 
@@ -29,5 +29,9 @@ export function useActions(): StoryActions {
   return actions;
 }
 
-export const textOf = (message: StoredMessage): string =>
+/** With the tags for sounds, which only the edit box shows. */
+export const rawTextOf = (message: StoredMessage): string =>
   message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+
+export const textOf = (message: StoredMessage): string =>
+  withoutCues(rawTextOf(message), message.status === "streaming");

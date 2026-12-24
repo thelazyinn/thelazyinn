@@ -42,7 +42,7 @@ export function ModelsSection() {
         <Role
           setting="decisionModel"
           label="Decision model"
-          help="Very fast and cheap, and only picks between choices: who speaks next, how a new story is set up, and which moments get a picture. OpenRouter and NanoGPT have them."
+          help="Very fast and cheap, and only picks between choices: who speaks next, how a new story is set up, which moments get a picture, and which sounds you hear. OpenRouter and NanoGPT have them."
           ability="decisions"
           emptyLabel="Use the helper model"
         />

@@ -56,6 +56,15 @@ This is a live spoken conversation, and {{user}} can only listen. Write one line
 - With several people around, {{char}} may also talk to them, and answers what one of them just said.
 - The words, acts and thoughts of {{user}} are up to {{user}}. Stop where someone can answer.]`,
   },
+  addSounds: {
+    version: 1,
+    name: "Sound effects",
+    text: `[This story is heard with sound effects. When something that happens makes a clear sound, put a tag at that place in the text: <sfx: heavy wooden door slams>
+- In two to six plain English words: what makes the sound, and how. Always in English, whatever language the story is in.
+- When it isn't close by, or not of normal loudness, say so after a bar: <sfx: dog barks | far>. The words for this are far, behind wall, soft and loud.
+- Only for things that really happen and can be heard. Never for voices, music, or what goes on all the time, such as rain.
+- At most two in a reply, and none when nothing makes a sound. The tag is played, never read out, so the text around it must make sense without it.]`,
+  },
   findWords: {
     version: 1,
     name: "Finding words for dictation",

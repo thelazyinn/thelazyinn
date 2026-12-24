@@ -286,6 +286,17 @@ export function sdkMessages(story: Story): ChatMessage[] {
   });
 }
 
+/** The newest messages with who said them, for a small model. */
+export function lastLines(story: Story, count: number): string[] {
+  const names = new Map(story.cast.map((member) => [member.id, member.name]));
+  return sdkMessages(story)
+    .slice(-count)
+    .map(({ senderParticipantId, text }) => {
+      const who = names.get(senderParticipantId ?? "") ?? "Narrator";
+      return `${who}: ${text}`;
+    });
+}
+
 /** The fixed cards, notes and preset around the story, ready to send. */
 export async function buildPrompt(
   store: Store,

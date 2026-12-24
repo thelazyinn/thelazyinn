@@ -72,12 +72,28 @@ export async function rig(
   cleanups.push(() => real.close());
   const sent: Sent[] = [];
   const sounds: (() => Response | Promise<Response>)[] = [];
+  /** Addresses that answer with a file. */
+  const served = new Map<string, (signal?: AbortSignal) => Response | Promise<Response>>();
+  type Asked = Record<string, { instructions: string; criteria: Record<string, string> }>;
+  type Answers = Partial<Record<string, string | { choice: string; confidence: number }>>;
+  const chooser = { choose: (_: Asked, _state: string): Answers => ({}) };
   const platform: PlatformBridge = {
     ...real,
     streamFetch: async (request: StreamFetchRequest) => {
       if (request.url.startsWith(ai.url)) return real.streamFetch(request);
+      const file = served.get(request.url);
+      if (file) return file(request.signal);
       if (!request.body) return json(LISTS[request.url] ?? { data: [] });
       const { url, signal } = request;
+      if (url.endsWith("/decisions")) {
+        const { questions, state } = JSON.parse(String(request.body));
+        const chosen = chooser.choose(questions, state);
+        const answers = Object.entries(chosen).map(([name, said]) => [
+          name,
+          typeof said === "string" ? { choice: said } : said,
+        ]);
+        return json({ answers: Object.fromEntries(answers) });
+      }
       if (url.endsWith(":countTokens")) return json({ totalTokens: 1 });
       sent.push({ url, signal, body: JSON.parse(String(request.body)) });
       return (sounds.shift() ?? (() => pcm(1, 0, 2, 0)))();
@@ -126,7 +142,7 @@ export async function rig(
     ]);
     return { characterId, chatId, messageId: row?.id ?? "" };
   };
-  return { ai, engine, store, sent, sounds, story };
+  return { ai, engine, store, platform, sent, sounds, served, chooser, voiceId, story };
 }
 
 export async function bytesOf({ bytes }: Sound): Promise<number[]> {

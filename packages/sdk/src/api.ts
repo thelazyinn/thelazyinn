@@ -62,6 +62,7 @@ export interface Message extends ChatMessage {
   versionCount: number;
   /** True when an addon edited it and the original can be put back. */
   hasOriginal: boolean;
+  /** Text here is as saved, so it can hold tags for sounds such as `<sfx: door slams>`. */
   parts: readonly (
     | { type: "text"; text: string }
     | { type: "thinking"; text: string }

@@ -2,8 +2,8 @@ import type { Painter } from "./VoiceWave";
 
 export const CORNERS = "attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }";
 
-/** Noise that never repeats, and a palette made from two colours of the theme. */
-export const NOISE = `float hash(vec2 at) {
+/** Noise that never repeats. */
+export const ROLL = `float hash(vec2 at) {
   vec3 v = fract(vec3(at.xyx) * 0.1031);
   v += dot(v, v.yzx + 33.33);
   return fract((v.x + v.y) * v.z);
@@ -24,8 +24,10 @@ float roll(vec2 at) {
     ease.x
   );
   return mix(low, high, ease.y) * 1.5;
-}
-// Turns a colour a little way round the colour wheel.
+}`;
+
+/** The four colours of the palette, made from two of the theme. */
+export const TONES = `// Turns a colour a little way round the colour wheel.
 vec3 turn(vec3 colour, float angle) {
   const vec3 axis = vec3(0.57735);
   float c = cos(angle);
@@ -38,20 +40,32 @@ vec3 vivid(vec3 colour) {
   vec3 pure = (colour - dull * 0.55) / max(top - dull * 0.55, 0.001);
   return mix(pure * 0.97, vec3(1.0), 0.12);
 }
-// Runs through four neighbours on the colour wheel and back, so no two of them mix to grey.
-vec3 palette(float at) {
-  float spot = abs(fract(at) * 2.0 - 1.0) * 3.0;
+void tones(out vec3 gold, out vec3 own, out vec3 rose, out vec3 violet) {
   // A colour that is nearly yellow already turns less, or it would go lime.
   float yellow = (colourA.g - colourA.b) / max(colourA.r - colourA.b, 0.001);
   float isWarm = step(colourA.g, colourA.r) * step(colourA.b, colourA.g);
   float turned = 0.4 * (1.0 - isWarm * smoothstep(0.3, 0.75, yellow));
-  vec3 gold = mix(vivid(turn(colourA, turned)), vec3(1.0), 0.1);
-  vec3 own = vivid(colourA);
-  vec3 rose = vivid(turn(colourB, -0.7));
-  vec3 violet = vivid(turn(colourB, -1.4));
+  gold = mix(vivid(turn(colourA, turned)), vec3(1.0), 0.1);
+  own = vivid(colourA);
+  rose = vivid(turn(colourB, -0.7));
+  violet = vivid(turn(colourB, -1.4));
+}`;
+
+/** Runs through the four tones and back. They are neighbours on the colour wheel, so none mix to grey. */
+export const BLEND = `vec3 blend(float at, vec3 gold, vec3 own, vec3 rose, vec3 violet) {
+  float spot = abs(fract(at) * 2.0 - 1.0) * 3.0;
   vec3 colour = mix(gold, own, smoothstep(0.0, 1.0, spot));
   colour = mix(colour, rose, smoothstep(1.0, 2.0, spot));
   return mix(colour, violet, smoothstep(2.0, 3.0, spot));
+}`;
+
+const NOISE = `${ROLL}
+${TONES}
+${BLEND}
+vec3 palette(float at) {
+  vec3 gold, own, rose, violet;
+  tones(gold, own, rose, violet);
+  return blend(at, gold, own, rose, violet);
 }`;
 
 /** What every look shares. `dark` is 1 on a dark background and 0 on a light one. */

@@ -179,7 +179,8 @@ export class StorySetup {
       : undefined;
   }
 
-  private async read(story: Story): Promise<{ text: string; hasOpening: boolean }> {
+  /** What the cards and the opening say, for a small model. */
+  async read(story: Story): Promise<{ text: string; hasOpening: boolean }> {
     const { store } = this;
     const parts: string[] = [];
     for (const member of story.cast.filter((one) => one.leftAt === null)) {

@@ -2,6 +2,7 @@ import type { SqlStatement } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
 import type { PictureRate } from "../pictures/moment.js";
 import type { PainterChoice, PictureSize } from "../pictures/types.js";
+import { SOUND_SECTIONS, type SoundSection } from "../sounds/pack.js";
 import type { Generation, ModelRef } from "./ai.js";
 
 export const READING_FONTS = [
@@ -44,6 +45,9 @@ export const STORY_TYPOGRAPHY_BOUNDS = {
   lineHeight: { min: 0.5, max: 2, step: 0.05 },
   paragraphGap: { min: 0.25, max: 1.25, step: 0.05 },
 } as const;
+
+/** How loud one kind of sound is. */
+export type SoundLevel = "off" | "soft" | "normal" | "loud";
 
 export type WaveLook = "ribbons" | "glow" | "silk" | "prism";
 
@@ -122,6 +126,12 @@ export type SharedSettings = {
   talkPainter: ModelRef | null;
   /** Send after a pause, instead of when the microphone is tapped again. */
   talkSendsItself: boolean;
+  /** Voice mode has background sounds and sound effects. They need a decision model. */
+  talkSoundscape: boolean;
+  backgroundLevel: SoundLevel;
+  effectLevel: SoundLevel;
+  /** The kinds of sounds beside the basic ones. A story gets those of them that fit it. */
+  soundSections: SoundSection[];
 };
 
 /** Choices that belong to this device. */
@@ -149,6 +159,8 @@ export type DeviceSettings = {
   waveLook: WaveLook;
   /** Small sounds when someone comes up, goes, or is cut off. */
   talkSounds: boolean;
+  /** Whether all sounds were downloaded at once. `ask` until the person has chosen. */
+  soundsKept: "ask" | "all" | "asYouPlay";
 };
 
 export type Settings = SharedSettings & DeviceSettings;
@@ -164,6 +176,10 @@ const STORY_OWN = [
   "aiPictureRate",
   "talkNarrator",
   "groupReplies",
+  "talkSoundscape",
+  "backgroundLevel",
+  "effectLevel",
+  "soundSections",
 ] as const satisfies readonly (keyof SharedSettings)[];
 export type StoryOwn = Partial<Pick<SharedSettings, (typeof STORY_OWN)[number]>>;
 
@@ -214,6 +230,10 @@ const SHARED: SharedSettings = {
   talkBackdrop: false,
   talkPainter: null,
   talkSendsItself: false,
+  talkSoundscape: false,
+  backgroundLevel: "normal",
+  effectLevel: "normal",
+  soundSections: [...SOUND_SECTIONS],
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",
@@ -235,6 +255,7 @@ const DEVICE: DeviceSettings = {
   readingControls: "message",
   waveLook: "ribbons",
   talkSounds: true,
+  soundsKept: "ask",
 };
 
 /** Settings that point to a model, and so to a connection. */

@@ -6,6 +6,7 @@ import { Button, Choice, Field, TextArea, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { GROUP_REPLIES } from "../story/OwnChoices";
+import { DecisionNotice } from "./DecisionNotice";
 
 const WHAT: Record<HiddenPromptKey, string> = {
   chooseSpeaker: "Asks the helper model who should speak next when a story has several characters.",
@@ -16,6 +17,7 @@ const WHAT: Record<HiddenPromptKey, string> = {
     "Tells the script writer how to turn a message into a performance with voices and feelings.",
   speakWithNarrator: "Tells the model how to answer in voice mode when a narrator sets the scene.",
   speakAlone: "Tells the model how to answer in voice mode when only the characters speak.",
+  addSounds: "Asks for sound effects in voice mode, when sounds are on.",
   findWords: "Finds names and made-up words in your stories, so dictation spells them right.",
   nextReply: "Used when you ask for a reply without writing a message first.",
 };
@@ -55,6 +57,10 @@ export function WritingSection() {
             />
           )}
         </Field>
+        <DecisionNotice>
+          A decision model tells whose turn it is best. Until you choose one, a slower model does
+          it.
+        </DecisionNotice>
       </Section>
       <Section
         title="Hidden instructions"

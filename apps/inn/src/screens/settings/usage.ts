@@ -59,6 +59,7 @@ export const PURPOSES: Record<string, string> = {
   pictureWriter: "Writing what to paint",
   cardCheck: "Checking new cards",
   pictureChoice: "Choosing moments to paint",
+  sounds: "Choosing sounds",
   presetTidy: "Tidying presets",
   test: "Connection tests",
 };

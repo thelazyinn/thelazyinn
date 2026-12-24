@@ -4,6 +4,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Field, Segments, TextInput } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { SIZES } from "../pictures/logic";
+import { DecisionNotice } from "./DecisionNotice";
 
 const RATES: readonly { value: PictureRate; label: string }[] = [
   { value: "rarely", label: "Rarely" },
@@ -48,6 +49,9 @@ export function PictureLook() {
           />
         )}
       </Field>
+      <DecisionNotice>
+        A decision model finds the right moments best. Until you choose one, a slower model does it.
+      </DecisionNotice>
     </>
   );
 }

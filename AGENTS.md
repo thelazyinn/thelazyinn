@@ -53,7 +53,7 @@ Rules for AI agents and contributors. `CLAUDE.md` and `.gemini/settings.json` po
 - **Browser and WebView safe.** Core, SDK, addons and UI import nothing from Node. Device features go through `@thelazyinn/platform`.
 - **Keys stay secret.** Encrypted on the device, never visible to addons, logs or plain backups, and no dependence on the OS keychain. On Android and the web the app's page adds the key to a request; on desktop only the main process does.
 - **Stories are trees in the database.** It is the source of truth for branches, several participants and state rollback on swipes.
-- **The engine changes state through typed tool calls**, never by parsing tags out of prose. Core assembles prompts with a cache-friendly prefix; addons add context only at the extension points.
+- **The engine changes state through typed tool calls**, never by parsing tags out of prose. The one tag it reads is `<sfx: …>`, which only plays a sound and changes nothing. Core assembles prompts with a cache-friendly prefix; addons add context only at the extension points.
 
 ## Git and safety
 

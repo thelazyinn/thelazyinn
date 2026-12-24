@@ -1,7 +1,7 @@
 import type { Store } from "../db/store.js";
 import type { Ai } from "../engine/ai.js";
 import { decide } from "../engine/decide.js";
-import { loadStory, type Story, sdkMessages } from "../engine/prompt.js";
+import { lastLines, loadStory, type Story } from "../engine/prompt.js";
 import { type Settings, settingsIn, talkSettings } from "../engine/settings.js";
 import type { Turns } from "../engine/turns.js";
 import type { PictureStudio } from "./studio.js";
@@ -102,19 +102,12 @@ export class Backdrops {
     { sheet }: Backdrop,
     settings: Settings,
   ): Promise<boolean> {
-    const names = new Map(story.cast.map((member) => [member.id, member.name]));
-    const latest = sdkMessages(story)
-      .slice(-READ)
-      .map(({ senderParticipantId, text }) => {
-        const who = names.get(senderParticipantId ?? "") ?? "Narrator";
-        return `${who}: ${text}`;
-      });
     const { answers } = await decide(this.parts, {
       purpose: "pictureChoice",
       chatId,
       settings,
       state: [
-        ...latest,
+        ...lastLines(story, READ),
         `The backdrop shows: ${[sheet?.place, sheet?.light].filter(Boolean).join("; ") || "an earlier scene"}`,
       ].join("\n\n"),
       keep: "end",

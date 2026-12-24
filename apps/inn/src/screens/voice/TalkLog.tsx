@@ -1,4 +1,4 @@
-import type { StoredMessage } from "@thelazyinn/core";
+import { type StoredMessage, withoutCues } from "@thelazyinn/core";
 import { ScrollText } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -76,7 +76,7 @@ export function TalkLog({
 
 const textOf = ({ parts }: StoredMessage) =>
   parts
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .flatMap((part) => (part.type === "text" ? [withoutCues(part.text, true)] : []))
     .join("\n\n")
     .trim();
 

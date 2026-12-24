@@ -775,8 +775,11 @@
     ),
     color-mix(in oklab, var(--voice-tint) 9%, transparent);
 }
+/* Apart from what drifts, so the blur is drawn once and not again for every frame. */
 .inn-scene-picture {
   filter: blur(2px) saturate(0.8);
+}
+.inn-scene-drift {
   scale: 1.08;
   animation: inn-drift 80s ease-in-out infinite alternate;
 }
@@ -827,7 +830,7 @@
 }
 .inn-spoken .is-heard {
   opacity: 1;
-  filter: blur(0);
+  filter: none;
   transform: none;
 }
 .inn-spoken .is-now {
@@ -929,7 +932,7 @@
     filter: none;
   }
   .inn-waits,
-  .inn-scene-picture {
+  .inn-scene-drift {
     animation: none;
   }
   .inn-talk {

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { TalkCue } from "@thelazyinn/core";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ask, useEngineEvent } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { useFeedback } from "../../ui/overlays";
@@ -7,8 +8,10 @@ import { createDictation } from "./dictationStore";
 import { openMicrophone } from "./microphone";
 import { player as reader } from "./player";
 import { createPlayer } from "./playerStore";
+import { createScape } from "./scapePlayer";
 import { createTalkSounds, TAPS } from "./talkSounds";
 import { createTalk, type Moment, type Talking } from "./talkStore";
+import { useCues } from "./useSoundscape";
 
 function createSession(
   chatId: string,
@@ -16,6 +19,7 @@ function createSession(
     isHandsFree: boolean;
     showsNarrator: boolean;
     tell: (m: Moment) => void;
+    playCue: (cue: TalkCue) => void;
     showError: (problem: unknown) => void;
   },
 ) {
@@ -37,9 +41,14 @@ function createSession(
     isHandsFree: () => live.isHandsFree,
     showsNarrator: () => live.showsNarrator,
     onMoment: (moment) => live.tell(moment),
+    onCue: (cue) => live.playCue(cue),
     onProblem: (problem) => live.showError(problem),
   });
-  return { talk, player, dictation };
+  const scape = createScape({
+    open: () => new AudioContext(),
+    load: (id) => ask("sounds.file", { id }),
+  });
+  return { talk, player, dictation, scape };
 }
 export type TalkSession = ReturnType<typeof createSession>;
 
@@ -60,7 +69,13 @@ export function useTalk(
     }
     onMoment(moment);
   };
-  const live = useRef({ isHandsFree: false, showsNarrator: false, tell, showError });
+  const live = useRef({
+    isHandsFree: false,
+    showsNarrator: false,
+    tell,
+    playCue: (_: TalkCue) => {},
+    showError,
+  });
   live.current = Object.assign(live.current, {
     isHandsFree: settings?.talkSendsItself === true,
     showsNarrator: settings?.talkShowsNarrator === true,
@@ -68,7 +83,11 @@ export function useTalk(
     showError,
   });
   const [session] = useState(() => createSession(chatId, live.current));
-  const { talk, player } = session;
+  const { talk, player, scape } = session;
+  live.current.playCue = useCues(
+    scape,
+    useCallback(() => talk.state().phase === "speaking" || talk.state().phase === "idle", [talk]),
+  );
   const state = useSyncExternalStore(talk.subscribe, talk.state);
 
   useEngineEvent("turn", ({ chatId: id, speakerId, stage, isDraft }) => {
@@ -77,13 +96,18 @@ export function useTalk(
   useEffect(() => {
     reader.stop();
     talk.enter();
+    scape.enter();
     const onHide = () => {
       if (document.visibilityState === "hidden") {
         player.pause();
+        scape.pause();
         // The microphone never stays on behind the person's back.
         const { phase } = talk.state();
         if (phase === "listening" || phase === "opening") talk.drop();
-      } else player.resume();
+      } else {
+        player.resume();
+        scape.resume();
+      }
     };
     document.addEventListener("visibilitychange", onHide);
     // An answer that is ready while the app is hidden waits for the person to come back.
@@ -94,10 +118,11 @@ export function useTalk(
       release();
       document.removeEventListener("visibilitychange", onHide);
       talk.close();
+      scape.close();
       sounds.current?.close();
       sounds.current = undefined;
     };
-  }, [talk, player]);
+  }, [talk, player, scape]);
   return { session, state };
 }
 

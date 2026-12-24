@@ -8,7 +8,7 @@ import { useFeedback } from "../../ui/overlays";
 import { LANGUAGES, languageName } from "../voice/languages";
 import type { StoryMeta } from "./useStory";
 
-type Story = { chatId: string; meta: StoryMeta };
+export type Story = { chatId: string; meta: StoryMeta };
 type Option<K extends keyof StoryOwn> = { value: Settings[K]; label: string };
 
 export const GROUP_REPLIES = [
@@ -22,7 +22,7 @@ const USUAL = "usual";
 export const isGroup = ({ cast }: Pick<StoryMeta, "cast">) =>
   cast.filter(({ kind, hasLeft }) => kind === "ai" && !hasLeft).length > 1;
 
-function useOwn({ chatId, meta }: Story) {
+export function useOwn({ chatId, meta }: Story) {
   const { attempt } = useFeedback();
   return (changes: Partial<StoryOwn>, more: { aiPictures?: boolean } = {}) =>
     void attempt(() =>
@@ -31,7 +31,7 @@ function useOwn({ chatId, meta }: Story) {
 }
 
 /** A choice this story can have its own way. The first option follows the settings. */
-function OwnChoice<K extends keyof StoryOwn>({
+export function OwnChoice<K extends keyof StoryOwn>({
   chatId,
   meta,
   name,

@@ -22,12 +22,14 @@ describe("reading a spoken reply", () => {
         shown: "Rain hits the glass.",
         spoken: "Rain hits the glass.",
         feeling: "",
+        cues: [],
       },
       {
         isNarrator: false,
         shown: "You're late.",
         spoken: "You're late. <laugh>",
         feeling: "tired and warm",
+        cues: [],
       },
     ]);
     expect(storyText(lines)).toBe('Rain hits the glass.\n\n"You\'re late."');

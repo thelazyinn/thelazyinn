@@ -22,6 +22,7 @@ import type {
   SpeechTraits,
   Voice,
 } from "../services/types.js";
+import { withoutCues } from "../sounds/cues.js";
 import {
   anyVoice,
   canPerform,
@@ -367,13 +368,13 @@ export class Reader {
   /** The text as it is now, also while it is being written. Null once the message is gone. */
   private async textNow(messageId: string): Promise<{ text: string; isDone: boolean } | null> {
     const live = this.turns.live.get(messageId);
-    if (live !== undefined) return { text: live, isDone: false };
+    if (live !== undefined) return { text: withoutCues(live, true), isDone: false };
     const row = await this.store.one<{ partsJson: string; status: string }>(
       "SELECT partsJson, status FROM messages WHERE id = ? AND isDeleted = 0",
       [messageId],
     );
     if (!row) return null;
-    const text = proseOf(JSON.parse(row.partsJson) as MessagePart[]);
+    const text = withoutCues(proseOf(JSON.parse(row.partsJson) as MessagePart[]));
     return { text, isDone: row.status !== "streaming" };
   }
 

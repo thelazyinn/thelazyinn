@@ -8,6 +8,7 @@ import type {
 } from "@thelazyinn/platform";
 import { dropTriggers, unrecorded } from "knapsync";
 import { newId } from "../ids.js";
+import { withoutCues } from "../sounds/cues.js";
 import {
   MIGRATION_V1_TO_V2,
   MIGRATION_V2_TO_V3,
@@ -216,11 +217,11 @@ export type Signature = { value: string; protocol: string; baseUrl: string; mode
 export const proseOf = (parts: readonly MessagePart[]): string =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
 
-/** Only the text parts are searchable. */
+/** Only the text parts are searchable, as people see them. */
 export function searchTextOf(parts: readonly MessagePart[]): string {
   return parts
     .filter((p): p is Extract<MessagePart, { type: "text" }> => p.type === "text")
-    .map((p) => p.text)
+    .map((p) => withoutCues(p.text))
     .join("\n");
 }
 
@@ -237,6 +238,7 @@ export async function startupCleanup(
   files: FileStore,
   /** Files to keep although no row points at them yet. */
   keep: readonly string[] = [],
+  ownFiles?: () => Promise<ReadonlySet<string>>,
 ): Promise<StartupReport> {
   const stoppedReplies = await stopCutOffReplies(store);
   const now = store.now();
@@ -248,7 +250,8 @@ export async function startupCleanup(
     }
   }
   const safetyCopies = await store.bridge.listSafetyCopies();
-  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep) : 0;
+  const removedFiles =
+    safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep, ownFiles) : 0;
   return { stoppedReplies, removedSafetyCopies, removedFiles, safetyCopies };
 }
 
@@ -317,6 +320,8 @@ export async function cleanUpFiles(
   store: Store,
   files: FileStore,
   keep: readonly string[] = [],
+  /** Files that belong to the app and to no story. Asked for only when there is something to remove. */
+  ownFiles: () => Promise<ReadonlySet<string>> = async () => new Set(),
 ): Promise<number> {
   const cutoff = store.now() - DAY;
   const unused = await store.all<{ hash: string }>(
@@ -335,9 +340,16 @@ export async function cleanUpFiles(
   const known = new Set(
     (await store.all<{ hash: string }>("SELECT hash FROM files")).map((r) => r.hash),
   );
+  const strays = (await files.list()).filter(
+    ({ hash, modifiedAt }) => !known.has(hash) && modifiedAt < cutoff,
+  );
+  if (strays.length === 0) return 0;
+  const own = await ownFiles().catch(() => undefined);
+  // Better to keep a file too long than to remove what the app still needs.
+  if (!own) return 0;
   let removed = 0;
-  for (const stored of await files.list()) {
-    if (known.has(stored.hash) || stored.modifiedAt >= cutoff) continue;
+  for (const stored of strays) {
+    if (own.has(stored.hash)) continue;
     await files.delete(stored.hash);
     removed += 1;
   }

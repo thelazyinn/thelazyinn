@@ -63,8 +63,19 @@ export * from "./presets/defaults.js";
 export * from "./presets/layer.js";
 export * from "./presets/schema.js";
 export * from "./services/index.js";
+export { type Cue, withoutCues } from "./sounds/cues.js";
+export {
+  isInSections,
+  type PackSound,
+  SOUND_SECTIONS,
+  type SoundPack,
+  type SoundSection,
+  type SoundSource,
+} from "./sounds/pack.js";
+export { SOUNDS_TASK, type SoundsKept } from "./sounds/shelf.js";
+export type { HeardSound } from "./sounds/soundscape.js";
 export type { StoryCast, VoiceOwner } from "./speech/reader.js";
-export type { TalkLine } from "./speech/talk.js";
+export type { TalkCue, TalkLine } from "./speech/talk.js";
 export { speaksLanguage } from "./speech/voices.js";
 export * from "./stories/chats.js";
 export * from "./stories/export.js";
