@@ -8,6 +8,8 @@ type ChatRequest = {
   max_tokens?: number;
   max_completion_tokens?: number;
   reasoning_effort?: string;
+  state?: string;
+  questions?: Record<string, { instructions: string; criteria: Record<string, string> }>;
 };
 export type Turn =
   | string[]
@@ -26,6 +28,7 @@ export type Turn =
 export async function fakeAi() {
   const answers: Turn[] = [];
   const requests: { headers: IncomingMessage["headers"]; body: ChatRequest }[] = [];
+  const decisions: { status?: number; body: unknown }[] = [];
   const release: (() => void)[] = [];
   let onRequest: (() => void)[] = [];
   let models: unknown = { data: [{ id: "test-model", context_length: 32_000 }] };
@@ -37,7 +40,7 @@ export async function fakeAi() {
       res.end();
       return;
     }
-    if (req.url?.endsWith("/models")) {
+    if (req.url?.includes("/models")) {
       if (req.headers.authorization === "Bearer wrong") {
         res.writeHead(401, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: { message: "Bad key sk-wrong12345678" } }));
@@ -52,6 +55,12 @@ export async function fakeAi() {
     const body = JSON.parse(Buffer.concat(chunks).toString()) as ChatRequest;
     requests.push({ headers: req.headers, body });
     for (const wake of onRequest.splice(0)) wake();
+    if (req.url?.endsWith("/decisions")) {
+      const { status = 200, body: said } = decisions.shift() ?? { body: { answers: {} } };
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(said));
+      return;
+    }
     const answer = answers.shift() ?? ["Fine."];
     if ("status" in answer) {
       res.writeHead(answer.status, { "content-type": "application/json" });
@@ -109,6 +118,11 @@ export async function fakeAi() {
   return {
     url: `http://127.0.0.1:${port}/v1`,
     requests,
+    decide: (answers: Record<string, unknown>, status?: number) =>
+      decisions.push({
+        status,
+        body: { answers, usage: { input_tokens: 90, output_tokens: 0, cost: 0.00002 } },
+      }),
     next: (...turns: Turn[]) => answers.push(...turns),
     setModels: (value: unknown) => {
       models = value;

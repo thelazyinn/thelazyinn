@@ -71,7 +71,7 @@ Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on t
 
 ## 3. Data Model (Sync-Ready & Branch-Anchored)
 
-One SQLite database on the device, used only by the engine. User data has **UUIDv7** ids and an `updatedAt` time, so sync can be added later.
+One SQLite database on the device, used only by the engine. User data has **UUIDv7** ids and an `updatedAt` time, so sync can tell what changed.
 
 **Stories**
 - `chats` — Title, folder, pin, archive, current position (`currentLeafId`), preset and its control values, model, generation settings, and memory limit.
@@ -91,6 +91,7 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 
 **App**
 - `connections`, `model_catalog`, `model_settings` — Providers without secrets, their models, and the user's corrections and limits.
+- `voices` — Who speaks with which voice, for a story, character or persona and one set of voices (schema version 7).
 - `settings`, `device_settings`, `prompt_overrides` — Choices that can sync, choices that stay on the device, and edited built-in prompts.
 - `addons`, `addon_requires`, `addon_storage`, `chat_addons`, `preset_addons` — Installed add-ons, dependencies, approved permissions, global/story/preset toggles, and storage.
 - `usage_log` — One row per AI request with its cost. It survives deleting a story.
@@ -107,7 +108,7 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 ## 4. The Turn
 
 1. **Load the branch.** Walk from `chats.currentLeafId` to the root, and restore each addon's latest `node_state` (`stateVersion` migrations run via `inn.state.onUpgrade`).
-2. **`change.*` hooks.** Run change hooks (`change.message`, `change.speaker`, `change.prompt`, `change.tools`, `change.toolCall`/`toolResult`, `change.liveText`, `change.reply`, `change.afterReply`): choose speaker, stage state, or cancel cleanly.
+2. **`change.*` hooks.** Run change hooks (`change.message`, `change.speaker`, `change.liveText`, `change.reply`, `change.afterReply`): choose speaker, stage state, or cancel cleanly.
 3. **Build the prompt.** Layer enabled add-on `preset.extend` rules (`PresetAddition`) onto the active preset without altering saved presets, combine the cards of everyone present in a fixed order, lorebooks, pinned notes, addon injections (`prompt.inject`), and story messages (sections 5 and 6).
 4. **`mainTurn`.** Run the `pi-agent-core` `Agent`. Addon tools are typed with JSON schema; with none active, the turn is plain prose. **Nothing is ever scraped from tags in the prose.**
 5. **Commit.** Save the finished reply, tool results, and `node_state` changes together.
@@ -138,7 +139,7 @@ Version one sends the story word for word and never summarizes it. The engine, n
 5. **Pinned notes are always sent.** Original messages are never changed or deleted.
 6. If the parts that must always be sent are too big by themselves, the app lists the largest and the turn does not start.
 
-**Automatic memory comes later**, and its design is open. Its place in the prompt is the `beforeHistory` anchor, between the characters and the messages. Until then, an addon can fill that place through the `MemoryEngine` slot.
+**Automatic memory comes later**, and its design is open. Its place in the prompt is the `beforeHistory` anchor, between the characters and the messages. Until then, an addon can fill that place with `prompt.inject`.
 
 ---
 
@@ -152,7 +153,10 @@ Core owns the Zod-validated preset schema, the controls generated from it, and t
 - **Macros:** `{{char}}` (the card's nickname when set, otherwise its name) and `{{user}}` expand in card fields, control values, and addon injections. Other variables work only in preset prompts, and validation rejects unknown ones.
 - **Marker order:** markers in `order[]` must follow `@anchor:staticPrefix`, `@anchor:beforeHistory`, `@history`, `@anchor:postHistory`.
 - **Prompt Inspector:** shows exactly what was sent, by source.
-- **Other preset formats:** converted outside Core by the `preset-smith` add-on (`worksIn: ["page"]`), checked with `inn.library.presets.validate()`.
+- **Other preset formats:** SillyTavern and NemoEngine presets are converted once, on import (`presets/convert.ts`), and can then be tidied by AI into a copy that must pass the same checks.
+- **Lorebooks** are part of the engine (`lore/`). Entries match on words or patterns in the latest messages, and up to 6,000 tokens go into the prompt.
+- **Story setup:** when a story starts, a small model reads the card once and picks some of the preset's controls. It never runs again during the story, so a scene can't push its own mood further. The user sees what was picked and can undo it. What they set themselves is never changed.
+- **Sexual scenes** are a section of the default preset. It is off, shown only while mature content is on, and left out whenever a card, its Looks, its own lorebook or a persona speaks of someone under 18. Story setup may switch it on for a card that clearly asks for it.
 
 ---
 
@@ -176,7 +180,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - `story.read` covers reading the open story. `story.write` covers changing messages or cast. `chat.control` lets add-ons drive replies (`chat.send`, `chat.reply`) under spending limits. `chat.look` covers marks and chat styling. `prompt` covers shaping what the AI is told (`prompt.inject`, `preset.extend`, `change.*`). `library.read` and `library.write` cover library items, while `inn.library.presets.save` without `library.write` saves one new user-approved preset. Tools can receive parts of the story from the AI, so they are listed too.
 - An addon that can read the story or library and can also reach the internet gets a clear extra warning.
 - A package with the same id from a different source is a new addon and gets none of the old one's data or approval.
-- AI calls by addons are limited and logged. Addons can't start replies by themselves.
+- AI calls by addons, pictures and reading aloud included, are limited and logged. Addons can't start replies by themselves.
 - Files from the official registry are verified by SHA-256. Anything else shows a clear warning.
 
 **What addons can add**
@@ -184,7 +188,8 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **Hooks & Presets:** tools, `change.*` hooks, `prompt.inject`, `preset.extend`, slash commands, `shared` values (`allowChanges`/`offer`), and typed events. Each has a time limit; failed hooks don't stop the reply, and mistakes are surfaced cleanly.
 - **Interface & Drawing:** composer tray buttons (`place: "tray"`), story drawing parts (`draw.part`, `draw.look`, `draw.marks` + `chatCss` within scoped shadows), app-drawn windows (`ui.panel` + `ui.open`), and top-level add-on pages (`pages.add`) are described as data (`View`) and drawn by the app so they match light/dark themes across phone, tablet, and desktop. Each shows the add-on's name.
 - **Self-drawn frames & takeovers (`draw.takeover`, `frames`):** run in visible sandboxed frames with theme & spot support (including crash recovery back to standard chat). Because browsers can't block DNS lookups inside an HTML frame, the install screen warns when an add-on both reads story/library data and declares frames or network access.
-- **Swappable slots** (one active provider, chosen by the user): `MemoryEngine` and `CatalogSource` in version one, and the `image` slot added in SDK 0.4 (scene writers and painters, chosen separately and appended to the built-in lists). `STTProvider`, `TTSProvider`, and `SyncAdapter` follow with their features.
+- **AI calls:** `ai.ask` for text, `ai.decide` to pick between fixed options, and `ai.picture` and `ai.readAloud`, which ask the app to do it with the models the user chose.
+- **One slot:** `catalog` adds a source to Discover. Pictures, voices, sync storage and lorebooks belong to the app; see "AI services" below.
 
 **Status:** built for the web and desktop, with attack tests in `apps/inn/e2e`. On Android addons stay off until the same tests pass on a phone.
 
@@ -209,14 +214,26 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 
 ## 10. After Version One
 
-- **Sync** is the `packages/knapsync` engine, run by `packages/core/src/sync`. It keeps an encrypted copy in the user's own storage: Google Drive, WebDAV, S3, or a storage addon. `apps/counter` adds up anonymous totals about it.
+- **Sync** is the `packages/knapsync` engine, run by `packages/core/src/sync`. It keeps an encrypted copy in the user's own storage: Google Drive, WebDAV, or S3. `apps/counter` adds up anonymous totals about it.
 - Devices share data through sync. There is no device pairing or remote control.
 - **Story memory** condenses or recalls older scenes automatically. It works from the stored messages, so it can be added to existing stories.
-- Voice, long-term character memory, and multiplayer rooms build on the slots and participant model above. Scene images shipped with the `image` slot.
+- Long-term character memory and multiplayer rooms build on the participant model above.
 
 ---
 
-## 11. Repositories (`github.com/thelazyinn`)
+## 11. AI services, pictures and voice
+
+**Adapters.** Each AI service is one adapter in `packages/core/src/services`. It says where the service's lists are, what each model can do (`text`, `pictures`, `speech`, `dictation`, `decisions`), and how a job is asked for. The screens and the engine only ask what a model can do, so Settings → Models offers each job only the models that fit. `CONTRIBUTING.md` explains how to add one.
+
+**Pictures.** A helper model keeps a scene sheet: who is there, what they wear now, where they are. It is carried from one picture to the next. The request is then written for the kind of model: a short instruction with reference portraits for models that edit pictures, plain sentences for others, and tags for tag-trained ones. ComfyUI runs a workflow, the app's or the user's own.
+
+**Reading aloud.** *Simple* reading takes out marks and reads in stretches, also while the reply is still being written. *Performed* reading has a helper model write a script with a narrator, characters and feelings. The script is checked line by line against the message: a character only says what stands in quotation marks, narration may be reworded a little, and anything made up makes the app refuse the script. Sound is asked for a little ahead of the voice, so stopping early doesn't pay for the rest.
+
+**Dictation.** The page records, cuts the sound at pauses and sends each piece on its own. Words appear in the message box as they come. It never sends a message by itself, and recordings are never saved. Services that take a word list get the names from the story.
+
+---
+
+## 12. Repositories (`github.com/thelazyinn`)
 
 - `thelazyinn/thelazyinn` — Main monorepo: Core, the app, bundled addons, and `@thelazyinn/sdk` (published to npm).
 - `thelazyinn/tavern-registry` — Approved addons and featured characters, published as static JSON to `thelazyinn.app`.

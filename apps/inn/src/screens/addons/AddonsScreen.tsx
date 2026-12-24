@@ -5,6 +5,7 @@ import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { go } from "../../lib/nav";
 import { Button, IconButton } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { AddonDetail } from "./AddonDetail";
 import { AddonsGlobalChoosers, AddonsList } from "./AddonsSection";
@@ -126,7 +127,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
       );
     }
     return (
-      <Page title="Addons">
+      <Page title="Addons" guide="using-addons">
         <AddonsList base="addons" />
       </Page>
     );
@@ -139,8 +140,9 @@ export function AddonsScreen({ path }: { path: string[] }) {
         className="flex h-full w-80 shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
-          <div className="flex min-h-13 items-center px-4">
+          <div className="flex min-h-13 items-center gap-1 px-4">
             <h1 className="text-xl font-semibold tracking-tight">Addons</h1>
+            <Guide page="using-addons" about="Addons" />
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">

@@ -5,6 +5,7 @@ import {
   type EngineEvents,
   type EngineRequests,
   frameSandbox,
+  type PatternWorker,
 } from "@thelazyinn/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { choosePlatform } from "../platform";
@@ -16,6 +17,8 @@ export const engine: Engine = createEngine({
   appVersion: __APP_VERSION__,
   bundledAddons: BUNDLED_ADDONS,
   sandbox: frameSandbox,
+  patternWorker: () =>
+    new Worker(new URL("../lore-worker.ts", import.meta.url), { type: "module" }) as PatternWorker,
   // `inn.relay` in local storage points a built app at another relay, as the tests do.
   syncRelay: localStorage.getItem("inn.relay") ?? __RELAY__,
   syncDrive: {

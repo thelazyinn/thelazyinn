@@ -100,6 +100,8 @@ describe("schema version 4", () => {
         outputTokens: 20,
         cacheReadTokens: 1,
         cacheWriteTokens: 2,
+        amount: null,
+        unit: null,
         costUsd: 0.5,
         costSource: "provider",
         createdAt: 5,
@@ -119,7 +121,7 @@ describe("schema version 4", () => {
       store.batch([
         {
           sql: `INSERT INTO usage_log (id, purpose, connectionName, modelId, outcome, costSource, createdAt)
-                VALUES ('x', 'bogus', 'Svc', 'model', 'complete', 'unknown', 7)`,
+                VALUES ('x', 'reply', 'Svc', 'model', 'bogus', 'unknown', 7)`,
         },
       ]),
     ).rejects.toBeDefined();
@@ -167,7 +169,7 @@ describe("schema version 4", () => {
     await openStore(up.db);
     expect(await shape(up)).toEqual(await shape(fresh));
     expect(SCHEMA_V4.length).toBeGreaterThan(SCHEMA_V3.length);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
   });
 
   it("keeps picture files that only a pictures row uses", async () => {
@@ -196,7 +198,6 @@ describe("settings and connections", () => {
     const { engine, connectionId } = await connected();
     const settings = await engine.request("settings.get");
     expect(settings).toMatchObject({
-      pictureWriter: "builtin",
       picturePainter: null,
       pictureSize: "portrait",
       pictureStyle: "",
@@ -217,12 +218,37 @@ describe("settings and connections", () => {
     });
   });
 
-  it("leaves an addon painter alone when a connection goes", async () => {
-    const { engine, connectionId } = await connected();
-    const choice = { kind: "addon", addonId: "a", providerId: "p" } as const;
-    await engine.request("settings.set", { picturePainter: choice });
-    await engine.request("connections.delete", { id: connectionId });
-    expect((await engine.request("settings.get")).picturePainter).toEqual(choice);
+  it("guesses what kind of model a service with many of them runs, and lets the person say", async () => {
+    const { engine } = await setup();
+    const { id: connectionId } = await engine.request("connections.save", {
+      name: "NanoGPT",
+      service: "nanogpt",
+      protocol: "openai-completions",
+      baseUrl: "https://api.nano-gpt.com/api/v1",
+      usesKey: false,
+    });
+    const about = async (modelId: string, modelKind?: "pony") => {
+      const picturePainter = { kind: "builtin" as const, connectionId, modelId, modelKind };
+      await engine.request("settings.set", { picturePainter });
+      return engine.request("pictures.painter");
+    };
+    expect(await about("2dn-pony-v2")).toMatchObject({ kind: "pony" });
+    expect(await about("wai-illustrious-sdxl")).toMatchObject({ kind: "illustrious" });
+    expect(await about("nano-banana-3")).toMatchObject({ kind: "instructions" });
+    expect(await about("crystal-clear-xl")).toMatchObject({ kind: "sentences", hasDetails: false });
+    expect(await about("crystal-clear-xl", "pony")).toMatchObject({ kind: "pony" });
+  });
+
+  it("treats a painter that an addon provided as none chosen", async () => {
+    const { engine, platform } = await setup();
+    const store = new Store(platform.db);
+    await store.batch([
+      {
+        sql: "INSERT INTO settings (key, valueJson, updatedAt) VALUES ('picturePainter', ?, 0)",
+        params: [JSON.stringify({ kind: "addon", addonId: "a", providerId: "p" })],
+      },
+    ]);
+    expect((await engine.request("settings.get")).picturePainter).toBeNull();
   });
 });
 
@@ -410,14 +436,8 @@ describe("deleting what pictures belong to", () => {
 });
 
 describe("picture requests", () => {
-  it("lists writers and painters, and asks for exactly one way to look pictures up", async () => {
+  it("asks for exactly one way to look pictures up", async () => {
     const { engine } = await setup();
-    const providers = await engine.request("pictures.providers");
-    expect(providers.writers).toEqual([{ id: "builtin", name: "Built-in", owner: "app" }]);
-    expect(providers.painters.map((p) => p.id)).toEqual([
-      "builtin:openai-completions",
-      "builtin:google-generative-ai",
-    ]);
     await expect(engine.request("pictures.list", {})).rejects.toMatchObject({ code: "INVALID" });
     expect(await engine.request("pictures.list", { messageIds: [] })).toEqual([]);
   });

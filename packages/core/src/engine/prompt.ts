@@ -19,7 +19,7 @@ import type { LayeredPresetResult, PresetLayerNotice } from "../presets/layer.js
 import { type MessageRole, type MessageStatus, StoryTree } from "../stories/tree.js";
 import type { Generation, ModelRef, ReadyModel } from "./ai.js";
 import { EngineError } from "./errors.js";
-import type { Settings } from "./settings.js";
+import { type Settings, splitGeneration } from "./settings.js";
 
 export type ChatRow = {
   id: string;
@@ -138,7 +138,7 @@ export function generationFor(
 ): Generation {
   return {
     ...ready.generation,
-    ...JSON.parse(story.chat.generationJson),
+    ...splitGeneration(story.chat.generationJson).generation,
     ...JSON.parse(speaker?.generationJson ?? "{}"),
   };
 }
@@ -211,7 +211,14 @@ export function estimateTokens(text: string): number {
 }
 
 export type PromptAddonActor = { addonId: string; name: string };
-export type PromptPartKind = "preset" | "characters" | "persona" | "notes" | "addons" | "story";
+export type PromptPartKind =
+  | "preset"
+  | "characters"
+  | "persona"
+  | "notes"
+  | "lore"
+  | "addons"
+  | "story";
 export type PromptPart = {
   id: string;
   kind: PromptPartKind;
@@ -221,26 +228,14 @@ export type PromptPart = {
   source: string;
   pictures: string[];
   tokens: number;
-  /** Which addon owns this part (`prompt.inject` or `change.prompt`), so others cannot alter it. */
-  ownerAddonId?: string;
   addedBy?: PromptAddonActor;
   editedBy?: PromptAddonActor[];
   /** Internal link to the message row, omitted when stored in `sent_prompts`. */
   sourceMessageId?: string;
-  wasEdited?: boolean;
-};
-
-export type RemovedPromptPart = {
-  id: string;
-  source: string;
-  role: "system" | "user" | "assistant";
-  text: string;
-  removedBy: PromptAddonActor;
 };
 
 export type BuiltPrompt = {
   parts: PromptPart[];
-  removedParts: RemovedPromptPart[];
   presetNotices?: PresetLayerNotice[];
   systemPrompt: string;
   messages: Message[];
@@ -254,6 +249,8 @@ export type BuiltPrompt = {
 export type Injection = { addonId: string; injection: PromptInjection };
 
 const NOTES = "notes";
+/** Who lorebook entries belong to in a prompt. */
+export const LORE = "lore";
 
 export function sdkParticipants(cast: readonly CastRow[]): Person[] {
   return cast
@@ -308,16 +305,13 @@ export async function buildPrompt(
       expandMacro: (text: string, isBeforeStory: boolean) => string;
     }) => Promise<LayeredPresetResult>;
     hasTools?: boolean;
+    /** Mature content is on, and nobody in the story is under 18. */
+    isMatureAllowed: boolean;
     /** Added after everything else, as a request to the AI. */
     instruction?: string;
     /** Sizes only: leave the pictures out. */
     isPreview?: boolean;
     addonNames?: ReadonlyMap<string, string>;
-    changePrompt?: (input: {
-      parts: PromptPart[];
-      story: Story;
-      isPreview: boolean;
-    }) => Promise<{ parts: PromptPart[]; removedParts: RemovedPromptPart[] }>;
   },
 ): Promise<BuiltPrompt> {
   const { story, speaker, ready, settings } = input;
@@ -397,6 +391,7 @@ export async function buildPrompt(
       ...injections,
     ],
     hasTools: input.hasTools ?? false,
+    isMatureAllowed: input.isMatureAllowed,
   });
 
   const byId = new Map(story.messages.map((message) => [message.id, message]));
@@ -409,7 +404,7 @@ export async function buildPrompt(
   const kindOf = (source: string): PromptPartKind => {
     const [from, id = ""] = source.split(":");
     if (from === "history") return "story";
-    if (from === "addon") return id === NOTES ? "notes" : "addons";
+    if (from === "addon") return id === NOTES ? "notes" : id === LORE ? "lore" : "addons";
     if (layered && (layered.addedBlockAddons[id] || layered.addedControlAddons[id])) {
       return "addons";
     }
@@ -433,7 +428,7 @@ export async function buildPrompt(
     seenIds.set(base, n);
     return n === 1 ? base : `${base}#${n}`;
   };
-  let parts: PromptPart[] = items.map((item): PromptPart => {
+  const parts: PromptPart[] = items.map((item): PromptPart => {
     const source = item.sources[0] ?? "";
     const kind = kindOf(source);
     const message = item.sourceMessageId ? byId.get(item.sourceMessageId) : undefined;
@@ -466,22 +461,11 @@ export async function buildPrompt(
         (estimateTokens(item.content + tools.join("")) + 4 + pictures.length * PICTURE_TOKENS) *
           scale,
       ),
-      ...(ownerAddonId && { ownerAddonId }),
       ...(addedBy && { addedBy }),
       ...(presetEditedBy?.length && { editedBy: [...presetEditedBy] }),
       ...(item.sourceMessageId && { sourceMessageId: item.sourceMessageId }),
     };
   });
-  let removedParts: RemovedPromptPart[] = [];
-  if (input.changePrompt) {
-    const changed = await input.changePrompt({
-      parts,
-      story,
-      isPreview: input.isPreview ?? false,
-    });
-    parts = changed.parts;
-    removedParts = changed.removedParts;
-  }
   const sum = (list: PromptPart[]) => list.reduce((total, part) => total + part.tokens, 0);
   if (!input.isPreview && ready.info.pictures === false && parts.some((p) => p.pictures.length)) {
     throw new EngineError("NO_PICTURES", "This model can't see pictures");
@@ -492,22 +476,13 @@ export async function buildPrompt(
     sources: [p.source],
     ...(p.sourceMessageId && { sourceMessageId: p.sourceMessageId }),
   }));
-  const editedIds = new Set(parts.filter((p) => p.wasEdited).map((p) => p.id));
   const presetNotices = layered?.notices.filter((n) => n.kind !== "tokenLimit");
   return {
     parts,
-    removedParts,
     ...(presetNotices?.length && { presetNotices }),
     ...(input.isPreview
       ? { systemPrompt: "", messages: [] }
-      : await toMessages(
-          platform,
-          finalItems,
-          byId,
-          ready,
-          input.hasTools ?? false,
-          parts.map((p) => editedIds.has(p.id)),
-        )),
+      : await toMessages(platform, finalItems, byId, ready, input.hasTools ?? false)),
     estimate: sum(parts),
     fixed: sum(parts.filter((part) => part.kind !== "story")),
     presetId,
@@ -554,7 +529,6 @@ async function toMessages(
   byId: ReadonlyMap<string, PathMessage>,
   ready: ReadyModel,
   hasTools: boolean,
-  edited: readonly boolean[] = [],
 ): Promise<{ systemPrompt: string; messages: Message[] }> {
   const split = items.findIndex((item) => item.role !== "system");
   const head = split < 0 ? items : items.slice(0, split);
@@ -589,7 +563,6 @@ async function toMessages(
 
   for (let i = split < 0 ? items.length : split; i < items.length; i += 1) {
     const item = items[i] as AssembledMessage;
-    const isEdited = edited[i] === true;
     const source = item.sourceMessageId ? byId.get(item.sourceMessageId) : undefined;
     if (item.role !== "assistant") {
       const content: (TextContent | ImageContent)[] = [];
@@ -602,7 +575,7 @@ async function toMessages(
       say(content);
       continue;
     }
-    if (!source || isEdited) {
+    if (!source) {
       if (item.content.trim()) answer([{ type: "text", text: item.content }]);
       continue;
     }

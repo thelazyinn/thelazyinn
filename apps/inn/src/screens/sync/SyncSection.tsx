@@ -540,7 +540,7 @@ function Keys({ onAddPassword }: { onAddPassword: () => void }) {
   );
 }
 
-const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3", addon: "Addon" };
+const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3" };
 
 function Storage() {
   const { status } = useSync();
@@ -549,6 +549,18 @@ function Storage() {
   const mustEnter =
     (status.reason === "denied" && saved?.kind !== "drive") || status.reason === "storage";
   if (saved === undefined) return null;
+  if (saved?.kind === "addon") {
+    return (
+      <Section title="Storage">
+        <p className="text-sm leading-snug">
+          Your devices synced through the addon {saved.name}. Addons can no longer hold sync files,
+          so sync has stopped. Everything is on this device, and nothing in the old storage was
+          deleted. Choose a new place to go on, on each of your devices.
+        </p>
+        <StorageForm saved={null} onDone={() => void reload()} />
+      </Section>
+    );
+  }
   return (
     <Section title="Storage">
       {saved && (
@@ -557,11 +569,9 @@ function Storage() {
           <span className="block text-muted">
             {saved.kind === "drive"
               ? (saved.account ?? "Hidden app folder")
-              : saved.kind === "addon"
-                ? saved.name
-                : saved.kind === "webdav"
-                  ? `${saved.name} at ${saved.url}`
-                  : saved.bucket}
+              : saved.kind === "webdav"
+                ? `${saved.name} at ${saved.url}`
+                : saved.bucket}
           </span>
         </p>
       )}

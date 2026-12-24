@@ -3,10 +3,10 @@ import { Download, RefreshCw, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import repository from "../../../../../package.json";
 import { platform } from "../../lib/engine";
+import { openPage } from "../../lib/guides";
 import { Button } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { isNewer } from "../discover/registry";
-import { openPage } from "./services";
 
 const REPO =
   /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(repository.repository.url)?.[1] ??

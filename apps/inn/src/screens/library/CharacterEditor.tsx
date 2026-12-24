@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ask, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
+import { LooksFields } from "../pictures/LooksFields";
+import { MakePortrait } from "../pictures/PortraitTools";
+import { VoiceField } from "../voice/VoicePicker";
 import { ChipInput } from "./ChipInput";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
@@ -14,7 +16,6 @@ import {
   characterToForm,
   emptyCharacter,
   formToCharacter,
-  MAX_LOOKS,
   move,
 } from "./logic";
 import { type PendingCharacter, takePending } from "./pendingCharacter";
@@ -228,20 +229,20 @@ function Editor({
           onChange={(description) => change({ description })}
           rows={6}
         />
-        <TextField
-          label="Looks"
-          help="How they look, for pictures: hair, eyes, build, clothes. Optional."
-          value={form.looks}
+        <LooksFields
+          name={form.name}
+          description={form.description}
+          looks={form.looks}
           onChange={(looks) => change({ looks })}
-          maxLength={MAX_LOOKS}
-          action={
-            <DraftLooks
-              name={form.name}
-              description={form.description}
-              onDrafted={(looks) => change({ looks })}
-            />
-          }
         />
+        {id && (
+          <VoiceField
+            owner={{ kind: "character", id }}
+            label="Voice"
+            help="Reads what they write aloud. Saved as soon as you choose it."
+            emptyLabel="Use the usual voice"
+          />
+        )}
         <TextField
           label="Personality"
           value={form.personality}
@@ -407,16 +408,12 @@ function TextField({
   value,
   onChange,
   rows = 4,
-  maxLength,
-  action,
 }: {
   label: string;
   help?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
-  maxLength?: number;
-  action?: ReactNode;
 }) {
   return (
     <Field label={label} help={help}>
@@ -426,10 +423,8 @@ function TextField({
             id={fieldId}
             value={value}
             rows={rows}
-            maxLength={maxLength}
             onChange={(event) => onChange(event.target.value)}
           />
-          {action}
         </>
       )}
     </Field>

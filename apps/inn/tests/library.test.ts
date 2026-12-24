@@ -303,6 +303,22 @@ describe("preset controls", () => {
     expect(hiddenParts(preset, { mode: "b", wild: 3 }).controls.has("note")).toBe(true);
   });
 
+  it("shows the NSFW section only while mature content is on", () => {
+    const nsfw: PresetV1 = {
+      ...preset,
+      sections: [
+        {
+          id: "mature",
+          title: "NSFW",
+          showWhen: { flag: "matureContent" },
+          controls: [{ id: "nsfw", type: "toggle", label: "Allow", defaultValue: false }],
+        },
+      ],
+    };
+    expect([...hiddenParts(nsfw, {}, false).sections]).toEqual(["mature"]);
+    expect([...hiddenParts(nsfw, {}, true).sections]).toEqual([]);
+  });
+
   it("falls back to the default when a saved value does not fit", () => {
     const values = resolveValues(preset, { mode: 5, wild: 7 });
     expect(values.get("mode")).toBe("a");

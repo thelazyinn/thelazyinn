@@ -132,8 +132,21 @@ export function matchesVersion(range: string, version: string): boolean {
   return fixedMinor ? b === minor && c >= patch : b > minor || (b === minor && c >= patch);
 }
 
-/** 0.4 only adds to 0.3, so addons written for the last 0.3 version still work. */
-const SDK_VERSIONS_KEPT = [SDK_API_VERSION, "0.3.0"];
+/** Addons for these versions still work, unless they use something that 0.5 took out. */
+const SDK_VERSIONS_KEPT = [SDK_API_VERSION, "0.4.1", "0.3.0"];
+
+const REMOVED_SLOTS: Record<string, string> = {
+  memory: "deciding what the AI remembers",
+  image: "making pictures for the app",
+  sync: "storing sync files",
+};
+
+/** What an addon for an older kit does that addons can no longer do, in words. */
+export function removedUses(raw: unknown): string[] {
+  const slots = (raw as { slots?: unknown } | null)?.slots;
+  if (!Array.isArray(slots)) return [];
+  return slots.flatMap((slot) => REMOVED_SLOTS[String(slot)] ?? []);
+}
 
 export function matchesSdk(range: string, version?: string): boolean {
   return (version ? [version] : SDK_VERSIONS_KEPT).some((kept) => matchesVersion(range, kept));
@@ -148,6 +161,13 @@ export function isLegacyManifest(raw: unknown): boolean {
 }
 
 export function readManifest(raw: unknown, isBundled = false): Manifest {
+  const gone = removedUses(raw);
+  if (gone.length > 0) {
+    throw new EngineError(
+      "INVALID_FILE",
+      `This addon is made for ${gone.join(" and ")}. The app does that itself now, so it can't be added`,
+    );
+  }
   const parsed = ManifestSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -244,13 +264,9 @@ export function isCovered(manifest: Manifest, approval: Approval | undefined): b
 }
 
 /** A way to read private things together with a way out. The install screen warns about this. */
-export function canLeak(
-  manifest: Pick<Manifest, "permissions" | "tools" | "slots" | "frames">,
-): boolean {
+export function canLeak(manifest: Pick<Manifest, "permissions" | "tools" | "frames">): boolean {
   const reads =
     manifest.tools.length > 0 ||
-    manifest.slots.includes("memory") ||
-    manifest.slots.includes("image") ||
     manifest.permissions.includes("story.read") ||
     manifest.permissions.includes("library.read");
   return reads && (manifest.permissions.includes("network") || manifest.frames.length > 0);

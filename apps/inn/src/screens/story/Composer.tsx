@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowUp, ImagePlus, PenLine, Plus, Square, X } from "lucide-react";
+import { ArrowUp, ImagePlus, Mic, PenLine, Plus, Square, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -14,11 +14,16 @@ import {
 } from "react";
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { cx, IconButton } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
 import { Glance } from "../addons/Glance";
+import { DictationPanel } from "../voice/DictationPanel";
+import { dictation, microphoneWords, useDictating } from "../voice/dictation";
+import { joinWords } from "../voice/dictationStore";
+import { player } from "../voice/player";
 import { AddonButtons, useCommandsFromAddons } from "./AddonBits";
 import { type CommandContext, listCommands } from "./commands";
 import { InkDots } from "./MessageParts";
@@ -35,6 +40,8 @@ export type ComposerProps = {
   lastReply: StoredMessage | undefined;
   seesPictures: boolean | null;
   gauge: ReactNode;
+  /** Floats above the box, such as the controls of a voice reading. */
+  above?: ReactNode;
   showAboveBox?: boolean;
   /** Words to put in the box, such as a message that was taken back. */
   restored?: Restored;
@@ -50,11 +57,16 @@ export function Composer({
   lastReply,
   seesPictures,
   gauge,
+  above,
   showAboveBox = true,
   restored,
   onSent,
 }: ComposerProps) {
-  const { attempt, toast } = useFeedback();
+  const { attempt, toast, showError } = useFeedback();
+  const settings = useSettings();
+  const dictating = useDictating();
+  /** What the box held before the person began to speak. */
+  const before = useRef("");
   const isWide = useIsWide();
   const listId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -83,12 +95,21 @@ export function Composer({
     return () => el.removeEventListener("focusout", leave);
   }, [isFocused]);
 
+  /** Changes the text from outside the box. What is being dictated stays after it. */
+  const changeText = (change: (typed: string) => string) => {
+    const spoken = dictation.state();
+    if (!spoken) return setText(change);
+    before.current = change(before.current);
+    setText(joinWords(before.current, spoken.text));
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changeText only reads refs and stores
   useLayoutEffect(() => {
     if (!restored || restored.seq === lastRestored.current) return;
     lastRestored.current = restored.seq;
     box.current?.focus();
     if (restored.onlyIfEmpty && (box.current?.value || files.length > 0)) return;
-    setText((typed) =>
+    changeText((typed) =>
       typed.trim() ? [restored.text, typed].filter(Boolean).join("\n\n") : restored.text,
     );
     setFiles((attached) => [
@@ -315,8 +336,10 @@ export function Composer({
     if (event.kind === "focus") {
       requestAnimationFrame(() => box.current?.focus());
     } else if (event.kind === "set") {
-      setText(event.text ?? "");
+      changeText(() => event.text ?? "");
       if (event.files) setFiles(event.files);
+    } else if (event.kind === "insert" && event.text && dictation.state()) {
+      changeText((typed) => typed + event.text);
     } else if (event.kind === "insert" && event.text) {
       const start = box.current?.selectionStart ?? text.length;
       const end = box.current?.selectionEnd ?? start;
@@ -326,6 +349,46 @@ export function Composer({
   useEngineEvent("turn", (event) => {
     if (event.chatId === chatId && event.stage === "ended") drafting.current = null;
   });
+
+  // The words go into the message as they come, so nothing is lost if the page is left.
+  const said = dictating?.text ?? "";
+  useEffect(() => {
+    if (said) setText(joinWords(before.current, said));
+  }, [said]);
+  useEffect(() => () => dictation.cancel(), []);
+
+  const endDictation = async (ending: Promise<string | undefined>, isSent = false) => {
+    const words = await ending;
+    if (words === undefined) return;
+    if (!words) {
+      toast("Nothing was heard. Check that the right microphone is on, and try again.");
+      return;
+    }
+    const all = joinWords(before.current, words);
+    if (isSent) await submit(all, files);
+    else edit(all);
+  };
+  const dictate = async () => {
+    player.stop();
+    before.current = text;
+    try {
+      await dictation.start(chatId, () => void endDictation(dictation.stop()));
+    } catch (error) {
+      const words = microphoneWords(error);
+      if (words) toast(words);
+      else showError(error);
+    }
+  };
+  const isDictating = dictating !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only while the person speaks
+  useEffect(() => {
+    if (!isDictating) return;
+    const leave = () => {
+      if (document.visibilityState === "hidden") void endDictation(dictation.stop());
+    };
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [isDictating]);
 
   const canSend = (text.trim().length > 0 || files.length > 0) && !isSending;
   const isExpanded = text.length > 0 || (isFocused && !isDrafting);
@@ -360,6 +423,7 @@ export function Composer({
               <AddonButtons place="composer.above" chatId={chatId} />
             </div>
           )}
+          {above}
           {hasGroup && (
             <fieldset className="inn-scroll-x mb-2 flex items-center gap-1.5">
               <legend className="sr-only">Let someone speak now</legend>
@@ -414,7 +478,29 @@ export function Composer({
                 )}
               </div>
             )}
+            {dictating && (
+              <DictationPanel
+                dictating={dictating}
+                text={text}
+                canSend={!isBusy && !isSending}
+                onStop={() => void endDictation(dictation.stop())}
+                onSend={() => {
+                  if (meta.own.readReplies ?? settings?.readReplies) player.unlock();
+                  void endDictation(dictation.stop(), true);
+                }}
+                onRetry={() => void endDictation(dictation.retry())}
+                onKeep={() => {
+                  dictation.cancel();
+                  edit(text);
+                }}
+                onDiscard={() => {
+                  dictation.cancel();
+                  edit(before.current);
+                }}
+              />
+            )}
             <div
+              hidden={isDictating}
               className={cx(
                 "grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-0.5 p-1.5",
                 isExpanded && "gap-y-1",
@@ -513,6 +599,17 @@ export function Composer({
                 className={cx("flex items-end gap-0.5", isExpanded && "col-start-3 row-start-2")}
               >
                 {gauge}
+                {settings?.dictationModel && (
+                  <IconButton
+                    label="Dictate"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={isDrafting || isSending}
+                    onClick={() => void dictate()}
+                  >
+                    <Mic />
+                  </IconButton>
+                )}
                 <button
                   type="button"
                   aria-label={isBusy ? "Stop" : "Send"}

@@ -26,7 +26,8 @@ export function FromPictures() {
   const [isAdding, setIsAdding] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
-  const inUse = model ?? settings?.helperModel ?? settings?.mainModel ?? null;
+  const inUse =
+    model ?? settings?.tidyModel ?? settings?.helperModel ?? settings?.mainModel ?? null;
   const { data: models } = useQuery(
     "models.list",
     inUse ? { connectionId: inUse.connectionId } : null,

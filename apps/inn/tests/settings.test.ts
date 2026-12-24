@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findServices } from "../src/screens/settings/abilities";
 import { describeCounts, formatBytes } from "../src/screens/settings/backupText";
 import { toHex } from "../src/screens/settings/colors";
 import {
@@ -9,6 +10,7 @@ import {
   MAX_SHOWN,
   searchModels,
 } from "../src/screens/settings/models";
+import { readShape } from "../src/screens/settings/painter";
 import { STARTERS } from "../src/screens/settings/starters";
 import {
   barWidth,
@@ -50,6 +52,35 @@ describe("colour conversion", () => {
 });
 
 const model = (id: string, name?: string) => ({ id, info: name ? { name } : {} });
+
+describe("service search", () => {
+  const list = [
+    { name: "OpenRouter", can: ["text", "pictures"] as const },
+    { name: "OpenAI", can: ["text", "pictures"] as const },
+    { name: "DeepSeek", can: ["text"] as const },
+  ];
+  const names = (query: string, ability: "text" | "pictures" | null) =>
+    findServices(list, query, ability).map((row) => row.name);
+
+  it("filters by name and by what a service can do", () => {
+    expect(names("", null)).toHaveLength(3);
+    expect(names("open", null)).toEqual(["OpenRouter", "OpenAI"]);
+    expect(names("", "pictures")).toEqual(["OpenRouter", "OpenAI"]);
+    expect(names("deep", "pictures")).toEqual([]);
+  });
+});
+
+describe("model facts", () => {
+  it("says what matters for a model that paints", () => {
+    expect(describeModel({ paint: { references: 1, perPicture: 0.03 } }, "pictures")).toEqual([
+      "Uses up to 1 reference picture",
+      "From $0.03 a picture",
+    ]);
+    expect(describeModel({ paint: { references: 0 } }, "pictures")).toEqual([
+      "Works from words only",
+    ]);
+  });
+});
 
 describe("model search", () => {
   const list = [
@@ -219,6 +250,16 @@ describe("welcome steps", () => {
       expect(character.name.trim()).not.toBe("");
       expect(character.greetings.length).toBeGreaterThan(0);
       expect(character.description).not.toBe("");
+    }
+  });
+});
+
+describe("picture sizes typed by hand", () => {
+  it("reads a width and a height, in steps of 8", () => {
+    expect(readShape("832 × 1216")).toEqual([832, 1216]);
+    expect(readShape(" 1000x1500 ")).toEqual([1000, 1504]);
+    for (const wrong of ["", "832", "10 x 10", "wide", "9999 x 9999"]) {
+      expect(readShape(wrong)).toBeUndefined();
     }
   });
 });

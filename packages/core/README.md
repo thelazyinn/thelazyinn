@@ -28,6 +28,12 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `addons/host.ts`, `addons/calls.ts` | Installs, approves, starts and stops addons, and checks each thing they ask for against what the user approved. |
 | `addons/frame.ts`, `addons/runtime.ts`, `addons/protocol.ts` | The closed-off frame, the `inn` object inside it, and the checked messages between the two. |
 | `addons/package.ts`, `addons/manifest.ts` | Reads addon zips and manifests. |
+| `services/*` | One adapter for each AI service (what it can do, its lists and how it is asked), and the shared requests for pictures, speech, dictation and quick choices. |
+| `engine/decide.ts`, `engine/setup.ts`, `engine/adults.ts` | Picking between fixed options with a small model, setting up a new story from its card, and noticing who may be under 18. |
+| `lore/*` | Finds the lorebook entries a story mentions. Search patterns run in a worker that is stopped when one hangs. |
+| `presets/*` | Converts SillyTavern presets and tidies them with AI. |
+| `pictures/*`, `cards/looks.ts` | The scene sheet, the picture request for each kind of model, painting, and Looks. |
+| `speech/*` | Reading aloud in one voice or performed from a checked script, and dictation. |
 | `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
 | `sync/*` | Which tables sync and how (`kinds.ts`), where to sync to (`storage.ts`), running knapsync (`sync.ts`) and the words for a conflict (`conflicts.ts`). |
 | `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |

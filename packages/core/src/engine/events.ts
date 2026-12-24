@@ -28,7 +28,8 @@ export type Changed =
   | "models"
   | "addons"
   | "usage"
-  | "pictures";
+  | "pictures"
+  | "voices";
 
 export type EngineEvents = {
   turn: {
@@ -78,6 +79,7 @@ export type EngineEvents = {
   /** Screen actions requested by an addon (`scrollTo`, `openDrawer`). */
   ui:
     | { chatId: string; kind: "scrollTo"; messageId: string }
+    | { chatId: string; kind: "readAloud"; messageId: string }
     | { chatId: string; kind: "openDrawer"; tab: "story" | "addons" };
   /** Progress of one picture. A moment names its story and message; a portrait its subject. */
   "picture.stage": {

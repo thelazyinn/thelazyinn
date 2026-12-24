@@ -8,17 +8,14 @@ import type {
   Inn,
   JsonValue,
   Lorebook,
-  PainterProvider,
   Part,
   PartRule,
-  PictureWriterProvider,
   PresetV1,
   PresetValidationResult,
   PromptInjection,
   Setting,
   StateHandle,
   Story,
-  SyncStorageProvider,
   Tool,
   View,
   WindowOptions,
@@ -115,9 +112,6 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   const sharedAllowHandlers = new Map<string, AllowChangesHandler>();
   const openedWindows: { id: string; data?: JsonValue; options?: WindowOptions }[] = [];
   let upgradeHandler: ((value: JsonValue, oldVersion: number) => JsonValue) | null = null;
-  const pictureWriters: PictureWriterProvider[] = [];
-  const painters: PainterProvider[] = [];
-  const syncStorages: SyncStorageProvider[] = [];
   const injectors: ((story: Story) => ReturnType<Injector>)[] = [];
   const settingsFields: Setting[] = [];
   const listeners: { name: keyof Events; listener: (data: never) => void }[] = [];
@@ -191,10 +185,6 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     change: {
       message: missing("change.message"),
       speaker: missing("change.speaker"),
-      prompt: missing("change.prompt"),
-      tools: missing("change.tools"),
-      toolCall: missing("change.toolCall"),
-      toolResult: missing("change.toolResult"),
       liveText: missing("change.liveText"),
       reply: missing("change.reply"),
       afterReply: missing("change.afterReply"),
@@ -308,20 +298,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       bytes: missing("pictures.bytes"),
     },
     slots: {
-      memory: missing("slots.memory"),
       catalog: missing("slots.catalog"),
-      pictureWriter: (provider) => {
-        pictureWriters.push(provider);
-        return none();
-      },
-      painter: (provider) => {
-        painters.push(provider);
-        return none();
-      },
-      sync: (provider) => {
-        syncStorages.push(provider);
-        return none();
-      },
     },
     state: {
       kv: {
@@ -346,6 +323,9 @@ export function createFakeInn(options: FakeInnOptions = {}) {
         if (!options.ask) throw new Error("ai.ask was not expected");
         return options.ask(request);
       },
+      decide: missing("ai.decide"),
+      picture: missing("ai.picture"),
+      readAloud: missing("ai.readAloud"),
       countTokens: (text) => Math.ceil(text.length / 4),
     },
     secrets: {
@@ -397,9 +377,6 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     parts,
     panels,
     pages,
-    pictureWriters,
-    painters,
-    syncStorages,
     openedWindows,
     settingsFields,
     toasts,

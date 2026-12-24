@@ -6,6 +6,7 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -20,6 +21,7 @@ import { Frame, type Route } from "./Frame";
 import { copyName, matchesQuery, storiesUsing } from "./logic";
 import { PresetControls } from "./PresetControls";
 import { PresetTextEditor } from "./PresetTextEditor";
+import { TidySheet } from "./TidySheet";
 
 const back = () => go("library", "presets");
 
@@ -97,6 +99,7 @@ function PresetPage({ id }: { id: string }) {
   ]);
   const { attempt, confirm, toast } = useFeedback();
   const exportItem = useExport();
+  const [isTidying, setTidying] = useState(false);
   const [values, setValues] = useState<{ id: string; values: Record<string, unknown> }>();
 
   if (error) {
@@ -113,7 +116,7 @@ function PresetPage({ id }: { id: string }) {
       </Page>
     );
   }
-  const { rawPreset: preset, isBuiltIn, layered, switches } = data;
+  const { rawPreset: preset, isBuiltIn, layered, switches, mature } = data;
   const current = (values?.id === id ? values.values : data.defaults) as typeof data.defaults;
   const isChanged = JSON.stringify(current) !== JSON.stringify(data.defaults);
   const isDefault = settings?.defaultPresetId === id;
@@ -160,6 +163,11 @@ function PresetPage({ id }: { id: string }) {
               onSelect: () => go("library", "presets", id, "text"),
             },
             { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
+            !isBuiltIn && {
+              label: "Tidy up with AI",
+              icon: <Sparkles />,
+              onSelect: () => setTidying(true),
+            },
             {
               label: "Export",
               icon: <Download />,
@@ -180,6 +188,7 @@ function PresetPage({ id }: { id: string }) {
         </Menu>
       }
     >
+      {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
       <div className="mb-5 flex flex-col gap-2 px-1">
         {preset.description && (
           <p className="text-[13px] leading-snug text-muted">{preset.description}</p>
@@ -200,6 +209,7 @@ function PresetPage({ id }: { id: string }) {
       <PresetControls
         preset={layered.preset}
         layered={layered}
+        mature={mature}
         switches={switches}
         onToggleAddon={(addonId, enabled) =>
           void attempt(() => ask("presets.setAddonEnabled", { presetId: id, addonId, enabled }))

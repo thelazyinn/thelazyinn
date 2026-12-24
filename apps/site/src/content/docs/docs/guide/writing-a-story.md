@@ -1,9 +1,16 @@
 ---
 title: Writing a story
-description: Openings, the story drawer, the message box, message menus, personas, and the small comforts that make a long session easier.
+description: Openings, the side panel, the message box, message menus, personas, and the small comforts that make a long session easier.
 ---
 
 This page covers the parts of a story screen you will use every day. For installing the app and connecting an AI, start with [Getting started](/docs/guide/getting-started).
+
+## Quick start
+
+1. Press **New story** and choose one character, or several for a group.
+2. Read the opening, or write your own.
+3. Write what you do or say, and send it.
+4. Not happy with a reply? Press **Write this reply again**. Every version is kept, and you can go back and forth between them.
 
 ## Choose or write an opening
 
@@ -15,30 +22,31 @@ A new story starts with the character’s greeting. You can replace it before th
 
 An opening is saved as one more swipe on the first message, so you can flip back to the greeting. This works on a story with no replies yet, or one that holds only the opening greeting.
 
-## The story drawer
+## The side panel
 
-Open the right-hand drawer from inside a story.
-
-- **Story** — the cast, your pinned notes, and the story’s addons in a folded section above the notes.
-- **Preset** — the preset and its switches and sliders, for this story only.
-
-Choosing an addon from the tray at the top closes the drawer so a docked addon panel is never hidden behind it. Addons that call `chat.openDrawer("addons")` still open the right place.
+Press the button at the top right to open it. It holds everything that belongs to this story: the people, the model, voices, pictures, notes and lorebooks, and the preset on its own tab. See [The story side panel](/docs/guide/story-panel).
 
 ## The message box
 
 - The box stays compact until you focus it or type. Then it opens to the full width above the buttons.
 - **Take back** puts what you wrote back in the box, so you never lose typed text.
 - **Write as me** asks the AI to suggest your next line. If it fails, the app shows you the error.
+- Type `/` for commands such as `/continue`, `/note` or `/me`, `#` for a text saved in **Library → Saved texts**, and `@` for a name in a group.
+- The small ring shows how full [the AI’s memory](/docs/guide/memory) is.
 - **Latest** takes you back to the end of the story.
 - Addons that have a quick look share **one button above Send**, so the box does not fill up with one button per addon.
 
 ## Message menus
 
-On a touch screen, **press and hold** a message to open its menu. From there you can choose **Illustrate this moment** (see [Making pictures](/docs/guide/pictures)).
+**Copy**, **Read aloud** and **Edit** are under the newest reply, and everything else is behind **…**. On a touch screen you can also **press and hold** a message. From there you can choose **Illustrate this moment** (see [Making pictures](/docs/guide/pictures)).
 
 ## Replies, thinking and tools
 
 A reply is drawn in order. Words, the model’s thinking, and the results of tools each appear as their own piece, and new words fade in smoothly as they arrive. Dice rolls and tracker changes from addons show up in the chat as well.
+
+## Listen and speak
+
+Press **Read aloud** under a reply to hear it, or use the microphone in the message box to speak your next message. See [Reading aloud](/docs/guide/reading-aloud) and [Dictation](/docs/guide/dictation).
 
 ## Personas
 

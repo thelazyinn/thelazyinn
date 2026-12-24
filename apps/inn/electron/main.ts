@@ -38,6 +38,7 @@ import {
   protocol,
   session,
   shell,
+  systemPreferences,
   Tray,
   type UtilityProcess,
   utilityProcess,
@@ -450,10 +451,27 @@ function serveApp(): void {
 }
 
 function lockDown(): void {
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
-    callback(false),
+  // Only the microphone, for dictation, and only for the app's own page, never an addon's frame.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const isOurs =
+      permission === "media" &&
+      details.isMainFrame &&
+      originOf(details.requestingUrl) === appOrigin &&
+      "mediaTypes" in details &&
+      details.mediaTypes?.length === 1 &&
+      details.mediaTypes[0] === "audio";
+    if (!isOurs) callback(false);
+    else if (process.platform !== "darwin") callback(true);
+    else
+      void systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
+  });
+  session.defaultSession.setPermissionCheckHandler(
+    (_wc, permission, origin, details) =>
+      permission === "media" &&
+      details.isMainFrame &&
+      details.mediaType === "audio" &&
+      originOf(origin) === appOrigin,
   );
-  session.defaultSession.setPermissionCheckHandler(() => false);
   app.on("web-contents-created", (_event, contents) => {
     const owner = contents.id;
     contents.on("render-process-gone", () => releasePage(owner));

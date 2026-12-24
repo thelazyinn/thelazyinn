@@ -25,6 +25,10 @@ export function noticeText(code: string, name: string, message?: string): string
       return `${name} was left out of this reply${message ? `: ${message}` : "."}`;
     case "ADDON_TEXT_LEFT_OUT":
       return "Some text from addons didn't fit in the AI's memory and was left out. The Prompt Inspector shows which.";
+    case "LORE_PATTERN_SLOW":
+      return `A search pattern in the lorebook ${name} takes too long, so it was skipped. The story's lorebook settings show which.`;
+    case "LORE_PATTERNS_FAILED":
+      return "Lorebook search patterns couldn't be run, so entries that use them were left out.";
     default:
       return undefined;
   }

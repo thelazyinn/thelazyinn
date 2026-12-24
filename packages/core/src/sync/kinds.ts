@@ -131,6 +131,15 @@ const pictures = (item: string, where: string, links: Link[]): SyncTable => ({
   ],
 });
 
+const voices = (owner: "story" | "character" | "persona"): SyncTable => ({
+  table: "voices",
+  key: ["ownerKind", "ownerId", "voiceSet"],
+  item: "$row.ownerId",
+  where: `$row.ownerKind = '${owner}'`,
+  columns: ["voice", "isGuess"],
+  stamp: ["updatedAt"],
+});
+
 const inJson = (ids: string[]) => [JSON.stringify(ids)];
 
 /** Stories show their own copy of a name and picture, so it is refreshed from the source. */
@@ -293,6 +302,7 @@ const story = (newId: () => string): SyncKind => ({
       nullWhenGone("characterId", "characters"),
       nullWhenGone("personaId", "personas"),
     ]),
+    voices("story"),
   ],
 });
 
@@ -312,7 +322,7 @@ export function syncKinds(
           "DELETE FROM connections WHERE id = ?",
         ].map((sql) => ({ sql, params: [id] })),
       tables: [
-        own("connections", ["name", "protocol", "baseUrl", "usesKey", "createdAt"], {
+        own("connections", ["name", "service", "protocol", "baseUrl", "usesKey", "createdAt"], {
           ...(!options.isLocalSynced && { where: `NOT (${LOCAL_ADDRESS})` }),
         }),
       ],
@@ -387,6 +397,7 @@ export function syncKinds(
         [
           "DELETE FROM pictures WHERE characterId = ? AND messageId IS NULL",
           "DELETE FROM lorebook_links WHERE characterId = ?",
+          "DELETE FROM voices WHERE ownerKind = 'character' AND ownerId = ?",
           "DELETE FROM characters WHERE id = ?",
         ].map((sql) => ({ sql, params: [id] })),
       after: copyToCast("characters", "characterId"),
@@ -404,6 +415,7 @@ export function syncKinds(
         pictures("$row.characterId", "$row.messageId IS NULL AND $row.characterId IS NOT NULL", [
           nullWhenGone("chatId", "chats"),
         ]),
+        voices("character"),
       ],
     },
     {
@@ -413,11 +425,13 @@ export function syncKinds(
       delete: (id) =>
         [
           "DELETE FROM pictures WHERE personaId = ? AND messageId IS NULL",
+          "DELETE FROM voices WHERE ownerKind = 'persona' AND ownerId = ?",
           "DELETE FROM personas WHERE id = ?",
         ].map((sql) => ({ sql, params: [id] })),
       after: copyToCast("personas", "personaId", " AND chat_participants.leftAt IS NULL"),
       tables: [
         own("personas", ["name", "nickname", "description", "looks", "avatarHash", "createdAt"]),
+        voices("persona"),
         pictures("$row.personaId", "$row.messageId IS NULL AND $row.personaId IS NOT NULL", [
           nullWhenGone("chatId", "chats"),
         ]),
@@ -614,6 +628,8 @@ export function syncKinds(
             "outputTokens",
             "cacheReadTokens",
             "cacheWriteTokens",
+            "amount",
+            "unit",
             "costUsd",
             "costSource",
             "createdAt",

@@ -11,6 +11,9 @@ const WHAT: Record<HiddenPromptKey, string> = {
   title: "Asks the helper model to name a story after the first few messages.",
   writeAsMe: "Used by Write as me, which drafts your next message in your own voice.",
   continue: "Used when a reply is cut short and you press Continue.",
+  performScript:
+    "Tells the script writer how to turn a message into a performance with voices and feelings.",
+  findWords: "Finds names and made-up words in your stories, so dictation spells them right.",
   nextReply: "Used when you ask for a reply without writing a message first.",
 };
 

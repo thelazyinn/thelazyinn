@@ -20,6 +20,7 @@ export function MessageList({
   sending,
   scrollToEnd,
   scrollTarget,
+  note,
   onLoadOlder,
   children,
 }: {
@@ -32,6 +33,8 @@ export function MessageList({
   /** Changes when the reader sent something and wants to see the end. */
   scrollToEnd: number;
   scrollTarget?: { messageId: string; seq: number } | null;
+  /** Something to say right under one of the messages. */
+  note?: { messageId: string; content: ReactNode } | null;
   onLoadOlder: () => Promise<void>;
   children?: ReactNode;
 }) {
@@ -130,6 +133,7 @@ export function MessageList({
                   isStart={message.id === contextStartId}
                   others={writers}
                 />
+                {note?.messageId === message.id && note.content}
               </div>
             ))}
           </MessagePicturesProvider>
@@ -146,7 +150,9 @@ export function MessageList({
       </div>
       <div
         className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
-        style={{ bottom: "calc(var(--composer-h, 8.5rem) + 0.25rem)" }}
+        style={{
+          bottom: "calc(var(--composer-h, 8.5rem) + var(--reading-bar-h, 0rem) + 0.25rem)",
+        }}
       >
         <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-center">
           <button

@@ -31,7 +31,7 @@ Create `manifest.json` at the root of the project. This example is taken directl
   "id": "com.example.dice",
   "name": "Pocket Dice",
   "version": "1.0.0",
-  "sdkVersion": "^0.4.0",
+  "sdkVersion": "^0.5.0",
   "worksIn": ["story"],
   "description": "Type /d 20 to roll a die in your story.",
   "icon": "lucide:dices"
@@ -41,7 +41,7 @@ Create `manifest.json` at the root of the project. This example is taken directl
 Key fields:
 
 - `id` — reverse-domain identifier (`a-z`, `0-9`, `.`, `-`, 2–64 chars). Never start with `thelazyinn.` (reserved for bundled addons).
-- `sdkVersion` — semver range matched against the SDK version (while pre-1.0, `^0.4.0` matches `0.4.x`). The app also still runs addons written for `^0.3.0`.
+- `sdkVersion` — semver range matched against the SDK version (while pre-1.0, `^0.5.0` matches `0.5.x`). The app also still runs addons written for `^0.3.0` and `^0.4.0`.
 - `worksIn` — `["story"]`, `["page"]`, or both. An addon without `"story"` never runs inside stories.
 - `permissions` — omit if your addon does not need any. Slash commands only read their own arguments, so Pocket Dice asks for **zero permissions**.
 

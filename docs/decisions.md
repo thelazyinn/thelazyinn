@@ -32,6 +32,8 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **A key is tied to one server.** It is only attached to requests for the address it was saved for.
 - **Unencrypted `http` only on your own device and home network.** Internet addresses must use `https`.
 - **Addons run sandboxed**, with a list of permissions the user approves.
+- **Only the app's own page may use the microphone.** Addon frames never can, and recordings aren't saved.
+- **Sexual scenes are off by default**, shown only with mature content on, and left out when someone in the story reads as under 18. Setting up a new story may switch them on when a model is sure that the card asks for it and that everyone is an adult; the story shows it, with Undo. A decision or helper model reads each card once, and a plain text check always runs as well, for people without such a model and for when it fails. Either one is enough to leave the scenes out. Neither can promise to notice everyone.
 - **Desktop window rules.** The window can only load the app itself. Web links open in your browser, and only `http` and `https` addresses are opened.
 
 ## Sync
@@ -47,6 +49,15 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Tool calls, not text scraping.** The engine changes story state through typed tool calls and never parses tags out of prose.
 - **Your memory limit.** Stories are sent word for word up to a limit you choose. Near it, the app warns you and you decide what to do. Nothing is deleted.
 - **Closing mid-reply.** The reply stops and what had arrived is kept. On desktop the app can keep running in the tray so a reply can finish. On Android a foreground service keeps a reply running while the app is in the background, and swiping the app away stops it.
+
+## AI services, pictures and voice
+
+- **AI services are adapters in the app, not addons.** Every service has its own quirks, and a key must never reach an addon. Anyone can add a service with a pull request. Why: a painter or voice from an addon could never use the app's own models, settings and usage page.
+- **Addons add what the app doesn't have.** They no longer replace memory, sync, pictures or tools, and the app depends on none of them. Lorebooks and preset import moved into the engine.
+- **All models are chosen on one screen**, one row for each job. Why: they used to be spread over several pages.
+- **A small model tunes a story once, at the start.** Why: tuning along the way feeds on itself; a sad scene gets marked sad and then gets sadder.
+- **A performed reading is checked against the message**, line by line, and refused if anything was made up.
+- **Dictation goes to the service the user chose**, in pieces cut at pauses, and never sends a message by itself.
 
 ## Desktop releases
 

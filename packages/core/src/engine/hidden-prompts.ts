@@ -32,6 +32,22 @@ Answer with one name from the list and nothing else.`,
     name: "Replying without a message",
     text: "[{{user}} waits. Write {{char}}'s next reply and move the scene forward.]",
   },
+  findWords: {
+    version: 1,
+    name: "Finding words for dictation",
+    text: `Find the words in a story that a dictation service would spell wrong, so that it can be told to expect them.
+
+Take names of people, creatures, places, shops, ships, groups and things, and words made up for this story, such as those of a science fiction or fantasy world. Leave out ordinary words, well-known names and places, and anything a dictionary has.`,
+  },
+  performScript: {
+    version: 1,
+    name: "Performing a message",
+    text: `You are the script editor of an audio drama. Turn a passage from a roleplay story into a script that actors will perform.
+
+Give each spoken line to the person who says it, going by the text around it. Give everything else to the Narrator. Narration may be made easier to listen to: turn marks, symbols and lists into natural sentences, and drop a short "she says" when the voice already shows who speaks. Never add events, and never shorten the story.
+
+Choose feelings from what happens in the passage. Let them build and fade instead of changing with every line, and keep the Narrator steady.`,
+  },
 } as const;
 
 export type HiddenPromptKey = keyof typeof PROMPTS;

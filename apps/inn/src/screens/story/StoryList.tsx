@@ -6,6 +6,7 @@ import { go, swap } from "../../lib/nav";
 import { askable, useSync } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
 import { Button, Chip, cx, IconButton, TextInput } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
 import { Menu } from "../../ui/overlays";
@@ -66,6 +67,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
             <span className="sr-only">Stories</span>
             <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
           </h1>
+          <Guide page="writing-a-story" about="Stories" className="size-9! md:size-8!" />
           <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
             <FolderCog />
           </IconButton>

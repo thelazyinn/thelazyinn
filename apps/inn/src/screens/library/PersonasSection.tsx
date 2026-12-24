@@ -7,12 +7,14 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
+import { LooksFields } from "../pictures/LooksFields";
+import { MakePortrait } from "../pictures/PortraitTools";
+import { VoiceField } from "../voice/VoicePicker";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
 import { Frame, type Route } from "./Frame";
 import { useImport } from "./Importer";
-import { MAX_LOOKS, storiesUsing } from "./logic";
+import { storiesUsing } from "./logic";
 
 const back = () => go("library", "personas");
 
@@ -240,23 +242,20 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
             />
           )}
         </Field>
-        <Field label="Looks" help="How you look, for pictures. Optional.">
-          {(fieldId) => (
-            <>
-              <TextArea
-                id={fieldId}
-                value={form.looks}
-                maxLength={MAX_LOOKS}
-                onChange={(event) => change({ looks: event.target.value })}
-              />
-              <DraftLooks
-                name={form.name}
-                description={form.description}
-                onDrafted={(looks) => change({ looks })}
-              />
-            </>
-          )}
-        </Field>
+        <LooksFields
+          name={form.name}
+          description={form.description}
+          looks={form.looks}
+          onChange={(looks) => change({ looks })}
+        />
+        {persona && (
+          <VoiceField
+            owner={{ kind: "persona", id: persona.id }}
+            label="Voice"
+            help="Reads your messages aloud. Saved as soon as you choose it."
+            emptyLabel="Use the usual voice"
+          />
+        )}
         <Toggle
           label="Use for new stories"
           help="New stories start with this persona."

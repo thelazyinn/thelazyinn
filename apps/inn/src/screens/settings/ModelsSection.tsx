@@ -1,13 +1,18 @@
-import type { Generation, ModelRef } from "@thelazyinn/core";
+import type { Ability, Generation, ModelRef } from "@thelazyinn/core";
 import { RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { Button, Field, Range, Segments, TextInput } from "../../ui/controls";
+import { Button, Choice, Field, Range, Segments, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { LANGUAGES } from "../voice/languages";
+import { DictationSettings } from "./DictationSettings";
 import { ModelPicker } from "./ModelPicker";
 import { formatCount } from "./models";
+import { PainterSettings } from "./PainterSettings";
+import { PictureLook } from "./PictureLook";
+import { ReaderSettings } from "./ReaderSettings";
 
 const DEFAULT_TEMP = 1;
 const DEFAULT_TOKENS = 1000;
@@ -20,30 +25,70 @@ export function ModelsSection() {
   const target = other === undefined ? settings.mainModel : other;
   return (
     <>
-      <Section title="Which AI writes">
-        <Field label="Main model" help="Writes every reply in your stories.">
-          {(id) => (
-            <ModelPicker
-              id={id}
-              value={settings.mainModel}
-              emptyLabel="Not chosen yet"
-              onChange={(value) => void attempt(() => saveSettings({ mainModel: value }))}
-            />
-          )}
-        </Field>
-        <Field
+      <Section title="Stories">
+        <Role
+          setting="mainModel"
+          label="Main model"
+          help="Writes every reply in your stories."
+          emptyLabel="Not chosen yet"
+        />
+        <Role
+          setting="helperModel"
           label="Helper model"
-          help="A cheaper, faster model for small jobs: naming stories, choosing who speaks next, and addons. If you don't choose one, the main model does these."
-        >
-          {(id) => (
-            <ModelPicker
-              id={id}
-              value={settings.helperModel}
-              emptyLabel="Use the main model"
-              onChange={(value) => void attempt(() => saveSettings({ helperModel: value }))}
-            />
-          )}
-        </Field>
+          help="A cheaper, faster model for small jobs and addons."
+          emptyLabel="Use the main model"
+        />
+        <Role
+          setting="decisionModel"
+          label="Decision model"
+          help="Very fast and cheap, and only picks between choices: who speaks next, how a new story is set up, and which moments get a picture. OpenRouter and NanoGPT have them."
+          ability="decisions"
+          emptyLabel="Use the helper model"
+        />
+      </Section>
+      <Section
+        title="Small jobs"
+        help="The helper model does these. Choose another where you want one."
+      >
+        <Role setting="titleModel" label="Naming stories" emptyLabel="Use the helper model" />
+        <Role
+          setting="tidyModel"
+          label="Writing and tidying characters and presets"
+          emptyLabel="Use the helper model"
+        />
+        <Role
+          setting="pictureWriterModel"
+          label="Describing pictures"
+          help="Reads the story and writes what to paint."
+          emptyLabel="Use the helper model"
+        />
+      </Section>
+      <Section
+        title="Pictures"
+        guide="pictures"
+        help="A story can have its own style, in its side panel."
+      >
+        <PainterSettings />
+        {settings.picturePainter && <PictureLook />}
+      </Section>
+      <Section
+        title="Voice"
+        guide="reading-aloud"
+        help="A story can have its own way, in its side panel."
+      >
+        {(settings.speechModel || settings.dictationModel) && <LanguageField />}
+        <ReaderSettings />
+      </Section>
+      <Section title="Dictation" guide="dictation">
+        <DictationSettings />
+      </Section>
+      <Section title="New stories">
+        <Toggle
+          label="Set stories up from the card"
+          help="When a story starts, the AI reads the card, the scenario and the greeting once, and sets things like genre, mood and tense in the default preset. With mature content on, that can include the NSFW section when the card clearly asks for it and everyone is an adult. You see what it chose and can change it. Settings you chose yourself stay as they are."
+          checked={settings.setUpStories}
+          onChange={(setUpStories) => void attempt(() => saveSettings({ setUpStories }))}
+        />
       </Section>
       <Section
         title="Settings for one model"
@@ -68,6 +113,69 @@ export function ModelsSection() {
         )}
       </Section>
     </>
+  );
+}
+
+const FIND_OUT = "auto";
+
+function LanguageField() {
+  const settings = useSettings();
+  const { attempt } = useFeedback();
+  return (
+    <Field
+      label="Language"
+      help="What you hear and speak, for reading aloud and for dictation. Voices in this language come first, and the app picks from them."
+    >
+      {(id) => (
+        <Choice
+          id={id}
+          value={settings?.voiceLanguage ?? FIND_OUT}
+          options={[{ value: FIND_OUT, label: "Find out by itself" }, ...LANGUAGES]}
+          onChange={(language) =>
+            void attempt(() =>
+              saveSettings({ voiceLanguage: language === FIND_OUT ? null : language }),
+            )
+          }
+        />
+      )}
+    </Field>
+  );
+}
+
+/** One of the app's jobs, and the model that does it. */
+function Role({
+  setting,
+  label,
+  help,
+  emptyLabel,
+  ability,
+}: {
+  setting:
+    | "mainModel"
+    | "helperModel"
+    | "decisionModel"
+    | "titleModel"
+    | "tidyModel"
+    | "pictureWriterModel";
+  label: string;
+  help?: string;
+  emptyLabel: string;
+  ability?: Ability;
+}) {
+  const settings = useSettings();
+  const { attempt } = useFeedback();
+  return (
+    <Field label={label} help={help}>
+      {(id) => (
+        <ModelPicker
+          id={id}
+          ability={ability}
+          value={settings?.[setting] ?? null}
+          emptyLabel={emptyLabel}
+          onChange={(value) => void attempt(() => saveSettings({ [setting]: value }))}
+        />
+      )}
+    </Field>
   );
 }
 

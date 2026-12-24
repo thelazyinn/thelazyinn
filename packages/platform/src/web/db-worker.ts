@@ -58,10 +58,7 @@ export function runDbWorker(
   let host: DbHostCore | undefined;
 
   async function ensurePool(): Promise<Pool> {
-    if (pool) {
-      if (pool.isPaused()) await pool.unpauseVfs();
-      return pool;
-    }
+    if (pool && !pool.isPaused()) return pool;
     sqlite3 ??= await sqlite3InitModule();
     // The library accepts forceReinitIfPreviouslyFailed but its types don't list it yet.
     const poolOptions = {
@@ -73,7 +70,8 @@ export function runDbWorker(
     const deadline = Date.now() + 10_000;
     for (;;) {
       try {
-        pool = await sqlite3.installOpfsSAHPoolVfs(poolOptions);
+        if (pool) await pool.unpauseVfs();
+        else pool = await sqlite3.installOpfsSAHPoolVfs(poolOptions);
         return pool;
       } catch (error) {
         // Another window may still be letting go of its file handles.

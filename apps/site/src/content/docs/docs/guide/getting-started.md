@@ -25,15 +25,18 @@ When you open The Lazy Inn for the first time, you can start right away without 
 ## Where things live in the app
 
 - **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story: the **Story** tab holds the cast, addons, and notes, and the **Preset** tab holds the preset’s controls). See [Writing a story](/docs/guide/writing-a-story).
-- **Library** — Characters, Personas, Lorebooks, Presets, and Looks. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
+- **Library** — Characters, Personas, Presets, Lorebooks, and Saved texts. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
 - **Discover** — starter characters, looks, presets, lorebooks, and addons you can preview and install with one click, as a poster grid or a list.
-- **Addons** — manage bundled addons (**Lorebooks**, **RPG Tools**, **Preset Smith**) and any third-party addons you install from a `.zip` file or GitHub link.
-- **Settings** — Connections & API key lock, Models, Pictures, Writing defaults, Appearance (8 looks, fonts, typography, layout, vibration), Usage tracking, Backups, App options (including whether card pictures load by themselves), and Updates.
+- **Addons** — manage the bundled **RPG Tools** and any addons you install from a `.zip` file or GitHub link.
+- **Settings** — [Connections](/docs/guide/connecting-ai), [Models](/docs/guide/models) for every job, Writing, [Usage](/docs/guide/usage), [Appearance](/docs/guide/appearance), Addons, [Backup](/docs/guide/backups-and-devices), and This app, with notifications and updates.
+
+The small **ⓘ** beside a section opens its page in this guide.
 
 ## Going further
 
 - [Writing a story](/docs/guide/writing-a-story) — write or generate your own opening, and learn the drawer and message box.
 - [Making pictures](/docs/guide/pictures) — illustrate a moment, paint portraits, or start a character from pictures.
+- [Reading aloud](/docs/guide/reading-aloud) and [Dictation](/docs/guide/dictation) — listen to your stories, and speak your messages.
 - [Tidying and rewriting cards](/docs/guide/importing-cards-and-presets#tidy-up-a-card) — clean up imported cards and rewrite a single field.
 
 ## Updating the app

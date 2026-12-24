@@ -23,6 +23,10 @@ import { pictureJobs } from "../pictures/jobs";
 import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
 import { StoryConflict } from "../sync/ConflictSheets";
+import { dictation } from "../voice/dictation";
+import { ReadingPill } from "../voice/MessageReading";
+import { player, readAloud } from "../voice/player";
+import { useVoiceCast, VoicesNote } from "../voice/VoiceCast";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
@@ -35,6 +39,7 @@ import { MessageList } from "./MessageList";
 import { OpeningSheet } from "./OpeningSheet";
 import { PromptInspector } from "./PromptInspector";
 import { ReplyProblem } from "./ReplyProblem";
+import { SetupNote } from "./SetupNote";
 import { TurnLine } from "./TurnLine";
 import { useMemory } from "./useMemory";
 import { isDraftTurn, useStory } from "./useStory";
@@ -58,6 +63,7 @@ export function StoryView({
   const [isDetails, setDetails] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"story" | "preset">("story");
   const [focusAddons, setFocusAddons] = useState(0);
+  const [focusVoices, setFocusVoices] = useState(0);
   const [isMemory, setMemory] = useState(false);
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
@@ -221,6 +227,8 @@ export function StoryView({
       setDrawerTab("story");
       if (event.tab === "addons") setFocusAddons((n) => n + 1);
       setDetails(true);
+    } else if (event.kind === "readAloud") {
+      if (document.visibilityState === "visible" && !dictation.state()) readAloud(event.messageId);
     } else if (event.kind === "scrollTo") {
       if (event.messageId === "latest") setScrollToEnd((n) => n + 1);
       else setScrollTarget((prev) => ({ messageId: event.messageId, seq: (prev?.seq ?? 0) + 1 }));
@@ -294,6 +302,15 @@ export function StoryView({
             attempt={attempt}
             actions={actions}
             onOpenMemory={() => setMemory(true)}
+            onOpenPreset={() => {
+              setDrawerTab("preset");
+              setDetails(true);
+            }}
+            onOpenVoices={() => {
+              setDrawerTab("story");
+              setFocusVoices((n) => n + 1);
+              setDetails(true);
+            }}
             takeoverProblem={takeoverProblem}
             onTakeoverProblem={setTakeoverProblem}
             restored={restored}
@@ -320,6 +337,7 @@ export function StoryView({
           tab={drawerTab}
           onTabChange={setDrawerTab}
           focusAddons={focusAddons}
+          focusVoices={focusVoices}
           chatId={chatId}
           meta={meta}
           isBusy={isBusy}
@@ -390,6 +408,8 @@ function StoryColumn({
   attempt,
   actions,
   onOpenMemory,
+  onOpenPreset,
+  onOpenVoices,
   takeoverProblem,
   onTakeoverProblem,
   restored,
@@ -423,6 +443,8 @@ function StoryColumn({
   attempt: ReturnType<typeof useFeedback>["attempt"];
   actions: StoryActions;
   onOpenMemory: () => void;
+  onOpenPreset: () => void;
+  onOpenVoices: () => void;
   takeoverProblem: string | null;
   onTakeoverProblem: (problem: string | null) => void;
 }) {
@@ -443,7 +465,33 @@ function StoryColumn({
     // A failure after the user's message, or inside a reply, is shown in the chat itself.
     if (outcome?.error && !outcome.messageId && lastRole !== "user") showError(outcome.error);
   }, [outcome, lastRole, showError]);
-  const mainModel = useSettings()?.mainModel ?? null;
+  const settings = useSettings();
+  const mainModel = settings?.mainModel ?? null;
+  const readsReplies =
+    (meta.own.readReplies ?? settings?.readReplies) === true && settings?.speechModel != null;
+  const readingPill = <ReadingPill messages={story.messages} cast={meta.cast} />;
+  const voices = useVoiceCast(chatId);
+  const onSent = () => {
+    if (readsReplies) player.unlock();
+    setScrollToEnd((n) => n + 1);
+  };
+  /** Messages that were here before a turn wrote into them, as when a reply is continued. */
+  const known = useRef<{ turnId: string; ids: Set<string> }>(undefined);
+  useEngineEvent("turn", ({ chatId: id, turnId }) => {
+    if (id !== chatId || known.current?.turnId === turnId) return;
+    known.current = { turnId, ids: new Set(story.messages.map((message) => message.id)) };
+  });
+  useEngineEvent("reply", ({ chatId: id, messageId, kind }) => {
+    if (id !== chatId || kind !== "text" || !readsReplies || known.current?.ids.has(messageId)) {
+      return;
+    }
+    // The story may have been opened in the middle of the turn, which then wasn't seen to begin.
+    known.current ??= { turnId: "", ids: new Set() };
+    known.current.ids.add(messageId);
+    if (document.visibilityState === "visible" && !dictation.state()) {
+      readAloud(messageId, { isAutomatic: true });
+    }
+  });
   const firstPerson = people.find((member) => !member.isMuted);
   const names = people.map((member) => member.name).join(", ");
   const castLine = names === meta.title ? "" : names;
@@ -730,7 +778,8 @@ function StoryColumn({
                         <MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />
                       </>
                     }
-                    onSent={() => setScrollToEnd((n) => n + 1)}
+                    onSent={onSent}
+                    above={readingPill}
                   />
                 </div>
               )}
@@ -750,6 +799,16 @@ function StoryColumn({
                 sending={sending}
                 scrollToEnd={scrollToEnd}
                 scrollTarget={scrollTarget}
+                note={
+                  voices?.pickedFor
+                    ? {
+                        messageId: voices.pickedFor,
+                        content: (
+                          <VoicesNote chatId={chatId} cast={voices} onChange={onOpenVoices} />
+                        ),
+                      }
+                    : null
+                }
                 onLoadOlder={async () => {
                   await attempt(() => story.loadOlder());
                 }}
@@ -807,6 +866,9 @@ function StoryColumn({
                       </Button>
                     </div>
                   )}
+                {meta.setup && (meta.setup.status === "running" || story.messages.length <= 1) && (
+                  <SetupNote chatId={chatId} setup={meta.setup} onChange={onOpenPreset} />
+                )}
                 {turn && !isDraftTurn(turn) && (
                   <PartSlot part="reply.waiting" when={turnWhen}>
                     <TurnLine
@@ -858,7 +920,8 @@ function StoryColumn({
                     </>
                   }
                   restored={restored}
-                  onSent={() => setScrollToEnd((n) => n + 1)}
+                  onSent={onSent}
+                  above={readingPill}
                 />
               </div>
             </>

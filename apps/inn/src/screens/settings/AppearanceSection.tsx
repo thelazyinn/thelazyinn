@@ -2,9 +2,11 @@ import type {
   ChatStyle,
   ConversationWidth,
   ReadingFont,
+  RevealLook,
   Settings,
   StreamReveal,
   UiScale,
+  WaveLook,
 } from "@thelazyinn/core";
 import {
   READING_FONTS,
@@ -26,14 +28,22 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
-import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
+import { Button, Choice, cx, Field, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import { canVibrate } from "../story/haptics";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
+import { pretendVoice, VoiceGlow, VoiceWave } from "../voice/VoiceWave";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
+
+const WAVES: { id: WaveLook; name: string; hint: string }[] = [
+  { id: "ribbons", name: "Ribbons", hint: "Soft bands that fold over each other" },
+  { id: "glow", name: "Glow", hint: "Light that rises from the bottom edge" },
+  { id: "silk", name: "Silk", hint: "Sheets that slide over each other" },
+  { id: "prism", name: "Prism", hint: "Colors that turn bright where they cross" },
+];
 
 const CHAT_STYLE_CARDS: { id: ChatStyle; name: string; hint: string }[] = [
   {
@@ -63,10 +73,17 @@ const STORY_SAMPLE =
   "*The rain had settled into a steady rhythm on the roof.*\n\n“You look like you could use something warm,” said Maren, already reaching for a cup.";
 
 const REVEAL_HINTS: Record<StreamReveal, string> = {
-  instant: "Shows tokens immediately as the AI sends them.",
-  smooth: "Reveals words steadily with a soft blur-to-sharp fade.",
-  paragraph: "Holds each paragraph until complete, then glides it in.",
+  instant: "Shows the text the moment the AI sends it.",
+  smooth: "Brings words in one after another at a steady pace.",
+  paragraph: "Waits until a paragraph is complete, then brings it in.",
 };
+
+const REVEAL_CARDS: { id: RevealLook; name: string; hint: string }[] = [
+  { id: "focus", name: "Focus", hint: "Goes from blurred to sharp" },
+  { id: "rise", name: "Rise", hint: "Drifts up into place" },
+  { id: "ink", name: "Ink", hint: "Appears as if a pen writes it" },
+  { id: "ember", name: "Ember", hint: "Arrives glowing, then cools" },
+];
 
 const REVEAL_CHUNKS = [
   "*The rain ",
@@ -115,6 +132,7 @@ export function AppearanceSection() {
     });
   }, [settings]);
   if (!settings) return <Loading />;
+  const chosenWave = WAVES.find(({ id }) => id === settings.waveLook)?.id ?? "ribbons";
   const shownSize = draft.textSize ?? settings.textSize;
   const shownLineHeight = draft.lineHeight ?? settings.lineHeight;
   const shownParagraphGap = draft.paragraphGap ?? settings.paragraphGap;
@@ -223,13 +241,30 @@ export function AppearanceSection() {
             onChange={(value) => void set({ streamReveal: value as StreamReveal })}
             options={[
               { value: "instant", label: "Instant" },
-              { value: "smooth", label: "Smooth" },
-              { value: "paragraph", label: "Paragraph" },
+              { value: "smooth", label: "By word" },
+              { value: "paragraph", label: "By paragraph" },
             ]}
           />
           <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
         </div>
-        <StreamRevealPreview mode={settings.streamReveal} chatStyle={settings.chatStyle} />
+        {settings.streamReveal !== "instant" && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {REVEAL_CARDS.map((option) => (
+              <LookCard
+                key={option.id}
+                name={option.name}
+                hint={option.hint}
+                isChosen={settings.revealLook === option.id}
+                onChoose={() => void set({ revealLook: option.id })}
+              />
+            ))}
+          </div>
+        )}
+        <StreamRevealPreview
+          mode={settings.streamReveal}
+          look={settings.revealLook}
+          chatStyle={settings.chatStyle}
+        />
       </Section>
 
       {canVibrate() && (
@@ -249,6 +284,53 @@ export function AppearanceSection() {
           </div>
         </Section>
       )}
+
+      <Section title="Voice" help="While the app reads to you or writes down what you say.">
+        <div className="grid grid-cols-2 gap-2.5">
+          {WAVES.map((option) => (
+            <LookCard
+              key={option.id}
+              name={option.name}
+              hint={option.hint}
+              isChosen={chosenWave === option.id}
+              onChoose={() => void set({ waveLook: option.id })}
+            >
+              {option.id === "glow" ? (
+                <span className="relative isolate block h-10 w-full rounded-xl border border-hairline bg-card">
+                  <VoiceGlow look="glow" mode="live" read={pretendVoice} />
+                </span>
+              ) : (
+                <VoiceWave
+                  look={option.id}
+                  mode="live"
+                  read={pretendVoice}
+                  className="h-10 w-full"
+                />
+              )}
+            </LookCard>
+          ))}
+        </div>
+        <Field
+          label="Controls while it reads"
+          help={
+            settings.readingControls === "message"
+              ? "Along the bottom of the message. Small ones float above the text box when you scroll away."
+              : "Always in one place, floating above the text box."
+          }
+        >
+          {() => (
+            <Segments
+              label="Controls while it reads"
+              value={settings.readingControls}
+              onChange={(place) => void set({ readingControls: place as "message" | "box" })}
+              options={[
+                { value: "message", label: "In the message" },
+                { value: "box", label: "Above the text box" },
+              ]}
+            />
+          )}
+        </Field>
+      </Section>
 
       <Section title="Color theme">
         {error ? (
@@ -487,16 +569,60 @@ const VIBRATION_HINTS: Record<Settings["vibration"], string> = {
   organic: "Light taps that follow the words as they're written.",
 };
 
-function StreamRevealPreview({ mode, chatStyle }: { mode: StreamReveal; chatStyle: ChatStyle }) {
+function LookCard({
+  name,
+  hint,
+  isChosen,
+  onChoose,
+  children,
+}: {
+  name: string;
+  hint: string;
+  isChosen: boolean;
+  onChoose: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isChosen}
+      onClick={onChoose}
+      className={cx(
+        "flex min-w-0 flex-col rounded-2xl border p-2.5 text-left transition-[border-color,background-color] duration-150",
+        isChosen
+          ? "border-primary bg-primary/8 ring-1 ring-primary"
+          : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
+      )}
+    >
+      {children}
+      <span className={cx("flex items-center gap-1.5", children !== undefined && "mt-1.5")}>
+        {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
+        <span className="text-sm font-semibold text-text">{name}</span>
+      </span>
+      <span className="mt-0.5 text-xs leading-snug text-muted">{hint}</span>
+    </button>
+  );
+}
+
+function StreamRevealPreview({
+  mode,
+  look,
+  chatStyle,
+}: {
+  mode: StreamReveal;
+  look: RevealLook;
+  chatStyle: ChatStyle;
+}) {
   const reducedMotion = useReducedMotion();
   const [run, setRun] = useState(0);
   const [state, setState] = useState<{ text: string; isStreaming: boolean }>({
     text: STORY_SAMPLE,
     isStreaming: false,
   });
-  const [prevMode, setPrevMode] = useState(mode);
-  if (mode !== prevMode) {
-    setPrevMode(mode);
+  const shown = `${mode} ${look}`;
+  const [previous, setPrevious] = useState(shown);
+  if (shown !== previous) {
+    setPrevious(shown);
     setRun((count) => count + 1);
   }
 

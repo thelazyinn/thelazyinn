@@ -42,6 +42,18 @@ Useful smaller commands:
 - Every package has a `README.md` and an `AGENTS.md`. Read the ones on the path to the files you change.
 - Keep comments rare. Say why, not what.
 
+## Adding an AI service
+
+Each service has one adapter in `packages/core/src/services`. The screens, the model lists and the settings follow from it, so there is nothing to change in the app.
+
+1. Open an issue first, with a link to the service's official API documentation.
+2. Check that the service accepts calls from a web page. If it doesn't, say so in the issue, because the web version of the app can't use it.
+3. Write the adapter: name, address, where to get a key, and how to read its model lists. Reuse the readers in `models.ts` when the service copies OpenAI.
+4. Add a job, such as `pictures`, only when it works from start to end. What a service offers in the app follows from the jobs it has.
+5. Say what each model is for (`can`). Leave out models the app can't use, such as upscalers and batch models.
+6. Add the adapter to `ADAPTERS` in `adapters.ts`, and a real example of its model list to `LISTS` in `packages/core/tests/services.test.ts`. The shared tests then check it like every other service.
+7. Try it with a real key in the app, and say in the pull request what you tried. Never paste a key.
+
 ## Reporting problems
 
 Open a GitHub issue with the steps, what you expected, what happened, and your device. Never paste an API key. For a security problem, do not open a public issue. Use GitHub's private vulnerability report on the repository.

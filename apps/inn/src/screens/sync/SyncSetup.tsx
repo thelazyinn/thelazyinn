@@ -57,7 +57,10 @@ export function SyncSetup({
         <StepHeader title="Where should your stories be kept?">
           Use the same storage account on each of your devices. They find each other there.
         </StepHeader>
-        <StorageForm saved={saved} onDone={() => setStep({ name: "choose" })} />
+        <StorageForm
+          saved={saved?.kind === "addon" ? null : saved}
+          onDone={() => setStep({ name: "choose" })}
+        />
         {onCancel && (
           <Actions>
             <Button look="quiet" onClick={onCancel}>

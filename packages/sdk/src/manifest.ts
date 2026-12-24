@@ -1,5 +1,5 @@
 /** Follows semver. Until 1.0, a minor version may break addons. */
-export const SDK_API_VERSION = "0.4.1" as const;
+export const SDK_API_VERSION = "0.5.0" as const;
 
 export const PERMISSIONS = [
   "story.read",
@@ -14,7 +14,7 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-export const SLOTS = ["memory", "catalog", "image", "sync"] as const;
+export const SLOTS = ["catalog"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export const WORKS_IN = ["story", "page"] as const;

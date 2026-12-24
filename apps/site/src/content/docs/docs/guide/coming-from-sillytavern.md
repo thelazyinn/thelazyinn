@@ -12,7 +12,7 @@ If you already have a library built up in SillyTavern, most of your creative mat
 | **Character cards (PNG / JSON)** | **Library → Characters → Import** | Supports V1, V2 (`chara_card_v2`), and V3 (`chara_card_v3`). Preserves portrait, alternate greetings, tags, system prompt, post-history instructions, and unknown extension fields. |
 | **Embedded character lorebooks** | Imported automatically with the card | Extracted into **Library → Lorebooks** and linked to that character automatically. |
 | **Standalone World Info / Lorebooks** | **Library → Lorebooks → Import** | Supports primary/secondary keys, selective matching, constant entries, case sensitivity, regex, priority, scan depth, token budget, and recursive scanning. |
-| **Prompt presets (SillyTavern / NemoEngine)** | **Addons → Preset Smith** | The Lazy Inn uses its own structured preset format (`lazyinn-preset/v1`) with real UI toggles and sliders. Use the bundled **Preset Smith** addon to convert a SillyTavern or NemoEngine preset into a validated Lazy Inn preset. |
+| **Prompt presets (SillyTavern / NemoEngine)** | **Library → Presets → Import** | Turned into The Lazy Inn’s own format (`lazyinn-preset/v1`), with real switches and sliders. **Tidy up with AI** can then sort them into clear groups. |
 | **API keys & local servers** | **Settings → Connections** | Re-enter your OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek, Ollama, LM Studio, or KoboldCpp connection once. |
 
 ## What does not move over

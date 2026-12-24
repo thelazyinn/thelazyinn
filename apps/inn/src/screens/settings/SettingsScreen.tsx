@@ -3,7 +3,6 @@ import {
   ArchiveRestore,
   Brain,
   Coins,
-  Images,
   Info,
   Palette,
   PenLine,
@@ -14,9 +13,11 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useIsWide } from "../../lib/engine";
+import type { GuidePage } from "../../lib/guidePages";
 import { go, href } from "../../lib/nav";
 import { SHOW_SYNC } from "../../lib/sync";
 import { cx } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { Page } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
 import { AddonsSection } from "../addons/AddonsSection";
@@ -27,14 +28,12 @@ import { AppSection } from "./AppSection";
 import { BackupSection } from "./BackupSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
-import { PicturesSection } from "./PicturesSection";
 import { UsageSection } from "./UsageSection";
 import { WritingSection } from "./WritingSection";
 
 type SectionId =
   | "connections"
   | "models"
-  | "pictures"
   | "appearance"
   | "writing"
   | "addons"
@@ -43,6 +42,20 @@ type SectionId =
   | "backup"
   | "app"
   | "about";
+
+/** The page of the online guide about each section. */
+const GUIDES: Record<SectionId, GuidePage> = {
+  connections: "connecting-ai",
+  models: "models",
+  writing: "presets",
+  usage: "usage",
+  appearance: "appearance",
+  addons: "using-addons",
+  sync: "sync",
+  backup: "backups-and-devices",
+  app: "troubleshooting",
+  about: "getting-started",
+};
 
 type SectionEntry = {
   id: SectionId;
@@ -56,8 +69,7 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
     title: "AI & writing",
     items: [
       { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
-      { id: "models", label: "Models", hint: "Which AI writes, and how", icon: Brain },
-      { id: "pictures", label: "Pictures", hint: "Who describes and paints them", icon: Images },
+      { id: "models", label: "Models", hint: "Every AI the app uses, in one place", icon: Brain },
       { id: "writing", label: "Writing", hint: "Titles and hidden instructions", icon: PenLine },
       { id: "usage", label: "Usage", hint: "What the AI costs", icon: Coins },
     ],
@@ -154,7 +166,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
 
   if (!isWide) {
     return shown ? (
-      <Page title={shown.label} onBack={() => go("settings")}>
+      <Page title={shown.label} guide={GUIDES[shown.id]} onBack={() => go("settings")}>
         {body(shown.id, rest, onReplaced)}
       </Page>
     ) : (
@@ -184,11 +196,12 @@ export function SettingsScreen({ path, onReplaced }: Props) {
               <h2 className="shrink-0 text-base font-semibold tracking-tight text-text">
                 {shown.label}
               </h2>
+              <Guide page={GUIDES[shown.id]} about={shown.label} className="-ml-2" />
               <p className="min-w-0 truncate text-[13px] text-muted">{shown.hint}</p>
             </div>
           </header>
         )}
-        <div key={shown?.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div key={shown?.id} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-2xl px-6 pt-5 pb-12">
             {shown && body(shown.id, rest, onReplaced)}
           </div>
@@ -204,8 +217,6 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
       return <ConnectionsSection />;
     case "models":
       return <ModelsSection />;
-    case "pictures":
-      return <PicturesSection />;
     case "appearance":
       return <AppearanceSection />;
     case "writing":

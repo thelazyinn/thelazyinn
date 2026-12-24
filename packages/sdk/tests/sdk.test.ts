@@ -3,12 +3,6 @@ import { createFakeInn, createStory } from "../../addons/test-inn.js";
 import dice from "../examples/dice/main.js";
 import diceManifest from "../examples/dice/manifest.json" with { type: "json" };
 import moodCard from "../examples/mood-card/main.js";
-import pictureService from "../examples/picture-service/main.js";
-import pictureServiceManifest from "../examples/picture-service/manifest.json" with {
-  type: "json",
-};
-import syncStorage from "../examples/sync-storage/main.js";
-import syncStorageManifest from "../examples/sync-storage/manifest.json" with { type: "json" };
 import sdkPackage from "../package.json" with { type: "json" };
 import {
   BUILTIN_TEMPLATE_VARS,
@@ -42,12 +36,12 @@ describe("constants", () => {
       "library.write",
       "network",
     ]);
-    expect(SLOTS).toEqual(["memory", "catalog", "image", "sync"]);
+    expect(SLOTS).toEqual(["catalog"]);
   });
 
   it("describes the preset format", () => {
     expect(PRESET_SCHEMA_VERSION).toBe("lazyinn-preset/v1");
-    expect(PRESET_CONDITION_FLAGS).toEqual(["isGroupChat", "hasTools"]);
+    expect(PRESET_CONDITION_FLAGS).toEqual(["isGroupChat", "hasTools", "matureContent"]);
     expect(BUILTIN_TEMPLATE_VARS).toContain("char.name");
     expect(BUILTIN_TEMPLATE_VARS).toContain("user.name");
     expect(PROMPT_ONLY_TEMPLATE_VARS).toContain("tools.active");
@@ -100,7 +94,7 @@ describe("the contract types", () => {
       id: "com.example.full",
       name: "Full",
       version: "1.0.0",
-      sdkVersion: "^0.3.0",
+      sdkVersion: "^0.5.0",
       stateVersion: 2,
       icon: "lucide:sparkles",
       worksIn: ["story", "page"],
@@ -110,7 +104,7 @@ describe("the contract types", () => {
       chatCss: "chat.css",
       fonts: [{ name: "Hand", file: "assets/hand.woff2" }],
       frames: [{ id: "map", file: "map.js", css: "map.css", wasm: true }],
-      slots: ["memory", "catalog", "image"],
+      slots: ["catalog"],
       requires: [{ id: "com.example.base", version: "^1.0.0", optional: true }],
     } satisfies Manifest;
     expect(manifest.tools[0]?.name).toBe("look_up");
@@ -175,84 +169,5 @@ describe("examples", () => {
     await part.onAction?.({ action: "other", value: "calm", inputs: {} }, story, {});
     expect(story.state.get()).toBe("tense");
     expect(JSON.stringify(await part.render(story, {}))).toContain("tense");
-  });
-
-  it("picture service adds a writer and a painter that keeps what the service sends", async () => {
-    expect(onThisLine(pictureServiceManifest.sdkVersion)).toBe(true);
-    expect(pictureServiceManifest.slots).toEqual(["image"]);
-    const fake = createFakeInn();
-    const sent: { url: string; body?: string }[] = [];
-    const bytes = new Uint8Array([137, 80, 78, 71]);
-    const inn = {
-      ...fake.inn,
-      net: {
-        fetch: async (url: string, request?: { body?: string }) => {
-          sent.push({ url, body: request?.body });
-          return {
-            ok: true,
-            status: 200,
-            headers: {},
-            text: () => "",
-            json: <T>() => ({}) as T,
-            bytes: () => bytes,
-          };
-        },
-      },
-      pictures: {
-        add: async (_: Uint8Array, mimeType: string, alt?: string) => ({
-          hash: mimeType,
-          ...(alt && { alt }),
-        }),
-        bytes: async () => bytes,
-      },
-    };
-    await pictureService.register(inn);
-    const [writer] = fake.pictureWriters;
-    const [painter] = fake.painters;
-    const request = await writer?.write({
-      purpose: "moment",
-      chatId: "c",
-      messageId: "m",
-      people: [
-        {
-          id: "p",
-          name: "Mara",
-          kind: "character",
-          isUser: false,
-          description: "",
-          looks: "red scarf",
-          picture: null,
-        },
-      ],
-      messages: [{ id: "m", speaker: "Mara", role: "assistant", text: "She waves." }],
-      notes: [],
-      memory: null,
-      style: "ink",
-      size: "square",
-      wish: null,
-    });
-    if (!request) throw new Error("The writer gave nothing");
-    expect(request.prompt).toBe("She waves.. Mara: red scarf. ink");
-    const picture = await painter?.paint(request);
-    expect(picture).toEqual({ hash: "image/png", alt: "She waves.. Mara: red scarf. ink" });
-    expect(sent[0]?.url).toBe("https://images.example.com/v1/make");
-    expect(sent[0]?.body).toContain("red scarf");
-  });
-
-  it("sync-storage example registers without requesting story.read", async () => {
-    expect(syncStorageManifest.slots).toEqual(["sync"]);
-    expect("permissions" in syncStorageManifest).toBe(false);
-    const fake = createFakeInn();
-    await syncStorage.register(fake.inn);
-    const [provider] = fake.syncStorages;
-    expect(provider?.id).toBe("memory");
-    if (!provider) throw new Error("No sync provider registered");
-    const { tag } = await provider.write("a/b", new Uint8Array([1, 2, 3]));
-    expect(await provider.read("a/b", tag)).toBe("same");
-    const read = await provider.read("a/b");
-    expect(read && read !== "same" && [...read.bytes]).toEqual([1, 2, 3]);
-    expect((await provider.list("a/")).map((e) => e.path)).toEqual(["a/b"]);
-    await provider.delete("a/b");
-    expect(await provider.read("a/b")).toBeNull();
   });
 });

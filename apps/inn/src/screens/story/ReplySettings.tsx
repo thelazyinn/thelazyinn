@@ -3,8 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
-import { useSettings } from "../../lib/settings";
-import { Button, Choice, Field, Range, Toggle } from "../../ui/controls";
+import { Button, Choice, Field, Range } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { PresetControls } from "../library/PresetControls";
 import { ModelPicker } from "../settings/ModelPicker";
@@ -29,7 +28,6 @@ const without = (generation: Generation, name: keyof Generation): Generation => 
 /** The model and the way it writes for this one story. */
 export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
-  const hasPainter = Boolean(useSettings()?.picturePainter);
   const { generation } = meta;
   const [draggingTemp, setDraggingTemp] = useState<number>();
   const save = (next: Generation) =>
@@ -136,26 +134,6 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
-      <Toggle
-        label="AI may make pictures"
-        help={
-          <>
-            The AI can add a picture to a reply now and then. Each picture may cost money.
-            {!hasPainter && (
-              <>
-                {" "}
-                <a className="text-primary underline" href={href("settings", "pictures")}>
-                  Choose a picture service in Settings
-                </a>{" "}
-                first.
-              </>
-            )}
-          </>
-        }
-        checked={meta.aiPictures}
-        disabled={!hasPainter}
-        onChange={(on) => void attempt(() => ask("chats.update", { id: chatId, aiPictures: on }))}
-      />
     </div>
   );
 }
@@ -194,6 +172,7 @@ export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMe
           layered={preset.data.layered}
           values={meta.presetValues}
           defaults={preset.data.defaults}
+          mature={preset.data.mature}
           onChange={(presetValues) =>
             void attempt(() => ask("chats.update", { id: chatId, presetValues }))
           }

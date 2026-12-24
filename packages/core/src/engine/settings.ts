@@ -1,7 +1,8 @@
 import type { SqlStatement } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
+import type { PictureRate } from "../pictures/moment.js";
 import type { PainterChoice, PictureSize } from "../pictures/types.js";
-import type { ModelRef } from "./ai.js";
+import type { Generation, ModelRef } from "./ai.js";
 
 export const READING_FONTS = [
   "lora",
@@ -28,6 +29,9 @@ export type ConversationWidth = (typeof CONVERSATION_WIDTHS)[number];
 export const STREAM_REVEALS = ["instant", "smooth", "paragraph"] as const;
 export type StreamReveal = (typeof STREAM_REVEALS)[number];
 
+export const REVEAL_LOOKS = ["focus", "rise", "ink", "ember"] as const;
+export type RevealLook = (typeof REVEAL_LOOKS)[number];
+
 export const STORY_TYPOGRAPHY_DEFAULTS = {
   textSize: 15,
   lineHeight: 1.7,
@@ -41,10 +45,19 @@ export const STORY_TYPOGRAPHY_BOUNDS = {
   paragraphGap: { min: 0.25, max: 1.25, step: 0.05 },
 } as const;
 
+export type WaveLook = "ribbons" | "glow" | "silk" | "prism";
+
 /** Choices that travel with a backup and will sync one day. */
 export type SharedSettings = {
   mainModel: ModelRef | null;
   helperModel: ModelRef | null;
+  /** Picks from fixed options. Without one, the helper model does. */
+  decisionModel: ModelRef | null;
+  /** Small jobs of the helper model that can have a model of their own. */
+  titleModel: ModelRef | null;
+  tidyModel: ModelRef | null;
+  /** Set the default preset from the card when a story starts. */
+  setUpStories: boolean;
   defaultPresetId: string | null;
   defaultPersonaId: string | null;
   themeId: string | null;
@@ -54,15 +67,43 @@ export type SharedSettings = {
   chatStyle: ChatStyle;
   autoTitles: boolean;
   addonOrder: string[];
-  addonSlots: Record<string, string>;
+
   takeoverAddonId: string | null;
-  /** "builtin" or "addon:<addonId>:<providerId>". */
-  pictureWriter: string;
+  /** Whether lorebooks are used at all. A story can also turn them off for itself. */
+  loreIsOn: boolean;
+  /** How many recent messages are searched for lorebook keywords. */
+  loreDepth: number;
+  loreWholeWords: boolean;
   /** The model the built-in writer uses; null uses the helper model, else the main one. */
   pictureWriterModel: ModelRef | null;
   picturePainter: PainterChoice | null;
   pictureSize: PictureSize;
   pictureStyle: string;
+  /** How often the AI adds a picture, in stories where it may. */
+  aiPictureRate: PictureRate;
+  /** Reads aloud. Null leaves reading aloud off. */
+  speechModel: ModelRef | null;
+  /** The usual voice for each model that was used, by its voice set. */
+  speechVoices: Record<string, string>;
+  speechSpeed: number;
+  /** What is read and dictated, such as `en`. Null lets the services find out. */
+  voiceLanguage: string | null;
+  /** Who reads when one voice reads the whole message: who wrote it, or the narrator. */
+  oneVoice: "character" | "narrator";
+  /** Leave out everything that nobody says. */
+  readOnlyDialogue: boolean;
+  /** One plain voice, or a script performed with feelings and as many voices as the model has. */
+  readingStyle: "simple" | "performed";
+  /** Writes the script. Null uses the helper model. */
+  scriptModel: ModelRef | null;
+  /** Writes down what the person says. */
+  dictationModel: ModelRef | null;
+  /** Finds the unusual words of a story. Null uses the helper model. */
+  wordsModel: ModelRef | null;
+  /** Tell it the story's names, where the model takes them. */
+  dictationWords: boolean;
+  /** Start reading each new reply by itself. */
+  readReplies: boolean;
 };
 
 /** Choices that belong to this device. */
@@ -73,6 +114,8 @@ export type DeviceSettings = {
   paragraphGap: number;
   conversationWidth: ConversationWidth;
   streamReveal: StreamReveal;
+  /** How new words or paragraphs come in, when they don't just appear. */
+  revealLook: RevealLook;
   vibration: "off" | "subtle" | "organic";
   acceptedNotice: boolean;
   showMatureContent: boolean;
@@ -82,13 +125,33 @@ export type DeviceSettings = {
   notifyReplies: boolean;
   checkUpdates: boolean;
   closeToTray: boolean;
+  /** Where the controls of a voice reading are: in the message, or floating above the message box. */
+  readingControls: "message" | "box";
+  /** How the moving wave looks while the app reads or listens. */
+  waveLook: WaveLook;
 };
 
 export type Settings = SharedSettings & DeviceSettings;
 
+/** What one story can have its own way. Everything it leaves out follows the settings. */
+const STORY_OWN = [
+  "readingStyle",
+  "oneVoice",
+  "readReplies",
+  "readOnlyDialogue",
+  "voiceLanguage",
+  "pictureStyle",
+  "aiPictureRate",
+] as const satisfies readonly (keyof SharedSettings)[];
+export type StoryOwn = Partial<Pick<SharedSettings, (typeof STORY_OWN)[number]>>;
+
 const SHARED: SharedSettings = {
   mainModel: null,
   helperModel: null,
+  decisionModel: null,
+  titleModel: null,
+  tidyModel: null,
+  setUpStories: true,
   defaultPresetId: null,
   defaultPersonaId: null,
   themeId: null,
@@ -98,13 +161,27 @@ const SHARED: SharedSettings = {
   chatStyle: "bubbles",
   autoTitles: true,
   addonOrder: [],
-  addonSlots: {},
   takeoverAddonId: null,
-  pictureWriter: "builtin",
+  loreIsOn: true,
+  loreDepth: 4,
+  loreWholeWords: true,
   pictureWriterModel: null,
   picturePainter: null,
   pictureSize: "portrait",
   pictureStyle: "",
+  aiPictureRate: "sometimes",
+  speechModel: null,
+  speechVoices: {},
+  speechSpeed: 1,
+  voiceLanguage: null,
+  oneVoice: "character",
+  readOnlyDialogue: false,
+  readingStyle: "simple",
+  scriptModel: null,
+  dictationModel: null,
+  wordsModel: null,
+  dictationWords: true,
+  readReplies: false,
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",
@@ -113,6 +190,7 @@ const DEVICE: DeviceSettings = {
   paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
   conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
   streamReveal: "smooth",
+  revealLook: "focus",
   vibration: "organic",
   acceptedNotice: true,
   showMatureContent: false,
@@ -122,7 +200,30 @@ const DEVICE: DeviceSettings = {
   notifyReplies: false,
   checkUpdates: false,
   closeToTray: true,
+  readingControls: "message",
+  waveLook: "ribbons",
 };
+
+/** Settings that point to a model, and so to a connection. */
+export const MODEL_SETTINGS = [
+  "mainModel",
+  "helperModel",
+  "decisionModel",
+  "titleModel",
+  "tidyModel",
+  "pictureWriterModel",
+  "picturePainter",
+  "speechModel",
+  "scriptModel",
+  "dictationModel",
+  "wordsModel",
+] as const satisfies readonly (keyof SharedSettings)[];
+
+/** The model for a small job: its own, else the helper, else the main one. */
+export const jobModel = (
+  settings: Settings,
+  job: "titleModel" | "tidyModel" | "pictureWriterModel" | "scriptModel" | "wordsModel",
+): ModelRef | null => settings[job] ?? settings.helperModel ?? settings.mainModel;
 
 type Row = { key: string; valueJson: string };
 
@@ -132,10 +233,37 @@ export async function readSettings(store: Store): Promise<Settings> {
     ...(await store.all<Row>("SELECT key, valueJson FROM device_settings")),
   ];
   const saved = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.valueJson)]));
+  // Up to version 0.4 an addon could paint.
+  if (saved.picturePainter?.kind === "addon") saved.picturePainter = null;
   const all = { ...SHARED, ...DEVICE };
   return Object.fromEntries(
     Object.entries(all).map(([key, value]) => [key, key in saved ? saved[key] : value]),
   ) as Settings;
+}
+
+/**
+ * A story's own choices are kept beside how its replies are made, so devices on an older version
+ * carry them along untouched.
+ */
+export function splitGeneration(generationJson: string): { generation: Generation; own: StoryOwn } {
+  const { story, ...generation } = JSON.parse(generationJson) as Generation & {
+    story?: Record<string, unknown>;
+  };
+  const own = Object.fromEntries(
+    STORY_OWN.flatMap((key) => (story && key in story ? [[key, story[key]]] : [])),
+  );
+  return { generation, own };
+}
+
+/** The settings as they are in one story. */
+export async function settingsIn(store: Store, chatId: string | null): Promise<Settings> {
+  const settings = await readSettings(store);
+  if (!chatId) return settings;
+  const row = await store.one<{ generationJson: string }>(
+    "SELECT generationJson FROM chats WHERE id = ?",
+    [chatId],
+  );
+  return row ? { ...settings, ...splitGeneration(row.generationJson).own } : settings;
 }
 
 export function settingsStatements(store: Store, changes: Partial<Settings>): SqlStatement[] {

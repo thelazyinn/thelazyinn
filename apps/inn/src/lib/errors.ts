@@ -26,6 +26,15 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Choose which AI model writes your stories.",
     action: "chooseModel",
   },
+  NOTHING_TO_READ: {
+    title: "Nothing to read aloud",
+    help: "This message has nothing for the voice to say. If only dialogue is read, nobody speaks in it.",
+  },
+  SCRIPT_FAILED: {
+    title: "The performance couldn't be prepared",
+    help: "The model that writes the script didn't manage this message. Read it simply, or choose another model for scripts.",
+    action: "chooseModel",
+  },
   KEY_MISSING: {
     title: "This connection needs its key",
     help: "Enter the key again. Keys are never part of a backup.",
@@ -98,6 +107,11 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
   PICTURE_WRITER_FAILED: {
     title: "The picture description didn't come out right",
     help: "Try again, or write the description yourself.",
+    action: "retry",
+  },
+  BAD_ANSWER: {
+    title: "The AI's answer couldn't be used",
+    help: "Nothing was changed. Try again, or choose another model.",
     action: "retry",
   },
   NO_PICTURES: {

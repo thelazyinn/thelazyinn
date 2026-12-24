@@ -1,6 +1,6 @@
 import type { StorageConfig, StorageInput } from "@thelazyinn/core";
 import { type FormEvent, useState } from "react";
-import { ask, platform, useQuery } from "../../lib/engine";
+import { ask, platform } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { refreshSync } from "../../lib/sync";
 import { Button, Field, Segments, TextInput } from "../../ui/controls";
@@ -13,7 +13,6 @@ const ABOUT: Record<Kind, string> = {
     "The easiest option. Uses a hidden app folder in your Google Drive, separate from your other files.",
   webdav: "For Nextcloud, Synology, Koofr and others.",
   s3: "A storage bucket, such as Cloudflare R2 or Amazon S3. For technical users.",
-  addon: "A storage service provided by an installed addon.",
 };
 
 const isWeb = platform.target === "web";
@@ -36,17 +35,11 @@ export function StorageForm({
   saved?: StorageConfig | null;
   onDone: () => void;
 }) {
-  const { data: providers = [] } = useQuery("sync.providers", undefined, ["addons"]);
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "drive");
   const [form, setForm] = useState({ ...EMPTY, ...saved });
-  const [addonKey, setAddonKey] = useState(
-    saved?.kind === "addon" ? `${saved.addonId}:${saved.providerId}` : "",
-  );
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
   const isBlocked = kind === "webdav" && isWeb;
-  const chosenProvider =
-    providers.find((p) => `${p.addonId}:${p.providerId}` === addonKey) ?? providers[0];
 
   const field = (key: keyof typeof EMPTY, label: string, more: Record<string, string> = {}) => (
     <Field label={label}>
@@ -73,18 +66,6 @@ export function StorageForm({
     let input: StorageInput;
     if (kind === "drive") {
       input = { kind: "drive" };
-    } else if (kind === "addon") {
-      if (!chosenProvider) {
-        setError("Choose a running sync storage addon first.");
-        setIsBusy(false);
-        return;
-      }
-      input = {
-        kind: "addon",
-        addonId: chosenProvider.addonId,
-        providerId: chosenProvider.providerId,
-        name: chosenProvider.name,
-      };
     } else if (kind === "webdav") {
       input = { kind, url, name, password };
     } else {
@@ -128,9 +109,6 @@ export function StorageForm({
           { value: "drive", label: "Google Drive" },
           { value: "webdav", label: "WebDAV" },
           { value: "s3", label: "S3" },
-          ...(providers.length > 0 || saved?.kind === "addon"
-            ? [{ value: "addon", label: "Addon" }]
-            : []),
         ]}
       />
       <p className="text-[13px] leading-snug text-muted">{ABOUT[kind]}</p>
@@ -141,44 +119,7 @@ export function StorageForm({
         </p>
       ) : (
         <>
-          {kind === "drive" ? null : kind === "addon" ? (
-            providers.length === 0 ? (
-              <p className="text-[13px] leading-snug text-muted">
-                No sync storage addon is running right now. Turn one on under Addons first.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {providers.map((provider) => {
-                  const key = `${provider.addonId}:${provider.providerId}`;
-                  const isPicked = chosenProvider
-                    ? `${chosenProvider.addonId}:${chosenProvider.providerId}` === key
-                    : false;
-                  return (
-                    <label
-                      key={key}
-                      className="flex cursor-pointer items-start gap-2 rounded-xl bg-bg p-3 text-sm"
-                    >
-                      <input
-                        type="radio"
-                        name="sync-addon"
-                        checked={isPicked}
-                        onChange={() => setAddonKey(key)}
-                        className="mt-0.5"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium break-words">{provider.name}</span>
-                        {provider.description && (
-                          <span className="block text-[13px] text-muted">
-                            {provider.description}
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            )
-          ) : kind === "webdav" ? (
+          {kind === "drive" ? null : kind === "webdav" ? (
             <>
               {field("url", "Address", { placeholder: "https://…/dav/", inputMode: "url" })}
               {field("name", "User name")}
@@ -195,12 +136,7 @@ export function StorageForm({
           )}
           <Problem error={error} />
           <Actions>
-            <Button
-              look="primary"
-              type="submit"
-              isBusy={isBusy}
-              disabled={kind === "addon" && !chosenProvider}
-            >
+            <Button look="primary" type="submit" isBusy={isBusy}>
               {kind === "drive" ? "Connect Google Drive" : "Test and connect"}
             </Button>
           </Actions>

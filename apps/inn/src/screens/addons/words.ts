@@ -6,7 +6,7 @@ const PERMISSION: Record<string, string> = {
   "chat.control": "Use the chat for you. This can cost money",
   "chat.look": "Change how the chat looks",
   prompt: "Shape what the AI is told",
-  ai: "Ask your AI models. This can cost money",
+  ai: "Ask your AI models, also for pictures and reading aloud. This can cost money",
   "library.read": "Read your presets, lorebooks, characters and personas",
   "library.write": "Change or delete your presets and lorebooks",
 };
@@ -26,13 +26,7 @@ export function permissionLines(manifest: Manifest): string[] {
         : "Connect to a server you type in its settings",
     );
   }
-  if (manifest.slots.includes("memory")) {
-    lines.push("Choose what the AI remembers. Includes reading the story");
-  }
   if (manifest.slots.includes("catalog")) lines.push("Add a source to Discover");
-  if (manifest.slots.includes("sync")) {
-    lines.push("Store your encrypted sync files. It can't read your stories or sync code");
-  }
   if (manifest.frames.length > 0) {
     lines.push("Draws its own screens. It could contact sites that aren't listed");
   }

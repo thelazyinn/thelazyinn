@@ -18,7 +18,6 @@ You pick where the encrypted files live. The app supports three built-in options
 | **Google Drive** | Most people (easiest setup) | Yes | Yes | Shared by all app users |
 | **WebDAV** | Nextcloud, Synology, Koofr, InfiniCLOUD | Yes | No | Your own account |
 | **S3** | Cloudflare R2, Backblaze B2, Amazon S3 | Yes | Yes (with CORS) | Your own account |
-| **Addon** | Other services (via the `sync` slot) | Depends on addon | Depends on addon | Depends on service |
 
 ### Why WebDAV doesn't work in the browser app
 

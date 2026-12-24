@@ -1,4 +1,4 @@
-import type { ModelInfo } from "@thelazyinn/core";
+import type { Ability, ModelInfo } from "@thelazyinn/core";
 
 export type ListedModel = { id: string; info: ModelInfo };
 
@@ -57,8 +57,39 @@ export function formatPrice(price: ModelInfo["price"]): string {
   return `${formatDollars(price.input)} in, ${formatDollars(price.output)} out per million`;
 }
 
-/** The facts worth showing beside a model, in plain words. */
-export function describeModel(info: ModelInfo): string[] {
+/** Characters read out in an hour. */
+const HOUR_OF_TEXT = 54_000;
+const speechFacts = ({ speech }: ModelInfo): string[] => {
+  if (speech?.perCharacter === undefined && speech?.perSecond === undefined) {
+    return ["Price unknown"];
+  }
+  const hour = (speech.perCharacter ?? 0) * HOUR_OF_TEXT + (speech.perSecond ?? 0) * 3600;
+  return [hour === 0 ? "Free" : `About ${formatDollars(hour)} for an hour of reading`];
+};
+
+const paintFacts = ({ paint, can }: ModelInfo): string[] => [
+  !paint
+    ? can
+      ? "Makes pictures"
+      : "The service doesn't say what it can do"
+    : paint.references === 0
+      ? "Works from words only"
+      : `Uses up to ${paint.references} reference ${paint.references === 1 ? "picture" : "pictures"}`,
+  ...(paint?.perPicture !== undefined
+    ? [paint.perPicture === 0 ? "Free" : `From ${formatDollars(paint.perPicture)} a picture`]
+    : []),
+];
+
+const dictationFacts = ({ dictation }: ModelInfo): string[] =>
+  dictation
+    ? [(dictation.words ?? 0) > 0 ? "Learns names" : "Can't learn names"]
+    : ["Takes dictation"];
+
+/** The facts worth showing beside a model, in plain words, for what it is chosen for. */
+export function describeModel(info: ModelInfo, ability: Ability = "text"): string[] {
+  if (ability === "pictures") return paintFacts(info);
+  if (ability === "speech") return speechFacts(info);
+  if (ability === "dictation") return dictationFacts(info);
   return [
     formatMemory(info.contextWindow),
     formatPrice(info.price),

@@ -14,10 +14,11 @@ import {
   MIGRATION_V3_TO_V4,
   MIGRATION_V4_TO_V5,
   MIGRATION_V5_TO_V6,
-  SCHEMA_V6,
+  MIGRATION_V6_TO_V7,
+  SCHEMA_V7,
 } from "./schema.js";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
@@ -26,6 +27,7 @@ export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   3: MIGRATION_V3_TO_V4,
   4: MIGRATION_V4_TO_V5,
   5: MIGRATION_V5_TO_V6,
+  6: MIGRATION_V6_TO_V7,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -149,7 +151,7 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V6.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V7.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -207,6 +209,10 @@ export type MessagePart =
   | { type: "addon"; addonId: string; name: string; view?: unknown };
 
 export type Signature = { value: string; protocol: string; baseUrl: string; modelId: string };
+
+/** The words of a message, its text parts kept apart as paragraphs. */
+export const proseOf = (parts: readonly MessagePart[]): string =>
+  parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
 
 /** Only the text parts are searchable. */
 export function searchTextOf(parts: readonly MessagePart[]): string {

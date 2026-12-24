@@ -17,7 +17,6 @@ afterEach(async () => {
 const B64 = PNG.toString("base64");
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const WRITTEN = JSON.stringify({ prompt: "Mira by the window", leaveOut: "", people: ["Mira"] });
-const TOOL = { tool: { name: "make_picture", args: { what: "Mira at the window" } } };
 
 async function rig() {
   const ai = await fakeAi();
@@ -50,6 +49,7 @@ async function rig() {
   await engine.request("settings.set", {
     mainModel: { connectionId: textId, modelId: "test-model" },
     autoTitles: false,
+    setUpStories: false,
   });
   const { id: paintId } = await engine.request("connections.save", {
     name: "Painter",
@@ -98,78 +98,95 @@ describe("the story AI making a picture", () => {
     expect((await engine.request("chats.open", { id: chatId })).aiPictures).toBe(false);
   });
 
-  it("offers the tool only when the switch is on and a painter is set", async () => {
+  const often = async (engine: Engine, chatId: string) => {
+    await engine.request("chats.update", { id: chatId, aiPictures: true });
+    await engine.request("settings.set", { aiPictureRate: "often" });
+  };
+
+  it("asks after the reply, and only when allowed, set up and not too soon", async () => {
     const { ai, engine, chatId, choosePainter } = await rig();
-    const offered = () => (ai.requests.at(-1)?.body.tools ?? []).map((tool) => tool.function.name);
+    const asked = () =>
+      ai.requests.filter((one) => JSON.stringify(one.body).includes("deserve an illustration"));
     await send(engine, chatId);
-    expect(offered()).not.toContain("make_picture");
     await engine.request("chats.update", { id: chatId, aiPictures: true });
     await send(engine, chatId);
-    expect(offered()).not.toContain("make_picture");
     await choosePainter();
+    await engine.request("settings.set", { aiPictureRate: "rarely" });
     await send(engine, chatId);
-    expect(offered()).toContain("make_picture");
-    await engine.request("chats.update", { id: chatId, aiPictures: false });
+    expect(ai.requests).toHaveLength(3);
+    await engine.request("settings.set", { aiPictureRate: "often" });
+    ai.next(["The window glows."], ["no"]);
     await send(engine, chatId);
-    expect(offered()).not.toContain("make_picture");
+    await expect.poll(() => asked().length).toBe(1);
+    expect(asked()[0]?.body.tools ?? []).toEqual([]);
+    expect(JSON.stringify(asked()[0]?.body)).toContain("The window glows.");
   });
 
-  it("makes a picture for the saved reply, and refuses a second one in the same reply", async () => {
+  it("makes a picture for the saved reply, and waits before the next", async () => {
     const { ai, engine, store, canned, chatId, choosePainter } = await rig();
     await choosePainter();
-    await engine.request("chats.update", { id: chatId, aiPictures: true });
-    ai.next(TOOL, TOOL, ["The window glows."], [WRITTEN]);
+    await often(engine, chatId);
+    ai.next(["The window glows."], ["yes"], [WRITTEN]);
     canned.push(reply({ data: [{ b64_json: B64 }] }));
     const made = pictureEnds(engine, chatId);
     expect(await send(engine, chatId)).toMatchObject({ status: "complete" });
     expect(await made).toMatchObject({ stage: "done" });
     const { messages } = await engine.request("chats.open", { id: chatId });
-    const replyMessage = messages.at(-1);
-    const calls = (replyMessage?.parts ?? []).flatMap((p) => (p.type === "tool_call" ? [p] : []));
-    expect(calls.map((c) => [c.tool, c.addonId, c.status])).toEqual([
-      ["make_picture", "app", "done"],
-      ["make_picture", "app", "failed"],
-    ]);
     const rows = await store.all(
       "SELECT chatId, messageId, kind, madeBy FROM pictures WHERE chatId = ?",
       [chatId],
     );
-    expect(rows).toEqual([{ chatId, messageId: replyMessage?.id, kind: "moment", madeBy: "ai" }]);
+    expect(rows).toEqual([
+      { chatId, messageId: messages.at(-1)?.id, kind: "moment", madeBy: "ai" },
+    ]);
+    const before = ai.requests.length;
+    await send(engine, chatId);
+    expect(ai.requests).toHaveLength(before + 1);
+  });
+
+  it("follows the story's own rate and style before the usual ones", async () => {
+    const { ai, engine, canned, chatId, choosePainter } = await rig();
+    await choosePainter();
+    await engine.request("settings.set", { aiPictureRate: "rarely", pictureStyle: "ink" });
+    const own = { aiPictureRate: "often", pictureStyle: "soft watercolour" } as const;
+    await engine.request("chats.update", { id: chatId, aiPictures: true, own });
+    ai.next(["The window glows."], ["yes"], [WRITTEN]);
+    canned.push(reply({ data: [{ b64_json: B64 }] }));
+    const made = pictureEnds(engine, chatId);
+    await send(engine, chatId);
+    expect(await made).toMatchObject({ stage: "done" });
+    const written = JSON.stringify(ai.requests.at(-1)?.body);
+    expect(written).toContain("soft watercolour");
+    expect(written).not.toContain("ink");
   });
 
   it("does not fail the turn when the painter fails, and tells the user", async () => {
     const { ai, engine, store, canned, chatId, choosePainter } = await rig();
     await choosePainter();
-    await engine.request("chats.update", { id: chatId, aiPictures: true });
-    ai.next(TOOL, ["The window glows."], [WRITTEN]);
+    await often(engine, chatId);
+    ai.next(["The window glows."], ["yes"], [WRITTEN]);
     canned.push(reply({ error: { message: "no credit" } }, 402));
     const notices: EngineEvents["notice"][] = [];
     engine.on("notice", (notice) => notices.push(notice));
     const made = pictureEnds(engine, chatId);
     expect(await send(engine, chatId)).toMatchObject({ status: "complete" });
     expect(await made).toMatchObject({ stage: "failed" });
-    const { messages } = await engine.request("chats.open", { id: chatId });
-    expect(messages.at(-1)).toMatchObject({ status: "complete" });
+    await expect.poll(() => notices).toHaveLength(1);
     expect(notices).toEqual([expect.objectContaining({ chatId, code: "PICTURE_FAILED" })]);
     expect(await store.all("SELECT id FROM pictures")).toEqual([]);
   });
 
-  it("makes nothing when the reply is stopped", async () => {
-    const { ai, engine, store, chatId, choosePainter } = await rig();
+  it("asks nothing when the reply is stopped", async () => {
+    const { ai, engine, chatId, choosePainter } = await rig();
     await choosePainter();
-    await engine.request("chats.update", { id: chatId, aiPictures: true });
-    ai.next(TOOL, { text: ["Once upon"], hold: true });
-    const stages: string[] = [];
-    engine.on("picture.stage", (event) => stages.push(event.stage));
+    await often(engine, chatId);
+    ai.next({ text: ["Once upon"], hold: true });
     const done = ended(engine, chatId);
-    const second = ai.nextRequest();
+    const asked = ai.nextRequest();
     await engine.request("turn.send", { chatId, text: "Hello" });
-    await second;
-    const third = ai.nextRequest();
-    await third;
+    await asked;
     await engine.request("turn.stop", { chatId });
     expect(await done).toMatchObject({ status: "stopped" });
-    expect(stages).toEqual([]);
-    expect(await store.all("SELECT id FROM pictures")).toEqual([]);
+    expect(ai.requests).toHaveLength(1);
   });
 });

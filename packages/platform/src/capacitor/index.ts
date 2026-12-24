@@ -24,6 +24,7 @@ import {
 } from "./files.js";
 import {
   createAddonSend,
+  createBytesSend,
   createStorageSend,
   createStreamSend,
   type InnRequestPlugin,
@@ -124,7 +125,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
     ...createPageBridge(vault, {
       stream: createStreamSend(plugins.stream),
       addon: createAddonSend(plugins.http),
-      bytes: createAddonSend(plugins.http),
+      bytes: createBytesSend(plugins.request, createAddonSend(plugins.http)),
       storage: storageSend,
     }),
     async driveAuth(request) {

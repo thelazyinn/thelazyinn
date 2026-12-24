@@ -1,6 +1,12 @@
-import type { LibraryKind, SharedFile } from "@thelazyinn/core";
+import type { ConversionNote, LibraryKind, SharedFile } from "@thelazyinn/core";
 
-export type ImportItem = { kind: LibraryKind; id: string; name: string };
+export type ImportItem = {
+  kind: LibraryKind;
+  id: string;
+  name: string;
+  /** What changed or was lost when it was made for another app. */
+  notes?: ConversionNote[];
+};
 export type Choice = "keepBoth" | "replace" | "skip";
 export type Outcome = { file: string; item?: ImportItem; isSkipped?: boolean; message?: string };
 

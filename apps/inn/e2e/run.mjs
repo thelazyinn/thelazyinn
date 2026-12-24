@@ -284,8 +284,7 @@ try {
     await new Promise((resolve) => slow.listen(0, "127.0.0.1", resolve));
     const fill = async (name) => {
       await page.click("Add a connection");
-      await page.click("Service");
-      await page.click("Another service");
+      await page.click("Custom address");
       await page.type("Name", name);
     };
     const count = (label) =>

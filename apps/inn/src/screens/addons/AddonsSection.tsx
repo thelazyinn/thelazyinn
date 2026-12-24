@@ -183,45 +183,22 @@ export function AddonsGlobalChoosers() {
   const { list } = useAddonList();
   const settings = useSettings();
   const { attempt } = useFeedback();
-  const memoryAddons = (list ?? []).filter((a) => a.hasMemory && a.isEnabled);
   const takeoverAddons = (list ?? []).filter((a) => a.takeover !== null && a.isEnabled);
-  if (!settings || (memoryAddons.length === 0 && takeoverAddons.length === 0)) return null;
+  if (!settings || takeoverAddons.length === 0) return null;
   return (
-    <>
-      {memoryAddons.length > 0 && (
-        <Section title="Memory" help="Which addon decides what the AI remembers from a long story.">
-          <Choice
-            label="Who handles memory"
-            value={settings.addonSlots.memory ?? "builtin"}
-            onChange={(id) => {
-              const { memory: _, ...rest } = settings.addonSlots;
-              void attempt(() =>
-                saveSettings({ addonSlots: id !== "builtin" ? { ...rest, memory: id } : rest }),
-              );
-            }}
-            options={[
-              { value: "builtin", label: "The app's own memory" },
-              ...memoryAddons.map((a) => ({ value: a.id, label: a.name })),
-            ]}
-          />
-        </Section>
-      )}
-      {takeoverAddons.length > 0 && (
-        <Section title="Chat look" help="An addon can draw the whole message list across stories.">
-          <Choice
-            label="Who draws the chat"
-            value={settings.takeoverAddonId ?? "builtin"}
-            onChange={(id) => {
-              void attempt(() => saveSettings({ takeoverAddonId: id === "builtin" ? null : id }));
-            }}
-            options={[
-              { value: "builtin", label: "The app's own chat" },
-              ...takeoverAddons.map((a) => ({ value: a.id, label: a.takeover?.title ?? a.name })),
-            ]}
-          />
-        </Section>
-      )}
-    </>
+    <Section title="Chat look" help="An addon can draw the whole message list across stories.">
+      <Choice
+        label="Who draws the chat"
+        value={settings.takeoverAddonId ?? "builtin"}
+        onChange={(id) => {
+          void attempt(() => saveSettings({ takeoverAddonId: id === "builtin" ? null : id }));
+        }}
+        options={[
+          { value: "builtin", label: "The app's own chat" },
+          ...takeoverAddons.map((a) => ({ value: a.id, label: a.takeover?.title ?? a.name })),
+        ]}
+      />
+    </Section>
   );
 }
 

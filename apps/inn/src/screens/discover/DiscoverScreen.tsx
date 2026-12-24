@@ -397,7 +397,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
   }
 
   return (
-    <Page title="Discover" isWide>
+    <Page title="Discover" guide="discover" isWide>
       <div {...swipe} className="min-h-[60dvh]">
         <form
           className="mb-6 flex flex-col gap-4"

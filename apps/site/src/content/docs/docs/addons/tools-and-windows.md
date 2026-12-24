@@ -52,13 +52,13 @@ inn.tools.add({
 });
 ```
 
-### Tool capabilities in SDK 0.3.0
+### Tool capabilities in SDK 0.5.0
 
 - **Progress & timeout reset:** call `run.report({ text, fraction, data })` while work is running. The chat shows live progress and resets the tool timeout.
 - **Returning pictures:** save PNG, JPEG, or WebP bytes with `const pic = await inn.pictures.add(bytes, "image/png", "Dungeon map")` and return `{ text, pictures: [pic] }`.
 - **Custom display:** by default the app renders a tidy tool pill. Set `display: "hidden"` to keep a tool out of the chat UI, or pass `display: { render(call), onAction(action, story, call) }` to render a custom interactive `View`.
 - **Background work (`later`):** return an immediate `text` for the AI to continue right away plus `later: Promise<{ text?, data?, pictures? }>` to replace the result once slower work finishes.
-- **Interoperability:** set `othersMayChange: true` if other addons are allowed to adjust your tool’s description, arguments, or result via `inn.change.tools` / `toolCall` / `toolResult`.
+- **Interoperability:** other addons can’t change your tool. Offer them a value or an action with `inn.shared`.
 - **Schema rule:** JSON Schema `pattern` is disallowed in `parameters` (to prevent regex DoS).
 
 Here is a tool that uses custom interactive `display`, saves an image via `inn.pictures.add`, and finishes slower work asynchronously via `later`:
@@ -70,7 +70,6 @@ export default defineAddon({
   register(inn) {
     inn.tools.add({
       name: "sketch_scene",
-      othersMayChange: true,
       parameters: {
         type: "object",
         properties: {
@@ -197,7 +196,7 @@ If a tool tries to auto-open a window during an AI reply and the user hasn’t e
 - **Tray & message menu buttons:** `inn.ui.button({ id, place: "tray" | "message.menu", label, icon, badge, onPress })`.
 - **Slash commands:** `inn.commands.add({ name, description, usage, execute })` (can return `{ text?, view? }`; presses inside saved views go to `inn.ui.onMessageAction`).
 - **Settings:** `inn.settings.define(fields)` supports `text`, `longText`, `number`, `toggle`, `choice`, `secret`, and `server`. Add `perStory: true` on non-secret/non-server fields to expose them in each story’s **Add-ons** tab with per-story overrides.
-- **Standalone pages:** include `"page"` in `manifest.json`’s `worksIn` and call `inn.pages.add({ id, title, icon, render, onAction })` (or `frame: "my-frame"`) to add a dedicated workspace under the **Addons** tab—just like the bundled **Preset Smith** addon (`thelazyinn.preset-smith`).
+- **Standalone pages:** include `"page"` in `manifest.json`’s `worksIn` and call `inn.pages.add({ id, title, icon, render, onAction })` (or `frame: "my-frame"`) to add a dedicated workspace under the **Addons** tab.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";

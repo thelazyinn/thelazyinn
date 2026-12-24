@@ -10,8 +10,16 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ask, type Query, useQuery } from "../../lib/engine";
+import type { GuidePage } from "../../lib/guidePages";
 import { swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import {
@@ -26,12 +34,16 @@ import {
   TextInput,
   Toggle,
 } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { Loading } from "../../ui/layout";
 import { SidePanel, Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { StoryWords } from "../voice/StoryWords";
+import { useVoiceCast, VoiceCast } from "../voice/VoiceCast";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
 import { NotesSection } from "./NotesSection";
+import { StoryLanguage, StoryPictures, StoryReading } from "./OwnChoices";
 import { PresetSettings, ReplySettings } from "./ReplySettings";
 import type { StoryMeta } from "./useStory";
 import { useStoryMenu } from "./useStoryMenu";
@@ -44,10 +56,12 @@ const subscribeDock = (listener: () => void) => {
 const useCanDock = () => useSyncExternalStore(subscribeDock, () => desktopDock.matches);
 
 const FOLDS_STORAGE_KEY = "lazyinn.storyDrawer.folds";
-type FoldKey = "writing" | "addons" | "notes" | "lorebooks" | "tools";
+type FoldKey = "writing" | "voices" | "pictures" | "addons" | "notes" | "lorebooks" | "tools";
 type FoldState = Record<FoldKey, boolean>;
 const DEFAULT_FOLDS: FoldState = {
   writing: false,
+  voices: false,
+  pictures: false,
   addons: false,
   notes: false,
   lorebooks: false,
@@ -61,6 +75,8 @@ function loadFolds(): FoldState {
     const parsed = JSON.parse(raw) as Partial<FoldState>;
     return {
       writing: parsed.writing === true,
+      voices: parsed.voices === true,
+      pictures: parsed.pictures === true,
       addons: parsed.addons === true,
       notes: parsed.notes === true,
       lorebooks: parsed.lorebooks === true,
@@ -91,18 +107,21 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function FoldableBlock({
   title,
   summary,
+  guide,
   isOpen,
   onToggle,
   children,
 }: {
   title: string;
   summary: string;
+  guide: GuidePage;
   isOpen: boolean;
   onToggle: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <section className="border-b border-hairline py-1.5">
+    <section className="relative border-b border-hairline py-1.5">
+      {isOpen && <Guide page={guide} about={title} className="absolute! top-3.5 right-0 z-10" />}
       <button
         type="button"
         aria-expanded={isOpen}
@@ -138,6 +157,7 @@ export function DetailsDrawer({
   tab,
   onTabChange,
   focusAddons,
+  focusVoices,
   chatId,
   meta,
   isBusy,
@@ -150,6 +170,7 @@ export function DetailsDrawer({
   tab: "story" | "preset";
   onTabChange: (tab: "story" | "preset") => void;
   focusAddons?: number;
+  focusVoices?: number;
   chatId: string;
   meta: StoryMeta;
   isBusy: boolean;
@@ -202,15 +223,42 @@ export function DetailsDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, canDock, onClose]);
 
-  useEffect(() => {
-    if (!focusAddons) return;
+  const voicesFold = useRef<HTMLDivElement>(null);
+  const openFold = useCallback((key: FoldKey) => {
     setFolds((prev) => {
-      if (prev.addons) return prev;
-      const next = { ...prev, addons: true };
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
       saveFolds(next);
       return next;
     });
-  }, [focusAddons]);
+  }, []);
+  useEffect(() => {
+    if (focusAddons) openFold("addons");
+  }, [focusAddons, openFold]);
+  useEffect(() => {
+    if (!focusVoices) return;
+    openFold("voices");
+    const timer = setTimeout(
+      () => voicesFold.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      400,
+    );
+    return () => clearTimeout(timer);
+  }, [focusVoices, openFold]);
+  const settings = useSettings();
+  const voices = useVoiceCast(isOpen ? chatId : null);
+  const hasDictation = settings?.dictationModel != null;
+  const ownVoices = voices?.people.filter((person) => person.isChosen).length ?? 0;
+  const voicesSummary = !voices
+    ? "Language and unusual words"
+    : ownVoices > 0
+      ? `${ownVoices} chosen by you`
+      : "Picked by the app";
+
+  const picturesSummary = !settings?.picturePainter
+    ? "Nobody paints yet"
+    : meta.aiPictures
+      ? "The AI may add some"
+      : "Only when you ask";
 
   const writingSummary = meta.model?.modelId ?? "Main model";
 
@@ -243,6 +291,8 @@ export function DetailsDrawer({
 
   const toolsSummary = "Inspect prompt, export story";
 
+  const guide = tab === "preset" ? "presets" : "story-panel";
+  const about = tab === "preset" ? "Presets" : "About this story";
   const tabBar = (
     <div role="tablist" aria-label="Drawer sections" className={TAB_BAR}>
       {(
@@ -306,14 +356,45 @@ export function DetailsDrawer({
       <FoldableBlock
         title="How the AI writes"
         summary={writingSummary}
+        guide="models"
         isOpen={folds.writing}
         onToggle={(open) => setFold("writing", open)}
       >
         <ReplySettings chatId={chatId} meta={meta} />
       </FoldableBlock>
+      {(voices || hasDictation) && (
+        <FoldableBlock
+          title={voices ? "Voices" : "Dictation"}
+          summary={voicesSummary}
+          guide="reading-aloud"
+          isOpen={folds.voices}
+          onToggle={(open) => setFold("voices", open)}
+        >
+          <div ref={voicesFold} className="flex scroll-mt-14 flex-col gap-5">
+            {voices && (
+              <VoiceCast chatId={chatId} cast={voices} language={meta.own.voiceLanguage} />
+            )}
+            {voices && (
+              <StoryReading chatId={chatId} meta={meta} isPerformed={voices.isPerformed} />
+            )}
+            <StoryLanguage chatId={chatId} meta={meta} />
+            <StoryWords chatId={chatId} />
+          </div>
+        </FoldableBlock>
+      )}
+      <FoldableBlock
+        title="Pictures"
+        summary={picturesSummary}
+        guide="pictures"
+        isOpen={folds.pictures}
+        onToggle={(open) => setFold("pictures", open)}
+      >
+        <StoryPictures chatId={chatId} meta={meta} />
+      </FoldableBlock>
       <FoldableBlock
         title="Addons"
         summary={addonsSummary}
+        guide="using-addons"
         isOpen={folds.addons}
         onToggle={(open) => setFold("addons", open)}
       >
@@ -322,6 +403,7 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Notes"
         summary={notesSummary}
+        guide="memory"
         isOpen={folds.notes}
         onToggle={(open) => setFold("notes", open)}
       >
@@ -330,6 +412,7 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Lorebooks"
         summary={lorebooksSummary}
+        guide="lorebooks"
         isOpen={folds.lorebooks}
         onToggle={(open) => setFold("lorebooks", open)}
       >
@@ -338,6 +421,7 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Tools and export"
         summary={toolsSummary}
+        guide="story-panel"
         isOpen={folds.tools}
         onToggle={(open) => setFold("tools", open)}
       >
@@ -394,6 +478,7 @@ export function DetailsDrawer({
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
                 About this story
               </h2>
+              <Guide page={guide} about={about} />
               <IconButton label="Close story details" size="sm" onClick={onClose}>
                 <X />
               </IconButton>
@@ -404,7 +489,7 @@ export function DetailsDrawer({
           </aside>
         </SidePanel>
       ) : (
-        <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story">
+        <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story" guide={guide}>
           {content}
         </Sheet>
       )}

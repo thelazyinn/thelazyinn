@@ -485,3 +485,51 @@ export const MIGRATION_V5_TO_V6: readonly string[] = [
 ];
 
 export const SCHEMA_V6: readonly string[] = [...SCHEMA_V5, ...MIGRATION_V5_TO_V6];
+
+/**
+ * Version 7 names the service behind each connection, and counts what isn't measured in tokens.
+ * The purposes are no longer listed here: a device on an older version would refuse a new one,
+ * while an unknown column makes sync keep the row until that device is updated.
+ */
+export const MIGRATION_V6_TO_V7: readonly string[] = [
+  `ALTER TABLE connections ADD COLUMN service TEXT NOT NULL DEFAULT ''`,
+  `CREATE TABLE usage_log_new (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL,
+  chatId TEXT,
+  messageId TEXT,
+  addonId TEXT,
+  connectionName TEXT NOT NULL,
+  modelId TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('complete', 'stopped', 'failed')),
+  inputTokens INTEGER,
+  outputTokens INTEGER,
+  cacheReadTokens INTEGER,
+  cacheWriteTokens INTEGER,
+  amount REAL,
+  unit TEXT CHECK (unit IS NULL OR unit IN ('characters', 'seconds')),
+  costUsd REAL,
+  costSource TEXT NOT NULL CHECK (costSource IN ('provider', 'estimate', 'unknown')),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `INSERT INTO usage_log_new (id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt)
+   SELECT id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt FROM usage_log`,
+  `DROP TABLE usage_log`,
+  `ALTER TABLE usage_log_new RENAME TO usage_log`,
+  `CREATE INDEX usage_log_time ON usage_log(createdAt)`,
+  `CREATE INDEX usage_log_chat ON usage_log(chatId)`,
+  `CREATE INDEX usage_log_message ON usage_log(messageId)`,
+  // Voices belong to a model, so each owner can have one for every model that was used.
+  `CREATE TABLE voices (
+  ownerKind TEXT NOT NULL CHECK (ownerKind IN ('story', 'character', 'persona')),
+  ownerId TEXT NOT NULL,
+  voiceSet TEXT NOT NULL,
+  voice TEXT NOT NULL,
+  -- Picked by the app for a performed reading, so nobody has to choose one first.
+  isGuess INTEGER NOT NULL DEFAULT 0 CHECK (isGuess IN (0, 1)),
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (ownerKind, ownerId, voiceSet)
+) STRICT`,
+];
+
+export const SCHEMA_V7: readonly string[] = [...SCHEMA_V6, ...MIGRATION_V6_TO_V7];

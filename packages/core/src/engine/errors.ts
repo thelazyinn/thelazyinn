@@ -1,5 +1,7 @@
 export type EngineErrorCode =
   | "NO_MODEL"
+  | "NOTHING_TO_READ"
+  | "SCRIPT_FAILED"
   | "KEY_MISSING"
   | "KEY_REFUSED"
   | "NO_CREDIT"
@@ -16,6 +18,8 @@ export type EngineErrorCode =
   | "NOT_READY"
   | "NOT_SUPPORTED"
   | "PICTURE_WRITER_FAILED"
+  /** An AI answered, but not in a form the app can use. */
+  | "BAD_ANSWER"
   | "STORY_TOO_LARGE"
   | "FIXED_PARTS_TOO_LARGE"
   | "BUSY"

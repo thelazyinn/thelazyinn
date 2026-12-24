@@ -13,6 +13,7 @@ const groups = [
   ["story", "Your story"],
   ["characters", "Characters"],
   ["pictures", "Pictures"],
+  ["voice", "Voice and dictation"],
   ["long-stories", "Long stories"],
   ["sync", "Sync"],
   ["dice", "Dice and trackers"],
@@ -28,7 +29,6 @@ const spend = [30, 45, 20, 60, 35, 80, 50];
 const days = ["M", "T", "W", "T", "F", "S", "S"];
 const notYet = [
   "Automatic memory for very long stories",
-  "Voices and dictation",
   "The Android app. It’s built, but still needs testing on real phones.",
 ];
 ---
@@ -117,10 +117,10 @@ const notYet = [
           <li><strong>Illustrate this moment.</strong> From any message. The AI describes the scene first, so you can pause and change the description before it is painted.</li>
           <li><strong>Faces for everyone.</strong> Give characters and personas a Looks note, then paint a portrait from it and use it as their picture.</li>
           <li><strong>Start from pictures.</strong> Give a character up to four pictures and a few words. A model that can see them fills in the card, and you check it before you save.</li>
-          <li><strong>Your painter.</strong> Use any OpenAI-style image service or a Gemini image model. Pictures of the people in the scene go along as a guide.</li>
+          <li><strong>Your painter.</strong> Use a big service, a small one, or ComfyUI on your own computer. The app writes each description the way that model likes it.</li>
+          <li><strong>Faces stay the same.</strong> Portraits go along with models that take them, and clothes follow the story.</li>
           <li><strong>Let the story add one.</strong> A switch on each story, off by default. The picture is made after the reply, so replies are never slowed down.</li>
           <li><strong>Kept small and kept with you.</strong> Pictures are stored compactly and travel in your backup.</li>
-          <li><strong>Addons can add painters.</strong> They join your list. They never replace the built-in ones.</li>
           <div slot="visual" class="sheet mock">
             <p class="reading"><em>She presses the ticket into your hand.</em> <q>Take it, or run.</q></p>
             <div class="plate" role="presentation">
@@ -130,6 +130,15 @@ const notYet = [
             <p class="label">A grey platform at night, one lamp, a ticket held out in a gloved hand.</p>
             <p class="label muted pause"><span class="nums">Painting in 3</span><span>Pause</span></p>
           </div>
+        </Group>
+
+        <Group id="voice" title="Listen, and speak." intro="Off until you choose a voice. You pay the service you picked, never us.">
+          <li><strong>Read aloud.</strong> One voice reads a reply, and can start while it is still being written.</li>
+          <li><strong>Performed.</strong> The narrator and the characters get voices of their own, with feeling in how they speak.</li>
+          <li><strong>Everyone sounds like themselves.</strong> Give characters a voice, and listen to it before you choose.</li>
+          <li><strong>Speak your part.</strong> Your words appear while you talk. Change them first, or send them straight away.</li>
+          <li><strong>Names spelled right.</strong> Characters and places from your story go along, where the service can use them.</li>
+          <li><strong>No recordings kept.</strong> And addons can’t use the microphone.</li>
         </Group>
 
         <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once. The app shows you what it still sees.">
@@ -255,7 +264,7 @@ const notYet = [
           <li><strong>Install from anywhere.</strong> Add one from a file or a link.</li>
           <li><strong>They work together.</strong> Addons can share things like health, so one can build on another.</li>
           <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, so the message box stays clear.</li>
-          <li><strong>They can paint.</strong> An addon can add its own picture painter or scene writer, and you choose between them and the built-in ones.</li>
+          <li><strong>They can ask the app.</strong> For a picture, a reading or a quick choice, made with the models you picked and within your limits.</li>
           <div slot="after" class="btn-row">
             <a class="btn btn-primary" href={SITE.sdk}>Build your own</a>
           </div>

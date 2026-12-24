@@ -31,6 +31,8 @@ import {
   type DriveEndpoints,
   driveAccount,
   forgetStorage,
+  type RetiredStorage,
+  retiredStorage,
   type SavedStorage,
   STORAGE_SECRET,
   type StorageConfig,
@@ -280,16 +282,10 @@ export class AppSync {
       if (!this.options.storage) {
         const saved = await savedStorage(store);
         if (!saved) return not("paused", "storage");
-        if (saved.kind !== "addon" && !(await platform.vault.hasSecret(STORAGE_SECRET))) {
+        if (!(await platform.vault.hasSecret(STORAGE_SECRET))) {
           return not("paused", "storage");
         }
         if (saved.isRefused && !isAsked) return not("paused", "denied");
-        if (
-          saved.kind === "addon" &&
-          !this.options.addons.getSyncStorage(saved.addonId, saved.providerId)
-        ) {
-          return not("paused", "storage");
-        }
       }
       const storage = await this.joinStorage();
       this.sync.connect(storage, platform.sync);
@@ -498,13 +494,9 @@ export class AppSync {
     this.sync.changed();
   }
 
-  async storage(): Promise<SavedStorage | null> {
-    return (await savedStorage(this.options.store)) ?? null;
-  }
-
-  /** Sync storage backends currently offered by running addons. */
-  providers() {
-    return this.options.addons.listSyncStorages();
+  async storage(): Promise<SavedStorage | RetiredStorage | null> {
+    const { store } = this.options;
+    return (await savedStorage(store)) ?? (await retiredStorage(store)) ?? null;
   }
 
   /** Relay address used for new sync codes (custom override or build default). */
@@ -568,14 +560,7 @@ export class AppSync {
       const bytes = await this.readJoin(await this.joinStorage()).catch(() => undefined);
       if (bytes && (await this.isOurs(bytes).catch(() => false))) await this.keepJoin(bytes);
     };
-    await connectStorage(
-      platform,
-      store,
-      input,
-      this.options.drive,
-      (a, p) => this.options.addons.getSyncStorage(a, p),
-      keepOldJoin,
-    );
+    await connectStorage(platform, store, input, this.options.drive, keepOldJoin);
     await this.disconnected();
     this.sync.disconnect();
     this.built = undefined;
@@ -603,12 +588,10 @@ export class AppSync {
     if (this.options.storage) return this.options.storage;
     const saved = await savedStorage(store);
     if (!saved) throw new EngineError("INVALID", "Choose where to sync first");
-    // One for everything, because it remembers what it listed. An addon's own may have restarted.
+    // One for everything, because it remembers what it listed.
     const of = JSON.stringify({ ...saved, isRefused: undefined, account: undefined });
-    if (saved.kind !== "addon" && this.built?.of === of) return this.built.storage;
-    const storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive, (a, p) =>
-      this.options.addons.getSyncStorage(a, p),
-    );
+    if (this.built?.of === of) return this.built.storage;
+    const storage = buildStorage(platform, saved, STORAGE_SECRET, this.options.drive);
     this.built = { of, storage };
     return storage;
   }
@@ -683,9 +666,7 @@ export class AppSync {
         ? "Google Drive"
         : saved.kind === "webdav"
           ? saved.url
-          : saved.kind === "s3"
-            ? `${saved.bucket} at ${saved.endpoint}`
-            : saved.name;
+          : `${saved.bucket} at ${saved.endpoint}`;
     const bytes = await this.readJoin(storage);
     return {
       found: bytes !== undefined,

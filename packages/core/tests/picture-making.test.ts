@@ -8,7 +8,7 @@ import { Store } from "../src/db/store.js";
 import { createEngine, type EngineEvents } from "../src/index.js";
 import type { Scene } from "../src/pictures/types.js";
 import { firstJsonObject, writerText } from "../src/pictures/writer.js";
-import { PNG, person, say } from "./engine-setup.js";
+import { ended, PNG, person, say } from "./engine-setup.js";
 import { fakeAi } from "./fake-ai.js";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -60,6 +60,7 @@ async function rig() {
   await engine.request("settings.set", {
     mainModel: { connectionId: textId, modelId: "test-model" },
     autoTitles: false,
+    setUpStories: false,
   });
 
   const paintWith = async (
@@ -146,6 +147,12 @@ describe("the scene writer", () => {
       leaveOut: "text",
       size: "portrait",
       references: [],
+      sheet: {
+        place: "",
+        light: "",
+        framing: "",
+        people: [{ name: "Mira", wears: "", doing: "" }],
+      },
     });
     const call = ai.requests.at(-1)?.body.messages ?? [];
     const system = JSON.stringify(call[0]?.content);
@@ -192,10 +199,6 @@ describe("the scene writer", () => {
       providerMessage: "I cannot do that, sorry.",
     });
     expect(stages.map((s) => s.stage)).toEqual(["writing", "failed"]);
-    await engine.request("settings.set", { pictureWriter: "gone" });
-    await expect(
-      engine.request("pictures.draft", { purpose: "moment", chatId, messageId }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("asks for a moment with a story and message, and a portrait with one subject", async () => {
@@ -233,6 +236,8 @@ describe("the scene writer", () => {
       style: "",
       size: "square",
       wish: null,
+      earlier: null,
+      painter: { kind: "sentences", references: 0 },
     };
     const text = writerText(scene, 1_000);
     expect(text).toContain("line-39");
@@ -276,7 +281,7 @@ describe("references in a draft", () => {
   it("caps the list at four, and offers none when no painter is chosen", async () => {
     const { ai, engine, story, paintWith } = await rig();
     const { chatId, messageId } = await story(["A", "B", "C", "D", "E"], { withAvatars: true });
-    ai.next([WRITTEN({ people: [] })]);
+    ai.next([WRITTEN({ people: undefined })]);
     expect(
       (await engine.request("pictures.draft", { purpose: "moment", chatId, messageId })).references,
     ).toEqual([]);
@@ -285,7 +290,7 @@ describe("references in a draft", () => {
       "https://generativelanguage.googleapis.com/v1beta",
       "gemini-image",
     );
-    ai.next([WRITTEN({ people: [] })]);
+    ai.next([WRITTEN({ people: undefined })]);
     const drafted = await engine.request("pictures.draft", {
       purpose: "moment",
       chatId,
@@ -350,7 +355,7 @@ describe("the OpenAI-style painter", () => {
       messageId,
       kind: "moment",
       madeBy: "user",
-      painterId: "builtin:openai-completions",
+      painterId: "builtin:openai",
       writerId: "builtin",
       modelId: "gpt-image-1",
       width: 1,
@@ -562,13 +567,14 @@ describe("the Gemini painter", () => {
       imageConfig: { aspectRatio: "2:3" },
     });
     const parts = sentBody.contents[0].parts;
-    expect(parts[0]).toEqual({ text: "Mira by the window\n\nAvoid: text" });
+    expect(parts[0].text).toMatch(/^Image 1 is Mira\. Image 2 is Pat\. Keep each person's face/);
+    expect(parts[0].text).toContain("Mira by the window\n\nAvoid: text");
     expect(parts).toHaveLength(3);
     expect(parts[1].inlineData).toEqual({
       mimeType: "image/png",
       data: Buffer.from([...PNG, 1]).toString("base64"),
     });
-    expect(picture).toMatchObject({ madeBy: "ai", painterId: "builtin:google-generative-ai" });
+    expect(picture).toMatchObject({ madeBy: "ai", painterId: "builtin:google" });
     expect((await usageRows()).at(-1)).toMatchObject({ inputTokens: 7, outputTokens: 1290 });
   });
 
@@ -603,7 +609,7 @@ describe("choosing a painter", () => {
       });
     await expect(paint()).rejects.toMatchObject({
       code: "NO_MODEL",
-      message: "Choose a picture service in Settings \u2192 Pictures",
+      message: "Choose a picture service in Settings \u2192 Models",
     });
   });
 
@@ -772,7 +778,7 @@ describe("looks, and trying a painter", () => {
     expect(
       (await engine.request("pictures.draftLooks", { name: "Mira", description: "A tall woman" }))
         .looks,
-    ).toHaveLength(600);
+    ).toHaveLength(700);
     await expect(
       engine.request("pictures.draftLooks", { name: "Mira", description: "  " }),
     ).rejects.toMatchObject({ code: "INVALID" });
@@ -900,5 +906,151 @@ describe("a new character from pictures", () => {
         request: { ...drafted.request, references: ["f".repeat(64)] },
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("suiting the prompt to the model", () => {
+  const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
+  const sceneWith = (more = {}) => ({
+    place: "a ferry",
+    light: "dusk",
+    framing: "waist up",
+    people: [{ name: "Mira", wears: "a torn green cloak", doing: "leaning on the rail" }],
+    prompt: "Mira leans on the rail in a torn green cloak",
+    leaveOut: "",
+    ...more,
+  });
+  const asked = (ai: Awaited<ReturnType<typeof fakeAi>>) =>
+    String(ai.requests.at(-1)?.body.messages.at(-1)?.content);
+
+  it("keeps the looks of those with a portrait away from the writer, and names each picture", async () => {
+    const { ai, engine, story, paintWith, canned, sent } = await rig();
+    const { chatId, messageId } = await story(["Mira"], { withAvatars: true });
+    await paintWith("google-generative-ai", GEMINI, "gemini-image");
+    ai.next([JSON.stringify(sceneWith())]);
+    const { request } = await engine.request("pictures.draft", {
+      purpose: "moment",
+      chatId,
+      messageId,
+    });
+    expect(asked(ai)).toContain('"hasPortrait": true');
+    expect(asked(ai)).not.toContain("silver hair");
+    expect(asked(ai)).not.toContain("freckles");
+    expect(request.sheet?.people[0]?.wears).toBe("a torn green cloak");
+
+    const picture = {
+      candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: B64 } }] } }],
+    };
+    const paint = async (one: typeof request) => {
+      canned.push(reply(picture));
+      await engine.request("pictures.paint", {
+        request: one,
+        purpose: "moment",
+        chatId,
+        messageId,
+        madeBy: "user",
+      });
+      return body(sent.at(-1) as StreamFetchRequest).contents[0].parts[0].text as string;
+    };
+    expect(await paint(request)).toContain("Image 1 is Mira.");
+    // Her picture was switched off before painting, so words have to do.
+    const without = await paint({ ...request, references: [] });
+    expect(without).toContain("Mira: Mira has silver hair.");
+    expect(without).not.toContain("Image 1");
+  });
+
+  it("describes in words the people the model has no room for", async () => {
+    const { ai, engine, story, paintWith } = await rig();
+    const { chatId, messageId } = await story(["A", "B", "C", "D", "Elin"], { withAvatars: true });
+    await paintWith("google-generative-ai", GEMINI, "gemini-image");
+    ai.next([JSON.stringify(sceneWith())]);
+    await engine.request("pictures.draft", { purpose: "moment", chatId, messageId });
+    expect(asked(ai).match(/"hasPortrait": true/g)).toHaveLength(4);
+    expect(asked(ai)).toContain("Elin has silver hair");
+    expect(asked(ai)).toContain("Pat is tall with freckles");
+  });
+
+  it("splits the usual outfit from what stays the same", async () => {
+    const { ai, engine, story } = await rig();
+    const { chatId, messageId } = await story(["Mira"], {
+      personaLooks: "Tall, freckles\nUsually wears: a red scarf",
+    });
+    ai.next([JSON.stringify(sceneWith())]);
+    await engine.request("pictures.draft", { purpose: "moment", chatId, messageId });
+    expect(asked(ai)).toContain('"features": "Tall, freckles"');
+    expect(asked(ai)).toContain('"usualOutfit": "a red scarf"');
+  });
+
+  it("starts from the nearest earlier picture on the same branch", async () => {
+    const { ai, engine, story, paintWith, canned } = await rig();
+    const { chatId, messageId } = await story();
+    await paintWith("openai-completions", "https://api.openai.com/v1", "gpt-image-1");
+    const newest = async () =>
+      (
+        (await engine.request("messages.page", { chatId })) as unknown as {
+          messages: { id: string }[];
+        }
+      ).messages.at(-1)?.id as string;
+    const draw = async (id: string, wears: string) => {
+      ai.next([JSON.stringify(sceneWith({ people: [{ name: "Mira", wears, doing: "" }] }))]);
+      const { request } = await engine.request("pictures.draft", {
+        purpose: "moment",
+        chatId,
+        messageId: id,
+      });
+      const text = asked(ai);
+      canned.push(reply({ data: [{ b64_json: B64 }] }));
+      await engine.request("pictures.paint", {
+        request,
+        purpose: "moment",
+        chatId,
+        messageId: id,
+        madeBy: "user",
+      });
+      return text;
+    };
+    expect(await draw(messageId, "a green cloak")).not.toContain("Earlier picture");
+    await say(engine, chatId, "The cloak tears.");
+    const first = await newest();
+    expect(await draw(first, "a torn cloak")).toMatch(/2 messages before:\n.*a green cloak/);
+    const other = ended(engine, chatId);
+    await engine.request("turn.regenerate", { chatId, messageId: first });
+    await other;
+    const swiped = await newest();
+    expect(swiped).not.toBe(first);
+    const again = await draw(swiped, "a green cloak");
+    expect(again).toContain("a green cloak");
+    expect(again).not.toContain("a torn cloak");
+  });
+
+  it("writes tags for a model that wants them, with what that model expects around them", async () => {
+    const { ai, engine, story, paintWith, canned, sent } = await rig();
+    const { chatId, messageId } = await story(["Mira"], { withAvatars: true });
+    await paintWith("openai-completions", "https://images.example.com/v1", "ponyDiffusionV6XL");
+    ai.next([
+      JSON.stringify(sceneWith({ prompt: "1girl, silver hair, cloak", leaveOut: "rain, text" })),
+    ]);
+    const { request } = await engine.request("pictures.draft", {
+      purpose: "moment",
+      chatId,
+      messageId,
+    });
+    expect(asked(ai)).toContain("Danbooru");
+    expect(asked(ai)).toContain("Mira has silver hair");
+    expect(request.references).toEqual([]);
+    expect(request.prompt).toBe("score_9, score_8_up, score_7_up, 1girl, silver hair, cloak");
+    expect(request.leaveOut).toMatch(/^score_6, .*, text, rain$/);
+    canned.push(reply({ data: [{ b64_json: B64 }] }));
+    await engine.request("pictures.paint", {
+      request,
+      purpose: "moment",
+      chatId,
+      messageId,
+      madeBy: "user",
+    });
+    expect(body(sent[0] as StreamFetchRequest)).toMatchObject({
+      prompt: request.prompt,
+      negative_prompt: request.leaveOut,
+    });
   });
 });

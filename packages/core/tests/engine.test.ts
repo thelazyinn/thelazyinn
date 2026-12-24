@@ -419,7 +419,7 @@ describe("long stories", () => {
     expect(after.contextStartId).not.toBeNull();
     expect(after.messages).toHaveLength(9);
     const sent = JSON.stringify(ai.requests[0]?.body.messages);
-    expect(sent).not.toContain("0 word");
+    expect(sent).not.toContain("0 word word");
     expect(sent).toContain("Still there?");
   });
 

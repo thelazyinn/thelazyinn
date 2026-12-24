@@ -24,16 +24,12 @@ export type StorageConfig =
   /** `account` is the address signed in with. It is only shown, and stays on this device. */
   | { kind: "drive"; account?: string }
   | { kind: "webdav"; url: string; name: string }
-  | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string }
-  | { kind: "addon"; addonId: string; providerId: string; name: string };
+  | { kind: "s3"; endpoint: string; bucket: string; region: string; accessKeyId: string };
 
-/** `password` is the secret access key for S3. Drive signs in via OAuth; addons keep their own secrets. */
+/** `password` is the secret access key for S3. Drive signs in via OAuth. */
 export type StorageInput =
   | { kind: "drive" }
-  | { kind: "addon"; addonId: string; providerId: string; name?: string }
   | (Extract<StorageConfig, { kind: "webdav" | "s3" }> & { password: string });
-
-export type AddonStorageLookup = (addonId: string, providerId: string) => SyncStorage | undefined;
 
 export type SavedStorage = StorageConfig & {
   /** The password was refused. It is not tried again until the user asks. */
@@ -47,12 +43,25 @@ const TRIED_SECRET = "sync-storage-try";
 const FOLDER = "lazyinn-sync";
 const KEY = "syncStorage";
 
-export async function savedStorage(store: Store): Promise<SavedStorage | undefined> {
+/** Up to version 0.4 an addon could hold the sync files. */
+export type RetiredStorage = { kind: "addon"; name: string };
+
+async function kept(store: Store): Promise<SavedStorage | RetiredStorage | undefined> {
   const [row] = await store.all<{ valueJson: string }>(
     "SELECT valueJson FROM device_settings WHERE key = ?",
     [KEY],
   );
-  return row && (JSON.parse(row.valueJson) as SavedStorage);
+  return row && (JSON.parse(row.valueJson) as SavedStorage | RetiredStorage);
+}
+
+export async function savedStorage(store: Store): Promise<SavedStorage | undefined> {
+  const saved = await kept(store);
+  return saved?.kind === "addon" ? undefined : saved;
+}
+
+export async function retiredStorage(store: Store): Promise<RetiredStorage | undefined> {
+  const saved = await kept(store);
+  return saved?.kind === "addon" ? { kind: "addon", name: saved.name } : undefined;
 }
 
 export async function saveStorage(store: Store, saved: SavedStorage | undefined): Promise<void> {
@@ -86,15 +95,7 @@ export function buildStorage(
   config: StorageConfig,
   connectionId = STORAGE_SECRET,
   drive?: DriveEndpoints,
-  addonStorage?: AddonStorageLookup,
 ): SyncStorage {
-  if (config.kind === "addon") {
-    const found = addonStorage?.(config.addonId, config.providerId);
-    if (!found) {
-      throw new EngineError("INVALID", `The sync addon "${config.name}" isn't running`);
-    }
-    return found;
-  }
   const fetch: HttpFetch = (url, request) =>
     platform.storageFetch({
       url,
@@ -212,28 +213,9 @@ export async function connectStorage(
   store: Store,
   given: StorageInput,
   drive?: DriveEndpoints,
-  addonStorage?: AddonStorageLookup,
   /** Runs once the new storage works, while the old one can still be read. */
   beforeSwitch: () => Promise<void> = async () => {},
 ): Promise<void> {
-  if (given.kind === "addon") {
-    const config: StorageConfig = {
-      kind: "addon",
-      addonId: given.addonId,
-      providerId: given.providerId,
-      name: given.name?.trim() || given.providerId,
-    };
-    const storage = buildStorage(platform, config, STORAGE_SECRET, drive, addonStorage);
-    try {
-      await tryStorage(storage);
-    } catch (error) {
-      throw storageFailure(error);
-    }
-    await beforeSwitch();
-    await platform.vault.deleteSecret(STORAGE_SECRET).catch(() => undefined);
-    await saveStorage(store, config);
-    return;
-  }
   if (given.kind === "drive") {
     const { helperUrl, apiOrigin } = driveUrls(drive);
     // First, because a browser only opens the sign-in window right after a press.

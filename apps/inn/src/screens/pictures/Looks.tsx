@@ -2,11 +2,10 @@ import type { CastMember } from "@thelazyinn/core";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { ask } from "../../lib/engine";
-import { Button, TextArea } from "../../ui/controls";
+import { Button } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
-import { MAX_LOOKS } from "../library/logic";
-import { DraftLooks } from "./PortraitTools";
+import { LooksFields } from "./LooksFields";
 
 /** Someone in a story whose Looks can be read and changed. */
 export type LooksOf = {
@@ -79,15 +78,12 @@ export function LooksPanel({ person }: { person: LooksOf }) {
   if (text !== undefined) {
     return (
       <div className="flex flex-col gap-2">
-        <TextArea
-          aria-label={`What ${person.name} looks like`}
-          rows={4}
-          maxLength={MAX_LOOKS}
-          value={text}
-          placeholder="Age, build, face, hair, eyes, usual clothes…"
-          onChange={(event) => setText(event.target.value)}
+        <LooksFields
+          name={person.name}
+          description={person.description}
+          looks={text}
+          onChange={setText}
         />
-        <DraftLooks name={person.name} description={person.description} onDrafted={setText} />
         <div className="flex justify-end gap-1.5">
           <Button size="sm" look="quiet" onClick={() => setText(undefined)}>
             Cancel
@@ -187,20 +183,11 @@ export function MissingLooksSheet({
                 <span className="text-sm font-medium">{person.name}</span>
                 {person.personaId && <span className="text-xs text-muted">You</span>}
               </div>
-              <TextArea
-                aria-label={`What ${person.name} looks like`}
-                rows={3}
-                maxLength={MAX_LOOKS}
-                value={texts[key] ?? ""}
-                placeholder="Age, build, face, hair, eyes, usual clothes…"
-                onChange={(event) =>
-                  setTexts((before) => ({ ...before, [key]: event.target.value }))
-                }
-              />
-              <DraftLooks
+              <LooksFields
                 name={person.name}
                 description={person.description}
-                onDrafted={(looks) => setTexts((before) => ({ ...before, [key]: looks }))}
+                looks={texts[key] ?? ""}
+                onChange={(looks) => setTexts((before) => ({ ...before, [key]: looks }))}
               />
             </div>
           );

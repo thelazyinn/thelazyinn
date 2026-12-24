@@ -2,7 +2,8 @@ import type { HttpRequest, JsonValue, Lorebook as SdkLorebook } from "@thelazyin
 import { z } from "zod";
 import { base64ToBytes, bytesToBase64 } from "../cards/base64.js";
 import type { ModelRef } from "../engine/ai.js";
-import { EngineError } from "../engine/errors.js";
+import { type Decided, decide } from "../engine/decide.js";
+import { EngineError, toEngineError } from "../engine/errors.js";
 import type { Lorebook } from "../engine/library.js";
 import { estimateTokens, loadStory, sdkMessages, sdkParticipants } from "../engine/prompt.js";
 import { readSettings } from "../engine/settings.js";
@@ -27,6 +28,12 @@ const MAX_VALUE = 1024 ** 2;
 const MAX_STORAGE = 50 * 1024 ** 2;
 const MAX_PICTURE_BYTES = 18 * 1024 * 1024;
 const HOUR = 3_600_000;
+const DECIDE_TIME = 30_000;
+/** What a picture counts for against the addon's hourly limit. */
+const PICTURE_TOKENS = 30_000;
+/** Reading a letter aloud costs far more than writing it. */
+const TOKENS_PER_LETTER_READ = 5;
+const DECIDE_ANSWER_TOKENS = 2_048;
 
 function matchesImageMagic(
   bytes: Uint8Array,
@@ -268,6 +275,7 @@ function toAddonError(error: unknown): AddonError {
       STORY_TOO_LARGE: "LIMIT",
       FIXED_PARTS_TOO_LARGE: "LIMIT",
       NO_MODEL: "AI_UNAVAILABLE",
+      NOT_SUPPORTED: "AI_UNAVAILABLE",
       KEY_MISSING: "AI_UNAVAILABLE",
       KEY_REFUSED: "AI_UNAVAILABLE",
       NO_CREDIT: "AI_UNAVAILABLE",
@@ -470,6 +478,102 @@ const HANDLERS: Record<string, Handler> = {
       const code = error instanceof EngineError ? error.code : "INTERNAL";
       throw new AddonError("AI_UNAVAILABLE", `The AI didn't answer (${code})`);
     }
+  },
+
+  "ai.picture": async (context, [raw]) => {
+    const { turns } = context.host;
+    need(context, "ai");
+    notWhileInjecting(context);
+    const chatId = await openStoryId(context);
+    const input = check(
+      z.object({ messageId: name.optional(), what: z.string().max(2_000).optional() }),
+      raw ?? {},
+    );
+    const messageId = input.messageId ?? (await loadStory(context.host.store, chatId)).leafId;
+    const message =
+      messageId &&
+      (await context.host.store.one(
+        "SELECT 1 FROM messages WHERE id = ? AND chatId = ? AND isDeleted = 0",
+        [messageId, chatId],
+      ));
+    if (!messageId || !message) throw new AddonError("NOT_FOUND", "The message doesn't exist");
+    if (!turns.studio) throw new AddonError("INTERNAL_ERROR", "Pictures aren't ready");
+    await turns.studio.requirePainter();
+    if (turns.isDrawing(chatId)) throw new AddonError("BUSY", "A picture is already being made");
+    spend(context, PICTURE_TOKENS);
+    void turns.illustrate(chatId, messageId, input.what);
+  },
+  "ai.readAloud": async (context, [raw]) => {
+    const { host } = context;
+    need(context, "ai");
+    notWhileInjecting(context);
+    const chatId = await openStoryId(context);
+    // Only the story on the screen can play it.
+    if (chatId !== context.openChatId) throw new AddonError("NOT_FOUND", "The story isn't open");
+    const wanted = check(name.optional(), raw ?? undefined);
+    const messageId = wanted ?? (await loadStory(host.store, chatId)).leafId;
+    const message = await host.store.one<{ size: number }>(
+      "SELECT length(searchText) AS size FROM messages WHERE id = ? AND chatId = ? AND isDeleted = 0",
+      [messageId ?? "", chatId],
+    );
+    if (!messageId || !message) throw new AddonError("NOT_FOUND", "The message doesn't exist");
+    if (!(await readSettings(host.store)).speechModel) {
+      throw new AddonError("AI_UNAVAILABLE", "No voice is chosen in Settings");
+    }
+    spend(context, message.size * TOKENS_PER_LETTER_READ);
+    host.events.emit("ui", { chatId, kind: "readAloud", messageId });
+  },
+  "ai.decide": async (context, [raw]) => {
+    const { host, run, job } = context;
+    need(context, "ai");
+    notWhileInjecting(context);
+    const word = z.string().min(1).max(100);
+    const { state, questions } = check(
+      z.object({
+        state: z.string().max(400_000),
+        questions: z
+          .record(
+            z.string().regex(/^[\w.-]{1,64}$/),
+            z.object({
+              question: z.string().min(1).max(2_000),
+              options: z
+                .record(word, z.string().min(1).max(1_000))
+                .refine((all) => Object.keys(all).length >= 2 && Object.keys(all).length <= 26),
+            }),
+          )
+          .refine((all) => Object.keys(all).length >= 1 && Object.keys(all).length <= 20),
+      }),
+      raw,
+    );
+    const settings = await readSettings(host.store);
+    if (!(settings.decisionModel ?? settings.helperModel ?? settings.mainModel)) {
+      throw new AddonError("AI_UNAVAILABLE", "No model is chosen yet");
+    }
+    const asked = estimateTokens(state + JSON.stringify(questions));
+    const entry = spend(context, asked + DECIDE_ANSWER_TOKENS);
+    const { answers, error } = await decide(
+      { store: host.store, ai: host.turns.ai, turns: host.turns },
+      {
+        purpose: "addon",
+        settings,
+        fallback: settings.mainModel,
+        state,
+        keep: "end",
+        questions,
+        addonId: run.id,
+        ...(job?.chatId && { chatId: job.chatId }),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(DECIDE_TIME),
+          ...(job?.signal ? [job.signal] : []),
+        ]),
+      },
+    ).catch((failed: unknown): Decided => ({ answers: {}, error: toEngineError(failed) }));
+    entry.tokens = asked + Math.ceil(DECIDE_ANSWER_TOKENS / 10);
+    host.saveSpending(run);
+    if (error) throw new AddonError("AI_UNAVAILABLE", `The AI didn't answer (${error.code})`);
+    return Object.fromEntries(
+      Object.keys(questions).map((name) => [name, answers[name]?.choice ?? null]),
+    );
   },
 
   "secrets.set": async (context, [k, value, site]) => {

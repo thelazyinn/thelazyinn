@@ -48,16 +48,25 @@ In **Settings → Connections → Your keys are locked**, click **I forgot it**.
 
 ## An addon says “Needs an update” or “Needs your approval”
 
-- **Needs an update:** the addon was built for an older SDK version (such as SDK `0.2`). Your addon’s saved data is kept safe; install a version updated for SDK `0.3` or `0.4`.
+- **Needs an update:** the addon was built for an older SDK version (such as SDK `0.2`). Your addon’s saved data is kept safe; install a version updated for SDK `0.3` or newer.
 - **Needs your approval:** either the addon was restored from a backup or an update requested new permissions/hosts/tools. Open the **Addons** tab, review what changed, and approve it to resume.
 
 ## A picture won’t paint
 
-- **No painter set:** open **Settings → Pictures**, choose a painter, and use **Try it** to check the connection.
-- **The painter has no references:** only some models accept reference pictures (`gpt-image` edits and Gemini do). Others paint from the description alone.
+- **No painter set:** open **Settings → Models → Pictures**, choose a model under **Painting**, and use **Paint a test picture** to check the connection.
+- **Faces change from picture to picture:** only some models take portraits along, such as Nano Banana, GPT Image and FLUX.2. Others paint from the words alone.
+- **The picture ignores the description:** for a server of your own, check **What kind of model is this?** in **Settings → Models → Pictures**.
+- **ComfyUI doesn’t answer the web app:** start it with `--enable-cors-header`.
 - **A link from the provider is refused:** a picture returned as a link must be on a public `https` address, and downloads are capped at 40 MB.
 - **A picture you were making disappeared:** if you delete its message before it finishes, the picture is not stored.
 - **Starting a character from pictures fails:** the model you use for helper tasks must be able to see pictures.
+
+## Reading aloud or dictation doesn’t work
+
+- **No microphone in the message box:** choose a model in **Settings → Models → Dictation** first.
+- **The microphone is blocked:** allow it for The Lazy Inn in your browser’s or device’s settings, then try again.
+- **Nothing was heard:** check that the right microphone is chosen in your system’s settings.
+- **A performed reading fails:** press **Read it simply**, or choose a stronger model under **Writing the script** in **Settings → Models → Voice**.
 
 ## A picture in a card shows a placeholder
 

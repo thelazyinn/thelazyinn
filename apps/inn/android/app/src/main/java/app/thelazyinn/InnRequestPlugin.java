@@ -28,7 +28,7 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 
-/** One request with any method and whole bytes both ways, for sync's storage. */
+/** Requests with any method and bytes both ways, whole for sync's storage and in pieces for media. */
 @CapacitorPlugin(name = "InnRequest")
 public class InnRequestPlugin extends Plugin {
 
@@ -40,6 +40,8 @@ public class InnRequestPlugin extends Plugin {
         .writeTimeout(60, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build();
+    /** A picture can take minutes before its first byte. */
+    private final OkHttpClient patient = client.newBuilder().readTimeout(5, TimeUnit.MINUTES).build();
     private final Map<String, Call> calls = new ConcurrentHashMap<>();
 
     private final Set<Network> working = ConcurrentHashMap.newKeySet();
@@ -81,12 +83,89 @@ public class InnRequestPlugin extends Plugin {
 
     @PluginMethod
     public void request(PluginCall call) {
+        final Call pending = prepare(call, client);
+        if (pending == null) return;
         final String id = call.getString("id");
+        pending.enqueue(new Callback() {
+            @Override
+            public void onFailure(Call failed, IOException error) {
+                calls.remove(id);
+                call.reject(error.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call done, Response response) {
+                try (Response reply = response) {
+                    JSObject result = new JSObject();
+                    result.put("status", reply.code());
+                    result.put("headers", headersOf(reply));
+                    result.put("body", Base64.encodeToString(read(reply), Base64.NO_WRAP));
+                    call.resolve(result);
+                } catch (IOException error) {
+                    call.reject(error.getMessage());
+                } finally {
+                    calls.remove(id);
+                }
+            }
+        });
+    }
+
+    /** A reply that is handed over while it arrives, for sound and pictures. */
+    @PluginMethod
+    public void stream(PluginCall call) {
+        final Call pending = prepare(call, patient);
+        if (pending == null) return;
+        final String id = call.getString("id");
+        call.resolve();
+        pending.enqueue(new Callback() {
+            @Override
+            public void onFailure(Call failed, IOException error) {
+                calls.remove(id);
+                tell(id, "error", "message", String.valueOf(error.getMessage()));
+            }
+
+            @Override
+            public void onResponse(Call done, Response response) {
+                try (Response reply = response) {
+                    JSObject head = new JSObject();
+                    head.put("id", id);
+                    head.put("type", "head");
+                    head.put("status", reply.code());
+                    head.put("headers", headersOf(reply));
+                    notifyListeners("reply", head);
+                    if (reply.body() != null) {
+                        InputStream stream = reply.body().byteStream();
+                        byte[] chunk = new byte[32 * 1024];
+                        for (int size = stream.read(chunk); size >= 0; size = stream.read(chunk)) {
+                            if (size > 0) tell(id, "chunk", "bytes", Base64.encodeToString(chunk, 0, size, Base64.NO_WRAP));
+                        }
+                    }
+                    tell(id, "end", null, null);
+                } catch (IOException error) {
+                    tell(id, "error", "message", String.valueOf(error.getMessage()));
+                } finally {
+                    calls.remove(id);
+                }
+            }
+        });
+    }
+
+    private void tell(String id, String type, String name, String value) {
+        JSObject event = new JSObject();
+        event.put("id", id);
+        event.put("type", type);
+        if (name != null) event.put(name, value);
+        notifyListeners("reply", event);
+    }
+
+    /** Null when the call was refused because something in it is missing or wrong. */
+    private Call prepare(PluginCall call, OkHttpClient with) {
+        String id = call.getString("id");
         String url = call.getString("url");
         String method = call.getString("method");
         if (id == null || url == null || method == null) {
             call.reject("A request needs an id, an address and a method");
-            return;
+            return null;
         }
         Request request;
         try {
@@ -104,37 +183,20 @@ public class InnRequestPlugin extends Plugin {
             request = builder.build();
         } catch (IllegalArgumentException error) {
             call.reject(error.getMessage());
-            return;
+            return null;
         }
         boolean follow = Boolean.TRUE.equals(call.getBoolean("followRedirects", false));
-        Call pending = client.newBuilder().followRedirects(follow).followSslRedirects(false).build().newCall(request);
+        Call pending = with.newBuilder().followRedirects(follow).followSslRedirects(false).build().newCall(request);
         calls.put(id, pending);
-        pending.enqueue(new Callback() {
-            @Override
-            public void onFailure(Call failed, IOException error) {
-                calls.remove(id);
-                call.reject(error.getMessage());
-            }
+        return pending;
+    }
 
-            @Override
-            public void onResponse(Call done, Response response) {
-                try (Response reply = response) {
-                    JSObject headers = new JSObject();
-                    for (String name : reply.headers().names()) {
-                        headers.put(name.toLowerCase(java.util.Locale.ROOT), reply.header(name));
-                    }
-                    JSObject result = new JSObject();
-                    result.put("status", reply.code());
-                    result.put("headers", headers);
-                    result.put("body", Base64.encodeToString(read(reply), Base64.NO_WRAP));
-                    call.resolve(result);
-                } catch (IOException error) {
-                    call.reject(error.getMessage());
-                } finally {
-                    calls.remove(id);
-                }
-            }
-        });
+    private static JSObject headersOf(Response reply) {
+        JSObject headers = new JSObject();
+        for (String name : reply.headers().names()) {
+            headers.put(name.toLowerCase(java.util.Locale.ROOT), reply.header(name));
+        }
+        return headers;
     }
 
     @PluginMethod

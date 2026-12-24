@@ -42,7 +42,8 @@ export function useImporter() {
       });
       const added = outcomes.flatMap((outcome) => outcome.item ?? []);
       const first = added[0];
-      if (outcomes.some((outcome) => outcome.message)) setReport(outcomes);
+      if (outcomes.some((outcome) => outcome.message || outcome.item?.notes?.length))
+        setReport(outcomes);
       else if (first) {
         toast(
           added.length === 1
@@ -108,6 +109,15 @@ export function useImporter() {
                 <p className="text-muted">
                   Added {kindName(outcome.item.kind)} {outcome.item.name}.
                 </p>
+              )}
+              {outcome.item?.notes && outcome.item.notes.length > 0 && (
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-snug text-muted">
+                  {outcome.item.notes.map((note) => (
+                    <li key={note.text} className={note.level === "warning" ? "text-text" : ""}>
+                      {note.text}
+                    </li>
+                  ))}
+                </ul>
               )}
               {outcome.isSkipped && <p className="text-muted">Skipped.</p>}
               {outcome.message && <p className="text-danger">{outcome.message}</p>}

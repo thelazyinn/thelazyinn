@@ -20,7 +20,8 @@ import { EngineError } from "./errors.js";
 import type { Events } from "./events.js";
 import type { Library, SharedFile } from "./library.js";
 import { type CastRow, castRef, readCast, readChat } from "./prompt.js";
-import { readSettings } from "./settings.js";
+import { readSettings, type StoryOwn, splitGeneration } from "./settings.js";
+import type { StorySetup } from "./setup.js";
 import type { AddonPort, Turns } from "./turns.js";
 
 export type ChatSummary = {
@@ -70,6 +71,7 @@ export type Draft = { text: string; files: { hash: string; mimeType: string }[] 
 /** Stories: the list, one story, its people, notes and draft. */
 export class Chats {
   addons: AddonPort | undefined;
+  setup: Pick<StorySetup, "begin" | "stateOf"> | undefined;
 
   constructor(
     private readonly store: Store,
@@ -181,6 +183,7 @@ export class Chats {
       const chosen = roots[input.greeting];
       if (chosen) await selectMessage(this.store, id, chosen.id);
     }
+    await this.setup?.begin(id);
     this.events.changed("chats", id);
     return { id };
   }
@@ -249,7 +252,7 @@ export class Chats {
       presetId: chat.presetId,
       presetValues: JSON.parse(chat.presetValuesJson) as Record<string, never>,
       model: castRef(chat),
-      generation: JSON.parse(chat.generationJson) as Generation,
+      ...splitGeneration(chat.generationJson),
       memoryLimit: chat.memoryLimit,
       autoMoveStart: chat.autoMoveStart === 1,
       aiPictures: chat.aiPictures === 1,
@@ -258,6 +261,7 @@ export class Chats {
       notes: await this.notes(chatId),
       draft: await this.draft(chatId),
       turn: this.turns.activeIn(chatId),
+      setup: this.setup?.stateOf(chatId) ?? null,
       ...page,
     };
   }
@@ -281,6 +285,8 @@ export class Chats {
       presetValues?: Record<string, unknown>;
       model?: ModelRef | null;
       generation?: Generation;
+      /** Replaces all of the story's own choices. */
+      own?: StoryOwn;
       memoryLimit?: number | null;
       autoMoveStart?: boolean;
       aiPictures?: boolean;
@@ -308,7 +314,17 @@ export class Chats {
       sets.connectionId = input.model?.connectionId ?? null;
       sets.modelId = input.model?.modelId ?? null;
     }
-    if (input.generation) sets.generationJson = JSON.stringify(input.generation);
+    if (input.generation || input.own) {
+      const now = splitGeneration((await readChat(this.store, input.id)).generationJson);
+      const { generation } = input.generation
+        ? splitGeneration(JSON.stringify(input.generation))
+        : now;
+      const story = input.own ?? now.own;
+      sets.generationJson = JSON.stringify({
+        ...generation,
+        ...(Object.keys(story).length > 0 && { story }),
+      });
+    }
     if (input.memoryLimit !== undefined) sets.memoryLimit = input.memoryLimit;
     if (input.autoMoveStart !== undefined) sets.autoMoveStart = input.autoMoveStart ? 1 : 0;
     if (input.aiPictures !== undefined) sets.aiPictures = input.aiPictures ? 1 : 0;

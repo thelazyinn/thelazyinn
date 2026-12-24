@@ -46,6 +46,8 @@ A sync code carries the relay's address (default `relay.thelazyinn.app`). `LAZYI
 | `src/screens/library/` | Characters, personas, presets, lorebooks, saved texts. |
 | `src/screens/addons/` | Installing and running addons, and drawing what they send. |
 | `src/screens/discover/` | The registry of shared things (`registry/` in this repository). |
+| `src/screens/voice/` | Reading aloud, the microphone, dictation, and the moving light for both. |
+| `src/screens/pictures/` | Making pictures, portraits and Looks. |
 | `src/screens/settings/` | First start, connections, models, appearance, backups. |
 
 In development, `await ask("chats.list")` reaches the engine from the page console.

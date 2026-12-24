@@ -17,8 +17,10 @@ import {
 } from "react";
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
+import type { GuidePage } from "../lib/guidePages";
 import { isSyncOn } from "../lib/sync";
 import { Button, cx, IconButton } from "./controls";
+import { Guide } from "./Guide";
 import { SlidingPill } from "./motion";
 
 /**
@@ -30,6 +32,7 @@ export function Sheet({
   onClose,
   title,
   description,
+  guide,
   side = false,
   isWide: wideModal = false,
   isTall = false,
@@ -41,6 +44,8 @@ export function Sheet({
   onClose: () => void;
   title: string;
   description?: string;
+  /** The page of the online guide about this. */
+  guide?: GuidePage;
   side?: boolean;
   isWide?: boolean;
   isTall?: boolean;
@@ -79,6 +84,7 @@ export function Sheet({
                   <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
                     {title}
                   </BDrawer.Title>
+                  {guide && <Guide page={guide} about={title} />}
                   {isDismissible && (
                     <BDrawer.Close
                       render={
@@ -130,6 +136,7 @@ export function Sheet({
             <BDialog.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
               {title}
             </BDialog.Title>
+            {guide && <Guide page={guide} about={title} />}
             {isDismissible && (
               <BDialog.Close
                 render={

@@ -139,8 +139,8 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
       }
     >
       <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
-        Lorebooks are sent to the AI by the Lorebooks addon. If you turn that addon off, they stay
-        here but aren't used.
+        The AI gets an entry when the story mentions one of its words. You can turn lorebooks off
+        for all stories under your list of lorebooks, or for one story in its details.
       </p>
       <Section title="The lorebook">
         <Field

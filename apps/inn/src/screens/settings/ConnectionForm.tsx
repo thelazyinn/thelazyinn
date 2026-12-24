@@ -1,19 +1,14 @@
-import type { ConnectionWithKey, Protocol } from "@thelazyinn/core";
-import { ExternalLink } from "lucide-react";
+import type { Ability, ConnectionWithKey, Protocol } from "@thelazyinn/core";
+import { ChevronLeft, ExternalLink, Search } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
-import { Button, Choice, Field, TextInput, Toggle } from "../../ui/controls";
+import { openPage } from "../../lib/guides";
+import { Button, Chip, Choice, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import {
-  CUSTOM,
-  isLocalAddress,
-  KEY_PAGES,
-  LOCAL_SERVICES,
-  openPage,
-  PROTOCOL_LABELS,
-} from "./services";
+import { ABILITY_LABELS, abilityWords, findServices } from "./abilities";
+import { CUSTOM, isLocalAddress, PROTOCOL_LABELS } from "./services";
 
 /** Adds or changes a connection, saves it and tests it. `onDone` runs once a test has worked. */
 export function ConnectionForm(props: {
@@ -22,15 +17,21 @@ export function ConnectionForm(props: {
   onCancel?: () => void;
 }) {
   const { data: services } = useQuery("connections.services", undefined);
-  // The service of a saved connection is worked out from the list, so the list has to be here.
   if (!services) return <Loading />;
   return <LoadedForm {...props} services={services} />;
 }
 
-const sameAddress = (a: string, b: string) =>
-  a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
-
-type Service = { id: string; name: string; protocol: Protocol; baseUrl: string; usesKey: boolean };
+type Service = {
+  id: string;
+  name: string;
+  protocol: Protocol;
+  baseUrl: string;
+  usesKey: boolean;
+  isLocal: boolean;
+  keyPage: string | null;
+  isUntried: boolean;
+  can: Ability[];
+};
 
 function LoadedForm({
   existing,
@@ -44,10 +45,7 @@ function LoadedForm({
   services: readonly Service[];
 }) {
   const { attempt, confirm } = useFeedback();
-  const known = existing && services.find((row) => sameAddress(row.baseUrl, existing.baseUrl));
-  const [serviceId, setServiceId] = useState<string | null>(
-    existing ? (known?.id ?? CUSTOM) : null,
-  );
+  const [serviceId, setServiceId] = useState<string | null>(existing?.service ?? null);
   const [name, setName] = useState(existing?.name ?? "");
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? "");
   const [protocol, setProtocol] = useState<Protocol>(existing?.protocol ?? "openai-completions");
@@ -68,7 +66,6 @@ function LoadedForm({
 
   const service = services.find((row) => row.id === serviceId);
   const hasKey = existing?.hasKey === true && usesKey && !isReplacing;
-  const needsPicking = serviceId === null;
 
   const choose = (id: string) => {
     setServiceId(id);
@@ -102,6 +99,7 @@ function LoadedForm({
         await ask("connections.save", {
           id: savedId,
           name,
+          service: serviceId ?? undefined,
           protocol,
           baseUrl,
           usesKey,
@@ -109,14 +107,16 @@ function LoadedForm({
         })
       ).id;
       setSavedId(id);
-      setKey("");
-      setIsReplacing(false);
     });
     if (saved && id) {
       try {
         const { models } = await ask("connections.test", { id });
         // A form that was closed in the meantime must not close the next one.
-        if (isShown.current) onDone(id, models);
+        if (isShown.current) {
+          setKey("");
+          setIsReplacing(false);
+          onDone(id, models);
+        }
       } catch (error) {
         setProblem(describeError(error));
       }
@@ -137,6 +137,7 @@ function LoadedForm({
       await ask("connections.save", {
         id: existing.id,
         name,
+        service: serviceId ?? undefined,
         protocol,
         baseUrl,
         usesKey: false,
@@ -145,8 +146,8 @@ function LoadedForm({
     });
   };
 
-  const keyPage = serviceId ? KEY_PAGES[serviceId] : undefined;
-  const isLocal = (serviceId && LOCAL_SERVICES.has(serviceId)) || isLocalAddress(baseUrl);
+  const keyPage = service?.keyPage;
+  const isLocal = service?.isLocal || isLocalAddress(baseUrl);
 
   const advanced = (
     <>
@@ -184,113 +185,189 @@ function LoadedForm({
     </>
   );
 
+  if (serviceId === null) {
+    return <ServiceList services={services} onPick={choose} onCancel={onCancel} />;
+  }
+
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      {!existing && (
-        <Field label="Service">
-          {(id) => (
-            <Choice
-              id={id}
-              value={serviceId}
-              onChange={choose}
-              placeholder="Choose a service"
-              options={[
-                ...services.map((row) => ({
-                  value: row.id,
-                  label: row.name,
-                  hint: row.usesKey ? undefined : "Runs on your own computer",
-                })),
-                { value: CUSTOM, label: "Another service", hint: "Type its address yourself" },
-              ]}
-            />
-          )}
-        </Field>
+      {!existing && !savedId && (
+        <Button look="quiet" size="sm" className="self-start" onClick={() => setServiceId(null)}>
+          <ChevronLeft aria-hidden />
+          All services
+        </Button>
       )}
-      {!needsPicking && (
-        <>
-          <Field label="Name">
+      <Field label="Name">
+        {(id) => (
+          <TextInput id={id} value={name} onChange={(event) => setName(event.target.value)} />
+        )}
+      </Field>
+      {serviceId === CUSTOM || (existing && !service)
+        ? advanced
+        : existing && (
+            <details className="rounded-xl border border-hairline p-3">
+              <summary className="cursor-pointer text-[13px] text-muted">Advanced</summary>
+              <div className="mt-3 flex flex-col gap-4">{advanced}</div>
+            </details>
+          )}
+      {usesKey &&
+        (hasKey ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm">
+              A key is saved on this device. For safety it is never shown again.
+            </p>
+            <div className="flex gap-2">
+              <Button onClick={() => setIsReplacing(true)}>Replace key</Button>
+              <Button look="danger" onClick={() => void removeKey()}>
+                Remove key
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Field
+            label={isReplacing ? "New key" : "Key"}
+            error={missing}
+            help={
+              keyPage ? (
+                <>
+                  The key is stored only on this device.{" "}
+                  <button
+                    type="button"
+                    onClick={() => openPage(keyPage)}
+                    className="inline-flex items-center gap-1 text-primary underline"
+                  >
+                    Get a key at {service?.name}
+                    <ExternalLink className="size-3" aria-hidden />
+                  </button>
+                </>
+              ) : (
+                "The key is stored only on this device."
+              )
+            }
+          >
             {(id) => (
-              <TextInput id={id} value={name} onChange={(event) => setName(event.target.value)} />
+              <TextInput
+                id={id}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={key}
+                onChange={(event) => setKey(event.target.value)}
+              />
             )}
           </Field>
-          {serviceId === CUSTOM || (existing && !service)
-            ? advanced
-            : existing && (
-                <details className="rounded-xl border border-hairline p-3">
-                  <summary className="cursor-pointer text-[13px] text-muted">Advanced</summary>
-                  <div className="mt-3 flex flex-col gap-4">{advanced}</div>
-                </details>
-              )}
-          {usesKey &&
-            (hasKey ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm">
-                  A key is saved on this device. For safety it is never shown again.
-                </p>
-                <div className="flex gap-2">
-                  <Button onClick={() => setIsReplacing(true)}>Replace key</Button>
-                  <Button look="danger" onClick={() => void removeKey()}>
-                    Remove key
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Field
-                label={isReplacing ? "New key" : "Key"}
-                error={missing}
-                help={
-                  keyPage ? (
-                    <>
-                      The key is stored only on this device.{" "}
-                      <button
-                        type="button"
-                        onClick={() => openPage(keyPage)}
-                        className="inline-flex items-center gap-1 text-primary underline"
-                      >
-                        Get a key at {service?.name}
-                        <ExternalLink className="size-3" aria-hidden />
-                      </button>
-                    </>
-                  ) : (
-                    "The key is stored only on this device."
-                  )
-                }
-              >
-                {(id) => (
-                  <TextInput
-                    id={id}
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={key}
-                    onChange={(event) => setKey(event.target.value)}
-                  />
-                )}
-              </Field>
-            ))}
-          {isLocal && <LocalNotes serviceId={serviceId} />}
-          {problem && (
-            <div role="alert" className="rounded-xl border border-danger/50 p-3 text-sm">
-              <p className="font-medium text-danger">{problem.title}</p>
-              {problem.help && <p className="mt-0.5">{problem.help}</p>}
-              {problem.service && (
-                <p className="mt-1 break-words text-muted">The service said: {problem.service}</p>
-              )}
-            </div>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            {onCancel && (
-              <Button look="quiet" onClick={onCancel}>
-                Cancel
-              </Button>
-            )}
-            <Button type="submit" look="primary" isBusy={isBusy}>
-              {existing || savedId ? "Save and test" : "Connect"}
-            </Button>
-          </div>
-        </>
+        ))}
+      {isLocal && <LocalNotes serviceId={serviceId} />}
+      {service?.isUntried && (
+        <p className="text-[13px] leading-snug text-muted">
+          This one was built from {service.name}'s documentation and hasn't been tried with the real
+          one yet. If something doesn't work, please tell us.
+        </p>
       )}
+      {problem && (
+        <div role="alert" className="rounded-xl border border-danger/50 p-3 text-sm">
+          <p className="font-medium text-danger">{problem.title}</p>
+          {problem.help && <p className="mt-0.5">{problem.help}</p>}
+          {problem.service && (
+            <p className="mt-1 break-words text-muted">The service said: {problem.service}</p>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel && (
+          <Button look="quiet" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" look="primary" isBusy={isBusy}>
+          {isBusy ? "Connecting…" : existing || savedId ? "Save and connect" : "Connect"}
+        </Button>
+      </div>
     </form>
+  );
+}
+
+function ServiceList({
+  services,
+  onPick,
+  onCancel,
+}: {
+  services: readonly Service[];
+  onPick: (id: string) => void;
+  onCancel?: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [ability, setAbility] = useState<Ability | null>(null);
+  const abilities = [...new Set(services.flatMap((row) => row.can))];
+  const found = findServices(services, query, ability);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+          aria-hidden
+        />
+        <TextInput
+          type="search"
+          aria-label="Search services"
+          placeholder="Search services"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="pl-9"
+        />
+      </div>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">Show services for</legend>
+        <Chip isOn={ability === null} onClick={() => setAbility(null)}>
+          All
+        </Chip>
+        {abilities.map((one) => (
+          <Chip key={one} isOn={ability === one} onClick={() => setAbility(one)}>
+            {ABILITY_LABELS[one]}
+          </Chip>
+        ))}
+      </fieldset>
+      <ul className="flex flex-col gap-1">
+        {found.map((row) => (
+          <li key={row.id}>
+            <ServiceRow
+              name={row.name}
+              hint={
+                row.isLocal
+                  ? `${abilityWords(row.can)} · Runs on your own computer`
+                  : abilityWords(row.can)
+              }
+              onPick={() => onPick(row.id)}
+            />
+          </li>
+        ))}
+        <li>
+          <ServiceRow
+            name="Custom address"
+            hint="Any other service or server. Type its address yourself."
+            onPick={() => onPick(CUSTOM)}
+          />
+        </li>
+      </ul>
+      {onCancel && (
+        <Button look="quiet" className="self-end" onClick={onCancel}>
+          Cancel
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ServiceRow({ name, hint, onPick }: { name: string; hint: string; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      className="flex min-h-11 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent"
+    >
+      <span className="text-sm font-medium text-text">{name}</span>
+      <span className="text-xs text-muted">{hint}</span>
+    </button>
   );
 }
 
@@ -304,8 +381,9 @@ function LocalNotes({ serviceId }: { serviceId: string | null }) {
           In a browser, a program on your computer must allow requests from web pages.
           {serviceId === "ollama" && " For Ollama, set OLLAMA_ORIGINS to this site's address."}
           {serviceId === "lmstudio" && " In LM Studio, turn on Enable CORS in the server settings."}
+          {serviceId === "comfyui" && " Start ComfyUI with --enable-cors-header."}
           {serviceId === "koboldcpp" && " KoboldCpp allows this by default."}
-          {!LOCAL_SERVICES.has(serviceId ?? "") &&
+          {(serviceId === CUSTOM || !serviceId) &&
             " Look for a setting called CORS or allowed origins."}{" "}
           The desktop app doesn't need this.
         </p>

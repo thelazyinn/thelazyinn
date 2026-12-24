@@ -93,7 +93,7 @@ describe("Core Prompt Assembler", () => {
 
     expect(result.warnings).toEqual([]);
     expect(result.staticPrefixEndIndex).toBe(0);
-    expect(result.messages).toHaveLength(3);
+    expect(result.messages).toHaveLength(4);
     expect(result.messages[0]?.role).toBe("system");
     expect(result.messages[0]?.content).toContain("Lyra tends the lantern at the inn for Rowan.");
     expect(result.messages[0]?.content).not.toContain("Active participants in this scene");
@@ -104,7 +104,7 @@ describe("Core Prompt Assembler", () => {
   it("preserves @anchor:staticPrefix KV boundary across coalesced system messages", () => {
     const addonInjections: { addonId: string; injection: PromptInjection }[] = [
       {
-        addonId: "thelazyinn.lorebooks",
+        addonId: "lore",
         injection: {
           id: "const-tavern",
           anchor: { zone: "staticPrefix" },
@@ -112,7 +112,7 @@ describe("Core Prompt Assembler", () => {
         },
       },
       {
-        addonId: "thelazyinn.lorebooks",
+        addonId: "lore",
         injection: {
           id: "kw-rain",
           anchor: { zone: "beforeHistory" },
@@ -150,7 +150,7 @@ describe("Core Prompt Assembler", () => {
     const staticMsg = result.messages[0];
     if (!staticMsg) throw new Error("Expected staticPrefix message at index 0");
     expect(staticMsg.content).toContain("Lore: The Lazy Inn sits beside the misty river.");
-    expect(staticMsg.sources).toContain("addon:thelazyinn.lorebooks:const-tavern");
+    expect(staticMsg.sources).toContain("addon:lore:const-tavern");
 
     const preHistoryMsg = result.messages[1];
     if (!preHistoryMsg) throw new Error("Expected pre-history message at index 1");
@@ -222,7 +222,7 @@ describe("Core Prompt Assembler", () => {
     expect(posAuthorsNote).toBeGreaterThan(posD5);
     expect(posAddonD2).toBeGreaterThan(posAuthorsNote);
     expect(messages[2]?.content).toBe("Hello.");
-    expect(messages[3]?.content).toBe("Depth 0");
+    expect(messages[3]?.content.startsWith("Depth 0\n\n")).toBe(true);
   });
 
   it("splices multi-turn @history depths accurately and evaluates all showWhen operators", () => {
@@ -718,11 +718,9 @@ describe("Core Prompt Assembler", () => {
         .map((m) => m.content)
         .join("\n");
       expect(prefix).toContain("Narrate Lyra as a weary innkeeper.");
-      expect(result.messages.at(-1)).toMatchObject({
-        role: "system",
-        content: "Never reveal Rowan's secret.",
-        sources: ["preset:cardPostHistory"],
-      });
+      const last = result.messages.at(-1);
+      expect(last?.content.startsWith("Never reveal Rowan's secret.\n\n")).toBe(true);
+      expect(last?.sources[0]).toBe("preset:cardPostHistory");
     });
 
     it("adds nothing when the card has no instructions beyond {{original}}", () => {

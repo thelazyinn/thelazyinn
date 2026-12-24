@@ -5,13 +5,13 @@ description: How the addon sandbox, permissions, spending limits, and per-story 
 
 Addons let you turn a plain chat into a full RPG, visual novel, tracker suite, or custom interface—without giving third-party code free rein over your device or your API keys.
 
-## Bundled addons
+## What addons are for
 
-Three first-party addons come built into The Lazy Inn and run through the exact same public SDK sandbox as third-party addons:
+Everything the app needs is part of the app: lorebooks, presets, pictures, voices, sync and long stories all work without an addon. Addons add something extra, or turn a story into something different.
 
-- **Lorebooks** (`thelazyinn.lorebooks`) — injects matching world-info entries into prompts.
-- **RPG Tools** (`thelazyinn.rpg-tools`) — adds stat/HP trackers, header bars, and an interactive dice roller.
-- **Preset Smith** (`thelazyinn.preset-smith`) — helps draft, edit, and validate presets on its own page in the **Addons** tab.
+One comes with the app and runs in the same sandbox as everyone else’s:
+
+- **RPG Tools** (`thelazyinn.rpg-tools`) — adds stat and HP trackers, header bars, and dice.
 
 ## Installing addons
 
@@ -33,13 +33,13 @@ Every action an addon takes is checked against what you approved at install time
 | `chat.control` | Use the chat for you. This can cost money |
 | `chat.look` | Change how the chat looks |
 | `prompt` | Shape what the AI is told |
-| `ai` | Ask your AI models. This can cost money |
+| `ai` | Ask your AI models, also for pictures and reading aloud. This can cost money |
 | `library.read` | Read your presets, lorebooks, characters and personas |
 | `library.write` | Change or delete your presets and lorebooks |
 | `network` | Connect to specific listed sites (or a server you enter in its settings) |
 
 :::caution[Data-leak warning]
-If an addon can both read private data (`story.read`, `library.read`, AI tools, or a `memory` slot) **and** reach outside (`network` or a custom frame), the install screen explicitly warns: *“This addon can send your story to other computers.”*
+If an addon can both read private data (`story.read`, `library.read` or AI tools) **and** reach outside (`network` or a custom frame), the install screen explicitly warns: *“This addon can send your story to other computers.”*
 :::
 
 ## How the sandbox protects you
@@ -50,16 +50,11 @@ If an addon can both read private data (`story.read`, `library.read`, AI tools, 
 - **Crash and hang recovery:** if an addon’s worker or full-screen takeover frame hangs or crashes, the app stops it cleanly without freezing your chat and gives you a button to disable or recover it.
 - **Built-in spending limits:** by default, each addon is capped at **10 AI calls per turn**, **60 AI calls per hour**, **300,000 tokens per hour**, and **2,000 prompt tokens** per injection budget.
 
-## Addons that make pictures
+## Pictures, voice and choices
 
-An addon built for SDK `0.4` can add its own **scene writers** and **painters** to the lists in **Settings → Pictures**. You choose between them and the built-in ones, and they never replace the built-in ones.
+An addon with the `ai` permission can ask the app for a picture, to read a message aloud, or to pick between a few choices. The app does the work with the models you chose, and it counts against the addon’s spending limits. The addon never sees your keys.
 
-- A scene writer needs `story.read`, because it reads the story to describe it.
-- A painter gets reference pictures of the people in the scene only if it has `library.read`.
-- A painter that calls an outside service needs `network` and a list of hosts, and it is shown the usual warning.
-- Every picture an addon returns must be a file the addon made itself, and the same time limits and crash recovery apply.
-
-Addons made for SDK `0.3` keep working. See [Upgrading addons from 0.3 to 0.4](/docs/addons/upgrading-to-0-4).
+Addons can no longer bring their own painters, picture writers, long-story memory or sync storage, because the app does those jobs itself. An older addon that did so is turned off, and the app says why. They can still add a source to **Discover**.
 
 ## One quick look for every addon
 

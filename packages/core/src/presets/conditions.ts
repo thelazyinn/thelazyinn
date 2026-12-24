@@ -121,6 +121,7 @@ export interface ConditionEvalContext {
   readonly flags: {
     readonly isGroupChat: boolean;
     readonly hasTools: boolean;
+    readonly matureContent: boolean;
   };
 }
 
@@ -165,7 +166,7 @@ export function evaluateCondition(condition: PresetCondition, ctx: ConditionEval
     return !evaluateCondition(condition.not, ctx);
   }
   if ("flag" in condition) {
-    return condition.flag === "isGroupChat" ? ctx.flags.isGroupChat : ctx.flags.hasTools;
+    return ctx.flags[condition.flag];
   }
   if ("varNonEmpty" in condition) {
     return evalVarNonEmpty(condition.varNonEmpty, ctx);

@@ -7,8 +7,16 @@ import type {
 } from "@thelazyinn/platform";
 import { strFromU8, strToU8, type Unzipped, unzipSync, type Zippable, zipSync } from "fflate";
 import { dropTriggers } from "knapsync";
-import { BUNDLED_ADDON_IDS } from "../addons/bundled.js";
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6 } from "../db/schema.js";
+import { BUNDLED_ADDON_IDS, RETIRED_ADDON_IDS } from "../addons/bundled.js";
+import {
+  SCHEMA_V1,
+  SCHEMA_V2,
+  SCHEMA_V3,
+  SCHEMA_V4,
+  SCHEMA_V5,
+  SCHEMA_V6,
+  SCHEMA_V7,
+} from "../db/schema.js";
 import {
   type Clock,
   CURRENT_SCHEMA,
@@ -42,6 +50,7 @@ const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
   4: SCHEMA_V4,
   5: SCHEMA_V5,
   6: SCHEMA_V6,
+  7: SCHEMA_V7,
 };
 
 export type BackupManifest = {
@@ -316,25 +325,27 @@ export async function restoreBackup(
     );
     // Addons from a backup never run by themselves: only the app's own count as bundled, and
     // every other one waits for the user to approve it again on this device.
-    const bundled = BUNDLED_ADDON_IDS.map(() => "?").join(", ");
+    // The next start still reads the choices made in the retired ones, and then removes them.
+    const own = [...BUNDLED_ADDON_IDS, ...RETIRED_ADDON_IDS];
+    const bundled = own.map(() => "?").join(", ");
     if (manifest.schemaVersion >= 2) {
       statements.push({
         sql: `DELETE FROM addon_requires WHERE addonId IN (SELECT id FROM addons WHERE id NOT IN (${bundled}) AND packageHash IS NULL)`,
-        params: BUNDLED_ADDON_IDS,
+        params: own,
       });
     }
     statements.push(
       {
         sql: `DELETE FROM addons WHERE id NOT IN (${bundled}) AND packageHash IS NULL`,
-        params: BUNDLED_ADDON_IDS,
+        params: own,
       },
       {
         sql: `UPDATE addons SET isBundled = 0, isEnabled = 0, approvedJson = '{}', originJson = '{"kind":"backup"}' WHERE id NOT IN (${bundled})`,
-        params: BUNDLED_ADDON_IDS,
+        params: own,
       },
       {
         sql: `UPDATE addons SET isBundled = 1, packageHash = NULL, pendingPackageHash = NULL, approvedJson = '{}' WHERE id IN (${bundled})`,
-        params: BUNDLED_ADDON_IDS,
+        params: own,
       },
     );
     // Servers an addon may reach are typed by the user on this device, never taken from a file.

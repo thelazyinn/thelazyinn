@@ -18,6 +18,7 @@ import {
 } from "../addons/AddonDraw";
 import { AddonView } from "../addons/AddonView";
 import { MessagePictures } from "../pictures/MessagePictures";
+import { MessageReading } from "../voice/MessageReading";
 import { Activity, useIsDrawnTool } from "./Activity";
 import { AddonButtons } from "./AddonBits";
 import { textOf, useActions } from "./actions";
@@ -203,6 +204,7 @@ export const MessageItem = memo(function MessageItem({
     </PartSlot>
   );
 
+  const voice = <MessageReading messageId={message.id} hasBox={chatStyle === "bubbles"} />;
   // An addon that draws the message body gets the whole reply in one piece.
   const reply =
     isUser || isEditing || isBodyDrawn ? null : (
@@ -214,6 +216,7 @@ export const MessageItem = memo(function MessageItem({
         marks={marks}
         look={look}
         isBubble={chatStyle === "bubbles"}
+        after={voice}
       />
     );
 
@@ -229,6 +232,7 @@ export const MessageItem = memo(function MessageItem({
         isStart={isStart}
         others={others}
         onEdit={() => setEditing(true)}
+        isInRow={hasFooterRow}
         className={className}
       />
     </PartSlot>
@@ -403,11 +407,12 @@ export const MessageItem = memo(function MessageItem({
                 data-hold
                 style={look.boxStyle}
                 className={cx(
-                  "rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
+                  "relative isolate rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
                   isEditing && "w-[min(86vw,54ch)]",
                 )}
               >
                 {body}
+                {!isEditing && voice}
               </div>
               {footer}
               {extras}
@@ -484,6 +489,7 @@ export const MessageItem = memo(function MessageItem({
                 {activity}
                 <div data-hold style={look.boxStyle} className={cx(BUBBLE, "rounded-tl-sm")}>
                   {body}
+                  {!isEditing && voice}
                 </div>
               </>
             )}
@@ -543,6 +549,7 @@ export const MessageItem = memo(function MessageItem({
           <>
             {activity}
             {body}
+            {!isEditing && voice}
           </>
         )}
         {footer}
@@ -607,6 +614,7 @@ export const MessageItem = memo(function MessageItem({
             <>
               {activity}
               {body}
+              {!isEditing && voice}
             </>
           )}
           {footer}
@@ -679,7 +687,8 @@ function Peekable({
   );
 }
 
-const BUBBLE = "rounded-2xl border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]";
+const BUBBLE =
+  "relative isolate rounded-2xl border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]";
 
 /** A reply in the order it happened: words, what the AI did in between, and what addons drew. */
 function Reply({
@@ -690,6 +699,7 @@ function Reply({
   marks,
   look,
   isBubble,
+  after,
 }: {
   message: StoredMessage;
   chatId: string;
@@ -698,11 +708,13 @@ function Reply({
   marks: ResolvedMark[];
   look: ReturnType<typeof useResolvedLook>;
   isBubble: boolean;
+  /** Goes inside the last box, under its words. */
+  after: React.ReactNode;
 }) {
   const isShown = useIsDrawnTool();
   const isThinkingHidden = useIsPartHidden("reply.thinking", whenTarget);
   const segments = segmentsOf(message.parts, { isShown, isThinkingHidden });
-  const box = (key: string, isFirst: boolean, children: React.ReactNode) =>
+  const box = (key: string, isFirst: boolean, children: React.ReactNode, isLast = false) =>
     isBubble ? (
       <div
         key={key}
@@ -713,10 +725,14 @@ function Reply({
         <div data-part="message.body" style={look.bodyStyle}>
           {children}
         </div>
+        {isLast && after}
       </div>
     ) : (
-      <div key={key} data-hold data-part="message.body" style={look.bodyStyle}>
-        {children}
+      <div key={key} data-hold>
+        <div data-part="message.body" style={look.bodyStyle}>
+          {children}
+        </div>
+        {isLast && after}
       </div>
     );
   const frame = cx(
@@ -724,6 +740,7 @@ function Reply({
     isBubble ? "rounded-2xl bg-card shadow-[var(--shadow-card)]" : "rounded-xl bg-surface/70",
   );
   const firstBox = segments.findIndex((one) => one.kind !== "activity");
+  const lastWords = segments.findLastIndex((one) => one.kind === "words");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       {segments.map((segment, at) => {
@@ -762,6 +779,7 @@ function Reply({
             whenTarget={whenTarget}
             marks={marks}
           />,
+          at === lastWords,
         );
       })}
       {isStreaming &&

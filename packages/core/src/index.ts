@@ -30,6 +30,7 @@ export {
   SCHEMA_V4,
   SCHEMA_V5,
   SCHEMA_V6,
+  SCHEMA_V7,
 } from "./db/schema.js";
 export * from "./db/store.js";
 export * from "./engine/ai.js";
@@ -44,23 +45,29 @@ export type {
   PromptAddonActor,
   PromptPart,
   PromptPartKind,
-  RemovedPromptPart,
 } from "./engine/prompt.js";
 export * from "./engine/settings.js";
+export type { SetupChoice, SetupState } from "./engine/setup.js";
 export type { Purpose } from "./engine/turns.js";
 export * from "./ids.js";
 export * from "./library/assist.js";
 export * from "./library/characters.js";
+export type { LoreInUse } from "./lore/lore.js";
+export { PatternRunner, type PatternWorker } from "./lore/patterns.js";
 export * from "./pictures/index.js";
 export * from "./presets/assembler.js";
+export type { ConversionNote } from "./presets/convert.js";
 export * from "./presets/defaults.js";
 export * from "./presets/layer.js";
 export * from "./presets/schema.js";
+export * from "./services/index.js";
+export type { StoryCast, VoiceOwner } from "./speech/reader.js";
+export { speaksLanguage } from "./speech/voices.js";
 export * from "./stories/chats.js";
 export * from "./stories/export.js";
 export * from "./stories/tree.js";
 export type { Conflict, ConflictSide } from "./sync/conflicts.js";
 export type { DeviceKind } from "./sync/device.js";
-export type { SavedStorage, StorageConfig, StorageInput } from "./sync/storage.js";
+export type { RetiredStorage, SavedStorage, StorageConfig, StorageInput } from "./sync/storage.js";
 export type { SyncState } from "./sync/sync.js";
 export * from "./themes/themes.js";

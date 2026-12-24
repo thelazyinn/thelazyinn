@@ -1,4 +1,4 @@
-import type { ModelRef, Protocol } from "@thelazyinn/core";
+import type { Ability, ModelRef } from "@thelazyinn/core";
 import { Check, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
@@ -6,6 +6,7 @@ import { href } from "../../lib/nav";
 import { Button, Choice, cx, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { ABILITY_LABELS } from "./abilities";
 import { describeModel, MAX_SHOWN, modelName, searchModels } from "./models";
 
 type Props = {
@@ -15,15 +16,15 @@ type Props = {
   id?: string;
   /** A small borderless trigger for a header, showing only the model's name. */
   compact?: { fallback: ModelRef | null };
-  /** Only offer connections of these kinds. */
-  protocols?: readonly Protocol[];
+  /** What the model is for. Only connections and models that can do it are offered. */
+  ability?: Ability;
 };
 
 const same = (a: ModelRef | null, b: ModelRef) =>
   a !== null && a.connectionId === b.connectionId && a.modelId === b.modelId;
 
 /** A button that opens a searchable list of models, grouped by connection. */
-export function ModelPicker({ value, onChange, emptyLabel, id, compact, protocols }: Props) {
+export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability = "text" }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [opens, setOpens] = useState(0);
   const { data: connections } = useQuery("connections.list", undefined, ["connections"]);
@@ -72,7 +73,7 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, protocol
           isOpen={isOpen}
           value={value}
           emptyLabel={emptyLabel}
-          protocols={protocols}
+          ability={ability}
           onClose={() => setIsOpen(false)}
           onPick={(next) => {
             onChange(next);
@@ -88,14 +89,14 @@ function Picker({
   isOpen,
   value,
   emptyLabel,
-  protocols,
+  ability,
   onPick,
   onClose,
 }: {
   isOpen: boolean;
   value: ModelRef | null;
   emptyLabel: string;
-  protocols?: readonly Protocol[];
+  ability: Ability;
   onPick: (value: ModelRef | null) => void;
   onClose: () => void;
 }) {
@@ -105,16 +106,14 @@ function Picker({
     error,
     reload,
   } = useQuery("connections.list", undefined, ["connections"]);
-  const connections = protocols
-    ? allConnections?.filter((row) => protocols.includes(row.protocol))
-    : allConnections;
+  const connections = allConnections?.filter((row) => row.can.includes(ability));
   const [chosen, setChosen] = useState(value?.connectionId);
   const [query, setQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const connectionId = chosen ?? connections?.[0]?.id;
   const { data: models, error: modelsError } = useQuery(
     "models.list",
-    connectionId ? { connectionId } : null,
+    connectionId ? { connectionId, ability } : null,
     ["models"],
   );
 
@@ -137,10 +136,10 @@ function Picker({
         <Loading />
       ) : connections.length === 0 ? (
         <EmptyState
-          title={protocols ? "No connection can do this yet" : "No connections yet"}
+          title={allConnections?.length ? "No connection can do this yet" : "No connections yet"}
           text={
-            protocols
-              ? "Connect an AI service of a kind that can do this first, then choose one of its models."
+            allConnections?.length
+              ? `Connect a service that offers ${ABILITY_LABELS[ability].toLowerCase()} first, then choose one of its models.`
               : "Connect an AI service first, then choose one of its models."
           }
           action={
@@ -218,7 +217,7 @@ function Picker({
                     <Row
                       title={modelName(model)}
                       subtitle={model.info.name ? model.id : undefined}
-                      facts={describeModel(model.info)}
+                      facts={describeModel(model.info, ability)}
                       isChosen={same(value, { connectionId, modelId: model.id })}
                       onPick={() => onPick({ connectionId, modelId: model.id })}
                     />
@@ -227,7 +226,7 @@ function Picker({
               {result.total === 0 && !canUseTyped && (
                 <li className="px-2 py-6 text-center text-sm text-muted">
                   {models?.length === 0
-                    ? "This connection hasn't listed any models. Press Refresh, or type a model name."
+                    ? "This connection hasn't listed any models for this. Press Refresh, or type a model name."
                     : "No model matches. Try fewer words."}
                 </li>
               )}

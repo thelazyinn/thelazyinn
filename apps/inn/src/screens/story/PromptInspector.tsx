@@ -1,4 +1,4 @@
-import type { PresetLayerNotice, PromptPart, RemovedPromptPart } from "@thelazyinn/core";
+import type { PresetLayerNotice, PromptPart } from "@thelazyinn/core";
 import { Copy } from "lucide-react";
 import { useQuery } from "../../lib/engine";
 import { Button } from "../../ui/controls";
@@ -10,7 +10,6 @@ type Sent = {
   modelId?: string;
   connectionName?: string;
   parts?: PromptPart[];
-  removedParts?: RemovedPromptPart[];
   presetNotices?: PresetLayerNotice[];
 };
 
@@ -28,7 +27,6 @@ export function PromptInspector({
   const { attempt, toast } = useFeedback();
   const prompt = sent.data?.prompt as Sent | undefined;
   const parts = prompt?.parts ?? [];
-  const removedParts = prompt?.removedParts ?? [];
   const presetNotices = prompt?.presetNotices ?? [];
   const numbered = parts.map((part, index) => ({ part, id: part.id || String(index) }));
   const copy = () =>
@@ -112,27 +110,6 @@ export function PromptInspector({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {removedParts.length > 0 && (
-        <div className="mt-4">
-          <h3 className="mb-2 text-[13px] font-semibold text-text">Removed by addons</h3>
-          <ol className="flex flex-col gap-2">
-            {removedParts.map((part) => (
-              <li
-                key={`${part.id}-${part.removedBy.addonId}`}
-                className="rounded-xl border border-hairline bg-surface/50 p-3"
-              >
-                <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
-                  <span className="font-medium text-text">{part.source}</span>
-                  <span>Removed by {part.removedBy.name}</span>
-                </p>
-                <pre className="mt-1.5 max-h-36 overflow-auto whitespace-pre-wrap break-words font-sans text-xs text-muted line-through">
-                  {part.text}
-                </pre>
-              </li>
-            ))}
-          </ol>
         </div>
       )}
     </Sheet>

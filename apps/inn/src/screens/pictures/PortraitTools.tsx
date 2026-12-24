@@ -69,14 +69,14 @@ export function MakePortrait({
         <Button
           size="sm"
           disabled={hasPainter && isEmptyDraft}
-          onClick={() => (hasPainter ? setOpen(true) : go("settings", "pictures"))}
+          onClick={() => (hasPainter ? setOpen(true) : go("settings", "models"))}
         >
           <ImagePlus aria-hidden />
           Make a portrait
         </Button>
         {!hasPainter ? (
           <p className="text-xs leading-snug text-muted">
-            Choose a picture model in Settings → Pictures first.
+            Choose a picture model in Settings → Models first.
           </p>
         ) : (
           !draft && (

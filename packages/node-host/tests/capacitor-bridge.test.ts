@@ -129,6 +129,27 @@ describe("Android bridge", () => {
     expect(await code(ask("/away"))).toBe("REDIRECT_BLOCKED");
   });
 
+  it("hands over sound while it arrives, and stops when asked", async () => {
+    const { app, live } = make();
+    const url = await serve((req, res) => {
+      if (req.url === "/away") res.writeHead(302, { location: "/" });
+      else res.writeHead(200, { "content-type": "audio/pcm" });
+      res.write(Buffer.from([0, 128, 255]));
+      if (req.url === "/away") res.end();
+    });
+    await app.vault.saveSecret("c1", { secret: "k", origin: url, headerName: "xi-api-key" });
+    const controller = new AbortController();
+    const response = await app.streamFetch({ url, bytes: true, signal: controller.signal });
+    const reader = response.body?.getReader();
+    expect((await reader?.read())?.value).toEqual(new Uint8Array([0, 128, 255]));
+    controller.abort();
+    await expect(reader?.read()).rejects.toThrow(/cancelled/);
+    expect(live.size).toBe(0);
+    expect(
+      await code(app.streamFetch({ url: `${url}/away`, connectionId: "c1", bytes: true })),
+    ).toBe("REDIRECT_BLOCKED");
+  });
+
   it("sends bytes and keeps binary replies whole through the bytes route", async () => {
     const { app } = make();
     const every = new Uint8Array(256).map((_, i) => i);

@@ -9,6 +9,7 @@ import { isSyncOn } from "../../lib/sync";
 import { Button } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { abilityWords } from "./abilities";
 import { ConnectionForm } from "./ConnectionForm";
 import { KeysCard } from "./KeysCard";
 
@@ -123,9 +124,16 @@ function ConnectionRow({
       stories = await ask("library.usedBy", { kind: "connections", id: connection.id });
     });
     if (!counted) return;
+    const at = (ref: { connectionId: string } | null | undefined) =>
+      ref?.connectionId === connection.id;
     const roles = [
-      settings?.mainModel?.connectionId === connection.id && "your main model",
-      settings?.helperModel?.connectionId === connection.id && "your helper model",
+      at(settings?.mainModel) && "your main model",
+      at(settings?.helperModel) && "your helper model",
+      at(settings?.decisionModel) && "your decision model",
+      at(settings?.picturePainter) && "what paints your pictures",
+      at(settings?.speechModel) && "your voice",
+      at(settings?.scriptModel) && "what writes your performed readings",
+      at(settings?.dictationModel) && "what writes down your dictation",
     ].filter(Boolean);
     const uses = [
       stories > 0 && `${stories} ${stories === 1 ? "story uses" : "stories use"} it`,
@@ -171,6 +179,7 @@ function ConnectionRow({
             </span>
           )}
         </li>
+        <li>{abilityWords(connection.can)}</li>
         <li className="tabular-nums">{models ? `${models.length} models` : "Models unknown"}</li>
       </ul>
       {test && (

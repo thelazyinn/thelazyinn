@@ -1,6 +1,7 @@
 import {
   type CardImageEdit,
   normalizeCardImagesWithEdits,
+  type RevealLook,
   type StreamReveal,
 } from "@thelazyinn/core";
 import type { Tone } from "@thelazyinn/sdk";
@@ -361,6 +362,7 @@ export const RichMarkdown = memo(function RichMarkdown({
   allowImages = false,
   isStreaming = false,
   reveal = "instant",
+  revealLook = "focus",
   staticWords = 0,
   marks,
   chatId,
@@ -373,6 +375,7 @@ export const RichMarkdown = memo(function RichMarkdown({
   allowImages?: boolean;
   isStreaming?: boolean;
   reveal?: StreamReveal;
+  revealLook?: RevealLook;
   staticWords?: number;
   marks?: ResolvedMark[];
   chatId?: string;
@@ -429,6 +432,7 @@ export const RichMarkdown = memo(function RichMarkdown({
 
   return (
     <div
+      data-reveal={isLiveReveal ? revealLook : undefined}
       className={cx(
         mode === "prose" ? "inn-prose" : "inn-notes",
         mode === "prose" && (isStreaming || isLiveReveal) && "inn-prose-streaming",

@@ -1,0 +1,37 @@
+---
+title: Choosing models
+description: Pick a model for each job the app does, from writing replies to painting and reading aloud.
+---
+
+Every AI the app uses is chosen in one place: **Settings → Models**. Only the first one is needed.
+
+## Quick start
+
+1. [Connect a service](/docs/guide/connecting-ai) in **Settings → Connections**.
+2. Open **Settings → Models** and choose a **Main model**. That is enough to write stories.
+3. Choose a cheap, fast **Helper model**. It does the small jobs, so your main model doesn’t have to.
+4. Add **Pictures**, **Voice** or **Dictation** when you want them.
+
+Each list shows only models that can do that job. The service’s price is beside a model when the app knows it.
+
+## Stories
+
+- **Main model** writes every reply. You can choose another for one story in its [side panel](/docs/guide/story-panel), or for one character in a group.
+- **Helper model** does small jobs and helps addons. Without one, the main model does them.
+- **Decision model** only picks between choices: who speaks next, how a new story is set up, and which moments get a picture. These models are very fast and cheap. OpenRouter and NanoGPT have them. Without one, the helper model decides.
+
+## Small jobs
+
+Naming stories, writing and tidying characters and presets, and describing pictures. The helper model does these unless you choose another.
+
+## Pictures, voice and dictation
+
+- **Pictures**: who paints, and how pictures look. See [Making pictures](/docs/guide/pictures).
+- **Voice**: who reads stories to you. See [Reading aloud](/docs/guide/reading-aloud).
+- **Dictation**: who writes down what you say. See [Dictation](/docs/guide/dictation).
+
+## Settings for one model
+
+Each model keeps its own creativity, reply length, thinking, memory limit and price. Add a price yourself if the service doesn’t tell the app, so [Usage](/docs/guide/usage) can count the cost.
+
+A story’s own settings win over these.

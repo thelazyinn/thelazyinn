@@ -22,7 +22,7 @@ export function AppSection() {
       if (on) {
         const confirmed = await confirm({
           title: "Confirm you are 18 or older",
-          text: "Turning on mature content shows character cards tagged NSFW or 18+ in your Library. Confirm you are 18 or older to continue.",
+          text: "This shows character cards tagged NSFW or 18+, and adds an NSFW section to the default preset. Confirm you are 18 or older to continue.",
           yes: "I am 18 or older",
         });
         if (!confirmed) return;
@@ -50,8 +50,8 @@ export function AppSection() {
     <>
       <Section title="Content">
         <Toggle
-          label="Show mature (NSFW) cards"
-          help="Off by default. Hides character cards tagged NSFW or 18+ until you turn this on."
+          label="Mature (NSFW) content"
+          help="Off by default. Shows character cards tagged NSFW or 18+, and the NSFW section of the default preset. Setting up a new story may switch that section on when the card clearly asks for it."
           checked={settings.showMatureContent}
           onChange={toggleMature}
         />

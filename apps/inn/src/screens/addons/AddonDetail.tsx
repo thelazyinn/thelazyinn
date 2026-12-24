@@ -211,8 +211,9 @@ export function AddonDetail({
         </p>
         {addon.status === "needsUpdate" && (
           <p className="rounded-xl border border-line bg-bg p-3 text-sm">
-            This addon was made for an older version of the app. Its data is kept until you update
-            it.
+            {addon.removedUses.length > 0
+              ? `This addon is made for ${addon.removedUses.join(" and ")}. The app does that itself now, so the addon stays off. Its data is kept.`
+              : "This addon was made for an older version of the app. Its data is kept until you update it."}
           </p>
         )}
         {addon.status === "needsApproval" && (

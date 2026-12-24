@@ -20,28 +20,28 @@ import {
 } from "../db/store.js";
 import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
+import { Lore, takeOverLoreAddon } from "../lore/lore.js";
+import { PatternRunner, type PatternWorker } from "../lore/patterns.js";
 import { PictureStudio } from "../pictures/studio.js";
+import { tidyPreset } from "../presets/tidy.js";
+import { ADAPTERS, abilitiesOf, adapterFor, serviceOf } from "../services/adapters.js";
+import { checkWorkflow } from "../services/comfyui.js";
+import type { Ability, Connection } from "../services/types.js";
+import { Listener } from "../speech/listener.js";
+import { Reader, type VoiceOwner } from "../speech/reader.js";
+import { StoryWords } from "../speech/story-words.js";
 import type { DeviceKind } from "../sync/device.js";
 import type { StorageInput } from "../sync/storage.js";
 import { AppSync, forgetSync } from "../sync/sync.js";
-import {
-  Ai,
-  type Connection,
-  type Generation,
-  keyHeader,
-  type ModelInfo,
-  type ModelRef,
-  PROTOCOLS,
-  type Protocol,
-  SERVICES,
-} from "./ai.js";
+import { Ai, type Generation, keyHeader, type ModelRef, PROTOCOLS, type Protocol } from "./ai.js";
 import { Chats } from "./chats.js";
 import { EngineError, toEngineError } from "./errors.js";
 import { type EngineEvents, Events } from "./events.js";
 import { type HiddenPromptKey, hiddenPromptStatement, hiddenPrompts } from "./hidden-prompts.js";
 import { Library, type SharedFile } from "./library.js";
 import { canvasPictures, type Pictures } from "./pictures.js";
-import { readSettings, type Settings, settingsStatements } from "./settings.js";
+import { MODEL_SETTINGS, readSettings, type Settings, settingsStatements } from "./settings.js";
+import { StorySetup } from "./setup.js";
 import { Turns } from "./turns.js";
 
 export type EngineOptions = {
@@ -52,6 +52,8 @@ export type EngineOptions = {
   bundledAddons?: readonly BundledAddon[];
   /** Where addons run. Without it they stay off. */
   sandbox?: Sandbox;
+  /** Starts a worker for lorebook search patterns. Without it, entries that use them stay out. */
+  patternWorker?: () => PatternWorker;
   /** Where to sync to. */
   syncStorage?: SyncStorage;
   /** The relay a new sync code points at. */
@@ -78,6 +80,11 @@ type Parts = {
   chats: Chats;
   addons: Addons;
   studio: PictureStudio;
+  reader: Reader;
+  listener: Listener;
+  storyWords: StoryWords;
+  setup: StorySetup;
+  lore: Lore;
   sync: AppSync;
 };
 
@@ -104,11 +111,14 @@ export function createEngine(options: EngineOptions) {
     const old = parts;
     await old?.turns.stopAll();
     old?.addons.stopAll();
+    old?.lore.close();
     await old?.sync.close();
     parts = undefined;
     started = undefined;
   };
   events.on("changed", ({ what, by }) => {
+    if (what === "lorebooks" || what === "chats" || what === "characters") parts?.lore.forget();
+    if (what === "connections" || what === "models") parts?.reader.forget();
     const actor = by ?? { kind: "user" as const };
     if (what === "lorebooks") {
       parts?.addons.emitFeed("library.changed", { what: "lorebooks" }, actor);
@@ -118,6 +128,10 @@ export function createEngine(options: EngineOptions) {
     }
   });
 
+  events.on("turn", ({ stage, chatId, isDraft }) => {
+    if (stage === "ended" && !isDraft) void parts?.listener.replied(chatId).catch(() => undefined);
+  });
+
   platform.db.onReleaseRequested(async () => {
     await close();
     events.emit("released", { reason: "takenOver" });
@@ -125,6 +139,7 @@ export function createEngine(options: EngineOptions) {
   platform.db.onClosed(() => {
     if (!parts) return;
     parts.addons.stopAll();
+    parts.lore.close();
     void parts.sync.close();
     parts = undefined;
     started = undefined;
@@ -151,7 +166,11 @@ export function createEngine(options: EngineOptions) {
       const library = new Library(store, platform, events, pictures);
       const turns = new Turns(store, platform, ai, events);
       const chats = new Chats(store, events, turns, library);
+      const setup = new StorySetup(store, ai, turns, events);
       const studio = new PictureStudio(store, platform, events, pictures, ai, turns);
+      const reader = new Reader(store, platform, events, ai, turns);
+      const storyWords = new StoryWords(store, turns, events);
+      const listener = new Listener(store, platform, ai, turns, storyWords);
       const addons = new Addons(
         store,
         platform,
@@ -161,11 +180,19 @@ export function createEngine(options: EngineOptions) {
         options.bundledAddons ?? [],
         options.sandbox,
       );
+      const lore = new Lore(
+        store,
+        library,
+        events,
+        options.patternWorker && new PatternRunner(options.patternWorker),
+      );
       turns.addons = addons;
+      turns.lore = lore;
       turns.studio = studio;
+      turns.setup = setup;
+      chats.setup = setup;
       chats.addons = addons;
       addons.chats = chats;
-      addons.studio = studio;
       const sync = new AppSync({
         platform,
         store,
@@ -185,9 +212,25 @@ export function createEngine(options: EngineOptions) {
         await sync.resume();
         const startup = await startupCleanup(store, platform.files, await sync.neededFiles());
         await library.seed();
+        const taken = await takeOverLoreAddon(store);
+        if (taken.length > 0) await store.batch(taken);
         await addons.seed();
         const settings = await readSettings(store);
-        parts = { store, ai, turns, library, chats, addons, studio, sync };
+        parts = {
+          store,
+          ai,
+          turns,
+          library,
+          chats,
+          addons,
+          studio,
+          reader,
+          listener,
+          storyWords,
+          setup,
+          lore,
+          sync,
+        };
         void addons.startAll().catch(() => undefined);
         sync.start();
         const result: StartResult = {
@@ -244,6 +287,8 @@ export function createEngine(options: EngineOptions) {
       on().sync.look();
       return on().chats.open(input.id);
     },
+    "chats.undoSetup": (input: { id: string }) => on().setup.undo(input.id),
+    "chats.dismissSetup": async (input: { id: string }) => on().setup.dismiss(input.id),
     "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
     "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
     "chats.search": (input: { query: string }) => on().chats.search(input.query),
@@ -323,6 +368,7 @@ export function createEngine(options: EngineOptions) {
       id: string;
       values: Parameters<Library["savePresetDefaults"]>[1];
     }) => on().library.savePresetDefaults(input.id, input.values),
+    "presets.tidy": (input: Parameters<typeof tidyPreset>[1]) => tidyPreset(on(), input),
     "presets.delete": (input: { id: string }) => on().library.deletePreset(input.id),
     "lorebooks.list": (_: undefined) => on().library.lorebooks(),
     "lorebooks.get": (input: { id: string }) => on().library.lorebook(input.id),
@@ -331,6 +377,8 @@ export function createEngine(options: EngineOptions) {
     "lorebooks.setLinks": (input: Parameters<Library["setLorebookLinks"]>[0]) =>
       on().library.setLorebookLinks(input),
     "lorebooks.delete": (input: { id: string }) => on().library.deleteLorebook(input.id),
+    "lore.inUse": (input: { chatId: string }) => on().lore.inUse(input.chatId),
+    "lore.setOnHere": (input: Parameters<Lore["setOnHere"]>[0]) => on().lore.setOnHere(input),
     "themes.list": (_: undefined) => on().library.themes(),
     "themes.save": (input: Parameters<Library["saveTheme"]>[0]) => on().library.saveTheme(input),
     "themes.delete": (input: { id: string }) => on().library.deleteTheme(input.id),
@@ -344,12 +392,25 @@ export function createEngine(options: EngineOptions) {
     "library.export": (input: Parameters<Library["exportItem"]>[0]) =>
       on().library.exportItem(input),
 
-    "connections.services": async (_: undefined) => SERVICES,
+    /** The services with an adapter, and what the app can do with each. */
+    "connections.services": async (_: undefined) =>
+      ADAPTERS.map((adapter) => ({
+        id: adapter.id,
+        name: adapter.name,
+        protocol: adapter.protocol,
+        baseUrl: adapter.baseUrl,
+        usesKey: adapter.usesKey,
+        isLocal: adapter.isLocal === true,
+        keyPage: adapter.keyPage ?? null,
+        can: abilitiesOf(adapter),
+        isUntried: adapter.isUntried === true,
+      })),
     "connections.list": async (_: undefined) => {
       const list = await on().ai.connections();
       return Promise.all(
         list.map(async (connection) => ({
           ...connection,
+          can: abilitiesOf(adapterFor(connection)),
           hasKey: connection.usesKey && (await platform.vault.hasSecret(connection.id)),
         })),
       );
@@ -357,6 +418,8 @@ export function createEngine(options: EngineOptions) {
     "connections.save": async (input: {
       id?: string;
       name: string;
+      /** An adapter's id. Worked out from the address when left out. */
+      service?: string;
       protocol: Protocol;
       baseUrl: string;
       usesKey: boolean;
@@ -367,6 +430,7 @@ export function createEngine(options: EngineOptions) {
       const baseUrl = checkAddress(input.baseUrl);
       if (!name) throw new EngineError("INVALID", "A connection needs a name");
       if (!PROTOCOLS.includes(input.protocol)) throw new EngineError("INVALID", "Unknown kind");
+      const service = input.service ? serviceOf({ ...input, baseUrl }) : "";
       const old = input.id ? await ai.connection(input.id) : undefined;
       const id = input.id ?? store.id();
       const now = store.now();
@@ -376,7 +440,7 @@ export function createEngine(options: EngineOptions) {
         await platform.vault.saveSecret(id, {
           secret: key,
           origin,
-          ...keyHeader(input.protocol),
+          ...keyHeader({ service, baseUrl, protocol: input.protocol }),
         });
       } else if (
         old &&
@@ -389,9 +453,9 @@ export function createEngine(options: EngineOptions) {
       }
       await store.batch([
         {
-          sql: `INSERT INTO connections (id, name, protocol, baseUrl, usesKey, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET name = excluded.name, protocol = excluded.protocol, baseUrl = excluded.baseUrl, usesKey = excluded.usesKey, updatedAt = excluded.updatedAt`,
-          params: [id, name, input.protocol, baseUrl, input.usesKey ? 1 : 0, now, now],
+          sql: `INSERT INTO connections (id, name, service, protocol, baseUrl, usesKey, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, service = excluded.service, protocol = excluded.protocol, baseUrl = excluded.baseUrl, usesKey = excluded.usesKey, updatedAt = excluded.updatedAt`,
+          params: [id, name, service, input.protocol, baseUrl, input.usesKey ? 1 : 0, now, now],
         },
       ]);
       const { secrets } = on().sync;
@@ -418,12 +482,8 @@ export function createEngine(options: EngineOptions) {
         { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [input.id] },
         { sql: "DELETE FROM model_settings WHERE connectionId = ?", params: [input.id] },
         {
-          sql: "DELETE FROM settings WHERE key IN ('mainModel', 'helperModel', 'pictureWriterModel') AND json_extract(valueJson, '$.connectionId') = ?",
-          params: [input.id],
-        },
-        {
-          sql: "DELETE FROM settings WHERE key = 'picturePainter' AND json_extract(valueJson, '$.kind') = 'builtin' AND json_extract(valueJson, '$.connectionId') = ?",
-          params: [input.id],
+          sql: "DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?)) AND json_extract(valueJson, '$.connectionId') = ?",
+          params: [JSON.stringify(MODEL_SETTINGS), input.id],
         },
         { sql: "DELETE FROM connections WHERE id = ?", params: [input.id] },
       ]);
@@ -436,16 +496,8 @@ export function createEngine(options: EngineOptions) {
       events.changed("models", input.id);
       return { models };
     },
-    "models.list": async (input: { connectionId: string }) => {
-      const rows = await on().store.all<{ modelId: string; infoJson: string }>(
-        "SELECT modelId, infoJson FROM model_catalog WHERE connectionId = ? ORDER BY modelId COLLATE NOCASE",
-        [input.connectionId],
-      );
-      return rows.map((row) => ({
-        id: row.modelId,
-        info: JSON.parse(row.infoJson) as ModelInfo,
-      }));
-    },
+    "models.list": (input: { connectionId: string; ability?: Ability }) =>
+      on().ai.models(input.connectionId, input.ability),
     "models.get": async (input: ModelRef) => {
       const ready = await on().ai.ready(input);
       return {
@@ -491,13 +543,14 @@ export function createEngine(options: EngineOptions) {
       events.changed("models", connectionId);
     },
 
-    "pictures.providers": async (_: undefined) => on().studio.providers(),
     "pictures.list": (input: Parameters<PictureStudio["list"]>[0]) => on().studio.list(input),
     "pictures.remove": (input: { id: string }) => on().studio.remove(input.id),
     "pictures.draft": (input: Parameters<PictureStudio["draft"]>[0]) => on().studio.draft(input),
     "pictures.paint": (input: Parameters<PictureStudio["paint"]>[0]) => on().studio.paint(input),
     "pictures.draftLooks": (input: Parameters<PictureStudio["draftLooks"]>[0]) =>
       on().studio.draftLooks(input),
+    "pictures.painter": (_: undefined) => on().studio.about(),
+    "pictures.checkWorkflow": async (input: { text: string }) => checkWorkflow(input.text),
     "pictures.try": (_: undefined) => on().studio.try(),
     "pictures.draftCharacter": (input: Parameters<PictureStudio["draftCharacter"]>[0]) =>
       on().studio.draftCharacter(input),
@@ -507,6 +560,21 @@ export function createEngine(options: EngineOptions) {
       on().studio.paintCharacter(input),
     "pictures.usePortrait": (input: Parameters<PictureStudio["usePortrait"]>[0]) =>
       on().studio.usePortrait(input),
+
+    "dictation.about": (_: undefined) => on().listener.about(),
+    "dictation.write": (input: Parameters<Listener["write"]>[0]) => on().listener.write(input),
+    "dictation.words": ({ chatId }: { chatId: string }) => on().storyWords.list(chatId),
+    "dictation.saveWords": ({ chatId, words }: { chatId: string; words: string[] }) =>
+      on().storyWords.save(chatId, words),
+    "speech.about": (_: undefined) => on().reader.about(),
+    "speech.voices": (_: undefined) => on().reader.voices(),
+    "speech.cast": ({ chatId }: { chatId: string }) => on().reader.cast(chatId),
+    "speech.keepCast": ({ chatId }: { chatId: string }) => on().reader.keepCast(chatId),
+    "speech.voiceOf": (input: VoiceOwner) => on().reader.voiceOf(input),
+    "speech.setVoice": (input: Parameters<Reader["setVoice"]>[0]) => on().reader.setVoice(input),
+    /** Sound to play, made only as fast as it is taken. Cancel the stream to stop. */
+    "speech.read": (input: Parameters<Reader["read"]>[0]) => on().reader.read(input),
+    "speech.try": (input: Parameters<Reader["try"]>[0]) => on().reader.try(input),
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": async (input: { passphrase: string }) => {
@@ -697,7 +765,6 @@ export function createEngine(options: EngineOptions) {
     },
     "sync.status": (_: undefined) => on().sync.status(),
     "sync.storage": (_: undefined) => on().sync.storage(),
-    "sync.providers": (_: undefined) => on().sync.providers(),
     "sync.relay": (_: undefined) => on().sync.relay(),
     "sync.setRelay": (input: { address: string | null }) => on().sync.setRelay(input.address),
     "sync.connect": (input: StorageInput) => on().sync.connectStorage(input),
@@ -783,7 +850,7 @@ export interface EngineFor<R extends Handlers> {
 export type Engine = ReturnType<typeof createEngine>;
 /** Every request by name, with what it takes and gives back. */
 export type EngineRequests = Engine extends EngineFor<infer R> ? R : never;
-export type ConnectionWithKey = Connection & { hasKey: boolean };
+export type ConnectionWithKey = Connection & { hasKey: boolean; can: Ability[] };
 
 const MODEL_COLUMNS = new Set([
   "contextWindow",

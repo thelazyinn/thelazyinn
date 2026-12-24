@@ -409,7 +409,7 @@ describe("backup and restore", () => {
               VALUES ('x', 'X', '1', '{}', '{"net":["a.com"]}', ?, 0, 1, 1),
                      ('sneaky', 'Sneaky', '1', '{}', '{"net":["*"]}', ?, 1, 1, 1),
                      ('ghost', 'Ghost', '1', '{}', '{}', NULL, 1, 1, 1),
-                     ('thelazyinn.lorebooks', 'Lorebooks', '1', '{}', '{"net":["*"]}', ?, 1, 1, 1)`,
+                     ('thelazyinn.rpg-tools', 'RPG Tools', '1', '{}', '{"net":["*"]}', ?, 1, 1, 1)`,
         params: [pkg.hash, pkg.hash, pkg.hash],
       },
       {
@@ -467,7 +467,7 @@ describe("backup and restore", () => {
       ),
     ).toEqual([
       { id: "sneaky", isBundled: 0, isEnabled: 0, approvedJson: "{}", app: 0 },
-      { id: "thelazyinn.lorebooks", isBundled: 1, isEnabled: 1, approvedJson: "{}", app: 1 },
+      { id: "thelazyinn.rpg-tools", isBundled: 1, isEnabled: 1, approvedJson: "{}", app: 1 },
       { id: "x", isBundled: 0, isEnabled: 0, approvedJson: "{}", app: 0 },
     ]);
     expect(

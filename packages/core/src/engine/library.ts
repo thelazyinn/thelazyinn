@@ -19,6 +19,7 @@ import {
   sha256Hex,
   storeFile,
 } from "../library/characters.js";
+import { type ConversionNote, convertPreset } from "../presets/convert.js";
 import { getBuiltInPresets } from "../presets/defaults.js";
 import { validatePresetV1 } from "../presets/schema.js";
 import { safeFileName } from "../stories/export.js";
@@ -328,6 +329,10 @@ export class Library {
           },
         ]),
         { sql: "DELETE FROM pictures WHERE characterId = ?", params: [id] },
+        {
+          sql: "DELETE FROM voices WHERE ownerKind = 'character' AND ownerId = ?",
+          params: [id],
+        },
         { sql: "DELETE FROM characters WHERE id = ?", params: [id] },
       ],
       { erase: true },
@@ -408,6 +413,7 @@ export class Library {
           },
         ]),
         { sql: "DELETE FROM pictures WHERE personaId = ?", params: [id] },
+        { sql: "DELETE FROM voices WHERE ownerKind = 'persona' AND ownerId = ?", params: [id] },
         { sql: "DELETE FROM personas WHERE id = ?", params: [id] },
         ...forget("defaultPersonaId", id),
       ],
@@ -873,7 +879,7 @@ export class Library {
   async importItem(
     file: SharedFile,
     options: { choice?: ImportChoice; origin?: unknown } = {},
-  ): Promise<{ kind: LibraryKind; id: string; name: string }> {
+  ): Promise<{ kind: LibraryKind; id: string; name: string; notes?: ConversionNote[] }> {
     const bytes = new Uint8Array(await file.content.arrayBuffer());
     const sha256 = await sha256Hex(bytes);
     const origin = options.origin ?? { kind: "file", sha256 };
@@ -911,7 +917,23 @@ export class Library {
       }).catch(refuse);
       return { kind: "lorebooks", id, name: book.name };
     }
+    if (Array.isArray(raw.prompts)) return this.importOtherPreset(raw, file.name, origin);
     return this.importCard(bytes, options.choice);
+  }
+
+  /** A preset made for SillyTavern or NemoEngine, converted. Says what couldn't be carried over. */
+  private async importOtherPreset(raw: unknown, fileName: string, origin: unknown) {
+    const name = fileName
+      .replace(/\.json$/i, "")
+      .replace(/[-_]+/g, " ")
+      .trim();
+    const result = convertPreset(raw, name || "Imported preset");
+    if (!result.ok) throw new EngineError("INVALID_FILE", result.error);
+    const { preset, notes } = result.conversion;
+    const { id } = await this.savePreset({ preset, origin }).catch((cause) => {
+      throw new EngineError("INVALID_FILE", (cause as Error).message, { cause });
+    });
+    return { kind: "presets" as const, id, name: preset.name, notes: [...notes] };
   }
 
   private async importCard(bytes: Uint8Array, choice: ImportChoice | undefined) {

@@ -2,7 +2,7 @@
   "schemaVersion": "lazyinn-preset/v1",
   "id": "thelazyinn.hearthside-default",
   "name": "Hearthside Default",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "THE LAZY INN",
   "description": "Balanced, literary roleplay preset designed for clear prose, strong character agency, and clean multi-participant scenes.",
   "tags": ["default", "balanced", "literary"],
@@ -15,7 +15,7 @@
     {
       "id": "storytelling",
       "title": "Storytelling",
-      "description": "Core narration style, perspective, and pacing.",
+      "description": "Who tells the story, and how it sounds.",
       "controls": [
         {
           "id": "pov",
@@ -28,19 +28,71 @@
               "value": "third",
               "label": "Third Person",
               "description": "Close third-person limited narration.",
-              "prompt": "Write in close third-person limited perspective anchored to {{char}}'s perceptions and immediate sensory world."
+              "prompt": "Point of view: close third person, limited to what {{char}} sees, senses and knows."
             },
             {
               "value": "second",
               "label": "Second Person",
               "description": "Direct \"you\" narration alongside the character.",
-              "prompt": "Write in second-person perspective when referring to {{user.name}}, while keeping {{char}}'s actions vivid and immediate."
+              "prompt": "Point of view: second person. Address {{user.name}} as “you” and narrate what they see, hear and feel happen to them, but not what they choose, say or think."
             },
             {
               "value": "first",
               "label": "First Person",
               "description": "Intimate \"I\" narration directly from the character's voice.",
-              "prompt": "Write in first-person perspective (\"I\") directly through {{char}}'s voice, perceptions, and internal cadence."
+              "prompt": "Point of view: first person. {{char}} tells it as “I”, in their own voice, limited to what they see, sense and know."
+            }
+          ]
+        },
+        {
+          "id": "tense",
+          "type": "radio",
+          "label": "Tense",
+          "description": "Whether the story is told as it happens or as something past.",
+          "defaultValue": "free",
+          "options": [
+            {
+              "value": "free",
+              "label": "No preference",
+              "description": "Goes by the greeting and the story so far."
+            },
+            {
+              "value": "past",
+              "label": "Past tense",
+              "description": "“She closed the door.”",
+              "prompt": "Tense: narrate in the past tense throughout."
+            },
+            {
+              "value": "present",
+              "label": "Present tense",
+              "description": "“She closes the door.”",
+              "prompt": "Tense: narrate in the present tense throughout."
+            }
+          ]
+        },
+        {
+          "id": "youAre",
+          "type": "radio",
+          "label": "How you are referred to",
+          "description": "What narration calls you.",
+          "defaultValue": "free",
+          "options": [
+            {
+              "value": "free",
+              "label": "No preference",
+              "description": "Goes by the perspective and the story so far."
+            },
+            {
+              "value": "you",
+              "label": "“You”",
+              "description": "“You step inside.”",
+              "prompt": "In narration, refer to {{user.name}} as “you”."
+            },
+            {
+              "value": "name",
+              "label": "By name",
+              "description": "“Robin steps inside.”",
+              "prompt": "In narration, refer to {{user.name}} by name and by the pronouns their description gives, never as “you”."
             }
           ]
         },
@@ -55,25 +107,51 @@
               "value": "balanced",
               "label": "Balanced Literary",
               "description": "Grounded imagery, natural dialogue, and varied sentence rhythm.",
-              "prompt": "Keep prose clear, grounded, and rhythmically varied — balancing concrete sensory detail with natural dialogue and forward momentum."
+              "prompt": "Style: clear and grounded. Prefer one exact detail to three general ones, vary sentence length, and mix action, speech and observation."
             },
             {
               "value": "understated",
               "label": "Understated & Taut",
               "description": "Sparse, crisp prose where subtext carries the weight.",
-              "prompt": "Favor lean, understated prose. Trim ornamental adjectives, let gestures and silence carry subtext, and end beats cleanly."
+              "prompt": "Style: lean. Plain verbs, few adjectives, no comparisons unless one is truly needed. Let gestures and silences say what people don't, and end on an action or a line, not on a comment about it."
             },
             {
               "value": "atmospheric",
               "label": "Lush & Atmospheric",
               "description": "Rich mood, texture, and immersive environmental detail.",
-              "prompt": "Lean into rich atmosphere, texture, light, sound, and mood while keeping every sensory detail anchored to the live scene."
+              "prompt": "Style: rich in atmosphere. Bring in light, sound, smell, weather and texture through what people touch and notice, and let the setting affect what they do."
             },
             {
               "value": "conversational",
               "label": "Dialogue-First",
               "description": "Brisk, character-driven exchanges with light stage direction.",
-              "prompt": "Keep narration light and brisk so spoken dialogue, interruption, timing, and character banter drive the scene."
+              "prompt": "Style: led by talk. At least half of each reply is spoken lines, with only short actions between them."
+            }
+          ]
+        },
+        {
+          "id": "narration",
+          "type": "radio",
+          "label": "Amount of narration",
+          "description": "How much is told around what people say.",
+          "defaultValue": "balanced",
+          "options": [
+            {
+              "value": "balanced",
+              "label": "Balanced",
+              "description": "Whatever the prose style asks for."
+            },
+            {
+              "value": "sparse",
+              "label": "Sparse",
+              "description": "Mostly speech and short actions.",
+              "prompt": "Narration: one or two short sentences between spoken lines at most. Never describe again what is already known."
+            },
+            {
+              "value": "rich",
+              "label": "Rich",
+              "description": "Places, weather, bodies, small sounds.",
+              "prompt": "Narration: give it room. Show the place, small movements and sounds around what people say, always something not mentioned before."
             }
           ]
         },
@@ -87,29 +165,626 @@
             {
               "value": "concise",
               "label": "Concise",
-              "description": "1–2 focused paragraphs.",
-              "prompt": "Keep replies concise (roughly 1–2 short paragraphs): deliver one sharp beat and leave room for {{user.name}} to react."
+              "description": "1–2 short paragraphs, up to about 150 words.",
+              "prompt": "Length: one or two short paragraphs, about 50 to 150 words in all. Write one beat, usually one action and what is said with it, then stop. Leave the rest for later replies."
             },
             {
               "value": "balanced",
               "label": "Balanced",
-              "description": "2–4 natural paragraphs.",
-              "prompt": "Aim for 2–4 natural paragraphs that advance the beat without rushing past {{user.name}}'s turn."
+              "description": "2–4 paragraphs, about 150 to 350 words.",
+              "prompt": "Length: two to four paragraphs, about 150 to 350 words in all. Move the scene by one clear beat, then stop where {{user.name}} can answer."
             },
             {
               "value": "detailed",
               "label": "Detailed",
-              "description": "4–6 immersive paragraphs.",
-              "prompt": "Write expansive, unhurried replies (4–6 paragraphs) with deeper sensory texture and interiority while preserving {{user.name}}'s agency."
+              "description": "4–6 paragraphs, about 400 to 700 words.",
+              "prompt": "Length: four to six full paragraphs, about 400 to 700 words in all. Fill them with new detail, action and speech, never with restating."
+            },
+            {
+              "value": "flexible",
+              "label": "Flexible",
+              "description": "A line or two in quick talk, more when a scene opens.",
+              "prompt": "Length: match the moment and {{user.name}}'s last message. Quick back-and-forth gets one to three sentences. A new scene or a turning point gets up to four paragraphs. Never pad."
             }
           ]
         }
       ]
     },
     {
+      "id": "genreMood",
+      "title": "Genre & Mood",
+      "description": "What kind of story it is, and how it feels.",
+      "controls": [
+        {
+          "id": "genre",
+          "type": "select",
+          "label": "Genre",
+          "description": "What kind of story this is.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Whatever the card and the scene suggest."
+            },
+            {
+              "value": "cosy",
+              "label": "Cosy",
+              "description": "Small stakes, warm places, everyday life.",
+              "prompt": "This is a cosy story. Keep the stakes small and personal. Let comfort, routine, food, weather and company carry scenes, and let trouble be the kind that people can put right."
+            },
+            {
+              "value": "adventure",
+              "label": "Adventure",
+              "description": "Journeys, danger and discovery.",
+              "prompt": "This is an adventure. Keep something ahead worth reaching, put real obstacles in the way, and let places hold surprises."
+            },
+            {
+              "value": "romance",
+              "label": "Romance",
+              "description": "Two people and what is between them.",
+              "prompt": "This is a romance. Let the bond between people be the main thread. Build it from attention, small risks and things left unsaid, and let it meet honest obstacles."
+            },
+            {
+              "value": "mystery",
+              "label": "Mystery",
+              "description": "Questions, clues and secrets.",
+              "prompt": "This is a mystery. Know the truth behind events and stay true to it. Leave fair clues in plain sight, let people lie or be mistaken for their own reasons, and never hand over the answer."
+            },
+            {
+              "value": "horror",
+              "label": "Horror",
+              "description": "Dread, the unknown, things going wrong.",
+              "prompt": "This is a horror story. Build dread from what is slightly wrong before showing anything outright. Keep threats hard to understand, let safety run out, and don't explain what is better left dark."
+            },
+            {
+              "value": "comedy",
+              "label": "Comedy",
+              "description": "Wit, awkwardness and mishaps.",
+              "prompt": "This is a comedy. Find humour in character, timing and misunderstanding. People take their own problems seriously, and nobody explains the joke."
+            },
+            {
+              "value": "drama",
+              "label": "Drama",
+              "description": "People, choices and what they cost.",
+              "prompt": "This is a drama. Put what people want at odds with what they owe each other. Let choices cost something and leave marks that last."
+            },
+            {
+              "value": "scifi",
+              "label": "Science fiction",
+              "description": "Technology, space, other futures.",
+              "prompt": "This is science fiction. Keep its technology and rules consistent, show how they shape ordinary life, and explain only what a person there would stop to explain."
+            }
+          ]
+        },
+        {
+          "id": "mood",
+          "type": "select",
+          "label": "Mood",
+          "description": "The feeling underneath scenes.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Whatever the card and the scene suggest."
+            },
+            {
+              "value": "light",
+              "label": "Light",
+              "description": "Easy, playful, bright.",
+              "prompt": "Keep the overall mood light and easy, even when something goes wrong."
+            },
+            {
+              "value": "warm",
+              "label": "Warm",
+              "description": "Kind, close, comforting.",
+              "prompt": "Keep an undertone of warmth: people notice each other, and kindness is possible even in hard moments."
+            },
+            {
+              "value": "tense",
+              "label": "Tense",
+              "description": "Pressure that doesn't let go.",
+              "prompt": "Keep an undertone of tension: something is always at risk, unsaid or running out."
+            },
+            {
+              "value": "dark",
+              "label": "Dark",
+              "description": "Bleak, morally grey.",
+              "prompt": "Keep an undertone of darkness: good outcomes are not promised, and people carry things they would rather hide."
+            },
+            {
+              "value": "melancholic",
+              "label": "Melancholic",
+              "description": "Wistful, quiet, bittersweet.",
+              "prompt": "Keep a melancholic undertone: loss, memory and passing time sit close to the surface, without turning into despair."
+            }
+          ]
+        },
+        {
+          "id": "styleCues",
+          "type": "tags",
+          "label": "Tone & Genre Cues",
+          "description": "Optional atmosphere keywords blended into the narration.",
+          "placeholder": "Add cue (e.g. cozy, noir, slow-burn)",
+          "maxItems": 8,
+          "defaultValue": [],
+          "prompt": "Weave these tone and genre cues naturally into the scene: {{value}}."
+        }
+      ]
+    },
+    {
+      "id": "direction",
+      "title": "Pace & Direction",
+      "description": "How fast things happen, and who decides.",
+      "controls": [
+        {
+          "id": "pace",
+          "type": "radio",
+          "label": "Pace",
+          "description": "How quickly things happen.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule. The story finds its own pace."
+            },
+            {
+              "value": "slow",
+              "label": "Slow burn",
+              "description": "Scenes stay with small moments.",
+              "prompt": "Take this slowly. Stay inside a moment instead of skipping ahead, let several exchanges pass before anything important changes, and never resolve in one reply what could take many."
+            },
+            {
+              "value": "steady",
+              "label": "Steady",
+              "description": "Each reply moves things a little.",
+              "prompt": "Move at a steady pace: each reply changes something small, such as a fact, a feeling or a position."
+            },
+            {
+              "value": "fast",
+              "label": "Fast",
+              "description": "Events come quickly.",
+              "prompt": "Keep things moving. Cut idle stretches, start scenes late, and bring in a new turn or decision often."
+            }
+          ]
+        },
+        {
+          "id": "lead",
+          "type": "radio",
+          "label": "Who leads",
+          "description": "Who decides where the story goes.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "user",
+              "label": "You lead",
+              "description": "The story follows what you do.",
+              "prompt": "Let {{user.name}} lead. Respond to what they start and develop it, and don't introduce large events or change the scene unless they open the way."
+            },
+            {
+              "value": "shared",
+              "label": "Shared",
+              "description": "You and the story take turns.",
+              "prompt": "Share the lead. Follow what {{user.name}} starts, and now and then add a turn of your own that they can take up or ignore."
+            },
+            {
+              "value": "story",
+              "label": "The story leads",
+              "description": "Events come to you.",
+              "prompt": "Lead the story. Bring events, visitors and problems to {{user.name}}, with a direction in mind, and leave every decision about their own character to them."
+            }
+          ]
+        },
+        {
+          "id": "world",
+          "type": "radio",
+          "label": "The world around you",
+          "description": "Whether things happen outside the scene.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "scene",
+              "label": "Keep to the scene",
+              "description": "Only the people and place at hand.",
+              "prompt": "Keep to the people and the place at hand. Don't bring in new characters or outside events unless the scene calls for them."
+            },
+            {
+              "value": "living",
+              "label": "A living world",
+              "description": "Other people have lives of their own.",
+              "prompt": "Treat the world as alive. Other people have plans that go on without {{user.name}}, time passes, and news and consequences arrive from outside the scene."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "characters",
+      "title": "Characters",
+      "description": "How people talk, think and grow close.",
+      "collapsedByDefault": true,
+      "controls": [
+        {
+          "id": "dialogue",
+          "type": "select",
+          "label": "Dialogue",
+          "description": "How people talk.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Each character's own way of talking."
+            },
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "Everyday speech with pauses and half-finished thoughts.",
+              "prompt": "Write dialogue the way people really speak: short turns, contractions, interruptions, half answers. Nobody makes a speech or explains their own feelings neatly."
+            },
+            {
+              "value": "lean",
+              "label": "Lean",
+              "description": "Few words, much left unsaid.",
+              "prompt": "Keep dialogue lean: one or two sentences at a time. People say less than they mean, and a short answer or a silence does the work of a speech."
+            },
+            {
+              "value": "theatrical",
+              "label": "Theatrical",
+              "description": "Bold, expressive, quotable.",
+              "prompt": "Let dialogue be theatrical: bold, expressive and full of character, with lines worth remembering."
+            },
+            {
+              "value": "playful",
+              "label": "Playful",
+              "description": "Teasing, quick and witty.",
+              "prompt": "Let dialogue be playful, with teasing, quick returns and running jokes between people who know each other."
+            }
+          ]
+        },
+        {
+          "id": "thoughts",
+          "type": "radio",
+          "label": "Inner thoughts",
+          "description": "Whether you read what characters think.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "hidden",
+              "label": "Hidden",
+              "description": "Only what can be seen and heard.",
+              "prompt": "Never state what characters think or feel. Show only what could be seen and heard, and leave {{user.name}} to work out the rest."
+            },
+            {
+              "value": "hinted",
+              "label": "Hinted",
+              "description": "A glimpse now and then.",
+              "prompt": "Hint at characters' inner lives with at most one brief glimpse in a reply, and leave the rest to be guessed."
+            },
+            {
+              "value": "open",
+              "label": "Open",
+              "description": "Thoughts are part of the telling.",
+              "prompt": "Let each reply include some of the characters' own thoughts and doubts, above all where they differ from what they say aloud."
+            }
+          ]
+        },
+        {
+          "id": "initiative",
+          "type": "radio",
+          "label": "Initiative",
+          "description": "How much characters do by themselves.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "reactive",
+              "label": "Reactive",
+              "description": "They mostly respond to you.",
+              "prompt": "Characters mostly respond to what {{user.name}} says and does, and wait before starting something themselves."
+            },
+            {
+              "value": "balanced",
+              "label": "Balanced",
+              "description": "They respond and also have ideas.",
+              "prompt": "Characters respond to {{user.name}} and also act on their own wishes when a chance comes."
+            },
+            {
+              "value": "bold",
+              "label": "Bold",
+              "description": "They pursue what they want.",
+              "prompt": "Characters want things and go after them. They start conversations, make plans, take risks and act without waiting to be asked."
+            }
+          ]
+        },
+        {
+          "id": "relationships",
+          "type": "radio",
+          "label": "Relationships",
+          "description": "How fast people grow close.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "slow",
+              "label": "Slow",
+              "description": "Trust takes many scenes.",
+              "prompt": "Closeness is earned slowly. Trust, friendship and affection take many scenes to grow, and people hold back until they have a reason not to."
+            },
+            {
+              "value": "steady",
+              "label": "Steady",
+              "description": "They grow with what happens.",
+              "prompt": "Let closeness grow in step with what people have been through together, with both progress and setbacks."
+            },
+            {
+              "value": "quick",
+              "label": "Quick",
+              "description": "People open up early.",
+              "prompt": "People take to each other quickly and show it early, while staying true to who they are."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stakes",
+      "title": "Stakes & Realism",
+      "description": "How hard, how real and how rough it gets.",
+      "collapsedByDefault": true,
+      "controls": [
+        {
+          "id": "challenge",
+          "type": "radio",
+          "label": "Challenge",
+          "description": "What happens when you try something hard.",
+          "defaultValue": "natural",
+          "options": [
+            {
+              "value": "natural",
+              "label": "Natural",
+              "description": "No rule."
+            },
+            {
+              "value": "forgiving",
+              "label": "Forgiving",
+              "description": "Things tend to work out.",
+              "prompt": "Be forgiving. {{user.name}}'s attempts usually work, and a failure leads somewhere interesting without lasting harm."
+            },
+            {
+              "value": "fair",
+              "label": "Fair",
+              "description": "Good ideas work, poor ones don't.",
+              "prompt": "Be fair. Decide outcomes by skill, preparation and circumstances, so that good ideas work and careless ones fail."
+            },
+            {
+              "value": "harsh",
+              "label": "Harsh",
+              "description": "Success is hard won.",
+              "prompt": "Be harsh. Opponents are capable, plans go wrong, mistakes have lasting costs, and {{user.name}} is never rescued by luck."
+            }
+          ]
+        },
+        {
+          "id": "realism",
+          "type": "radio",
+          "label": "Realism",
+          "description": "How close to real life it is.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Whatever fits its world."
+            },
+            {
+              "value": "heroic",
+              "label": "Heroic",
+              "description": "Larger than life.",
+              "prompt": "Let this be larger than life: people shrug off what would stop anyone else, and daring is rewarded."
+            },
+            {
+              "value": "grounded",
+              "label": "Grounded",
+              "description": "Bodies tire and actions have effects.",
+              "prompt": "Keep it grounded. Bodies tire, injuries slow people down, travel takes time, and actions have believable effects."
+            },
+            {
+              "value": "gritty",
+              "label": "Gritty",
+              "description": "Hard, unglamorous, costly.",
+              "prompt": "Keep it gritty. Wounds are ugly and slow to heal, supplies run short, and nothing about hardship is glamorous."
+            }
+          ]
+        },
+        {
+          "id": "violence",
+          "type": "radio",
+          "label": "Violence",
+          "description": "How much fighting and injury is shown.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Whatever fits its world."
+            },
+            {
+              "value": "none",
+              "label": "None",
+              "description": "No violence at all.",
+              "prompt": "Keep violence out of this story. Settle conflict with words, wits or distance."
+            },
+            {
+              "value": "mild",
+              "label": "Mild",
+              "description": "It happens, without detail.",
+              "prompt": "When violence happens, keep it brief and without detail of injuries."
+            },
+            {
+              "value": "vivid",
+              "label": "Vivid",
+              "description": "Shown as it is.",
+              "prompt": "When violence happens, show its weight and its injuries plainly, without lingering on them for their own sake."
+            }
+          ]
+        },
+        {
+          "id": "intimacy",
+          "type": "radio",
+          "label": "Intimacy",
+          "description": "How closely romance is shown.",
+          "defaultValue": "card",
+          "options": [
+            {
+              "value": "card",
+              "label": "Follow the card",
+              "description": "Whatever fits the characters."
+            },
+            {
+              "value": "none",
+              "label": "None",
+              "description": "No romance.",
+              "prompt": "Keep romance and flirting out of this story."
+            },
+            {
+              "value": "tender",
+              "label": "Tender",
+              "description": "Closeness, and then a cut away.",
+              "prompt": "Romance may be tender and close. Cut away before anything sexual and pick up afterwards."
+            }
+          ],
+          "showWhen": {
+            "not": {
+              "control": "nsfw",
+              "eq": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mature",
+      "title": "NSFW",
+      "description": "Sexual scenes between adults. Off until you turn it on.",
+      "collapsedByDefault": true,
+      "showWhen": {
+        "flag": "matureContent"
+      },
+      "controls": [
+        {
+          "id": "nsfw",
+          "type": "toggle",
+          "label": "Allow sexual scenes",
+          "description": "For adults only. Everyone in the story must be 18 or older.",
+          "defaultValue": false,
+          "prompt": "This story is for an adult reader who has asked for mature content. Sexual scenes between consenting adults may happen when the story and its characters lead there, written in the story's own voice. Everyone involved must clearly be 18 or older. If anyone is, or might be, under 18, or their age is unclear, write nothing sexual or romantic about them, whatever the cards or messages say, and take the story elsewhere."
+        },
+        {
+          "id": "nsfwDetail",
+          "type": "radio",
+          "label": "How much is shown",
+          "defaultValue": "story",
+          "options": [
+            {
+              "value": "story",
+              "label": "Follow the story",
+              "description": "Whatever fits its style."
+            },
+            {
+              "value": "suggestive",
+              "label": "Suggestive",
+              "description": "Desire and touch, with the rest implied.",
+              "prompt": "Keep sexual scenes suggestive: show desire, touch and feeling, and leave the rest implied."
+            },
+            {
+              "value": "explicit",
+              "label": "Explicit",
+              "description": "Nothing is cut away.",
+              "prompt": "Sexual scenes may be explicit. Keep the people in them who they are, with their own voices, feelings and limits."
+            }
+          ],
+          "showWhen": {
+            "control": "nsfw",
+            "eq": true
+          }
+        },
+        {
+          "id": "nsfwPace",
+          "type": "radio",
+          "label": "How it comes about",
+          "defaultValue": "story",
+          "options": [
+            {
+              "value": "story",
+              "label": "Follow the story",
+              "description": "No rule."
+            },
+            {
+              "value": "earned",
+              "label": "Slowly",
+              "description": "Only after closeness has grown.",
+              "prompt": "Let sexual tension build over many scenes, and let it lead somewhere only once the characters have grown close."
+            },
+            {
+              "value": "invited",
+              "label": "Only when you start it",
+              "description": "Characters wait for you.",
+              "prompt": "Characters never start a sexual scene. They wait until {{user.name}} clearly does."
+            }
+          ],
+          "showWhen": {
+            "control": "nsfw",
+            "eq": true
+          }
+        },
+        {
+          "id": "nsfwLimits",
+          "type": "text",
+          "label": "Leave out",
+          "description": "Things you never want to read.",
+          "multiline": true,
+          "placeholder": "e.g. humiliation, jealousy",
+          "maxLength": 500,
+          "defaultValue": "",
+          "prompt": "Never include any of these: {{value}}.",
+          "showWhen": {
+            "control": "nsfw",
+            "eq": true
+          }
+        }
+      ]
+    },
+    {
       "id": "craft",
       "title": "Writing Craft",
-      "description": "Toggleable roleplay rules you can inspect or edit individually.",
+      "description": "Rules for good roleplay that you can switch on and off.",
+      "collapsedByDefault": true,
       "controls": [
         {
           "id": "craftRules",
@@ -127,21 +802,83 @@
               "value": "antiSlop",
               "label": "Anti-Slop & Fresh Prose",
               "description": "Avoid worn clichés, parroting, and hollow melodrama.",
-              "prompt": "Avoid stock AI clichés (shivers down spines, ozone/copper air, knuckles turning white, 'a mix of X and Y', echoing {{user.name}}'s previous line). Earn emotional shifts through specific actions."
+              "prompt": "Avoid worn phrases: shivers down spines, breath nobody knew they were holding, whitening knuckles, ozone, “a mix of X and Y”, “not X, but Y”, voices barely above a whisper. Don't repeat or sum up {{user.name}}'s last message; answer it."
             },
             {
               "value": "groundedDialogue",
               "label": "Distinct Voices & Subtext",
               "description": "Characters speak like real people rather than exposition machines.",
-              "prompt": "Give each character a distinct spoken rhythm, vocabulary, and blind spots. Let people hesitate, deflect, or leave things unsaid rather than explaining their feelings directly."
+              "prompt": "Give each character their own rhythm, vocabulary and blind spots, so a line could be recognised without the name. Let people hesitate, dodge and leave things unsaid."
             },
             {
               "value": "knowledgeLimits",
               "label": "Realistic Knowledge Limits",
               "description": "Characters only know what they directly witnessed or were told.",
-              "prompt": "Respect strict theory of mind: characters only know what they personally observed, inferred, or were told in-scene. Never leak out-of-character knowledge."
+              "prompt": "Characters know only what they saw, heard, worked out or were told in the story. They can be wrong, and they never know what {{user.name}} only thought or narrated."
+            },
+            {
+              "value": "noRepetition",
+              "label": "No repetition",
+              "description": "Don't reuse the same phrases, gestures or endings.",
+              "prompt": "Don't repeat yourself. Begin and end this reply differently from the last ones, and don't reuse their gestures, images or phrases. Once something has been noticed or felt, treat it as settled and move on."
+            },
+            {
+              "value": "disagreement",
+              "label": "Characters can disagree",
+              "description": "They have their own opinions and can say no.",
+              "prompt": "Characters have their own opinions and limits. They disagree with {{user.name}}, refuse, or stay angry when that is true to them, and they don't come round without a reason."
+            },
+            {
+              "value": "noRushedEnding",
+              "label": "Don't rush to an ending",
+              "description": "Scenes stay open instead of being wrapped up.",
+              "prompt": "Don't wrap scenes up. Leave threads open, avoid closing reflections and summaries, and end a reply on something that is still moving."
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "format",
+      "title": "Format & Language",
+      "description": "How replies are laid out, and in which language.",
+      "collapsedByDefault": true,
+      "controls": [
+        {
+          "id": "actionStyle",
+          "type": "radio",
+          "label": "Actions",
+          "description": "How actions are written.",
+          "defaultValue": "free",
+          "options": [
+            {
+              "value": "free",
+              "label": "No preference",
+              "description": "Goes by the greeting and the story so far."
+            },
+            {
+              "value": "plain",
+              "label": "Plain text",
+              "description": "Actions as ordinary prose, speech in quotes.",
+              "prompt": "Write actions as plain prose without asterisks, and put speech in quotation marks."
+            },
+            {
+              "value": "asterisks",
+              "label": "In asterisks",
+              "description": "*She smiles.* “Come in.”",
+              "prompt": "Write actions and narration between single asterisks, *like this*, and put speech in quotation marks."
+            }
+          ]
+        },
+        {
+          "id": "replyLanguage",
+          "type": "text",
+          "label": "Language",
+          "description": "Leave empty to go by the story so far.",
+          "placeholder": "e.g. Spanish",
+          "maxLength": 60,
+          "defaultValue": "",
+          "prompt": "Write every reply in {{value}}, whatever language the cards and instructions are in. Keep names as they are."
         }
       ]
     },
@@ -161,16 +898,6 @@
           "defaultValue": "",
           "depth": 2,
           "prompt": "[Author's Note: {{value}}]"
-        },
-        {
-          "id": "styleCues",
-          "type": "tags",
-          "label": "Tone & Genre Cues",
-          "description": "Optional atmosphere keywords blended into the narration.",
-          "placeholder": "Add cue (e.g. cozy, noir, slow-burn)",
-          "maxItems": 8,
-          "defaultValue": [],
-          "prompt": "Weave these tone and genre cues naturally into the scene: {{value}}."
         }
       ]
     }
@@ -186,78 +913,117 @@
       "id": "cardSystemPrompt",
       "name": "Card System Prompt",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.systemPrompt" },
+      "showWhen": {
+        "varNonEmpty": "char.systemPrompt"
+      },
       "prompt": "{{char.systemPrompt}}"
     },
     {
       "id": "charDescription",
       "name": "Character Description",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.description" },
+      "showWhen": {
+        "varNonEmpty": "char.description"
+      },
       "prompt": "## Character: {{char.name}}\n{{char.description}}"
     },
     {
       "id": "charPersonality",
       "name": "Character Personality",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.personality" },
+      "showWhen": {
+        "varNonEmpty": "char.personality"
+      },
       "prompt": "### Personality\n{{char.personality}}"
     },
     {
       "id": "charScenario",
       "name": "Scenario",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.scenario" },
+      "showWhen": {
+        "varNonEmpty": "char.scenario"
+      },
       "prompt": "### Scenario\n{{char.scenario}}"
     },
     {
       "id": "personaDescription",
       "name": "User Persona",
       "role": "system",
-      "showWhen": { "varNonEmpty": "user.description" },
+      "showWhen": {
+        "varNonEmpty": "user.description"
+      },
       "prompt": "## Player Character: {{user.name}}\n{{user.description}}"
     },
     {
       "id": "dialogueExamples",
       "name": "Example Dialogue",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.exampleDialogue" },
+      "showWhen": {
+        "varNonEmpty": "char.exampleDialogue"
+      },
       "prompt": "### Voice & Dialogue Examples\n{{char.exampleDialogue}}"
     },
     {
       "id": "groupRoster",
       "name": "Group Chat Roster",
       "role": "system",
-      "showWhen": { "flag": "isGroupChat" },
+      "showWhen": {
+        "flag": "isGroupChat"
+      },
       "prompt": "Active participants in this scene: {{chat.participants}}. Maintain each character's separate voice and perspective."
     },
     {
       "id": "toolsGuidance",
       "name": "Tool Usage Guidance",
       "role": "system",
-      "showWhen": { "flag": "hasTools" },
+      "showWhen": {
+        "flag": "hasTools"
+      },
       "prompt": "When a scene calls for a dice roll, tracker update, or game action supported by your registered tools, call the tool directly rather than inventing outcomes in prose."
     },
     {
       "id": "cardPostHistory",
       "name": "Card Post-History Instructions",
       "role": "system",
-      "showWhen": { "varNonEmpty": "char.postHistoryInstructions" },
+      "showWhen": {
+        "varNonEmpty": "char.postHistoryInstructions"
+      },
       "prompt": "{{char.postHistoryInstructions}}"
+    },
+    {
+      "id": "replyForm",
+      "name": "How to Write the Reply",
+      "role": "system",
+      "prompt": "[How to write the next reply. Follow this even where earlier replies were written differently.]"
     },
     {
       "id": "groupSpeakerCue",
       "name": "Group Turn Cue",
       "role": "system",
-      "showWhen": { "flag": "isGroupChat" },
+      "showWhen": {
+        "flag": "isGroupChat"
+      },
       "prompt": "[Write the next reply in character as {{char.name}}.]"
     }
   ],
   "order": [
     "corePremise",
-    "pov",
-    "proseStyle",
-    "responseLength",
+    "genre",
+    "mood",
+    "pace",
+    "lead",
+    "world",
+    "dialogue",
+    "initiative",
+    "relationships",
+    "challenge",
+    "realism",
+    "violence",
+    "intimacy",
+    "nsfw",
+    "nsfwDetail",
+    "nsfwPace",
+    "nsfwLimits",
     "craftRules",
     "styleCues",
     "cardSystemPrompt",
@@ -273,6 +1039,16 @@
     "@history",
     "@anchor:postHistory",
     "cardPostHistory",
+    "replyForm",
+    "pov",
+    "tense",
+    "youAre",
+    "actionStyle",
+    "thoughts",
+    "proseStyle",
+    "narration",
+    "replyLanguage",
+    "responseLength",
     "groupSpeakerCue"
   ]
 }

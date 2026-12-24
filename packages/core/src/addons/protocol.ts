@@ -350,7 +350,6 @@ export const RegisteredSchema = z.object({
         name: id,
         parameters,
         hasCheck: z.boolean(),
-        othersMayChange: z.boolean().default(false),
         display: z.enum(["default", "hidden", "custom"]).default("default"),
       }),
     )
@@ -408,10 +407,6 @@ export const RegisteredSchema = z.object({
   change: z.object({
     message: z.boolean(),
     speaker: z.boolean(),
-    prompt: z.boolean(),
-    tools: z.boolean(),
-    toolCall: z.boolean(),
-    toolResult: z.boolean(),
     liveText: z.boolean(),
     reply: z.boolean(),
     afterReply: z.boolean(),
@@ -419,43 +414,11 @@ export const RegisteredSchema = z.object({
   presetAdditions: z.array(presetAdditionSchema).max(20),
   inject: z.boolean(),
   fields: z.array(field).max(60) as unknown as z.ZodType<Setting[]>,
-  memory: z.object({ learns: z.boolean() }).nullable(),
   catalog: z.object({ name: text(60).min(1) }).nullable(),
-  pictureWriters: z.array(z.object({ id, name: text(60).min(1) })).max(10),
-  painters: z
-    .array(z.object({ id, name: text(60).min(1), maxReferences: z.number().int().min(0).max(4) }))
-    .max(10),
-  syncStorages: z
-    .array(
-      z.object({
-        id,
-        name: text(60).min(1),
-        description: text(200).optional(),
-        sharedLimit: z.boolean().optional(),
-      }),
-    )
-    .max(10)
-    .default([]),
   sharedAllow: z.array(text(200)).max(60),
   sharedOffers: z.array(text(200)).max(60),
 });
 export type Registered = z.infer<typeof RegisteredSchema>;
-
-export const SyncListSchema = z.array(
-  z.object({
-    path: text(1024),
-    size: z.number().int().min(0),
-    tag: text(512).optional(),
-  }),
-);
-
-export const SyncReadSchema = z.union([
-  z.null(),
-  z.literal("same"),
-  z.object({ bytes: z.string(), tag: text(512).optional() }),
-]);
-
-export const SyncWriteSchema = z.object({ tag: text(512).optional() });
 
 export const ToolResultSchema = z.object({
   text: text(200_000),
@@ -492,13 +455,6 @@ export const CatalogPageSchema = z.object({
     )
     .max(200),
   hasMore: z.boolean(),
-});
-export const PictureResultSchema = picture;
-export const PictureRequestSchema = z.object({
-  prompt: text(8_000).min(1),
-  leaveOut: text(2_000).default(""),
-  size: z.enum(["square", "portrait", "landscape"]),
-  references: z.array(picture).max(4).default([]),
 });
 export const DownloadSchema = z.object({ name: text(200), data: z.base64() });
 

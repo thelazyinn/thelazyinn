@@ -94,7 +94,7 @@ export type StreamFetchRequest = {
   method?: "GET" | "POST";
   headers?: Record<string, string>;
   body?: string | Uint8Array;
-  /** Not streamed; the body may be bytes and the reply keeps its bytes. For pictures. */
+  /** The body may be bytes, and the reply keeps its bytes. For pictures and sound. */
   bytes?: boolean;
   signal?: AbortSignal;
 };

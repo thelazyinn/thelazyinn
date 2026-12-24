@@ -125,6 +125,8 @@ export function deleteChatStatements(chatId: string): SqlStatement[] {
     "UPDATE chats SET currentLeafId = NULL, lastRootId = NULL WHERE id = ?",
     "DELETE FROM messages WHERE chatId = ?",
     "DELETE FROM chat_notes WHERE chatId = ?",
+    "DELETE FROM voices WHERE ownerKind = 'story' AND ownerId = ?",
+    "DELETE FROM device_settings WHERE key = 'words:' || ?",
     "DELETE FROM drafts WHERE chatId = ?",
     "DELETE FROM sent_prompts WHERE chatId = ?",
     "DELETE FROM lorebook_links WHERE chatId = ?",

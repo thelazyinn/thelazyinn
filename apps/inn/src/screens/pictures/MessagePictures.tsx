@@ -1,5 +1,5 @@
 import type { PictureSize, StoredPicture } from "@thelazyinn/core";
-import { Download, Pause, Pencil, RefreshCw, Trash2, Wand2, X } from "lucide-react";
+import { Copy, Download, FileText, Pause, Pencil, RefreshCw, Trash2, Wand2, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -12,6 +12,7 @@ import {
 import { ask, platform, useEngineEvent, usePicture, useQuery } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { Button, Field, Segments, TextArea } from "../../ui/controls";
+import { Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { COUNTDOWN_MS, type Job, pictureJobs, usePictureJobs } from "./jobs";
 import { groupByMessage, SIZES, type Stage, stageText } from "./logic";
@@ -341,6 +342,31 @@ function Shot({ picture, onOpen }: { picture: StoredPicture; onOpen: () => void 
   );
 }
 
+/** What the painter was asked for. */
+function Description({ request }: { request: StoredPicture["request"] }) {
+  const { attempt, toast } = useFeedback();
+  const copy = () =>
+    attempt(async () => {
+      await navigator.clipboard.writeText(request.prompt);
+      toast("Copied");
+    });
+  return (
+    <section
+      aria-label="Description"
+      className="mb-4 flex flex-col gap-2 rounded-2xl border border-hairline bg-surface px-3.5 py-3 font-sans text-[13px] leading-snug"
+    >
+      <p className="whitespace-pre-wrap break-words select-text">{request.prompt}</p>
+      {request.leaveOut && (
+        <p className="break-words text-muted select-text">Left out: {request.leaveOut}</p>
+      )}
+      <Button size="xs" look="quiet" className="self-start" onClick={() => void copy()}>
+        <Copy aria-hidden />
+        Copy
+      </Button>
+    </section>
+  );
+}
+
 function Viewer({
   picture,
   chatId,
@@ -360,6 +386,7 @@ function Viewer({
   if (picture) last.current = picture;
   const shown = picture ?? last.current;
   const url = usePicture(shown?.hash);
+  const [hasWords, setHasWords] = useState(false);
 
   const again = () => {
     if (!shown) return;
@@ -409,6 +436,10 @@ function Viewer({
             <Trash2 aria-hidden />
             Remove
           </Button>
+          <Button size="sm" aria-pressed={hasWords} onClick={() => setHasWords(!hasWords)}>
+            <FileText aria-hidden />
+            {hasWords ? "Hide description" : "Description"}
+          </Button>
           <Button size="sm" onClick={() => void save()}>
             <Download aria-hidden />
             Save to device
@@ -420,6 +451,11 @@ function Viewer({
         </>
       }
     >
+      {shown && (
+        <Unfold isOpen={hasWords}>
+          <Description request={shown.request} />
+        </Unfold>
+      )}
       {url && (
         <img
           src={url}

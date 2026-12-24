@@ -1,9 +1,9 @@
 import { cardLooks } from "../cards/card.js";
 import type { Store } from "../db/store.js";
 import { EngineError } from "../engine/errors.js";
-import { loadStory, sdkMessages } from "../engine/prompt.js";
+import { loadStory, type Story, sdkMessages } from "../engine/prompt.js";
 import type { Settings } from "../engine/settings.js";
-import type { Scene, ScenePerson } from "./types.js";
+import type { Scene, ScenePerson, SceneSheet } from "./types.js";
 
 export type DraftInput = {
   purpose: "moment" | "portrait";
@@ -78,6 +78,7 @@ export async function buildScene(
   store: Store,
   input: DraftInput,
   settings: Settings,
+  painter: Scene["painter"],
 ): Promise<Scene> {
   const base = {
     purpose: input.purpose,
@@ -85,6 +86,8 @@ export async function buildScene(
     style: settings.pictureStyle,
     size: settings.pictureSize,
     wish: input.wish?.trim() || null,
+    earlier: null,
+    painter,
   };
   if (input.purpose === "portrait") {
     if ((input.characterId === undefined) === (input.personaId === undefined)) {
@@ -131,6 +134,16 @@ export async function buildScene(
       },
     );
   }
+  const messages = sdkMessages(story);
+  const target = messages.at(-1);
+  const said = new Set(target?.text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+  const isNamed = ({ name }: ScenePerson) =>
+    said.has(/[\p{L}\p{N}]+/u.exec(name.toLowerCase())?.[0] ?? "");
+  // A model takes only so many portraits. Those who speak or are named here come first, the user last.
+  const weight = (person: ScenePerson) =>
+    (person.isUser ? 4 : 0) +
+    (person.id === target?.senderParticipantId ? 0 : isNamed(person) ? 1 : 2);
+  people.sort((a, b) => weight(a) - weight(b));
   const names = new Map(story.cast.map((member) => [member.id, member.name]));
   const notes = await store.all<{ text: string }>(
     "SELECT text FROM chat_notes WHERE chatId = ? AND isEnabled = 1 ORDER BY sortOrder, createdAt",
@@ -141,7 +154,8 @@ export async function buildScene(
     chatId: story.chat.id,
     messageId: input.messageId,
     people,
-    messages: sdkMessages(story).map((message) => ({
+    earlier: await earlierSheet(store, story, input.messageId),
+    messages: messages.map((message) => ({
       id: message.id,
       speaker:
         names.get(message.senderParticipantId ?? "") ??
@@ -150,6 +164,30 @@ export async function buildScene(
       text: message.text,
     })),
     notes: notes.map((note) => note.text),
+  };
+}
+
+/** The sheet of the nearest picture before this message, on the same branch. */
+async function earlierSheet(
+  store: Store,
+  story: Story,
+  messageId: string,
+): Promise<Scene["earlier"]> {
+  const path = story.tree
+    .pathTo(messageId)
+    .filter((row) => !row.isDeleted)
+    .map((row) => row.id);
+  const row = await store.one<{ messageId: string; sheet: string }>(
+    `SELECT p.messageId, json_extract(p.requestJson, '$.sheet') AS sheet
+     FROM pictures p JOIN json_each(?) at ON at.value = p.messageId
+     WHERE p.kind = 'moment' AND json_extract(p.requestJson, '$.sheet') IS NOT NULL
+     ORDER BY at.key DESC, p.createdAt DESC, p.id DESC LIMIT 1`,
+    [JSON.stringify(path.slice(0, -1))],
+  );
+  if (!row) return null;
+  return {
+    sheet: JSON.parse(row.sheet) as SceneSheet,
+    messagesAgo: path.length - 1 - path.indexOf(row.messageId),
   };
 }
 

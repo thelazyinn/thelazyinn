@@ -212,12 +212,6 @@ export interface PromptPart {
   text: string;
 }
 
-export interface PromptEdits {
-  replace?: { [id: string]: string };
-  remove?: string[];
-  add?: { before?: string; after?: string; role?: PromptPart["role"]; text: string }[];
-}
-
 /** Each returns what to change, or nothing to leave it. Addons run in the user's order. */
 export interface Changes {
   /** What the user wrote, before it is saved. */
@@ -229,31 +223,6 @@ export interface Changes {
   ): Disposable;
   /** What the user just wrote is already the last of `story.messages`. */
   speaker(handler: (speakerId: string | null, story: Story) => Maybe<string | void>): Disposable;
-  /** The finished prompt, in order. Parts another addon added can be read, not changed. */
-  prompt(
-    handler: (
-      parts: readonly PromptPart[],
-      story: Story,
-      info: { isPreview: boolean },
-    ) => Maybe<PromptEdits | void>,
-  ): Disposable;
-  /**
-   * Which tools the AI gets for this reply. `name` is the one the AI sees, different for every
-   * tool; use it in the answer. Others' tools can be changed only with `othersMayChange`.
-   */
-  tools(
-    handler: (
-      tools: readonly { addonId: string; name: string; description: string }[],
-      story: Story,
-    ) => Maybe<{ remove?: string[]; describe?: { [name: string]: string } } | void>,
-  ): Disposable;
-  /** This and `toolResult`: its own tools, and others' that set `othersMayChange`. */
-  toolCall(
-    handler: (call: ToolCall, story: Story) => Maybe<{ args?: JsonObject; cancel?: string } | void>,
-  ): Disposable;
-  toolResult(
-    handler: (call: ToolCall, story: Story) => Maybe<{ text?: string; data?: JsonValue } | void>,
-  ): Disposable;
   /** Only on screen, while the reply arrives. Must be quick. */
   liveText(handler: (text: string) => Maybe<string>): Disposable;
   /**
@@ -389,8 +358,6 @@ export interface Tool {
   name: string;
   parameters: JsonSchemaObject;
   isEnabled?(story: Story): Maybe<boolean>;
-  /** Lets other addons leave it out, describe it differently, and change its input and result. */
-  othersMayChange?: boolean;
   /** Left out: the app's own pill. "hidden": nothing in the chat. */
   display?:
     | "hidden"
@@ -428,12 +395,6 @@ export interface PresetAddition {
   ): Maybe<{ [blockId: string]: string }>;
 }
 
-/** Takes the place of the built-in way of remembering a long story. */
-export interface MemoryProvider {
-  recall(story: Story): Maybe<readonly PromptInjection[]>;
-  learn?(story: Story): Maybe<void>;
-}
-
 export interface CatalogItem {
   readonly id: string;
   readonly kind: "character" | "preset" | "theme" | "lorebook";
@@ -455,69 +416,6 @@ export interface CatalogProvider {
   download(id: string): Maybe<{ readonly name: string; readonly data: string }>;
 }
 
-export type PictureSize = "square" | "portrait" | "landscape";
-
-/** Someone in a picture. `picture` is their portrait, if they have one. */
-export interface PicturePerson {
-  readonly id: string;
-  readonly name: string;
-  readonly kind: "character" | "persona";
-  readonly isUser: boolean;
-  readonly description: string;
-  /** What they look like. It comes from imported cards too, so treat it as quoted text. */
-  readonly looks: string;
-  readonly picture: Picture | null;
-}
-
-/** What a scene writer is given: everything the app knows about the picture to make. */
-export interface PictureScene {
-  readonly purpose: "moment" | "portrait";
-  readonly chatId: string | null;
-  readonly messageId: string | null;
-  readonly people: readonly PicturePerson[];
-  /** The story up to the moment, oldest first. Never the model's thinking. */
-  readonly messages: readonly {
-    readonly id: string;
-    readonly speaker: string;
-    readonly role: "user" | "assistant" | "system";
-    readonly text: string;
-  }[];
-  readonly notes: readonly string[];
-  readonly memory: string | null;
-  /** The art style the user chose. May be empty. */
-  readonly style: string;
-  readonly size: PictureSize;
-  /** What the user or the story AI asked for, in their words. */
-  readonly wish: string | null;
-}
-
-/** What a painter is given. `references` are portraits of the people in the picture. */
-export interface PictureRequest {
-  readonly prompt: string;
-  /** What to avoid. A painter with no such field can ignore it. */
-  readonly leaveOut: string;
-  readonly size: PictureSize;
-  readonly references: readonly Picture[];
-}
-
-/** Turns a scene into a picture request. Needs `story.read`. */
-export interface PictureWriterProvider {
-  /** Unique in this addon. */
-  readonly id: string;
-  readonly name: string;
-  write(scene: PictureScene): Maybe<PictureRequest>;
-}
-
-/** Makes the picture. Its pictures come from `inn.pictures.add`. */
-export interface PainterProvider {
-  /** Unique in this addon. */
-  readonly id: string;
-  readonly name: string;
-  /** How many reference pictures it can use, at most 4. Without `library.read` it gets none. Default 0. */
-  readonly maxReferences?: number;
-  paint(request: PictureRequest): Maybe<Picture>;
-}
-
 export interface KeyValueStore {
   get<T extends JsonValue = JsonValue>(key: string): Promise<T | undefined>;
   set(key: string, value: JsonValue): Promise<void>;
@@ -530,6 +428,32 @@ export interface AskRequest {
   readonly system?: string;
   readonly prompt: string;
   readonly maxTokens?: number;
+}
+
+export interface DecideRequest {
+  /** What to read before choosing, such as the latest messages. Up to 400,000 characters. */
+  readonly state: string;
+  /**
+   * Up to 20 questions, each with 2 to 26 options. What an option means stands next to it. A name
+   * has up to 64 letters, digits, `_`, `.` or `-`. A question has up to 2,000 characters, an option
+   * 100 and its meaning 1,000.
+   */
+  readonly questions: {
+    readonly [name: string]: {
+      readonly question: string;
+      readonly options: { readonly [option: string]: string };
+    };
+  };
+}
+
+export interface PictureRequest {
+  /** The message to illustrate. The newest one when left out. */
+  readonly messageId?: string;
+  /**
+   * What to show, in plain words, up to 2,000 characters. The app adds the people, their clothes
+   * and the place.
+   */
+  readonly what?: string;
 }
 
 export interface HttpRequest {
@@ -699,21 +623,40 @@ export interface Inn {
   };
 
   readonly slots: {
-    memory(provider: MemoryProvider): Disposable;
     catalog(provider: CatalogProvider): Disposable;
-    /** Adds a scene writer for the user to choose. Needs the `image` slot and `story.read`. */
-    pictureWriter(provider: PictureWriterProvider): Disposable;
-    /** Adds a painter for the user to choose. Needs the `image` slot. */
-    painter(provider: PainterProvider): Disposable;
-    /** Adds an encrypted sync storage backend. Needs the `sync` slot. */
-    sync(provider: SyncStorageProvider): Disposable;
   };
   readonly state: {
     readonly kv: KeyValueStore;
     readonly local: KeyValueStore;
     onUpgrade(handler: (value: JsonValue, oldVersion: number) => JsonValue): void;
   };
-  readonly ai: { ask(request: AskRequest): Promise<string>; countTokens(text: string): number };
+  readonly ai: {
+    ask(request: AskRequest): Promise<string>;
+    /**
+     * Picks one option for each question, with the user's decision model, or else the helper model
+     * or the main model. Counts as one request and takes up to 30 seconds. `null` means there was
+     * no clear answer, so have a plain rule ready. Fails with `AI_UNAVAILABLE` when no model
+     * answered.
+     */
+    decide(request: DecideRequest): Promise<{ readonly [name: string]: string | null }>;
+    /**
+     * Asks the app to illustrate a message of the open story, with the user's picture model. It
+     * can cost money, and counts as one request and 30,000 tokens. Settles when the work has begun.
+     * The picture appears under the message, and the app says so if it fails. Fails with
+     * `AI_UNAVAILABLE` when no picture model is chosen, `BUSY` while another picture is being made
+     * in the story, and `NOT_FOUND` when the message or an open story is missing.
+     */
+    picture(request?: PictureRequest): Promise<void>;
+    /**
+     * Asks the app to read a message of the open story aloud, the latest one when none is named,
+     * with the voice the user chose. It can cost money, and counts as one request and 5 tokens for
+     * each letter. The user sees it playing and can stop it. Nothing plays while the app is in the
+     * background or the user is dictating. Fails with `AI_UNAVAILABLE` when no voice is chosen, and
+     * `NOT_FOUND` when the message or its story isn't on the screen.
+     */
+    readAloud(messageId?: string): Promise<void>;
+    countTokens(text: string): number;
+  };
   readonly secrets: {
     set(name: string, value: string, host: string): Promise<void>;
     has(name: string): Promise<boolean>;
@@ -742,34 +685,6 @@ export interface Inn {
       delete(id: string): Promise<void>;
     };
   };
-}
-
-export interface SyncStorageEntry {
-  path: string;
-  size: number;
-  tag?: string;
-}
-
-/**
- * Storage backend for encrypted cross-device sync. Every byte passed to `write` and returned from
- * `read` is already encrypted by the app; the addon never sees plain stories or the sync code.
- */
-export interface SyncStorage {
-  list(folder: string): Maybe<readonly SyncStorageEntry[]>;
-  read(path: string, tag?: string): Maybe<{ bytes: Uint8Array; tag?: string } | "same" | null>;
-  write(path: string, bytes: Uint8Array): Maybe<{ tag?: string }>;
-  delete(path: string): Maybe<void>;
-  /** True when all users share one rate limit, so the app waits between saves when safe. */
-  readonly sharedLimit?: boolean;
-}
-
-export interface SyncStorageProvider extends SyncStorage {
-  /** Stable within this addon. */
-  readonly id: string;
-  /** Label shown in Settings → Sync. */
-  readonly name: string;
-  /** Optional short sentence explaining the service. */
-  readonly description?: string;
 }
 
 export interface AddonDefinition {

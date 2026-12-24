@@ -12,6 +12,11 @@
       "@thelazyinn/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./lore-worker": {
+      "@thelazyinn/source": "./src/lore/patterns.ts",
+      "types": "./dist/lore/patterns.d.ts",
+      "import": "./dist/lore/patterns.js"
     }
   },
   "scripts": {

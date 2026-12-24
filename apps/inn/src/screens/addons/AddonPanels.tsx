@@ -429,7 +429,7 @@ export function AddonPanelHost() {
       });
       return;
     }
-    const text = noticeText(event.code, name, event.details?.message);
+    const text = noticeText(event.code, event.details?.name ?? name, event.details?.message);
     if (text) toast(text);
   });
 

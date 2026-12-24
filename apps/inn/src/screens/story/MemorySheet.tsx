@@ -15,6 +15,7 @@ const PARTS: Record<string, string> = {
   characters: "Characters",
   persona: "Your persona",
   notes: "Pinned notes",
+  lore: "Lorebooks",
   addons: "Addons",
   story: "The story so far",
 };
@@ -44,6 +45,7 @@ export function MemorySheet({
       isOpen={isOpen}
       onClose={onClose}
       title="The AI's memory"
+      guide="memory"
       description="The AI can only read so much at once. Older messages are left out when a story grows past it."
     >
       <div className="flex flex-col gap-5">

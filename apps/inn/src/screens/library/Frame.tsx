@@ -1,10 +1,19 @@
 import { Upload } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import type { GuidePage } from "../../lib/guidePages";
 import { href, swap } from "../../lib/nav";
 import { useTabSwipe } from "../../lib/useTabSwipe";
 import { Button, cx, TAB_BAR, Tab } from "../../ui/controls";
 import { Page } from "../../ui/layout";
 import { useImport } from "./Importer";
+
+const GUIDES: Record<SectionId, GuidePage> = {
+  characters: "characters-and-personas",
+  personas: "characters-and-personas",
+  presets: "presets",
+  lorebooks: "lorebooks",
+  texts: "writing-a-story",
+};
 
 export const SECTIONS = [
   { id: "characters", label: "Characters" },
@@ -43,6 +52,7 @@ export function Frame({
   return (
     <Page
       title="Library"
+      guide={GUIDES[section]}
       isWide
       actions={
         showImport || actions ? (

@@ -26,6 +26,8 @@ mac:
   identity: "-"
   hardenedRuntime: false
   notarize: false
+  extendInfo:
+    NSMicrophoneUsageDescription: The LazyInn listens only while you dictate a message.
   target:
     - target: dmg
       arch: [arm64, x64]

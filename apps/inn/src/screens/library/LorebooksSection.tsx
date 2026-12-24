@@ -2,8 +2,10 @@ import { BookText, Plus } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
-import { Button } from "../../ui/controls";
+import { saveSettings, useSettings } from "../../lib/settings";
+import { Button, Field, TextInput, Toggle } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { useFeedback } from "../../ui/overlays";
 import { SearchBox } from "./common";
 import { Frame, type Route } from "./Frame";
 import { useImport } from "./Importer";
@@ -82,6 +84,7 @@ function LorebookList() {
             ))}
           </ul>
         )}
+        <LoreSettings />
       </>
     );
   }
@@ -89,5 +92,61 @@ function LorebookList() {
     <Frame section="lorebooks" actions={data && data.length > 0 ? create : undefined}>
       {body}
     </Frame>
+  );
+}
+
+/** How lorebooks are matched, for every story. */
+function LoreSettings() {
+  const { attempt } = useFeedback();
+  const settings = useSettings();
+  const [depth, setDepth] = useState<string>();
+  if (!settings) return null;
+  const saveDepth = () => {
+    const value = Number(depth);
+    setDepth(undefined);
+    if (depth === undefined || depth.trim() === "" || !Number.isFinite(value)) return;
+    const loreDepth = Math.min(Math.max(Math.round(value), 0), 50);
+    if (loreDepth !== settings.loreDepth) void attempt(() => saveSettings({ loreDepth }));
+  };
+  return (
+    <section
+      aria-label="How lorebooks are used"
+      className="mt-6 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4"
+    >
+      <Toggle
+        label="Use lorebooks in stories"
+        help="Entries join a story when their keywords come up."
+        checked={settings.loreIsOn}
+        onChange={(on) => void attempt(() => saveSettings({ loreIsOn: on }))}
+      />
+      {settings.loreIsOn && (
+        <>
+          <Field
+            label="Messages to search"
+            help="How many of the latest messages are searched for keywords, from 0 to 50. A book can set its own number."
+          >
+            {(field) => (
+              <TextInput
+                id={field}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={50}
+                className="w-24"
+                value={depth ?? String(settings.loreDepth)}
+                onChange={(event) => setDepth(event.target.value)}
+                onBlur={saveDepth}
+              />
+            )}
+          </Field>
+          <Toggle
+            label="Match whole words only"
+            help="So “art” doesn't match “party”."
+            checked={settings.loreWholeWords}
+            onChange={(on) => void attempt(() => saveSettings({ loreWholeWords: on }))}
+          />
+        </>
+      )}
+    </section>
   );
 }

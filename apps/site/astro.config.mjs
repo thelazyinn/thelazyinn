@@ -25,27 +25,50 @@ export default defineConfig({
       sidebar: [
         { label: "Overview", slug: "docs" },
         {
-          label: "Using the app",
+          label: "Stories",
           items: [
             { label: "Getting started", slug: "docs/guide/getting-started" },
             { label: "Writing a story", slug: "docs/guide/writing-a-story" },
+            { label: "The story side panel", slug: "docs/guide/story-panel" },
+            { label: "The AI’s memory", slug: "docs/guide/memory" },
+            { label: "Reading aloud", slug: "docs/guide/reading-aloud" },
+            { label: "Dictation", slug: "docs/guide/dictation" },
+            { label: "Making pictures", slug: "docs/guide/pictures" },
+          ],
+        },
+        {
+          label: "Library and Discover",
+          items: [
+            { label: "Characters and personas", slug: "docs/guide/characters-and-personas" },
+            { label: "Presets", slug: "docs/guide/presets" },
+            { label: "Lorebooks", slug: "docs/guide/lorebooks" },
+            { label: "Importing cards & presets", slug: "docs/guide/importing-cards-and-presets" },
+            { label: "Discover", slug: "docs/guide/discover" },
+          ],
+        },
+        {
+          label: "Settings",
+          items: [
             { label: "Connecting an AI service", slug: "docs/guide/connecting-ai" },
             { label: "Using a local model", slug: "docs/guide/local-models" },
-            { label: "Making pictures", slug: "docs/guide/pictures" },
+            { label: "Choosing models", slug: "docs/guide/models" },
+            { label: "Usage and cost", slug: "docs/guide/usage" },
+            { label: "Appearance", slug: "docs/guide/appearance" },
+            { label: "Using addons safely", slug: "docs/guide/using-addons" },
             { label: "Backups and moving devices", slug: "docs/guide/backups-and-devices" },
             { label: "Syncing between devices", slug: "docs/guide/sync" },
-            {
-              label: "Importing cards & presets",
-              slug: "docs/guide/importing-cards-and-presets",
-            },
-            { label: "Using addons safely", slug: "docs/guide/using-addons" },
+          ],
+        },
+        {
+          label: "Help",
+          items: [
             { label: "Coming from SillyTavern", slug: "docs/guide/coming-from-sillytavern" },
             { label: "Troubleshooting", slug: "docs/guide/troubleshooting" },
           ],
         },
         {
           label: "Building addons",
-          badge: { text: "SDK 0.4", variant: "note" },
+          badge: { text: "SDK 0.5", variant: "note" },
           items: [
             { label: "Build an addon in 10 minutes", slug: "docs/addons/quickstart" },
             { label: "How addons work", slug: "docs/addons/how-it-works" },
@@ -57,6 +80,7 @@ export default defineConfig({
               slug: "docs/addons/packaging-and-publishing",
             },
             { label: `SDK ${sdk.version} API reference`, slug: "docs/addons/sdk-reference" },
+            { label: "Upgrading from 0.4 to 0.5", slug: "docs/addons/upgrading-to-0-5" },
             { label: "Upgrading from 0.3 to 0.4", slug: "docs/addons/upgrading-to-0-4" },
             { label: "Upgrading from 0.2 to 0.3", slug: "docs/addons/upgrading-to-0-3" },
           ],

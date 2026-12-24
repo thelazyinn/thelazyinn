@@ -48,8 +48,17 @@ export const PURPOSES: Record<string, string> = {
   continue: "Continued replies",
   title: "Story titles",
   speaker: "Choosing who speaks",
+  setup: "Setting up stories",
   writeAsMe: "Write as me",
   addon: "Addons",
+  speech: "Reading aloud",
+  script: "Writing the performance",
+  dictation: "Dictation",
+  words: "Finding words for dictation",
+  picture: "Pictures",
+  pictureWriter: "Writing what to paint",
+  pictureChoice: "Choosing moments to paint",
+  presetTidy: "Tidying presets",
   test: "Connection tests",
 };
 

@@ -686,30 +686,6 @@ describe("what a change leaves behind", () => {
   });
 });
 
-describe("Stop", () => {
-  it("saves the reply when an addon was looking at a tool call", async () => {
-    const looking = byHand<void>();
-    const { engine, ai, chatId, calls, last } = await withAddons([
-      (inn) => {
-        inn.tools.add({ name: "paint", parameters: NO_ARGS, execute: () => ({ text: "Painted" }) });
-        inn.change.toolCall(async () => {
-          looking.resolve();
-          await new Promise(() => {});
-        });
-      },
-      paintTool,
-    ]);
-    ai.next({ text: ["First."], tool: { name: "paint", args: {} } });
-    const done = ended(engine, chatId);
-    await engine.request("turn.send", { chatId, text: "Paint it" });
-    await looking.promise;
-    await engine.request("turn.stop", { chatId });
-    await done;
-    expect((await last()).status).toBe("stopped");
-    expect(await calls()).toEqual(["failed: Stopped"]);
-  });
-});
-
 describe("windows", () => {
   const opens =
     (options: Parameters<Inn["ui"]["open"]>[2]): Register =>

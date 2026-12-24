@@ -6,8 +6,9 @@ const WHITESPACE = /\s/;
 const BLOCK_PREFIX = /^(?:#{1,6}|>+|[-*+]|\d+[.)])$/;
 const MAX_WORD_RUN = 18;
 const INITIAL_ANIMATE_MAX = 80;
-const WORD_SETTLE_MS = 490;
-const PARAGRAPH_SETTLE_MS = 540;
+// Longer than the longest reveal in index.css, so the last words finish theirs.
+const WORD_SETTLE_MS = 940;
+const PARAGRAPH_SETTLE_MS = 940;
 
 const DEFAULT_WORDS_PER_SEC = 14;
 const MIN_WORDS_PER_SEC = 8;

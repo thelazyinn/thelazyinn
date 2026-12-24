@@ -2,7 +2,9 @@ import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePicture } from "../lib/engine";
 import { describeError } from "../lib/errors";
+import type { GuidePage } from "../lib/guidePages";
 import { Button, cx, IconButton } from "./controls";
+import { Guide } from "./Guide";
 
 /** A full screen: header aligned to the exact same max-width column as its scrolling body. */
 export function Page({
@@ -11,6 +13,7 @@ export function Page({
   actions,
   isWide = false,
   hideTitle = false,
+  guide,
   children,
 }: {
   title: string;
@@ -18,6 +21,8 @@ export function Page({
   actions?: ReactNode;
   isWide?: boolean;
   hideTitle?: boolean;
+  /** The page of the online guide about this screen. */
+  guide?: GuidePage;
   children: ReactNode;
 }) {
   const width = isWide ? "max-w-5xl" : "max-w-2xl";
@@ -30,18 +35,21 @@ export function Page({
               <ArrowLeft />
             </IconButton>
           )}
-          <h1
-            className={cx(
-              "min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-balance",
-              hideTitle && "sr-only",
-            )}
-          >
-            {title}
-          </h1>
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <h1
+              className={cx(
+                "min-w-0 truncate text-xl font-semibold tracking-tight text-balance",
+                hideTitle && "sr-only",
+              )}
+            >
+              {title}
+            </h1>
+            {guide && <Guide page={guide} about={title} />}
+          </div>
           {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className={cx("mx-auto w-full px-4 pt-6 pb-12 md:px-6", width)}>{children}</div>
       </div>
     </div>
@@ -52,17 +60,25 @@ export function Page({
 export function Section({
   title,
   help,
+  guide,
   variant = "card",
   children,
 }: {
   title?: string;
   help?: ReactNode;
+  /** The page of the online guide about this part. */
+  guide?: GuidePage;
   variant?: "card" | "plain";
   children: ReactNode;
 }) {
   return (
     <section className="mb-6 last:mb-0">
-      {title && <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-text">{title}</h2>}
+      {title && (
+        <div className="mb-2 flex items-center gap-1 px-0.5">
+          <h2 className="text-[13px] font-semibold text-text">{title}</h2>
+          {guide && <Guide page={guide} about={title} className="-my-1.5" />}
+        </div>
+      )}
       {help && <p className="mb-3 px-0.5 text-[13px] leading-snug text-muted">{help}</p>}
       <div
         className={cx(

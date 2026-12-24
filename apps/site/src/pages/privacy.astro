@@ -36,6 +36,7 @@ const sections: readonly LegalSection[] = [
     title: "AI services you connect",
     paragraphs: [
       "When you ask for a reply, rewrite a card, or generate a picture, the app sends the relevant prompt context (such as the active story messages, characters, persona, notes, and any enabled addon prompt additions) directly from your device to the AI or image provider you configured.",
+      "The same goes for the other jobs you can give an AI. Reading aloud sends the text to the voice service you chose, and a performed reading also sends the message and short descriptions of its characters to the model that writes the script. Dictation sends the sound from your microphone to the dictation service you chose, which may also get names and words from the story, and story text can go to a model that picks those words. The app doesn’t save recordings. When a new story starts, its card, scenario and greeting can be sent to a model that sets the story up; you can turn that off in Settings, Models. If you turn on mature content, cards and your persona are also read by your decision or helper model, to notice anyone under 18.",
       "We do not proxy or log your AI conversations. If you use a local model (such as Ollama or LM Studio on your own machine or local network), nothing leaves your network. Cloud AI providers have their own privacy, retention, and training policies—please review your chosen provider’s terms before connecting an API key.",
     ],
   },
@@ -67,8 +68,8 @@ const sections: readonly LegalSection[] = [
         text: "The Lazy Inn uses its Google Drive access only to store and read your own encrypted sync files so your devices stay in step, and to show you which account is connected. We do not sell Google user data, use it for advertising, use it to train AI models, or let anyone read it. The Lazy Inn’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
       },
       {
-        lead: "WebDAV, S3, and sync addons:",
-        text: "If you connect your own WebDAV server, S3 bucket, or a sync storage addon, only encrypted blobs and keyed-hash filenames are written to that destination. Storage credentials stay on your device.",
+        lead: "WebDAV and S3:",
+        text: "If you connect your own WebDAV server or S3 bucket, only encrypted blobs and keyed-hash filenames are written to that destination. Storage credentials stay on your device.",
       },
       {
         lead: "Sync relay (relay.thelazyinn.app):",
