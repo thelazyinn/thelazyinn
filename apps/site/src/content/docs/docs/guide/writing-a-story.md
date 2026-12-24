@@ -41,6 +41,10 @@ Press the button at the top right to open it. It holds everything that belongs t
 
 **Copy**, **Read aloud** and **Edit** are under the newest reply, and everything else is behind **…**. On a touch screen you can also **press and hold** a message. From there you can choose **Illustrate this moment** (see [Making pictures](/docs/guide/pictures)).
 
+## Try another way without losing this one
+
+Open a message’s menu and choose **New story from here**. The app copies everything up to that message into a new story, with its characters, notes, pictures and settings. The first story stays as it was, and the two no longer affect each other.
+
 ## Replies, thinking and tools
 
 A reply is drawn in order. Words, the model’s thinking, and the results of tools each appear as their own piece, and new words fade in smoothly as they arrive. Dice rolls and tracker changes from addons show up in the chat as well.

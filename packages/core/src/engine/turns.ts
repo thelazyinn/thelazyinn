@@ -110,6 +110,7 @@ export type OpenReply = {
 export type AddonPort = {
   beginTurn(chatId: string, turnId: string, signal: AbortSignal): AddonTurn;
   addonNames(): ReadonlyMap<string, string>;
+  storyCopied(from: string, to: string): void;
   adjustReplySpend(by: By, tokens: number): void;
   emitFeed<K extends keyof FeedEvents>(name: K, data: FeedEvents[K], by: By): void;
   attachLater(input: {

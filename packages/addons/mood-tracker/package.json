@@ -1,8 +1,8 @@
 {
-  "name": "@thelazyinn/addon-rpg-tools",
+  "name": "@thelazyinn/addon-mood-tracker",
   "version": "0.1.0",
   "private": true,
-  "description": "Bundled RPG Dice & Trackers addon for THE LAZY INN",
+  "description": "Bundled Mood Tracker addon for THE LAZY INN",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
@@ -11,6 +11,8 @@
       "default": "./dist/main.js"
     },
     "./main.js": "./dist/main.js",
+    "./mood.js": "./dist/mood.js",
+    "./mood.css": "./dist/mood.css",
     "./manifest.json": "./manifest.json"
   },
   "scripts": {

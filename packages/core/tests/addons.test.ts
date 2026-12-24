@@ -1,7 +1,6 @@
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createNodePlatform } from "@thelazyinn/node-host";
 import {
   type AddonDefinition,
   defineAddon,
@@ -11,8 +10,6 @@ import {
 } from "@thelazyinn/sdk";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import rpgToolsManifest from "../../addons/rpg-tools/manifest.json" with { type: "json" };
-import rpgToolsAddon from "../../addons/rpg-tools/src/index.js";
 import { FRAME_SCRIPT } from "../src/addons/frame.js";
 import {
   type DependencyResolver,
@@ -3820,266 +3817,55 @@ describe("step 5: presets and screens", () => {
   });
 });
 
-describe("step 6: bundled add-ons and upgrades", () => {
-  it("migrates v1 rpg-tools state in SQLite, shares hp with rollback, and wires dice window + tray", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "lazyinn-step6-"));
+describe("addons that come with the app", () => {
+  const main = (sandbox: ReturnType<typeof testSandbox>) =>
+    sandbox.add(defineAddon({ register: () => {} }));
+  const own = (id: string, version = "1.0.0") => manifest({ id, version });
+  const listed = async (engine: Engine) =>
+    Object.fromEntries(
+      (await engine.request("addons.list")).map((one) => [
+        one.id,
+        { isEnabled: one.isEnabled, version: one.version },
+      ]),
+    );
+
+  it("can wait until the user turns them on, and an update leaves that choice alone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-bundled-"));
     const sandbox = testSandbox();
-
-    // 1. Seed a chat with a reply & v1 rpg-tools state (stateVersion = 1) directly in DB.
-    const oldRpgCode = sandbox.add(
-      defineAddon({
-        register(inn) {
-          inn.tools.add({
-            name: "track_v1",
-            parameters: { type: "object", properties: {} },
-            execute: (_args, story) => {
-              story.state.set({
-                characters: [
-                  {
-                    name: "Mara",
-                    meters: [{ name: "HP", value: 10, max: 12 }],
-                    facts: [],
-                    items: [],
-                  },
-                ],
-              });
-              return { text: "ok" };
-            },
-          });
-        },
-      }),
-    );
-    const seedPlatform = createNodePlatform(dir);
-    const { createEngine: makeEngine } = await import("../src/index.js");
-    const { fakeAi } = await import("./fake-ai.js");
-    const seedAi = await fakeAi();
-    const seedEngine = makeEngine({
-      platform: seedPlatform,
-      appVersion: "test",
-      sandbox,
-      bundledAddons: [
-        {
-          manifest: {
-            ...rpgToolsManifest,
-            version: "0.0.9",
-            stateVersion: 1,
-            tools: [{ name: "track_v1", label: "Track", description: "Seed v1 tracker state." }],
-          },
-          main: oldRpgCode,
-        },
-      ],
+    const start = (version: string) =>
+      setup(dir, undefined, {
+        sandbox,
+        bundledAddons: [
+          { manifest: own("thelazyinn.on", version), main: main(sandbox) },
+          { manifest: own("thelazyinn.off", version), main: main(sandbox), isOffAtFirst: true },
+        ],
+      });
+    const first = await start("1.0.0");
+    expect(await listed(first.engine)).toEqual({
+      "thelazyinn.on": { isEnabled: true, version: "1.0.0" },
+      "thelazyinn.off": { isEnabled: false, version: "1.0.0" },
     });
-    expect((await seedEngine.request("app.start")).status).toBe("ready");
-    const { id: connId } = await seedEngine.request("connections.save", {
-      name: "Test",
-      protocol: "openai-completions",
-      baseUrl: seedAi.url,
-      usesKey: true,
-      key: "k",
+    await first.engine.request("addons.setEnabled", { id: "thelazyinn.off", isEnabled: true });
+    await first.engine.request("addons.setEnabled", { id: "thelazyinn.on", isEnabled: false });
+    await first.platform.close();
+
+    const second = await start("1.1.0");
+    expect(await listed(second.engine)).toEqual({
+      "thelazyinn.on": { isEnabled: false, version: "1.1.0" },
+      "thelazyinn.off": { isEnabled: true, version: "1.1.0" },
     });
-    await seedEngine.request("connections.test", { id: connId });
-    await seedEngine.request("settings.set", {
-      mainModel: { connectionId: connId, modelId: "m" },
-      autoTitles: false,
-      setUpStories: false,
-      checkCards: false,
-    });
-    const chatId = await tale(seedEngine, "Mara");
-    await seedEngine.request("chats.show", { id: chatId });
-
-    seedAi.next({ tool: { name: "track_v1", args: {} } }, ["First reply."]);
-    await say(seedEngine, chatId, "Enter tavern");
-
-    // Verify raw v1 state row in SQLite before upgrade.
-    const v1Rows = await seedPlatform.db.query(
-      "main",
-      "SELECT dataVersion, stateJson FROM node_state WHERE addonId = ?",
-      ["thelazyinn.rpg-tools"],
-    );
-    expect(v1Rows.some((r) => r.dataVersion === 1)).toBe(true);
-    await seedAi.close();
-    await seedPlatform.close();
-
-    // 2. Restart engine on the SAME DB with rebuilt 0.3 bundled addons (stateVersion = 2).
-    const helperAddon = defineAddon({
-      register(inn) {
-        inn.commands.add({
-          name: "trap",
-          description: "Deals trap damage via shared hp",
-          execute: async (_args, story) => {
-            const updated = await inn.shared.change(
-              "thelazyinn.rpg-tools",
-              "hp",
-              { character: "Mara", delta: -4 },
-              story,
-            );
-            return { text: JSON.stringify(updated) };
-          },
-        });
-      },
-    });
-    const bundledAddons = [{ manifest: rpgToolsManifest, main: sandbox.add(rpgToolsAddon) }];
-    const { engine, ai } = await setup(dir, undefined, { sandbox, bundledAddons });
-    const { id: nextConnId } = await engine.request("connections.save", {
-      name: "Test",
-      protocol: "openai-completions",
-      baseUrl: ai.url,
-      usesKey: true,
-      key: "k",
-    });
-    await engine.request("connections.test", { id: nextConnId });
-    await engine.request("settings.set", {
-      mainModel: { connectionId: nextConnId, modelId: "m" },
-      autoTitles: false,
-      setUpStories: false,
-      checkCards: false,
-    });
-    await engine.request("chats.show", { id: chatId });
-
-    await expect
-      .poll(async () => {
-        const list = await engine.request("addons.list");
-        return list.find((a) => a.id === "thelazyinn.rpg-tools")?.status;
-      })
-      .toBe("running");
-
-    const list = await engine.request("addons.list");
-    const rpgInfo = list.find((a) => a.id === "thelazyinn.rpg-tools");
-    const partId = rpgInfo?.glances[0]?.id ?? "";
-    expect(partId).toBeTruthy();
-
-    // v1 state migrated seamlessly to v2 -> renders the trackers glance
-    const glance = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(glance)).toContain('"label":"HP","value":10,"max":12');
-
-    expect(list.flatMap((a) => a.buttons.map((b) => `${a.id}:${b.id}:${b.place}`)).sort()).toEqual(
-      expect.arrayContaining(["thelazyinn.rpg-tools:trackers:tray"]),
-    );
-
-    // External addon mutates shared `hp` via `shared.change`, then turn 2 tracks Gold -> undo/swipe rolls back!
-    await install(
-      engine,
-      zip(sandbox.add(helperAddon), {
-        id: "test.traps",
-        name: "Traps",
-        permissions: ["story.read"],
-        requires: [{ id: "thelazyinn.rpg-tools", version: "^0.1.0" }],
-      }),
-    );
-
-    await engine.request("addons.command", {
-      addonId: "test.traps",
-      name: "trap",
-      args: "",
-      chatId,
-    });
-    const afterTrap = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterTrap)).toContain('"label":"HP","value":6,"max":12');
-
-    // AI calls update_tracker on turn 2 (HP -2 -> 4/12), then swipe / undo rolls back!
-    ai.next(
-      {
-        tool: {
-          name: "update_tracker",
-          args: { character: "Mara", meter: "HP", add: -2 },
-        },
-      },
-      ["Oof."],
-    );
-    await say(engine, chatId, "Step on spike");
-    const atTurn2 = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(atTurn2)).toContain('"label":"HP","value":4,"max":12');
-
-    // Swipe turn 2's reply -> rolls back HP to pre-turn-2 value (6/12).
-    const leafId = (await engine.request("chats.open", { id: chatId })).messages.at(-1)?.id;
-    expect(leafId).toBeTruthy();
-    if (!leafId) return;
-    ai.next(["Missed!"]);
-    await engine.request("turn.regenerate", { chatId, messageId: leafId });
-    await ended(engine, chatId);
-    const afterSwipe = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterSwipe)).toContain('"label":"HP","value":6,"max":12');
-
-    // Undo rolls back further cleanly.
-    await engine.request("turn.undo", { chatId });
-    const afterUndo = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterUndo)).toContain('"label":"HP","value":6,"max":12');
   });
 
-  it("runs rpg-tools dice floating window with auto fallback", async () => {
+  it("takes away the dice and trackers it used to bring", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-retired-"));
     const sandbox = testSandbox();
-    const bundledAddons = [{ manifest: rpgToolsManifest, main: sandbox.add(rpgToolsAddon) }];
-    const { engine, ai } = await connected(undefined, { sandbox, bundledAddons });
-    const chatId = await tale(engine, "Mara");
-    await engine.request("chats.show", { id: chatId });
-
-    await expect
-      .poll(async () => {
-        const list = await engine.request("addons.list");
-        return list.find((a) => a.id === "thelazyinn.rpg-tools")?.status;
-      })
-      .toBe("running");
-
-    // roll_dice opens floating `dice` window; pressing "Roll dice" answers & finishes turn!
-    ai.next(
-      {
-        tool: {
-          name: "roll_dice",
-          args: { notation: "2d6+1", reason: "Jump" },
-        },
-      },
-      ["Leapt across."],
-    );
-    const turnDone = say(engine, chatId, "Jump gap");
-    try {
-      await expect
-        .poll(async () => (await engine.request("addons.windows")).some((w) => w.id === "dice"), {
-          timeout: 3000,
-        })
-        .toBe(true);
-    } catch (err) {
-      const opened = await engine.request("chats.open", { id: chatId });
-      throw new Error(
-        `No dice window. reqTools=${JSON.stringify(ai.requests.map((r) => r.body.tools?.map((t) => t.function.name)))}, msgs=${JSON.stringify(opened.messages.map((m) => m.parts))}, win=${JSON.stringify(await engine.request("addons.windows"))}`,
-        { cause: err },
-      );
-    }
-    await engine.request("addons.panelAction", {
-      addonId: "thelazyinn.rpg-tools",
-      panelId: "dice",
-      chatId,
-      action: {
-        action: "roll",
-        value: { notation: "2d6+1", mode: "normal", reason: "Jump" },
-        inputs: {},
-      },
-    });
-    await turnDone;
-    const msg = (await engine.request("chats.open", { id: chatId })).messages.at(-1);
-    const callPart = msg?.parts.find((p) => p.type === "tool_call");
-    expect(callPart?.type === "tool_call" ? callPart.result?.text : undefined).toMatch(
-      /Jump: 2d6\+1/,
-    );
+    const id = "thelazyinn.rpg-tools";
+    const bundledAddons = [{ manifest: own(id), main: main(sandbox) }];
+    const before = await setup(dir, undefined, { sandbox, bundledAddons });
+    expect(Object.keys(await listed(before.engine))).toEqual([id]);
+    await before.platform.close();
+    const after = await setup(dir, undefined, { sandbox, bundledAddons: [] });
+    expect(await listed(after.engine)).toEqual({});
   });
 });
 

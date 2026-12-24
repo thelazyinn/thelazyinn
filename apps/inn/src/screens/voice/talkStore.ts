@@ -58,6 +58,10 @@ type Deps = {
   onMoment: (moment: Moment) => void;
   /** The voice has reached a sound effect. */
   onCue: (cue: TalkCue) => void;
+  /** An answer begins, or all of it was heard. It doesn't end when it is cut off. */
+  onAnswer: (stage: "begin" | "end") => void;
+  /** The voice has said all of a reply. An answer can have several. */
+  onReplyHeard: (messageId: string) => void;
   /** Something went wrong with what was said before, while the screen has moved on. */
   onProblem: (problem: unknown) => void;
 };
@@ -76,7 +80,7 @@ export const whoIsOut = ({ shown }: Talking): string | null => shown?.participan
 
 /** A spoken conversation, one turn after another. */
 export function createTalk(deps: Deps) {
-  const { chatId, dictation, player, onMoment, onCue, onProblem } = deps;
+  const { chatId, dictation, player, onMoment, onCue, onAnswer, onReplyHeard, onProblem } = deps;
   let state = START;
   /** Counts what the person starts and stops. Work that comes back late sees it is no longer wanted. */
   let run = 0;
@@ -92,6 +96,8 @@ export function createTalk(deps: Deps) {
   let last: { line: string; heard: number } | undefined;
   /** The effects of the line that is heard, which are still to come. */
   let cues: { line: string; left: TalkCue[] } | undefined;
+  /** The reply that is heard. */
+  let reply: Promise<string> | undefined;
   const paces = new Map<string | null, number>();
   const listeners = new Set<() => void>();
 
@@ -122,6 +128,11 @@ export function createTalk(deps: Deps) {
 
   const playCues = (reached: number) => {
     while (cues?.left[0] && cues.left[0].at <= reached) onCue(cues.left.shift() as TalkCue);
+  };
+
+  const replyHeard = () => {
+    void reply?.then(onReplyHeard);
+    reply = undefined;
   };
 
   const note = () => {
@@ -159,6 +170,8 @@ export function createTalk(deps: Deps) {
     lines = new Map();
     last = undefined;
     cues = undefined;
+    reply = undefined;
+    onAnswer("begin");
     set({ phase: "thinking", line: null, nextId: null, isEmpty: false, problem: undefined });
     try {
       await settling;
@@ -187,6 +200,8 @@ export function createTalk(deps: Deps) {
     }
     if (mine !== run || state.phase === "failed") return;
     playCues(Number.POSITIVE_INFINITY);
+    replyHeard();
+    onAnswer("end");
     onMoment("rest");
     set({ phase: "idle", nextId: null });
     if (deps.isHandsFree()) void listen();
@@ -301,6 +316,10 @@ export function createTalk(deps: Deps) {
       const now = note();
       if (!now) return undefined;
       const { line, words, at, isOver } = now;
+      if (reply !== line.messageId) {
+        replyHeard();
+        reply = line.messageId;
+      }
       if (cues?.line !== line.id) {
         playCues(Number.POSITIVE_INFINITY);
         const mine = { line: line.id, left: [...line.cues] };

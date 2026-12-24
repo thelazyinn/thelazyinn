@@ -1,7 +1,8 @@
 import type { Settings, StoryOwn, TalkCue } from "@thelazyinn/core";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
+import type { HeldScene } from "./heldScene";
 import type { Scape } from "./scapePlayer";
 import type { Talking } from "./talkStore";
 
@@ -28,6 +29,7 @@ export function useCues(scape: Scape, isWanted: () => boolean) {
 /** Keeps the background of a story going while the person is in voice mode. */
 export function useSoundscape(
   scape: Scape,
+  scene: HeldScene,
   chatId: string,
   own: StoryOwn,
   phase: Talking["phase"],
@@ -40,8 +42,11 @@ export function useSoundscape(
   const sections = `${settings?.soundSections} ${own.soundSections}`;
 
   const { data } = useQuery("sounds.scene", isHeard ? { chatId } : null, ["sounds"]);
-  const wanted = isHeard ? data?.map(({ id }) => id).join() : "";
-  const ids = useMemo(() => wanted?.split(",").filter(Boolean), [wanted]);
+  useEffect(() => {
+    if (data) scene.arrive(data);
+  }, [scene, data]);
+  const now = useSyncExternalStore(scene.subscribe, scene.now);
+  const ids = useMemo(() => (isHeard ? now : []), [isHeard, now]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: other sections can mean other sounds
   useEffect(() => {

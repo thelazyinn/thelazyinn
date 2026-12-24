@@ -193,7 +193,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **AI calls:** `ai.ask` for text, `ai.decide` to pick between fixed options, and `ai.picture` and `ai.readAloud`, which ask the app to do it with the models the user chose.
 - **One slot:** `catalog` adds a source to Discover. Pictures, voices, sync storage and lorebooks belong to the app; see "AI services" below.
 
-**Status:** built for the web and desktop, with attack tests in `apps/inn/e2e`. On Android addons stay off until the same tests pass on a phone.
+**Status:** runs on the web, desktop and Android, with attack tests in `apps/inn/e2e`.
 
 ---
 

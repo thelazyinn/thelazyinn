@@ -220,6 +220,7 @@ const story = (newId: () => string): SyncKind => ({
         "connectionId",
         "modelId",
         "generationJson",
+        "color",
         "leftAt",
         "createdAt",
       ],

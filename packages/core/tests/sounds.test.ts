@@ -179,7 +179,7 @@ async function talk({ engine }: Rig, chatId: string) {
   return all;
 }
 const scene = async ({ engine }: Rig, chatId: string) =>
-  (await engine.request("sounds.scene", { chatId })).map(({ id }) => id);
+  (await engine.request("sounds.scene", { chatId })).sounds.map(({ id }) => id);
 
 describe("sounds in voice mode", () => {
   it("plays what the writer asked for, chosen from the sounds that fit the story", async () => {
@@ -220,6 +220,23 @@ describe("sounds in voice mode", () => {
     const late = await line?.lateCues;
     expect(late).toMatchObject([{ at: 9 }]);
     expect((await late?.[0]?.effect)?.id).toBe(DOOR.id);
+  });
+
+  it("says after which reply a background belongs, and the lines say which reply they are", async () => {
+    const s = await withSounds();
+    const { chatId } = await s.story("An old inn.");
+    s.chooser.choose = ({ place }) =>
+      place ? { place: "nothing", weather: RAIN.id, near: "nothing" } : {};
+    s.ai.next(["Mara: Come outside."]);
+    const [line] = await talk(s, chatId);
+    await expect.poll(() => scene(s, chatId)).toEqual([RAIN.id]);
+    const { after } = await s.engine.request("sounds.scene", { chatId });
+    const { messages } = await s.engine.request("messages.page", { chatId });
+    expect(after).toBe(messages.at(-1)?.id);
+    expect(await line?.messageId).toBe(after);
+    await s.engine.request("settings.set", { backgroundLevel: "off" });
+    await s.engine.request("sounds.look", { chatId });
+    expect(await s.engine.request("sounds.scene", { chatId })).toEqual({ after: null, sounds: [] });
   });
 
   it("stays silent when nothing fits, and when a file is not what was published", async () => {

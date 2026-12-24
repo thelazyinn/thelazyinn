@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { USED_FILE_HASHES } from "../src/db/store.js";
 import type { Engine, StoredMessage } from "../src/index.js";
-import { connected, ended, PNG, say, tale, words } from "./engine-setup.js";
+import { connected, ended, PNG, say, setup, tale, words } from "./engine-setup.js";
 import { testSandbox } from "./test-sandbox.js";
 
 const PERMISSIONS = ["story.read", "chat.control", "story.write", "chat.look", "prompt", "ai"];
@@ -49,7 +49,7 @@ async function withAddons(...addons: [Register, More?][]) {
       m.parts.flatMap((p) => (p.type === "tool_call" ? [`${p.status}: ${p.result?.text}`] : [])),
     );
   const windows = () => engine.request("addons.windows", undefined);
-  return { ...s, chatId, command, last, calls, windows };
+  return { ...s, sandbox, chatId, command, last, calls, windows };
 }
 
 /** Something a test finishes by hand. */
@@ -686,6 +686,44 @@ describe("what a change leaves behind", () => {
   });
 });
 
+describe("a story copied from a message", () => {
+  it("doesn't wait for work that belongs to the first story", async () => {
+    const painting = byHand<{ text: string }>();
+    const { engine, ai, chatId, calls, last } = await withAddons([
+      paints(() => painting.promise),
+      paintTool,
+    ]);
+    ai.next({ tool: { name: "paint", args: {} } }, { text: ["Look."] });
+    await say(engine, chatId, "Paint it");
+    const { id } = await engine.request("chats.fork", { chatId, messageId: (await last()).id });
+    const copied = (await engine.request("chats.open", { id })).messages
+      .flatMap((message) => message.parts)
+      .filter((part) => part.type === "tool_call");
+    expect(copied.map((part) => part.status)).toEqual(["failed"]);
+    painting.resolve({ text: "Painted" });
+    await expect.poll(calls).toEqual(["done: Painted"]);
+  });
+
+  it("keeps an addon off that was off in the first", async () => {
+    const { engine, ai, chatId, last, events } = await withAddons([
+      (inn) => inn.on("message.added", ({ chatId: id }) => inn.ui.toast(id)),
+    ]);
+    await engine.request("addons.setStoryEnabled", {
+      chatId,
+      addonId: "test.addon",
+      enabled: false,
+    });
+    const { id } = await engine.request("chats.fork", { chatId, messageId: (await last()).id });
+    const third = await tale(engine, "Finn");
+    ai.next({ text: ["Hi."] }, { text: ["Hi."] });
+    await say(engine, id, "Hello");
+    await say(engine, third, "Hello");
+    const told = () => events.flatMap((e) => (e.name === "addon" ? [JSON.stringify(e.data)] : []));
+    await expect.poll(() => told().some((text) => text.includes(`"text":"${third}"`))).toBe(true);
+    expect(told().some((text) => text.includes(`"text":"${id}"`))).toBe(false);
+  });
+});
+
 describe("windows", () => {
   const opens =
     (options: Parameters<Inn["ui"]["open"]>[2]): Register =>
@@ -721,6 +759,18 @@ describe("windows", () => {
     await expect
       .poll(windows)
       .toMatchObject([{ as: "side", title: "The map", width: 500, data: { zoom: 2 } }]);
+  });
+
+  it("come back when the app opens straight into their story", async () => {
+    const first = await withAddons([opens({ remember: true })]);
+    await first.command("map");
+    await expect.poll(async () => (await first.windows()).length).toBe(1);
+    await first.platform.close();
+    const { engine } = await setup(first.dir, first.ai, { sandbox: first.sandbox });
+    await engine.request("chats.show", { id: first.chatId });
+    await expect
+      .poll(async () => (await engine.request("addons.windows", undefined)).map((win) => win.id))
+      .toEqual(["map"]);
   });
 
   it("stay closed when the user closed them", async () => {

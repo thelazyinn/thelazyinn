@@ -16,7 +16,7 @@ The side panel holds what belongs to one story. Your settings are the starting p
 | Part | What you can set |
 | :--- | :--- |
 | **Story** | Its name, pin it, archive it, or move it to a folder |
-| **People** | Add, mute, replace or remove characters, give one its own model, and choose your persona |
+| **People** | Add, mute, replace or remove characters, give one its own model or color, and choose your persona |
 | **How the AI writes** | The model, creativity, the longest a reply may be, and thinking |
 | **Voices** | Who sounds like what, simple or performed, what is read, whether new replies are read by themselves, the language, and words for dictation |
 | **Pictures** | Whether the AI may add pictures and how often, and a style for this story |

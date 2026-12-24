@@ -19,6 +19,7 @@ import { cx, IconButton } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
+import { AddonStripInStory } from "../addons/AddonStrip";
 import { Glance } from "../addons/Glance";
 import { DictationPanel } from "../voice/DictationPanel";
 import { dictation, microphoneWords, useDictating } from "../voice/dictation";
@@ -401,7 +402,7 @@ export function Composer({
         onDragOver={(event) => event.preventDefault()}
       >
         <div className="pointer-events-auto relative mx-auto w-full max-w-[min(100%,var(--inn-chat-width))]">
-          <Glance className="absolute right-1 bottom-full mb-1" />
+          {isWide && <Glance className="absolute right-1 bottom-full mb-1" />}
           {isMenuOpen && trigger && (
             <TriggerMenu
               id={listId}
@@ -423,6 +424,7 @@ export function Composer({
               <AddonButtons place="composer.above" chatId={chatId} />
             </div>
           )}
+          {!isWide && <AddonStripInStory />}
           {above}
           {hasGroup && (
             <fieldset className="inn-scroll-x mb-2 flex items-center gap-1.5">

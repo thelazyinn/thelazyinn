@@ -27,7 +27,7 @@ When you open The Lazy Inn for the first time, you can start right away without 
 - **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story: the **Story** tab holds the cast, addons, and notes, and the **Preset** tab holds the preset’s controls). See [Writing a story](/docs/guide/writing-a-story).
 - **Library** — Characters, Personas, Presets, Lorebooks, and Saved texts. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
 - **Discover** — starter characters, looks, presets, lorebooks, and addons you can preview and install with one click, as a poster grid or a list.
-- **Addons** — manage the bundled **RPG Tools** and any addons you install from a `.zip` file or GitHub link.
+- **Addons** — manage the bundled **Mood Tracker** and any addons you install from a `.zip` file or GitHub link.
 - **Settings** — [Connections](/docs/guide/connecting-ai), [Models](/docs/guide/models) for every job, Writing, [Usage](/docs/guide/usage), [Appearance](/docs/guide/appearance), Addons, [Backup](/docs/guide/backups-and-devices), and This app, with notifications and updates.
 
 The small **ⓘ** beside a section opens its page in this guide.

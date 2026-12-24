@@ -546,3 +546,10 @@ export const MIGRATION_V7_TO_V8: readonly string[] = [
 ];
 
 export const SCHEMA_V8: readonly string[] = [...SCHEMA_V7, ...MIGRATION_V7_TO_V8];
+
+/** Version 9 keeps the color someone gave a character in a group. Empty means the app chooses. */
+export const MIGRATION_V8_TO_V9: readonly string[] = [
+  "ALTER TABLE chat_participants ADD COLUMN color TEXT",
+];
+
+export const SCHEMA_V9: readonly string[] = [...SCHEMA_V8, ...MIGRATION_V8_TO_V9];

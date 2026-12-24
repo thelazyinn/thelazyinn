@@ -67,7 +67,6 @@ export function OwnPanel({
   height,
   fill = false,
   watchHealth = false,
-  className,
   onAnswer,
   onClose,
   onSpot,
@@ -80,7 +79,6 @@ export function OwnPanel({
   height?: number;
   fill?: boolean;
   watchHealth?: boolean;
-  className?: string;
   onAnswer?: (value: JsonValue) => void;
   onClose?: () => void;
   onSpot?: (id: SpotId, area: SpotRect | null) => void;
@@ -138,15 +136,18 @@ export function OwnPanel({
       if (localStorage.getItem(OPEN_NOTE) === addonId) localStorage.removeItem(OPEN_NOTE);
     };
     localStorage.setItem(OPEN_NOTE, addonId);
+    // A page that is still able to say goodbye wasn't frozen by the frame.
+    window.addEventListener("pagehide", clear);
     (async () => {
       const loaded = await ask("addons.frame", { addonId, frameId });
+      const first = dataRef.current;
       const made = await openFrame(
         parent,
         {
           mode: "frame",
           code: loaded.code,
           css: loaded.css,
-          data: dataRef.current,
+          data: first,
           theme: themeColours(),
           screen: currentScreen(),
           assets: loaded.assets,
@@ -157,15 +158,12 @@ export function OwnPanel({
       if (!isWanted) return made.remove();
       opened = made;
       frame.current = made;
+      // Changes that came while it was opening had nowhere to go.
+      made.port.postMessage(JSON.stringify({ t: "theme", d: themeColours() }));
+      if (dataRef.current !== first) {
+        made.port.postMessage(JSON.stringify({ t: "data", d: dataRef.current ?? null }));
+      }
       made.element.title = loaded.title;
-      made.element.className =
-        className ??
-        (fill
-          ? "h-full w-full border-0 bg-bg"
-          : height !== undefined
-            ? "w-full rounded-xl border border-line bg-bg"
-            : "h-[60dvh] w-full rounded-xl border border-line bg-bg");
-      if (height !== undefined && !fill) made.element.style.height = `${height}px`;
       made.port.onmessage = (event) => {
         clear();
         if (!gate(event.data)) return;
@@ -252,13 +250,14 @@ export function OwnPanel({
     });
     return () => {
       isWanted = false;
+      window.removeEventListener("pagehide", clear);
       clearInterval(pingInterval);
       clearTimeout(pongTimeout);
       opened?.remove();
       frame.current = undefined;
       if (localStorage.getItem(OPEN_NOTE) === addonId) localStorage.removeItem(OPEN_NOTE);
     };
-  }, [addonId, frameId, copy, messageId, height, fill, watchHealth, className, showError]);
+  }, [addonId, frameId, copy, messageId, watchHealth, showError]);
 
   useEngineEvent("addon", (event) => {
     if (event.addonId !== addonId) return;
@@ -287,7 +286,18 @@ export function OwnPanel({
           Opening…
         </p>
       )}
-      <div ref={host} className={fill ? "min-h-0 flex-1" : undefined} />
+      <div
+        ref={host}
+        className={cx(
+          "overflow-hidden bg-bg",
+          fill
+            ? "min-h-0 flex-1"
+            : height !== undefined
+              ? "rounded-xl"
+              : "h-[60dvh] rounded-xl border border-line",
+        )}
+        style={fill || height === undefined ? undefined : { height }}
+      />
     </div>
   );
 }

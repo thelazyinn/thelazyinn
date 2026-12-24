@@ -46,6 +46,8 @@ export type MessageProps = {
   isBusy: boolean;
   isStart: boolean;
   others: Other[];
+  /** Several characters speak here, so each needs a name. */
+  isInGroup: boolean;
 };
 
 const SWIPE = 70;
@@ -90,6 +92,7 @@ export const MessageItem = memo(function MessageItem({
   isBusy,
   isStart,
   others,
+  isInGroup,
 }: MessageProps) {
   const actions = useActions();
   const buzz = useBuzz();
@@ -126,6 +129,8 @@ export const MessageItem = memo(function MessageItem({
   const look = useResolvedLook(whenTarget);
   const actionsHidden = useIsPartHidden("message.actions", whenTarget);
   const isBodyDrawn = useHasPartRules("message.body", whenTarget);
+  const isNameDrawn = useHasPartRules("message.name", whenTarget);
+  const isPortraitDrawn = useHasPartRules("message.portrait", whenTarget);
   const plainText = textOf(message);
   const marks = useMessageMarks({
     text: plainText,
@@ -220,7 +225,21 @@ export const MessageItem = memo(function MessageItem({
       />
     );
 
-  const hasFooterRow = canSwipe && !isStreaming;
+  const isBubbles = chatStyle === "bubbles";
+  // A page and a script have no room between lines, so only the newest reply gets a row there.
+  const hasFooterRow = canSwipe && !isStreaming && (isBubbles || isLast);
+  const versions = (
+    <PartSlot part="message.versions" when={whenTarget} messageId={message.id} lazy>
+      <Versions
+        index={message.versionIndex}
+        count={message.versionCount}
+        canWriteNew={isLatestReply}
+        isDisabled={isBusy}
+        onPick={pick}
+        onContinue={canContinue ? () => actions.continueReply(message) : undefined}
+      />
+    </PartSlot>
+  );
   const messageActions = (className?: string) => (
     <PartSlot part="message.actions" when={whenTarget} messageId={message.id} lazy>
       <MessageActions
@@ -239,9 +258,23 @@ export const MessageItem = memo(function MessageItem({
   );
   const footer = isEditing ? null : !hasFooterRow ? (
     <div className="relative z-10 h-0 font-sans">
-      <div className="absolute -top-2.5 right-2">
-        {messageActions(
-          "rounded-lg border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
+      <div
+        className={cx(
+          "absolute -top-2.5 right-2 flex items-center",
+          !isBubbles &&
+            message.versionCount > 1 &&
+            "rounded-lg border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
+        )}
+      >
+        {!isBubbles && message.versionCount > 1 && !isStreaming ? (
+          <>
+            {versions}
+            {messageActions()}
+          </>
+        ) : (
+          messageActions(
+            "rounded-lg border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
+          )
         )}
       </div>
     </div>
@@ -249,19 +282,11 @@ export const MessageItem = memo(function MessageItem({
     <div
       className={cx(
         "mt-0.5 flex min-h-7 items-center gap-2 font-sans",
-        chatStyle === "bubbles" && isUser ? "justify-end" : "justify-between",
+        isBubbles && isUser ? "justify-end" : "justify-between",
+        !isBubbles && "-ml-1.5",
       )}
     >
-      <PartSlot part="message.versions" when={whenTarget} messageId={message.id} lazy>
-        <Versions
-          index={message.versionIndex}
-          count={message.versionCount}
-          canWriteNew={isLatestReply}
-          isDisabled={isBusy}
-          onPick={pick}
-          onContinue={canContinue ? () => actions.continueReply(message) : undefined}
-        />
-      </PartSlot>
+      {versions}
       {messageActions()}
     </div>
   );
@@ -369,6 +394,32 @@ export const MessageItem = memo(function MessageItem({
 
   const boxWidthClass = look.width ? WIDTH_BUBBLE[look.width] : "";
 
+  const stoppedTag = message.status === "stopped" && (
+    <span className="rounded bg-accent px-1.5 py-0.5 font-sans text-[11px] text-muted">
+      Stopped
+    </span>
+  );
+  // On a page and in a script the name is part of the story's text, and opens the character.
+  const nameTag = (className: string) => (
+    <PartSlot part="message.name" when={whenTarget} messageId={message.id} lazy>
+      <NameTag
+        name={name}
+        onPeek={peek}
+        className={cx(
+          "font-reading leading-[var(--inn-line-height)] [font-size:var(--inn-text-size)]",
+          isUser ? "text-primary" : "text-who",
+          className,
+        )}
+      />
+    </PartSlot>
+  );
+  // Neither has pictures of people, unless an addon draws one.
+  const drawnPortrait = look.showPortrait && isPortraitDrawn && (
+    <PartSlot part="message.portrait" when={whenTarget} messageId={message.id} lazy>
+      {null}
+    </PartSlot>
+  );
+
   /* ── Style 1: Bubbles (Default Cozy Messenger Sanctuary) ── */
   let rendered: React.ReactNode;
   if (chatStyle === "bubbles") {
@@ -474,7 +525,7 @@ export const MessageItem = memo(function MessageItem({
               >
                 {look.showName && (
                   <PartSlot part="message.name" when={whenTarget} messageId={message.id} lazy>
-                    <span className="text-xs font-semibold text-muted">{name}</span>
+                    <span className="text-xs font-semibold text-who">{name}</span>
                   </PartSlot>
                 )}
                 {message.status === "stopped" && (
@@ -500,49 +551,31 @@ export const MessageItem = memo(function MessageItem({
       );
     }
   } else if (chatStyle === "novel") {
-    /* ── Style 2: Novel (Editorial Book Flow) ── */
+    /* ── Style 2: Novel. A page of a book: the other side's words are the text, and the reader's
+       own are set in from both edges. Names only appear when more than one character speaks. ── */
+    const showsName =
+      look.showName && ((isInGroup && !isUser) || addon !== undefined || isNameDrawn);
     rendered = (
       <article
         ref={rootRef}
         aria-label={`${name}, message`}
         style={touchStyle || look.boxStyle ? { ...touchStyle, ...look.boxStyle } : undefined}
         className={cx(
-          "inn-holdable group py-1.5",
-          isUser && "my-0.5 rounded-r-xl border-l-2 border-primary/55 bg-surface/55 py-2 pr-3 pl-4",
+          "inn-holdable inn-novel group relative flow-root py-1",
+          isUser && !look.boxStyle && "mx-6 md:mx-12",
+          look.boxStyle && "rounded-xl border border-transparent px-4 py-3",
+          opensWithLetter(message, plainText) && !isEditing && "inn-opening",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
           boxWidthClass,
         )}
         {...touchHandlers}
       >
-        {(look.showPortrait || look.showName || message.status === "stopped") && (
-          <div className="mb-1 flex items-center gap-2 font-sans">
-            {look.showPortrait && (
-              <PartSlot part="message.portrait" when={whenTarget} messageId={message.id} lazy>
-                {isUser ? (
-                  <Avatar name={name} hash={member?.avatarHash} className="size-5.5 text-[11px]" />
-                ) : (
-                  <Peekable name={name} onPeek={peek}>
-                    <Portrait
-                      name={name}
-                      hash={member?.avatarHash}
-                      className={cx("w-5 rounded", isStreaming && "inn-breathing")}
-                      letterClassName="text-[11px]"
-                    />
-                  </Peekable>
-                )}
-              </PartSlot>
-            )}
-            {look.showName && (
-              <PartSlot part="message.name" when={whenTarget} messageId={message.id} lazy>
-                <span className="text-xs font-semibold tracking-wide text-muted">{name}</span>
-              </PartSlot>
-            )}
-            {message.status === "stopped" && (
-              <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
-                Stopped
-              </span>
-            )}
+        {drawnPortrait}
+        {(showsName || message.status === "stopped") && (
+          <div className="mb-1 flex items-baseline gap-2">
+            {showsName && nameTag("text-[0.93em] italic")}
+            {stoppedTag}
           </div>
         )}
         {reply ?? (
@@ -557,59 +590,28 @@ export const MessageItem = memo(function MessageItem({
       </article>
     );
   } else {
-    /* ── Style 3: Tavern Script (Compact Group RP) ── */
+    /* ── Style 3: Tavern Script. A play: names in a column of their own, speech lined up beside
+       them. A phone has no room for the column, so the speech hangs under the name instead. ── */
     rendered = (
       <article
         ref={rootRef}
         aria-label={`${name}, message`}
         style={touchStyle || look.boxStyle ? { ...touchStyle, ...look.boxStyle } : undefined}
         className={cx(
-          "inn-holdable group flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 md:px-3",
-          isUser ? "bg-surface/65" : "border-b border-hairline/60 last:border-b-0",
+          "inn-holdable inn-script group relative py-1.5 md:grid md:grid-cols-[var(--script-names)_minmax(0,1fr)] md:gap-x-5",
+          look.boxStyle && "rounded-xl border border-transparent px-3 py-2",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
           boxWidthClass,
         )}
         {...touchHandlers}
       >
-        {look.showPortrait && (
-          <PartSlot part="message.portrait" when={whenTarget} messageId={message.id} lazy>
-            {isUser ? (
-              <Avatar name={name} hash={member?.avatarHash} className="mt-0.5 size-7.5 text-xs" />
-            ) : (
-              <Peekable name={name} onPeek={peek} className="mt-0.5">
-                <Portrait
-                  name={name}
-                  hash={member?.avatarHash}
-                  className={cx("w-7", isStreaming && "inn-breathing")}
-                  letterClassName="text-xs"
-                />
-              </Peekable>
-            )}
-          </PartSlot>
-        )}
-        <div className="min-w-0 flex-1">
-          {(look.showName || message.status === "stopped") && (
-            <div className="mb-0.5 flex items-center gap-2 font-sans">
-              {look.showName && (
-                <PartSlot part="message.name" when={whenTarget} messageId={message.id} lazy>
-                  <span
-                    className={cx(
-                      "text-xs font-semibold",
-                      isUser ? "text-primary/90" : "text-text/85",
-                    )}
-                  >
-                    {name}
-                  </span>
-                </PartSlot>
-              )}
-              {message.status === "stopped" && (
-                <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
-                  Stopped
-                </span>
-              )}
-            </div>
-          )}
+        <div className="flex min-w-0 items-baseline gap-2 max-md:mb-0.5 md:flex-col md:items-start md:gap-1">
+          {drawnPortrait}
+          {look.showName && nameTag("font-semibold")}
+          {stoppedTag}
+        </div>
+        <div className="min-w-0 max-md:pl-4">
           {reply ?? (
             <>
               {activity}
@@ -687,8 +689,40 @@ function Peekable({
   );
 }
 
+function NameTag({
+  name,
+  onPeek,
+  className,
+}: {
+  name: string;
+  onPeek: (() => void) | undefined;
+  className: string;
+}) {
+  if (!onPeek) return <span className={cx("wrap-anywhere", className)}>{name}</span>;
+  return (
+    <button
+      type="button"
+      aria-label={`Look at ${name}`}
+      onClick={onPeek}
+      className={cx(
+        "min-w-0 wrap-anywhere text-left underline decoration-transparent underline-offset-3 transition-colors hover:decoration-current",
+        className,
+      )}
+    >
+      {name}
+    </button>
+  );
+}
+
+/** Whether a story's first words are long enough to start with a large letter. */
+function opensWithLetter(message: StoredMessage, text: string): boolean {
+  if (message.parentMessageId !== null || message.role !== "assistant") return false;
+  const first = text.trimStart().split(/\n/, 1)[0] ?? "";
+  return first.length > 160 && /^[*_"“”'‘]*\p{L}/u.test(first);
+}
+
 const BUBBLE =
-  "relative isolate rounded-2xl border border-hairline bg-card px-4 py-3 shadow-[var(--shadow-card)]";
+  "relative isolate rounded-2xl border border-bubble-who-line bg-bubble-who px-4 py-3 shadow-[var(--shadow-card)]";
 
 /** A reply in the order it happened: words, what the AI did in between, and what addons drew. */
 function Reply({
@@ -737,7 +771,7 @@ function Reply({
     );
   const frame = cx(
     "w-fit max-w-full border border-hairline px-3.5 py-2.5",
-    isBubble ? "rounded-2xl bg-card shadow-[var(--shadow-card)]" : "rounded-xl bg-surface/70",
+    isBubble ? "rounded-2xl bg-card shadow-[var(--shadow-card)]" : "my-1 rounded-xl bg-surface/70",
   );
   const firstBox = segments.findIndex((one) => one.kind !== "activity");
   const lastWords = segments.findLastIndex((one) => one.kind === "words");

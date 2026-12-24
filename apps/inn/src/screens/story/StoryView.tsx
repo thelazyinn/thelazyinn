@@ -3,7 +3,7 @@ import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight, Wand2 } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
-import { swap } from "../../lib/nav";
+import { go, swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton } from "../../ui/controls";
@@ -18,7 +18,7 @@ import {
 } from "../addons/AddonDraw";
 import { OwnPanel, type SpotId, type SpotRect } from "../addons/OwnPanel";
 import { ROOM_FOR_DOCK_AND_DETAILS } from "../addons/windowLogic";
-import { bubbleSlot, dockSlot } from "../addons/windowSlots";
+import { columnSlot, dockSlot, stageSlot } from "../addons/windowSlots";
 import { pictureJobs } from "../pictures/jobs";
 import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
@@ -32,6 +32,7 @@ import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
 import { Composer, type Restored } from "./Composer";
+import { castColors } from "./castColors";
 import { DetailsDrawer } from "./DetailsDrawer";
 import { useReplyHaptics } from "./haptics";
 import { MemoryGauge } from "./MemoryGauge";
@@ -200,6 +201,15 @@ export function StoryView({
           const missing = (await storyPeople(story.cast)).filter((person) => !person.looks.trim());
           if (missing.length) setMissingLooks({ messageId: message.id, people: missing });
           else start();
+        }),
+      fork: (message) =>
+        run(async () => {
+          const { id } = await ask("chats.fork", {
+            chatId: now().chatId,
+            messageId: message.id,
+          });
+          go("story", id);
+          now().toast("This is a new story. The first one stays as it was.");
         }),
       continueReply: (message) =>
         run(() => ask("turn.continue", { chatId: now().chatId, messageId: message.id })),
@@ -467,6 +477,10 @@ function StoryColumn({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const composerWrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    stageSlot(stageRef.current);
+    return () => stageSlot(null);
+  }, []);
   const [isOpening, setOpening] = useState(false);
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
@@ -713,10 +727,6 @@ function StoryColumn({
         )}
 
         <div ref={stageRef} className="relative flex min-h-0 flex-1 flex-col">
-          <div
-            ref={bubbleSlot}
-            className="pointer-events-none absolute right-3 bottom-[calc(var(--composer-h,0px)+0.5rem)] z-20 flex flex-col items-end gap-2 empty:hidden"
-          />
           {isTakeoverActive && takeover ? (
             <>
               <div className="min-h-0 flex-1">
@@ -805,6 +815,11 @@ function StoryColumn({
             </>
           ) : (
             <>
+              <div
+                ref={columnSlot}
+                aria-hidden
+                className="invisible absolute h-0 w-(--inn-chat-width) max-w-full"
+              />
               <PartSlot
                 part="chat.background"
                 className="pointer-events-none absolute inset-0 overflow-hidden empty:hidden"
@@ -891,6 +906,7 @@ function StoryColumn({
                 {turn && !isDraftTurn(turn) && (
                   <PartSlot part="reply.waiting" when={turnWhen}>
                     <TurnLine
+                      tint={castColors(meta.cast).get(speaker?.id ?? "")}
                       chatId={chatId}
                       turn={turn}
                       member={speaker}
@@ -923,7 +939,7 @@ function StoryColumn({
               />
               <div
                 ref={composerWrapRef}
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+                className="pointer-events-none absolute right-[var(--room-right,0px)] bottom-0 left-[var(--room-left,0px)] z-10"
               >
                 <Composer
                   key={chatId}

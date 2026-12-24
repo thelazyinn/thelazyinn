@@ -327,6 +327,7 @@ export function createEngine(options: EngineOptions) {
     "chats.undoSetup": (input: { id: string }) => on().setup.undo(input.id),
     "chats.dismissSetup": async (input: { id: string }) => on().setup.dismiss(input.id),
     "chats.update": (input: Parameters<Chats["update"]>[0]) => on().chats.update(input),
+    "chats.fork": (input: Parameters<Chats["fork"]>[0]) => on().chats.fork(input),
     "chats.delete": (input: { ids: string[] }) => on().chats.delete(input.ids),
     "chats.search": (input: { query: string }) => on().chats.search(input.query),
     "chats.export": (input: Parameters<Chats["export"]>[0]) => on().chats.export(input),

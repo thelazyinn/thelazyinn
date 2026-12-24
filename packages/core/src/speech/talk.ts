@@ -38,6 +38,8 @@ export type TalkLine = {
   cues: readonly TalkCue[];
   /** Effects that stood alone after the last words, known once the reply is over. */
   lateCues: Promise<readonly TalkCue[]>;
+  /** The reply it belongs to, known once all of it is written. One promise for all its lines. */
+  messageId: Promise<string>;
 };
 /** A sound effect in a line, `at` characters into its text. It may still be on its way. */
 export type TalkCue = Pick<Cue, "place" | "loudness"> & {
@@ -49,8 +51,8 @@ type Reply = TalkPlan & {
   participantId: string;
   messageId?: string;
   lines: SpokenLine[];
-  /** Settles once the whole reply is there. */
-  isWritten: Promise<void>;
+  /** Its message, once the whole reply is there. */
+  isWritten: Promise<string>;
 };
 type Waiting = { id: string; reply: Reply; index: number };
 type Session = {
@@ -308,7 +310,7 @@ export class Talk {
       reply.lines = lines;
       session.wake();
     };
-    let written = () => {};
+    let written = (_: string) => {};
     const reply: Reply = {
       isWritten: new Promise((resolve) => {
         written = resolve;
@@ -327,7 +329,7 @@ export class Talk {
         reply.messageId = messageId;
         const lines = read(raw, true);
         queueNew(lines);
-        written();
+        written(messageId);
         return storyText(lines);
       },
     };
@@ -398,6 +400,7 @@ export class Talk {
       sound: sound ?? (await speak()),
       cues,
       lateCues,
+      messageId: reply.isWritten,
     };
   }
 

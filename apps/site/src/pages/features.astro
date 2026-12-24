@@ -16,7 +16,7 @@ const groups = [
   ["voice", "Voice and dictation"],
   ["long-stories", "Long stories"],
   ["sync", "Sync"],
-  ["dice", "Dice and trackers"],
+  ["moods", "Moods"],
   ["looks", "Looks"],
   ["writing", "How the AI writes"],
   ["ai", "Your own AI"],
@@ -35,7 +35,7 @@ const notYet = [
 
 <Base
   title="Features: everything The Lazy Inn can do"
-  description="Everything The Lazy Inn can do: branching stories, group chats, pictures, character tools, dice and trackers, presets, themes, addons, your own AI key, and stories that stay on your device."
+  description="Everything The Lazy Inn can do: branching stories, group chats, pictures, character tools, moods, presets, themes, addons, your own AI key, and stories that stay on your device."
   path="/features"
 >
   <div class="field">
@@ -173,22 +173,28 @@ const notYet = [
           <li><strong>Keys are your call.</strong> Sending AI keys between devices is off until you turn it on, and needs a password.</li>
         </Group>
 
-        <Group id="dice" title="Let chance decide." intro="For when a story needs rules, not only words.">
-          <li><strong>Real dice.</strong> The app rolls them, so the AI can’t cheat.</li>
-          <li><strong>Health, items and notes.</strong> Tracked for each character, and changed by the AI or by you.</li>
-          <li><strong>It all goes back with you.</strong> Undo a turn, and the wound and the missing coin are undone too.</li>
+        <Group id="moods" title="See how they feel." intro="The Mood Tracker comes with the app. Turn it on when you want it.">
+          <li><strong>Six stats for each character.</strong> Trust, affection, tension and more, or six of your own, updated after each reply.</li>
+          <li><strong>A map of their mood.</strong> From calm to intense and from bad to good, with a trail of how they got there.</li>
+          <li><strong>It shapes the story.</strong> The AI knows how they feel. Or turn that off and only watch.</li>
+          <li><strong>It all goes back with you.</strong> Undo a turn, and the hurt is undone too.</li>
           <div slot="visual" class="sheet mock">
-            <p class="roll"><Icon name="dice" /><span><strong>d20</strong> · 4 · The stairs win.</span><span class="addon-name">RPG Dice &amp; Trackers</span></p>
-            <div class="meter" data-low style="--value: 0.4">
-              <div class="meter-head"><span>You · HP</span><span>4 / 10</span></div>
+            <p class="addon-name">Ines · wary</p>
+            <div class="meter" data-low style="--value: 0.32">
+              <div class="meter-head"><span>Trust</span><span>32</span></div>
+              <div class="meter-track"><div class="meter-fill"></div></div>
+            </div>
+            <div class="meter" style="--value: 0.74">
+              <div class="meter-head"><span>Curiosity</span><span>74</span></div>
               <div class="meter-track"><div class="meter-fill"></div></div>
             </div>
           </div>
         </Group>
 
         <Group id="looks" title="A chat, a novel or a script." intro="The same story, set the way you like to read." decorative={false}>
-          <li><strong>Three ways to read.</strong> Chat bubbles, novel pages or a script.</li>
+          <li><strong>Three ways to read.</strong> Chat bubbles, a page of a book or a play script.</li>
           <li><strong>Eight looks.</strong> Light and dark.</li>
+          <li><strong>Everyone has a color.</strong> In a group, each character has a soft color of their own.</li>
           <li><strong>Fonts for reading.</strong> Choose the font, size, spacing and width.</li>
           <li><strong>Dialogue stands out.</strong> Speech, actions and narration each get their own style.</li>
           <li><strong>Replies appear smoothly.</strong> Words fade in as they arrive, in order, with thinking and tool results as their own pieces.</li>
@@ -263,7 +269,7 @@ const notYet = [
           <li><strong>Trouble stays small.</strong> If an addon breaks, it’s switched off and your chat carries on.</li>
           <li><strong>Install from anywhere.</strong> Add one from a file or a link.</li>
           <li><strong>They work together.</strong> Addons can share things like health, so one can build on another.</li>
-          <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, so the message box stays clear.</li>
+          <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, or one strip to swipe on a phone, so the message box stays clear.</li>
           <li><strong>They can ask the app.</strong> For a picture, a reading or a quick choice, made with the models you picked and within your limits.</li>
           <div slot="after" class="btn-row">
             <a class="btn btn-primary" href={SITE.sdk}>Build your own</a>

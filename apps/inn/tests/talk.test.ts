@@ -85,6 +85,7 @@ const line: TalkLine = {
   sound,
   cues: [],
   lateCues: Promise.resolve([]),
+  messageId: Promise.resolve("m1"),
 };
 
 /** Something that ends when the test says so. */
@@ -102,6 +103,7 @@ function rig({
   showsNarrator = false,
   cues = [] as TalkCue[],
   lateCues = Promise.resolve([] as TalkCue[]),
+  more = [] as TalkLine[],
 } = {}) {
   let words: Dictating | null = null;
   let silence: (() => void) | undefined;
@@ -109,13 +111,14 @@ function rig({
   let finish = () => {};
   const moments: Moment[] = [];
   const played: number[] = [];
+  const answers: string[] = [];
   const cut = vi.fn(async () => {});
   const onProblem = vi.fn();
   const start = vi.fn(async () => {});
   const stop = vi.fn(async (): Promise<string | undefined> => text);
   const play = vi.fn();
   const say = vi.fn(async () => {
-    const lines = [{ ...line, cues, lateCues }];
+    const lines = [{ ...line, cues, lateCues }, ...more];
     return new ReadableStream<TalkLine>({
       pull(controller) {
         const next = lines.shift();
@@ -132,6 +135,8 @@ function rig({
     showsNarrator: () => showsNarrator,
     onMoment: (moment) => moments.push(moment),
     onCue: ({ at }) => played.push(at),
+    onAnswer: (stage) => answers.push(stage),
+    onReplyHeard: (id) => answers.push(id),
     onProblem,
     dictation: {
       start: async (_id, _lost, onSilence) => {
@@ -162,15 +167,15 @@ function rig({
       play: async (_id, read) => {
         play();
         const reader = (await read()).getReader();
-        await reader.read();
+        for (let next = await reader.read(); !next.done; next = await reader.read());
         await new Promise<void>((resolve) => {
           finish = resolve;
         });
       },
     },
   });
-  const at = (seconds: number) => {
-    track = { sound, seconds, length: 3, isWhole: true, pauses: [] };
+  const at = (seconds: number, heard = sound) => {
+    track = { sound: heard, seconds, length: 3, isWhole: true, pauses: [] };
     return talk.tick();
   };
   const is = (phase: string) => vi.waitFor(() => expect(talk.state().phase).toBe(phase));
@@ -184,6 +189,7 @@ function rig({
     onProblem,
     moments,
     played,
+    answers,
     at,
     is,
     finish: () => finish(),
@@ -245,6 +251,40 @@ describe("a conversation", () => {
     s.finish();
     await s.is("idle");
     expect(s.played).toEqual([5, 12]);
+  });
+
+  it("tells which replies were heard to their end", async () => {
+    const other: Sound = { ...sound };
+    const messageId = Promise.resolve("m2");
+    const s = rig({ more: [{ ...line, id: "l2", sound: other, messageId }] });
+    s.talk.press();
+    await s.is("listening");
+    s.talk.press();
+    await vi.waitFor(() => {
+      s.at(0.1);
+      expect(s.talk.state().phase).toBe("speaking");
+    });
+    expect(s.answers).toEqual(["begin"]);
+    s.at(0.1, other);
+    await vi.waitFor(() => expect(s.answers).toEqual(["begin", "m1"]));
+    s.finish();
+    await s.is("idle");
+    await vi.waitFor(() => expect(s.answers.slice(2).sort()).toEqual(["end", "m2"]));
+  });
+
+  it("doesn't count a reply that was cut off as heard", async () => {
+    const s = rig();
+    s.talk.press();
+    await s.is("listening");
+    s.talk.press();
+    await vi.waitFor(() => {
+      s.at(0.1);
+      expect(s.talk.state().phase).toBe("speaking");
+    });
+    s.talk.press();
+    s.finish();
+    await s.is("listening");
+    expect(s.answers).toEqual(["begin"]);
   });
 
   it("plays no sound that the person cut off", async () => {

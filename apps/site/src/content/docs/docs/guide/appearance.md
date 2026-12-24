@@ -7,7 +7,7 @@ description: Change how stories look and feel, with layout, colours, fonts and v
 
 Open **Settings → Appearance** and choose:
 
-1. A **chat layout**: bubbles, a novel page, or compact rows like a script.
+1. A **chat layout**: bubbles, a page of a novel, or a play script.
 2. A **color theme**, and light, dark, or the same as your device.
 3. A **story typeface** and **text size** that are easy to read.
 
@@ -16,8 +16,14 @@ Everything changes at once, so you can try things out.
 ## Chat layout
 
 - **Bubbles**: messages left and right.
-- **Novel**: flowing prose, like a book.
-- **Tavern Script**: compact rows, good for group scenes.
+- **Novel**: a page of a book. No portraits or boxes, indented paragraphs, and wide pictures.
+- **Tavern Script**: a play. Names stand in a column of their own with the lines beside them, or above them on a phone.
+
+In **Novel** and **Tavern Script** the newest reply shows its buttons. For an older message, point at it, or press and hold it on a phone.
+
+## Colors in a group
+
+In a story with several characters, each one has a soft color of its own: on the bubble, or on the name in the other two layouts. To change it, open the story’s side panel and press the dot beside a character under **People**. **None** takes the color away, and **Automatic** lets the app choose again.
 
 **Conversation width** makes the reading column narrower or wider on big screens.
 

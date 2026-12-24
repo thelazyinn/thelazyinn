@@ -1,10 +1,11 @@
-import type { TalkCue } from "@thelazyinn/core";
+import type { StoredMessage, TalkCue } from "@thelazyinn/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ask, useEngineEvent } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { useFeedback } from "../../ui/overlays";
 import { useBuzz } from "../story/haptics";
 import { createDictation } from "./dictationStore";
+import { createHeldScene } from "./heldScene";
 import { openMicrophone } from "./microphone";
 import { player as reader } from "./player";
 import { createPlayer } from "./playerStore";
@@ -22,12 +23,14 @@ function createSession(
     playCue: (cue: TalkCue) => void;
     showError: (problem: unknown) => void;
   },
+  known: readonly string[],
 ) {
   const dictation = createDictation({
     open: openMicrophone,
     isHidden: () => document.visibilityState === "hidden",
     write: (id, sound, seconds) => ask("talk.write", { chatId: id, sound, seconds }),
   });
+  const scene = createHeldScene(known);
   const player = createPlayer({
     open: (options) => new AudioContext(options),
     onError: (error) => talk.failed(error),
@@ -42,13 +45,15 @@ function createSession(
     showsNarrator: () => live.showsNarrator,
     onMoment: (moment) => live.tell(moment),
     onCue: (cue) => live.playCue(cue),
+    onAnswer: (stage) => scene[stage](),
+    onReplyHeard: (messageId) => scene.heard(messageId),
     onProblem: (problem) => live.showError(problem),
   });
   const scape = createScape({
     open: () => new AudioContext(),
     load: (id) => ask("sounds.file", { id }),
   });
-  return { talk, player, dictation, scape };
+  return { talk, player, dictation, scape, scene };
 }
 export type TalkSession = ReturnType<typeof createSession>;
 
@@ -56,6 +61,7 @@ export type TalkSession = ReturnType<typeof createSession>;
 export function useTalk(
   chatId: string,
   onMoment: (moment: Moment) => void,
+  messages: readonly StoredMessage[],
 ): { session: TalkSession; state: Talking } {
   const settings = useSettings();
   const buzz = useBuzz();
@@ -82,7 +88,13 @@ export function useTalk(
     tell,
     showError,
   });
-  const [session] = useState(() => createSession(chatId, live.current));
+  const [session] = useState(() =>
+    createSession(
+      chatId,
+      live.current,
+      messages.flatMap((one) => (one.status === "streaming" ? [] : [one.id])),
+    ),
+  );
   const { talk, player, scape } = session;
   live.current.playCue = useCues(
     scape,

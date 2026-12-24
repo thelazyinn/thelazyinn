@@ -1,6 +1,7 @@
 // This file is also read by the app's build, which needs the exact text to allow it by fingerprint.
 
 import type { JsonValue, Screen } from "@thelazyinn/sdk";
+import { frameStretch } from "./frame-size.js";
 
 /**
  * The only script allowed inside an addon's frame.
@@ -16,6 +17,7 @@ const port=e.ports[0],d=e.data,blob=(t)=>URL.createObjectURL(new Blob([t],{type:
 if(d.mode==="worker"){const w=new Worker(blob(d.start.replace("__MAIN__",blob(d.code))));w.onerror=(x)=>parent.postMessage({failed:String(x.message||"The addon couldn't start")},"*");w.postMessage(d.init,[port]);return}
 addEventListener("error",(x)=>parent.postMessage({failed:String(x?.message||x?.error?.message||"The frame crashed")},"*"));
 addEventListener("unhandledrejection",(x)=>parent.postMessage({failed:String(x?.reason?.message||x?.reason||"The frame crashed")},"*"));
+const told=()=>parent.postMessage({width:innerWidth},"*");addEventListener("resize",told);told();
 const s=document.createElement("style");s.textContent=d.css||"";document.head.append(s);
 const urls=Object.fromEntries(Object.entries(d.assets||{}).map(([k,b])=>[k,URL.createObjectURL(b)]));
 const msgOn=new Set,evOn=new Map,wait=new Map;let seq=0;
@@ -62,7 +64,10 @@ async function policy(allowWasm = false): Promise<string> {
   return FRAME_POLICY.replace("'unsafe-inline' blob:", `'sha256-${text}' blob:${wasm}`);
 }
 
-/** Puts a closed-off frame in `parent` and starts an addon worker or `defineFrame` module in it. */
+/**
+ * Puts a closed-off frame in `parent` and starts an addon worker or `defineFrame` module in it.
+ * A `defineFrame` module fills `parent`, which needs a size of its own and must hide what overflows.
+ */
 export async function openFrame(
   parent: HTMLElement,
   boot: FrameBoot,
@@ -74,8 +79,20 @@ export async function openFrame(
   // Without this the frame starts white, because it doesn't match the page around it.
   const scheme = boot.mode === "frame" && boot.theme.mode === "light" ? "light" : "dark";
   element.srcdoc = `<!doctype html><html style="color-scheme:${scheme}"><head><meta http-equiv="Content-Security-Policy" content="${await policy(Boolean(options.allowWasm))}"></head><body><script>${FRAME_SCRIPT}</script></body></html>`;
+  let stretch = 1;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const fill = () => {
+    element.style.width = `${stretch * 100}%`;
+    element.style.height = `${stretch * 100}%`;
+  };
+  if (boot.mode === "frame") {
+    element.style.display = "block";
+    element.style.border = "0";
+    fill();
+  }
   const { port1, port2 } = new MessageChannel();
   const remove = () => {
+    clearTimeout(settling);
     removeEventListener("message", listen);
     element.remove();
     port1.close();
@@ -89,6 +106,14 @@ export async function openFrame(
     if (event.data?.ready) {
       element.contentWindow?.postMessage(boot, "*", [port2]);
       started();
+    } else if (event.data?.width !== undefined && boot.mode === "frame") {
+      const seen: unknown = event.data.width;
+      clearTimeout(settling);
+      // While its place is still changing size, the two widths belong to different moments.
+      settling = setTimeout(() => {
+        stretch = frameStretch({ given: element.clientWidth, seen, now: stretch });
+        fill();
+      }, 150);
     } else if (typeof event.data?.failed === "string") {
       onFailed(event.data.failed.slice(0, 500));
     }

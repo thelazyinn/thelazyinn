@@ -11,7 +11,19 @@ Everything the app needs is part of the app: lorebooks, presets, pictures, voice
 
 One comes with the app and runs in the same sandbox as everyone else’s:
 
-- **RPG Tools** (`thelazyinn.rpg-tools`) — adds stat and HP trackers, header bars, and dice.
+- **Mood Tracker** (`thelazyinn.mood-tracker`) — follows how each character feels, with six stats on a hexagon and a map of their mood. It is off until you turn it on.
+
+### Mood Tracker
+
+After each reply, it updates the character who spoke.
+
+- **Stats:** trust, affection, respect, confidence, curiosity and tension. Small arrows show what the last reply changed. Drag a corner to correct one.
+- **Mood map:** from unpleasant to pleasant, and from calm to intense, with a trail of earlier moods.
+- **Read the story so far** fills in everyone in a story that has already begun.
+- **Let moods shape the replies** gives the writer a short note about how the characters feel. Turn it off to only watch.
+- **The six stats** can be different in each story. Change them in the story panel.
+
+It asks your AI once more for each reply, which can cost money. Undo, other versions and branches bring the older moods back.
 
 ## Installing addons
 
@@ -58,7 +70,13 @@ Addons can no longer bring their own painters, picture writers, long-story memor
 
 ## One quick look for every addon
 
-Addons that offer a quick summary, such as the tracker meters in **RPG Tools**, share a single button above the message box instead of each taking a place of its own.
+Addons that offer a quick summary, such as the moods in the **Mood Tracker**, share a single button above the message box on a computer, and one strip on a phone.
+
+## Addon windows
+
+On a computer, an addon’s window opens in the empty space beside your story. Drag it by its title to the other side, or drop it anywhere you like. Pull its lower corner to change its size. When there is little space, the story moves over, so words aren’t covered. A window you left open comes back with its story if the addon asks for that.
+
+On a phone, addons share one strip above the message box. Swipe along it, or tap the dots, to move between them. Tap it to unfold an addon right there, and it folds away again when you start typing.
 
 ## Per-story controls
 

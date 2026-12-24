@@ -1,30 +1,29 @@
 import type { OpenWindowInfo } from "@thelazyinn/core";
-import type { Action, JsonValue, View } from "@thelazyinn/sdk";
-import { X } from "lucide-react";
+import type { JsonValue } from "@thelazyinn/sdk";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ask, useEngineEvent } from "../../lib/engine";
-import { describeError } from "../../lib/errors";
 import { go } from "../../lib/nav";
-import { Button, cx, IconButton } from "../../ui/controls";
-import { Loading } from "../../ui/layout";
+import { Button, cx } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
-import { AddonView } from "./AddonView";
+import { AddonStrip } from "./AddonStrip";
 import { reloadAddons, useAddonList } from "./addonStore";
+import { makeAnnouncer } from "./announce";
+import { FloatingWindows } from "./FloatingWindows";
 import { noticeText, Throttle } from "./notices";
-import { currentScreen, OPEN_NOTE, OwnPanel } from "./OwnPanel";
-import { fitRect } from "./windowLogic";
-import { useWindowSlot } from "./windowSlots";
+import { currentScreen, OPEN_NOTE, OwnPanel, themeColours } from "./OwnPanel";
+import { blocked, isUserTyping, type OpenPanel, PanelBody, WindowContent } from "./WindowContent";
+import { WindowHeader } from "./WindowFrame";
+import { markSeen, setStoryWindows, useWindowSlot } from "./windowSlots";
 
 const APP_OVERLAYS = ".inn-dialog, .inn-drawer-popup, .inn-popover";
 
 type Open =
-  | { kind: "panel"; addonId: string; panelId: string; chatId: string | null; data?: JsonValue }
+  | ({ kind: "panel" } & OpenPanel)
   | { kind: "frame"; addonId: string; frameId: string; chatId: string | null; data?: JsonValue };
 
 let current: Open | null = null;
 const listeners = new Set<() => void>();
-const blocked = new Set<string>();
 const set = (next: Open | null) => {
   current = next;
   for (const listener of listeners) listener();
@@ -40,256 +39,12 @@ export function openAddonFrame(addonId: string, frameId: string, chatId: string 
   set({ kind: "frame", addonId, frameId, chatId });
 }
 
-function PanelBody({ open }: { open: Extract<Open, { kind: "panel" }> }) {
-  const [state, setState] = useState<{ view?: View | null; error?: unknown }>({});
-  const run = useRef(0);
-  const load = useCallback(async () => {
-    run.current += 1;
-    const mine = run.current;
-    try {
-      const view = await ask("addons.panel", {
-        addonId: open.addonId,
-        panelId: open.panelId,
-        chatId: open.chatId,
-        ...(open.data !== undefined && { data: open.data }),
-      });
-      if (mine === run.current) setState({ view });
-    } catch (error) {
-      if (mine === run.current) setState({ error });
-    }
-  }, [open.addonId, open.panelId, open.chatId, open.data]);
-  useEffect(() => {
-    setState({});
-    void load();
-    return () => {
-      run.current += 1;
-    };
-  }, [load]);
-  useEngineEvent("addon", (event) => {
-    if (event.addonId === open.addonId && event.kind === "refresh") void load();
-  });
-  const onAction = async (action: Action) => {
-    await ask("addons.panelAction", {
-      addonId: open.addonId,
-      panelId: open.panelId,
-      chatId: open.chatId,
-      action,
-    });
-    await load();
-  };
-  if (state.error) {
-    const { title, help } = describeError(state.error);
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <p className="text-sm font-medium">{title}</p>
-        {help && <p className="text-sm text-muted">{help}</p>}
-        <Button onClick={() => void load()}>Try again</Button>
-      </div>
-    );
-  }
-  if (state.view === undefined) return <Loading />;
-  if (state.view === null) return <p className="text-sm text-muted">Nothing to show right now.</p>;
-  return <AddonView addonId={open.addonId} view={state.view} onAction={onAction} />;
-}
-
-/** `fill`: the window has its own size, and a frame takes all of it. */
-function WindowContent({ win, fill = false }: { win: OpenWindowInfo; fill?: boolean }) {
-  const close = (answer?: JsonValue) =>
-    void ask("addons.closeWindow", {
-      addonId: win.addonId,
-      id: win.id,
-      ...(answer !== undefined && { answer }),
-    });
-  if (win.kind === "frame") {
-    if (blocked.has(win.addonId)) {
-      return (
-        <p className="text-sm text-muted">
-          This panel didn't open last time, so it stays closed until you restart the app.
-        </p>
-      );
-    }
-    return (
-      <OwnPanel
-        addonId={win.addonId}
-        frameId={win.id}
-        data={win.data}
-        fill={fill}
-        onAnswer={(value) => close(value)}
-        onClose={() => close()}
-      />
-    );
-  }
-  return (
-    <PanelBody
-      open={{
-        kind: "panel",
-        addonId: win.addonId,
-        panelId: win.id,
-        chatId: win.chatId,
-        data: win.data,
-      }}
-    />
-  );
-}
-
 function WindowBody({ win, className }: { win: OpenWindowInfo; className: string }) {
   return (
     <div className={cx("min-h-0 flex-1", win.kind !== "frame" && cx("overflow-auto", className))}>
       <WindowContent win={win} fill />
     </div>
   );
-}
-
-function FloatingWindow({
-  win,
-  isPhone,
-  app,
-  onClose,
-}: {
-  win: OpenWindowInfo;
-  isPhone: boolean;
-  app: { width: number; height: number };
-  onClose: () => void;
-}) {
-  const bubbles = useWindowSlot("bubbles");
-  const [phoneExpanded, setPhoneExpanded] = useState(false);
-  const [wanted, setRect] = useState(() => ({
-    x: win.rect?.x ?? Math.max(24, window.innerWidth - (win.width ?? 360) - 32),
-    y: win.rect?.y ?? 72,
-    width: win.rect?.width ?? win.width ?? 360,
-    height: win.rect?.height ?? win.height ?? 380,
-  }));
-  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
-    null,
-  );
-  const resizeRef = useRef<{
-    startX: number;
-    startY: number;
-    origW: number;
-    origH: number;
-  } | null>(null);
-  const rect = fitRect(wanted, app);
-  const rectRef = useRef(rect);
-  rectRef.current = rect;
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const drag = dragRef.current;
-      const resize = resizeRef.current;
-      if (drag) {
-        const dx = e.clientX - drag.startX;
-        const dy = e.clientY - drag.startY;
-        setRect({ ...rectRef.current, x: drag.origX + dx, y: drag.origY + dy });
-      } else if (resize) {
-        const dx = e.clientX - resize.startX;
-        const dy = e.clientY - resize.startY;
-        const { x, y } = rectRef.current;
-        setRect({
-          x,
-          y,
-          width: Math.max(240, Math.min(window.innerWidth - x - 8, resize.origW + dx)),
-          height: Math.max(200, Math.min(window.innerHeight - y - 8, resize.origH + dy)),
-        });
-      }
-    };
-    const onUp = () => {
-      if (dragRef.current || resizeRef.current) {
-        dragRef.current = null;
-        resizeRef.current = null;
-        void ask("addons.saveWindowRect", {
-          addonId: win.addonId,
-          id: win.id,
-          rect: rectRef.current,
-        });
-      }
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [win.addonId, win.id]);
-
-  if (isPhone) {
-    const bubble = !phoneExpanded && (
-      <button
-        type="button"
-        onClick={() => setPhoneExpanded(true)}
-        className={cx(
-          "pointer-events-auto flex max-w-[70vw] items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium shadow-lg",
-          !bubbles && "fixed right-4 bottom-20 z-40",
-        )}
-      >
-        <span className="truncate">{win.title}</span>
-        {win.title !== win.addonName && (
-          <span className="truncate text-xs text-muted">{win.addonName}</span>
-        )}
-      </button>
-    );
-    return (
-      <>
-        {bubble && bubbles ? createPortal(bubble, bubbles) : bubble}
-        <Sheet
-          isOpen={phoneExpanded}
-          onClose={() => {
-            setPhoneExpanded(false);
-            onClose();
-          }}
-          title={win.title}
-          description={`From ${win.addonName}`}
-        >
-          <WindowContent win={win} />
-        </Sheet>
-      </>
-    );
-  }
-
-  return (
-    <div
-      role="dialog"
-      aria-label={`${win.title}, from ${win.addonName}`}
-      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-      className="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
-    >
-      <div
-        onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest("button")) return;
-          dragRef.current = { startX: e.clientX, startY: e.clientY, origX: rect.x, origY: rect.y };
-        }}
-        className="flex cursor-move select-none items-center justify-between gap-2 border-b border-hairline px-3 py-2"
-      >
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{win.title}</p>
-          <p className="truncate text-[11px] text-muted">From {win.addonName}</p>
-        </div>
-        <IconButton label={`Close ${win.title}`} onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
-      <WindowBody win={win} className="p-3" />
-      <div
-        aria-hidden
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          resizeRef.current = {
-            startX: e.clientX,
-            startY: e.clientY,
-            origW: rect.width,
-            origH: rect.height,
-          };
-        }}
-        className="absolute right-0 bottom-0 size-4 cursor-nwse-resize"
-      />
-    </div>
-  );
-}
-
-function isUserTyping(): boolean {
-  const el = document.activeElement;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "TEXTAREA" || tag === "INPUT" || (el as HTMLElement).isContentEditable;
 }
 
 /** Mount once in the app shell. Opens panels, `ui.open` windows, and shows what addons ask of the screen. */
@@ -310,6 +65,7 @@ export function AddonPanelHost() {
   const [deferredPopups, setDeferredPopups] = useState<Set<string>>(() => new Set());
   const [screen, setScreen] = useState(() => currentScreen());
   const dock = useWindowSlot("dock");
+  const strip = useWindowSlot("strip");
 
   const loadWindows = useCallback(async () => {
     const next = await ask("addons.windows", undefined).catch(() => [] as OpenWindowInfo[]);
@@ -336,9 +92,29 @@ export function AddonPanelHost() {
   }, [loadWindows]);
 
   useEffect(() => {
-    const onResize = () => setScreen(currentScreen());
+    const report = (error: unknown) => console.error("Couldn't tell addons of a change", error);
+    const size = makeAnnouncer(currentScreen, (now) => {
+      ask("addons.notifyScreen", now).catch(report);
+    });
+    const colors = makeAnnouncer(themeColours, () => {
+      ask("addons.notifyTheme", undefined).catch(report);
+    });
+    const onResize = () => {
+      setScreen(currentScreen());
+      size.check();
+    };
+    const observer = new MutationObserver(colors.check);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style", "data-mode"],
+    });
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      observer.disconnect();
+      size.stop();
+      colors.stop();
+    };
   }, []);
 
   useEffect(() => {
@@ -443,6 +219,18 @@ export function AddonPanelHost() {
   const isPhone = screen.size === "phone";
   const isDesktop = screen.size === "desktop";
 
+  const closeWindow = (win: OpenWindowInfo) =>
+    void ask("addons.closeWindow", { addonId: win.addonId, id: win.id });
+  const floating = windows.filter(
+    (win) => win.as === "floating" && !win.pendingNotice && !deferredPopups.has(win.key),
+  );
+
+  const docked = isPhone ? [] : windows.filter((win) => win.as === "side" && !win.pendingNotice);
+  useEffect(() => {
+    setStoryWindows([...floating, ...docked]);
+    if (!isPhone) markSeen(floating);
+  });
+
   return (
     <>
       <Sheet
@@ -466,8 +254,21 @@ export function AddonPanelHost() {
         {open && addon && open.kind === "panel" && <PanelBody open={open} />}
       </Sheet>
 
+      {!isPhone && (
+        <FloatingWindows windows={floating} app={screen} onClose={closeWindow}>
+          {(win) => <WindowBody win={win} className="px-3.5 py-3" />}
+        </FloatingWindows>
+      )}
+
+      {/* Where there is no message box to stand on, such as on an addon's own page. */}
+      {isPhone && !strip && floating.length > 0 && (
+        <div className="fixed inset-x-3 bottom-[calc(var(--inn-safe-bottom)+4.5rem)] z-40">
+          <AddonStrip />
+        </div>
+      )}
+
       {windows.map((win) => {
-        const close = () => void ask("addons.closeWindow", { addonId: win.addonId, id: win.id });
+        const close = () => closeWindow(win);
         const asNotice = win.pendingNotice || deferredPopups.has(win.key);
         if (asNotice) {
           return (
@@ -505,15 +306,7 @@ export function AddonPanelHost() {
         }
 
         if (win.as === "floating") {
-          return (
-            <FloatingWindow
-              key={win.key}
-              win={win}
-              isPhone={isPhone}
-              app={screen}
-              onClose={close}
-            />
-          );
+          return null;
         }
 
         if (win.as === "full") {
@@ -525,16 +318,12 @@ export function AddonPanelHost() {
               aria-label={`${win.title}, from ${win.addonName}`}
               className="fixed inset-0 z-50 flex flex-col bg-bg"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface px-4 py-3">
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold">{win.title}</h2>
-                  <p className="truncate text-xs text-muted">From {win.addonName}</p>
-                </div>
-                <IconButton label={`Close ${win.title}`} onClick={close}>
-                  <X className="size-4" />
-                </IconButton>
-              </div>
-              <WindowBody win={win} className="p-4" />
+              <WindowHeader
+                win={win}
+                onClose={close}
+                className="bg-surface pt-[max(0.25rem,var(--inn-safe-top))] pr-[max(0.375rem,var(--inn-win-controls-right))] pl-[max(0.75rem,var(--inn-mac-controls-left))]"
+              />
+              <WindowBody win={win} className="px-3.5 py-3" />
             </div>
           );
         }
@@ -573,16 +362,8 @@ export function AddonPanelHost() {
                 }}
                 className="relative z-10 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-semibold">{win.title}</h2>
-                    <p className="truncate text-xs text-muted">From {win.addonName}</p>
-                  </div>
-                  <IconButton label={`Close ${win.title}`} onClick={close}>
-                    <X className="size-4" />
-                  </IconButton>
-                </div>
-                <WindowBody win={win} className="p-4" />
+                <WindowHeader win={win} onClose={close} />
+                <WindowBody win={win} className="px-3.5 py-3" />
               </div>
             </div>
           );
@@ -596,16 +377,8 @@ export function AddonPanelHost() {
               style={{ width: win.width ?? 360 }}
               className="flex min-h-0 min-w-full max-w-[40vw] flex-1 flex-col border-b border-l border-hairline bg-surface last:border-b-0"
             >
-              <div className="flex min-h-13 items-center justify-between gap-2 border-b border-hairline py-1.5 pr-2.5 pl-4">
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold">{win.title}</h2>
-                  <p className="truncate text-xs text-muted">From {win.addonName}</p>
-                </div>
-                <IconButton label={`Close ${win.title}`} size="sm" onClick={close}>
-                  <X />
-                </IconButton>
-              </div>
-              <WindowBody win={win} className="p-4" />
+              <WindowHeader win={win} onClose={close} className="min-h-13" />
+              <WindowBody win={win} className="px-3.5 py-3" />
             </aside>,
             dock,
             win.key,

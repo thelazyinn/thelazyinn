@@ -25,4 +25,4 @@ If you already have a library built up in SillyTavern, most of your creative mat
 
 - **No Node server required:** The Lazy Inn runs as a standalone desktop app, Android app, or static browser PWA—nothing to keep running in a terminal.
 - **Calm by default, modular when you want it:** Out of the box you get a focused writing space; dice, trackers, custom layouts, and visual-novel stages are opt-in addons you can toggle per story.
-- **Typed tools instead of regex scraping:** Addons like **RPG Dice & Trackers** use structured tool calls and branching story state, so swiping or undoing a message rolls back HP and inventory automatically.
+- **Typed tools instead of regex scraping:** Addons use structured tool calls and branching story state, so swiping or undoing a message rolls back what they keep, such as the moods in the bundled **Mood Tracker**.

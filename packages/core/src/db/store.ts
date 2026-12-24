@@ -17,10 +17,11 @@ import {
   MIGRATION_V5_TO_V6,
   MIGRATION_V6_TO_V7,
   MIGRATION_V7_TO_V8,
-  SCHEMA_V8,
+  MIGRATION_V8_TO_V9,
+  SCHEMA_V9,
 } from "./schema.js";
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
@@ -31,6 +32,7 @@ export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   5: MIGRATION_V5_TO_V6,
   6: MIGRATION_V6_TO_V7,
   7: MIGRATION_V7_TO_V8,
+  8: MIGRATION_V8_TO_V9,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -154,7 +156,7 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V8.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [...SCHEMA_V9.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -223,6 +225,24 @@ export function searchTextOf(parts: readonly MessagePart[]): string {
     .filter((p): p is Extract<MessagePart, { type: "text" }> => p.type === "text")
     .map((p) => withoutCues(p.text))
     .join("\n");
+}
+
+/** Rows whose tool calls may still be at work, for `endOpenTools`. */
+export const HAS_OPEN_TOOLS = `(partsJson LIKE '%"status":"running"%' OR partsJson LIKE '%"status":"starting"%')`;
+
+/** Turns tool calls nobody will finish into failed ones. Undefined when there are none. */
+export function endOpenTools(
+  parts: readonly MessagePart[],
+  text: string,
+): MessagePart[] | undefined {
+  const isOpen = (part: MessagePart) =>
+    part.type === "tool_call" && (part.status === "running" || part.status === "starting");
+  if (!parts.some(isOpen)) return undefined;
+  return parts.map((part) =>
+    part.type === "tool_call" && isOpen(part)
+      ? { ...part, status: "failed", result: { ...(part.result ?? {}), text, isError: true } }
+      : part,
+  );
 }
 
 export type StartupReport = {

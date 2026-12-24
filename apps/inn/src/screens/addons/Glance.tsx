@@ -7,8 +7,9 @@ import { describeError } from "../../lib/errors";
 import { useStoryDraw } from "./AddonDraw";
 import { AddonView } from "./AddonView";
 import { AddonIcon } from "./addonIcon";
+import { useStoryWindows } from "./windowSlots";
 
-type Shown = {
+export type Shown = {
   key: string;
   addonId: string;
   addonName: string;
@@ -17,7 +18,7 @@ type Shown = {
   icon: string | undefined;
 } & ({ view: NonNullable<RequestResult<"addons.part">> } | { problem: string });
 
-function useGlances(): { chatId: string | null; shown: Shown[]; reload: () => void } {
+export function useGlances(): { chatId: string | null; shown: Shown[]; reload: () => void } {
   const ctx = useStoryDraw();
   const chatId = ctx?.chatId ?? null;
   const addons = ctx?.activeAddons;
@@ -84,7 +85,10 @@ function useGlances(): { chatId: string | null; shown: Shown[]; reload: () => vo
 
 /** One button for everything the story's addons offer a quick look at. */
 export function Glance({ className }: { className?: string }) {
-  const { chatId, shown, reload } = useGlances();
+  const { chatId, shown: all, reload } = useGlances();
+  const windows = useStoryWindows();
+  // An open window of the addon shows the same and more.
+  const shown = all.filter((one) => windows.every((win) => win.addonId !== one.addonId));
   const [isOpen, setOpen] = useState(false);
   const first = shown[0];
   const isEmpty = !first;

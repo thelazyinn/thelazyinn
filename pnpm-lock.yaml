@@ -85,9 +85,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.1.4
         version: 4.3.5(vite@6.4.6(@types/node@24.19.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1))
-      '@thelazyinn/addon-rpg-tools':
+      '@thelazyinn/addon-mood-tracker':
         specifier: workspace:*
-        version: link:../../packages/addons/rpg-tools
+        version: link:../../packages/addons/mood-tracker
       '@thelazyinn/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -176,7 +176,7 @@ importers:
         specifier: 7.5.1
         version: 7.5.1(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
-  packages/addons/rpg-tools:
+  packages/addons/mood-tracker:
     dependencies:
       '@thelazyinn/sdk':
         specifier: workspace:*

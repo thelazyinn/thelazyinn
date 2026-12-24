@@ -2,6 +2,7 @@ import type { StoredMessage } from "@thelazyinn/core";
 import {
   Copy,
   Flag,
+  GitFork,
   ImagePlus,
   MoreHorizontal,
   Pencil,
@@ -120,6 +121,13 @@ export function useMessageMenuItems({
           }),
     ...addonItems,
     "line",
+    {
+      label: "New story from here",
+      icon: <GitFork />,
+      hint: "Copies the story up to this message",
+      isDisabled: isBusy || isStreaming,
+      onSelect: () => actions.fork(message),
+    },
     isStart
       ? {
           label: "Let the AI read from the beginning",

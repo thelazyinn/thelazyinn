@@ -4,6 +4,7 @@ import type {
   AskRequest,
   By,
   ChatMessage,
+  DecideRequest,
   Events,
   Inn,
   JsonValue,
@@ -27,6 +28,7 @@ type Button = Parameters<Inn["ui"]["button"]>[0];
 type Panel = Parameters<Inn["ui"]["panel"]>[0];
 type Page = Parameters<Inn["pages"]["add"]>[0];
 type DrawingRule = Exclude<PartRule, { how: "hide" }>;
+type Decided = { [name: string]: string | null };
 type AllowChangesHandler = Parameters<Inn["shared"]["allowChanges"]>[1];
 
 export interface FakeInnOptions {
@@ -34,6 +36,9 @@ export interface FakeInnOptions {
   readonly lorebooks?: readonly Lorebook[];
   readonly validate?: (raw: unknown) => PresetValidationResult;
   readonly ask?: (request: AskRequest) => string | Promise<string>;
+  readonly decide?: (request: DecideRequest) => Decided | Promise<Decided>;
+  /** What `inn.story.run` works on. */
+  readonly openStory?: Story;
   readonly openWindow?: (
     id: string,
     data: JsonValue | undefined,
@@ -117,6 +122,10 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   const listeners: { name: keyof Events; listener: (data: never) => void }[] = [];
   const toasts: string[] = [];
   const asked: AskRequest[] = [];
+  const decided: DecideRequest[] = [];
+  const afterReply: ((story: Story) => unknown)[] = [];
+  const framePosts: { frame: string; data: JsonValue }[] = [];
+  const frameHandlers: { frame: string; handler: (data: JsonValue) => void }[] = [];
   const saved: PresetV1[] = [];
   const forStoryCalls: string[] = [];
   const settings: Settings = { ...options.settings };
@@ -181,13 +190,21 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       scrollTo: missing("chat.scrollTo"),
       openDrawer: missing("chat.openDrawer"),
     },
-    story: { run: missing("story.run") },
+    story: {
+      run: async (work) => {
+        if (!options.openStory) throw new Error("story.run was not expected");
+        return work(options.openStory);
+      },
+    },
     change: {
       message: missing("change.message"),
       speaker: missing("change.speaker"),
       liveText: missing("change.liveText"),
       reply: missing("change.reply"),
-      afterReply: missing("change.afterReply"),
+      afterReply: (handler) => {
+        afterReply.push(handler);
+        return none();
+      },
     },
     draw: {
       part: (part, rule) => {
@@ -230,8 +247,16 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       saveFile: missing("ui.saveFile"),
     },
     frames: {
-      post: missing("frames.post"),
-      onMessage: missing("frames.onMessage"),
+      post: (frame, data) => {
+        framePosts.push({ frame, data });
+      },
+      onMessage: (frame, handler) => {
+        frameHandlers.push({
+          frame,
+          handler: (data) => handler(data, { copy: "copy-1", messageId: null }),
+        });
+        return none();
+      },
     },
     tools: {
       add: (tool) => {
@@ -323,7 +348,11 @@ export function createFakeInn(options: FakeInnOptions = {}) {
         if (!options.ask) throw new Error("ai.ask was not expected");
         return options.ask(request);
       },
-      decide: missing("ai.decide"),
+      decide: async (request) => {
+        decided.push(request);
+        if (!options.decide) throw new Error("ai.decide was not expected");
+        return options.decide(request);
+      },
       picture: missing("ai.picture"),
       readAloud: missing("ai.readAloud"),
       countTokens: (text) => Math.ceil(text.length / 4),
@@ -381,6 +410,8 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     settingsFields,
     toasts,
     asked,
+    decided,
+    framePosts,
     saved,
     forStoryCalls,
     settings,
@@ -388,6 +419,12 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       return refreshes;
     },
     tool: (name: string) => find(tools, name),
+    async finishReply(story: Story): Promise<void> {
+      for (const handler of afterReply) await handler(story);
+    },
+    fromFrame(frame: string, data: JsonValue): void {
+      for (const one of frameHandlers) if (one.frame === frame) one.handler(data);
+    },
     command: (name: string) => find(commands, name),
     part: (name: Part): DrawingRule => {
       const found = parts.find((item) => item.part === name && item.rule.how !== "hide");

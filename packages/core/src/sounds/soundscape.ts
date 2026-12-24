@@ -45,6 +45,8 @@ const LAYERS = {
 } as const;
 /** What each question found. */
 type Layers = Partial<Record<keyof typeof LAYERS, PackSound>>;
+/** What is heard in a story, and the last message it was chosen from. */
+export type SoundScene = { after: string | null; sounds: { id: string }[] };
 
 const optionsOf = (sounds: readonly PackSound[], none: string) => ({
   ...Object.fromEntries(sounds.map(({ id, line }) => [id, line])),
@@ -55,7 +57,7 @@ export type HeardSound = { id: string; file: Blob };
 
 /** Chooses what is heard in a story. The decision model picks, and nothing fitting is silence. */
 export class Soundscape {
-  private readonly scenes = new Map<string, Layers>();
+  private readonly scenes = new Map<string, { after: string | null; layers: Layers }>();
   /** Where each story was when its backgrounds were chosen. */
   private readonly chosenAt = new Map<string, string>();
   private readonly looking = new Set<string>();
@@ -77,12 +79,13 @@ export class Soundscape {
   }
 
   /** The backgrounds that belong to where the story is now. */
-  scene(chatId: string): { id: string }[] {
-    return this.heard(chatId).map(({ id }) => ({ id }));
+  scene(chatId: string): SoundScene {
+    const after = this.scenes.get(chatId)?.after ?? null;
+    return { after, sounds: this.heard(chatId).map(({ id }) => ({ id })) };
   }
 
   private heard(chatId: string): PackSound[] {
-    return [...new Set(Object.values(this.scenes.get(chatId) ?? {}))];
+    return [...new Set(Object.values(this.scenes.get(chatId)?.layers ?? {}))];
   }
 
   async file(id: string): Promise<Blob | null> {
@@ -112,7 +115,7 @@ export class Soundscape {
   private async renew(chatId: string): Promise<void> {
     const settings = await settingsIn(this.parts.store, chatId);
     if (!this.isOn(settings) || settings.backgroundLevel === "off") {
-      this.set(chatId, {});
+      this.set(chatId, null, {});
       this.chosenAt.delete(chatId);
       return;
     }
@@ -153,7 +156,7 @@ export class Soundscape {
     });
     if (!answers) return;
     this.chosenAt.set(chatId, at);
-    const before = this.scenes.get(chatId) ?? {};
+    const before = this.scenes.get(chatId)?.layers ?? {};
     const layers: Layers = {};
     for (const name of Object.keys(LAYERS) as (keyof Layers)[]) {
       // What the model said nothing about goes on.
@@ -161,17 +164,16 @@ export class Soundscape {
       const sound = sounds.find((one) => one.id === id);
       if (sound) layers[name] = sound;
     }
-    this.set(chatId, layers);
+    this.set(chatId, last.id, layers);
   }
 
-  private set(chatId: string, layers: Layers) {
-    const ids = () =>
-      this.scene(chatId)
-        .map(({ id }) => id)
-        .join();
-    const before = ids();
-    this.scenes.set(chatId, layers);
-    if (ids() !== before) this.events.changed("sounds", chatId);
+  private set(chatId: string, after: string | null, layers: Layers) {
+    const ids = ({ sounds }: SoundScene) => sounds.map(({ id }) => id).join();
+    const before = this.scene(chatId);
+    this.scenes.set(chatId, { after, layers });
+    if (ids(this.scene(chatId)) !== ids(before)) this.events.changed("sounds", chatId);
+    // The same sounds go on, so they still belong to the message that brought them.
+    else if (after && before.after) this.scenes.set(chatId, { after: before.after, layers });
   }
 
   /** The recording for something the writer asked for, or null when none fits. */

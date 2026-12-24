@@ -57,6 +57,7 @@ export type CastRow = {
   connectionId: string | null;
   modelId: string | null;
   generationJson: string;
+  color: string | null;
   leftAt: number | null;
 };
 

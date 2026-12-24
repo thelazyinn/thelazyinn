@@ -134,7 +134,7 @@ export function Activity({
             ? "reply.tool"
             : undefined
       }
-      className="mb-1 font-sans text-xs"
+      className="inn-activity mb-1 font-sans text-xs"
     >
       <button
         type="button"

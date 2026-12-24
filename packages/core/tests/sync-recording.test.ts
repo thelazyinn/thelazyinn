@@ -415,7 +415,7 @@ describe("moving to version 5", () => {
     expect(opened).toMatchObject({ status: "ready", migratedFrom: 4 });
     const tree = await StoryTree.load(new Store(next.db), "c");
     expect(tree.children.get(null)?.map((row) => row.id)).toEqual(["m3", "m2", "m1"]);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     await next.close();
   });
 });

@@ -30,11 +30,11 @@ Keep it as calm as a book, or build it up into a full tabletop game with sandbox
 Most roleplay frontends make you pick between *simple but rigid* and *powerful but buried in dashboards*. The Lazy Inn starts as a quiet writing sanctuary and grows only when you ask it to:
 
 - **Sanctuary, not a dashboard** — Open a story and write. Switch between **Bubbles**, **Novel**, and **Tavern Script** layouts across **8 themes** (dark & light) with customizable reading typography.
-- **Branching stories & full state rollback** — Swipe for alternate replies or branch from any earlier message. Every path is preserved in local SQLite, and addon state (HP, inventory, scene trackers) rolls back with the branch automatically.
+- **Branching stories & full state rollback** — Swipe for alternate replies or branch from any earlier message. Every path is preserved in local SQLite, and addon state (moods, HP, scene trackers) rolls back with the branch automatically.
 - **Pictures when you want them** — Illustrate a story moment, paint character and persona portraits, or start a character from a few pictures. The app writes for the kind of model you picked, keeps people and clothes the same from picture to picture, and makes nothing until you ask. Works with cloud services and your own ComfyUI.
 - **Voices and dictation** — Hear a message in one voice, or performed with a narrator, a voice for each character and feeling. Say your next line instead of typing it; the app knows the names in your story. Or open voice mode and talk with your characters out loud.
 - **Character tools** — Tidy up imported cards, rewrite a single field with AI, and write or generate your own story opening.
-- **Sandboxed, permission-gated addons** — Addons run in an isolated worker/iframe sandbox with **9 plain-language permissions**, spending/token caps, and typed AI tool calls—no XML scraping, no raw access to your API keys. **RPG Dice & Trackers** comes built in, made with the same public MIT SDK.
+- **Sandboxed, permission-gated addons** — Addons run in an isolated worker/iframe sandbox with **9 plain-language permissions**, spending/token caps, and typed AI tool calls—no XML scraping, no raw access to your API keys. A **Mood Tracker** comes built in, made with the same public MIT SDK.
 - **100% local-first & bring your own key** — No login wall, no cloud database, no subscription markup, no tracking. Stories live on your device, requests go straight to the AI service or local model you choose, and backups are single `.zip` files you own. While sync is on, the app sends [a few anonymous numbers](https://thelazyinn.app/privacy) once a day; one switch in Settings, Sync turns that off.
 
 ---
@@ -48,7 +48,7 @@ Most roleplay frontends make you pick between *simple but rigid* and *powerful b
       <p align="center"><strong>Themes & reading styles</strong> — 8 built-in looks, live typography preview, and Bubbles, Novel, or Tavern Script layouts.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="./docs/images/addons.png" alt="Addons screen inspecting RPG Dice and Trackers permissions and limits" />
+      <img src="./docs/images/addons.png" alt="Addons screen inspecting an addon's permissions and limits" />
       <p align="center"><strong>Sandboxed addons</strong> — Inspect permissions, token limits, and tools before approving. Install from a file or GitHub link.</p>
     </td>
   </tr>
@@ -151,7 +151,7 @@ export default defineAddon({
 - **Feature-by-Feature Examples Cookbook:** [thelazyinn.app/docs/addons/examples](https://thelazyinn.app/docs/addons/examples)
 - **SDK API Reference:** [thelazyinn.app/docs/addons/sdk-reference](https://thelazyinn.app/docs/addons/sdk-reference)
 - **Plain-text docs for AI coding assistants:** [thelazyinn.app/docs/llms.txt](https://thelazyinn.app/docs/llms.txt) · [thelazyinn.app/docs/llms-full.txt](https://thelazyinn.app/docs/llms-full.txt)
-- **In-repo examples & bundled addons:** [packages/sdk/examples](./packages/sdk/examples) (`dice`, `mood-card`) · [packages/addons](./packages/addons) (`rpg-tools`)
+- **In-repo examples & bundled addons:** [packages/sdk/examples](./packages/sdk/examples) (`dice`, `mood-card`) · [packages/addons](./packages/addons) (`mood-tracker`)
 
 ---
 
@@ -225,7 +225,7 @@ thelazyinn/
 │   ├── core/                 # @thelazyinn/core (engine, SQLite storage, presets, addon host)
 │   ├── platform/             # @thelazyinn/platform (web, Electron & Android bridges)
 │   ├── node-host/            # @thelazyinn/node-host (desktop main process & test host)
-│   └── addons/               # bundled addon (rpg-tools)
+│   └── addons/               # bundled addon (mood-tracker)
 ├── docs/                     # architecture, decisions, content policy, README screenshots
 └── registry/                 # curated Discover registry source & build script
 ```

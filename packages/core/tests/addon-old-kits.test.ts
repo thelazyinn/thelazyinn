@@ -1,7 +1,6 @@
 import { defineAddon, type Inn } from "@thelazyinn/sdk";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import rpgToolsManifest from "../../addons/rpg-tools/manifest.json" with { type: "json" };
 import { matchesSdk, readManifest } from "../src/addons/manifest.js";
 import { Store } from "../src/db/store.js";
 import type { Engine } from "../src/index.js";
@@ -9,6 +8,19 @@ import { connected } from "./engine-setup.js";
 import { testSandbox } from "./test-sandbox.js";
 
 const ID = "test.addon";
+/** As the dice and trackers had it that came with the app until 0.5. */
+const madeFor03 = {
+  id: "thelazyinn.old-tools",
+  name: "Old tools",
+  version: "0.1.0",
+  sdkVersion: "^0.3.0",
+  stateVersion: 2,
+  license: "AGPL-3.0-or-later",
+  icon: "lucide:dices",
+  worksIn: ["story"],
+  permissions: ["prompt"],
+  tools: [{ name: "roll_dice", label: "Roll dice", description: "The AI rolls dice." }],
+};
 
 async function install(engine: Engine, code: string, more: Record<string, unknown> = {}) {
   const manifest = {
@@ -39,9 +51,8 @@ describe("addon kit versions", () => {
     for (const range of ["^0.6.0", "^0.2.0", "^1.0.0"]) expect(matchesSdk(range)).toBe(false);
   });
 
-  it("still loads a real 0.3 addon", () => {
-    expect(rpgToolsManifest.sdkVersion).toBe("^0.3.0");
-    expect(readManifest(rpgToolsManifest, true).id).toBe(rpgToolsManifest.id);
+  it("still loads a 0.3 addon", () => {
+    expect(readManifest(madeFor03, true).id).toBe(madeFor03.id);
   });
 
   it.each([
@@ -49,7 +60,7 @@ describe("addon kit versions", () => {
     ["image", "making pictures for the app"],
     ["sync", "storing sync files"],
   ])("refuses the %s slot and says what it was", (slot, words) => {
-    expect(() => readManifest({ ...rpgToolsManifest, slots: [slot] }, true)).toThrow(words);
+    expect(() => readManifest({ ...madeFor03, slots: [slot] }, true)).toThrow(words);
   });
 
   it("keeps an installed addon with a removed slot, off, and says why", async () => {

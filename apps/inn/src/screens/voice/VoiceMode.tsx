@@ -107,9 +107,10 @@ function Room({ chatId, meta, messages, onClose }: Props) {
   const { session, state } = useTalk(
     chatId,
     useCallback((moment) => onMoment.current(moment), []),
+    messages,
   );
-  const { talk, scape } = session;
-  useSoundscape(scape, chatId, meta.own, state.phase);
+  const { talk, scape, scene } = session;
+  useSoundscape(scape, scene, chatId, meta.own, state.phase);
   const [isSettings, setSettings] = useState(false);
   const [isLog, setLog] = useState(false);
   const logButton = useRef<HTMLButtonElement>(null);

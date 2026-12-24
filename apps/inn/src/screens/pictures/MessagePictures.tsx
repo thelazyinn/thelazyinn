@@ -72,7 +72,7 @@ export function MessagePictures({ chatId, messageId }: { chatId: string; message
   if (!pictures?.length && !stage && !job) return null;
   const size = settings?.pictureSize ?? "portrait";
   return (
-    <div className="mt-2 flex min-w-0 flex-col gap-2 font-sans">
+    <div className="inn-pictures mt-2 flex min-w-0 flex-col gap-2 font-sans">
       {pictures?.map((picture) => (
         <Shot key={picture.id} picture={picture} onOpen={() => setViewing(picture)} />
       ))}
@@ -110,7 +110,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
 
   if (job.phase === "failed") {
     return (
-      <div ref={slot} className="max-w-[min(100%,32rem)]">
+      <div ref={slot} className="w-full max-w-[min(100%,32rem)]">
         <Problem error={job.error}>
           <Button size="sm" onClick={() => pictureJobs.retry(job.messageId)}>
             <RefreshCw aria-hidden />
@@ -131,7 +131,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
   }
 
   return (
-    <div ref={slot} className="flex max-w-[min(100%,32rem)] flex-col gap-3">
+    <div ref={slot} className="flex w-full max-w-[min(100%,32rem)] flex-col gap-3">
       <Mosaic
         faces={job.faces}
         size={size}

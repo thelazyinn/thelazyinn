@@ -60,7 +60,7 @@ export const STATUS_TEXT: Record<string, string> = {
   stopped: "Stopped",
   needsApproval: "Needs your approval",
   needsUpdate: "Needs an update",
-  unsupported: "Not available on Android yet",
+  unsupported: "Can't run on this device",
 };
 
 export function moveId(ids: readonly string[], id: string, by: -1 | 1): string[] {

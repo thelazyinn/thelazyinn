@@ -54,12 +54,12 @@ const CHAT_STYLE_CARDS: { id: ChatStyle; name: string; hint: string }[] = [
   {
     id: "novel",
     name: "Novel",
-    hint: "Seamless book-like prose flow",
+    hint: "A page of a book, with nothing else on it",
   },
   {
     id: "script",
     name: "Tavern Script",
-    hint: "Compact rows for group scenes",
+    hint: "A play, with names beside the lines",
   },
 ];
 
@@ -486,8 +486,8 @@ export function AppearanceSection() {
           <div
             className={cx(
               settings.chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
-              settings.chatStyle === "novel" && "py-0.5",
-              settings.chatStyle === "script" && "rounded-xl bg-surface/65 px-3 py-2",
+              settings.chatStyle === "novel" && "inn-novel py-0.5",
+              settings.chatStyle === "script" && "py-0.5",
             )}
             style={
               {
@@ -661,8 +661,8 @@ function StreamRevealPreview({
         className={cx(
           "min-h-24",
           chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
-          chatStyle === "novel" && "py-0.5",
-          chatStyle === "script" && "rounded-xl bg-surface/65 px-3 py-2",
+          chatStyle === "novel" && "inn-novel py-0.5",
+          chatStyle === "script" && "py-0.5",
         )}
       >
         <Prose
@@ -760,34 +760,24 @@ function ChatStyleSketch({ style }: { style: ChatStyle }) {
   }
   if (style === "novel") {
     return (
-      <div className="flex h-16 flex-col justify-center gap-2 rounded-lg border border-hairline bg-bg px-2.5 py-2">
-        <div>
-          <span className="block h-1.5 w-full rounded-full bg-dialogue/70" />
-          <span className="mt-1 block h-1.5 w-4/5 rounded-full bg-muted/45" />
-        </div>
-        <div className="border-l-2 border-primary/65 pl-2">
-          <span className="block h-1.5 w-3/4 rounded-full bg-text/65" />
-        </div>
+      <div className="flex h-16 flex-col justify-center gap-1 rounded-lg border border-hairline bg-bg px-4 py-2">
+        <span className="ml-2.5 block h-1 rounded-full bg-muted/50" />
+        <span className="block h-1 w-4/5 rounded-full bg-muted/50" />
+        <span className="ml-2.5 block h-1 rounded-full bg-dialogue/70" />
+        <span className="block h-1 w-3/5 rounded-full bg-dialogue/70" />
+        <span className="mx-4 mt-1 block h-1 rounded-full bg-text/60" />
+        <span className="mx-4 block h-1 w-2/5 rounded-full bg-text/60" />
       </div>
     );
   }
   return (
-    <div className="flex h-16 flex-col justify-center gap-1.5 rounded-lg border border-hairline bg-bg p-2">
-      <div className="flex items-center gap-1.5">
-        <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-accent" />
-        <span className="h-1.5 w-8 rounded-full bg-primary/70" />
-        <span className="h-1.5 flex-1 rounded-full bg-dialogue/65" />
-      </div>
-      <div className="flex items-center gap-1.5 rounded bg-surface px-1 py-1">
-        <span className="size-3 shrink-0 rounded-full bg-primary/35" />
-        <span className="h-1.5 w-6 rounded-full bg-text/60" />
-        <span className="h-1.5 flex-1 rounded-full bg-muted/50" />
-      </div>
-      <div className="flex items-center gap-1.5">
-        <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-accent" />
-        <span className="h-1.5 w-9 rounded-full bg-muted/60" />
-        <span className="h-1.5 flex-1 rounded-full bg-dialogue/55" />
-      </div>
+    <div className="grid h-16 grid-cols-[2.25rem_1fr] content-center items-center gap-x-2 gap-y-1.5 rounded-lg border border-hairline bg-bg p-2">
+      <span data-tint="teal" className="ml-auto h-1.5 w-6 rounded-full bg-who" />
+      <span className="h-1.5 rounded-full bg-dialogue/65" />
+      <span className="ml-auto h-1.5 w-7 rounded-full bg-primary/80" />
+      <span className="h-1.5 w-3/4 rounded-full bg-text/60" />
+      <span data-tint="rose" className="ml-auto h-1.5 w-5 rounded-full bg-who" />
+      <span className="h-1.5 w-11/12 rounded-full bg-dialogue/65" />
     </div>
   );
 }

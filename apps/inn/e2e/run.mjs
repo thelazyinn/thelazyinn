@@ -92,6 +92,8 @@ const wavBase64 = wav.toString("base64");
 
 /** Nothing from inside a closed-off frame may reach the app, its data or the network. */
 async function attackFrom(page) {
+  await page.go("settings/addons");
+  await page.click("Turn on Mood Tracker");
   await waitUntil("a running addon", () =>
     page.evaluate("Boolean(document.querySelector('iframe[sandbox]'))"),
   );
@@ -130,6 +132,8 @@ async function attackFrom(page) {
       `frame ${i} 10 callbacks should span >= 9 real refreshes (spanMs=${spanMs})`,
     );
   }
+  // It would ask the AI after every reply, and take answers meant for later steps.
+  await page.click("Turn on Mood Tracker");
 }
 
 const running = [];

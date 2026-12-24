@@ -1,11 +1,22 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
 import { ArrowDown, Flag } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { useSettings } from "../../lib/settings";
 import { Button, cx } from "../../ui/controls";
 import { MessagePicturesProvider } from "../pictures/MessagePictures";
+import { castColors, isGroup } from "./castColors";
 import type { Other } from "./MessageActions";
 import { MessageItem } from "./MessageItem";
+import { scriptColumn } from "./scriptColumn";
 import type { SendingMessage } from "./useStory";
 
 const NO_OTHERS: Other[] = [];
@@ -46,6 +57,10 @@ export function MessageList({
   const [isLoading, setLoading] = useState(false);
 
   const members = useMemo(() => new Map(cast.map((member) => [member.id, member])), [cast]);
+  const colors = useMemo(() => castColors(cast), [cast]);
+  const isInGroup = useMemo(() => isGroup(cast), [cast]);
+  const chatStyle = useSettings()?.chatStyle ?? "bubbles";
+  const names = useMemo(() => scriptColumn(cast.map((member) => member.name)), [cast]);
   const others = useMemo<Other[]>(
     () =>
       cast
@@ -98,13 +113,16 @@ export function MessageList({
   const lastUserId = messages.findLast((message) => message.role === "user")?.id;
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain px-3 md:px-6">
+      <div
+        ref={scrollRef}
+        className="h-full overflow-y-auto overscroll-contain px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
+      >
         <div
           ref={contentRef}
           role="log"
           aria-label="The story"
           className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-4"
-          style={{ paddingBottom: "calc(var(--composer-h, 8.5rem) + 1rem)" }}
+          style={{ "--script-names": names } as CSSProperties}
         >
           {hasOlder && (
             <div className="flex justify-center pb-3 font-sans">
@@ -115,7 +133,11 @@ export function MessageList({
           )}
           <MessagePicturesProvider messageIds={messageIds} faces={faces}>
             {messages.map((message) => (
-              <div key={message.id} data-message-id={message.id}>
+              <div
+                key={message.id}
+                data-message-id={message.id}
+                data-tint={colors.get(message.participantId ?? "")}
+              >
                 {message.id === contextStartId && (
                   <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
                     <span className="h-px flex-1 bg-hairline" />
@@ -132,24 +154,41 @@ export function MessageList({
                   isBusy={isBusy}
                   isStart={message.id === contextStartId}
                   others={writers}
+                  isInGroup={isInGroup}
                 />
                 {note?.messageId === message.id && note.content}
               </div>
             ))}
           </MessagePicturesProvider>
           {sending && (
-            <article className="flex flex-col items-end opacity-75" aria-label="Sending message">
-              <div className="max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]">
+            <article
+              className={cx("opacity-75", chatStyle === "bubbles" && "flex flex-col items-end")}
+              aria-label="Sending message"
+            >
+              <div
+                className={cx(
+                  chatStyle === "bubbles" &&
+                    "max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
+                  chatStyle === "novel" && "mx-6 md:mx-12",
+                  chatStyle === "script" && "pl-4 md:pl-[calc(var(--script-names)+1.25rem)]",
+                )}
+              >
                 {sending.text && <p className="whitespace-pre-wrap break-words">{sending.text}</p>}
                 <p className="mt-1 font-sans text-[11px] text-muted">Sending…</p>
               </div>
             </article>
           )}
           {children}
+          {/* Not padding: the list only follows its end when what is inside it grows. */}
+          <div
+            aria-hidden
+            className="shrink-0"
+            style={{ height: "calc(var(--composer-h, 8.5rem) + 0.375rem)" }}
+          />
         </div>
       </div>
       <div
-        className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
+        className="pointer-events-none absolute inset-x-0 z-20 px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
         style={{
           bottom: "calc(var(--composer-h, 8.5rem) + var(--reading-bar-h, 0rem) + 0.25rem)",
         }}

@@ -20,7 +20,13 @@ import type {
   WindowOptions,
 } from "@thelazyinn/sdk";
 import { z } from "zod";
-import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
+import {
+  endOpenTools,
+  HAS_OPEN_TOOLS,
+  type MessagePart,
+  type Store,
+  searchTextOf,
+} from "../db/store.js";
 import type { Chats } from "../engine/chats.js";
 import { EngineError } from "../engine/errors.js";
 import type { Events } from "../engine/events.js";
@@ -92,6 +98,8 @@ export type BundledAddon = {
   chatCss?: string;
   frames?: Record<string, FrameBundle>;
   assets?: ReadonlyMap<string, Uint8Array>;
+  /** Waits until the user turns it on. */
+  isOffAtFirst?: boolean;
 };
 
 export type AddonOrigin = {
@@ -252,6 +260,8 @@ export type Work = {
 };
 
 export type OpenWindowInfo = {
+  /** Higher for each window opened, also when the same one is opened again. */
+  serial: number;
   key: string;
   addonId: string;
   addonName: string;
@@ -470,6 +480,9 @@ const NO_PERM_EVENTS = new Set<keyof FeedEvents>([
   "settings.changed",
 ]);
 
+/** Never starts over while the page lives, even when the engine does. */
+let windowSerial = 0;
+
 /** Installs addons, runs each in its own sandbox, and lets them take part in stories. */
 export class Addons implements AddonPort {
   private readonly running = new Map<string, RunningAddon>();
@@ -517,15 +530,15 @@ export class Addons implements AddonPort {
   /** Adds or updates the addons that come with the app. They are approved in advance. */
   async seed(): Promise<void> {
     const statements: SqlStatement[] = RETIRED_ADDON_IDS.flatMap((id) => [
-      // The app does their work now, so nothing has to wait for them.
+      // They can't be had anymore, so nothing has to wait for them.
       { sql: "DELETE FROM addon_requires WHERE addonId = ? OR requiredId = ?", params: [id, id] },
       { sql: "DELETE FROM addons WHERE id = ? AND isBundled = 1", params: [id] },
     ]);
-    for (const { manifest: raw } of this.bundled) {
+    for (const { manifest: raw, isOffAtFirst } of this.bundled) {
       const manifest = readManifest(raw, true);
       const now = this.store.now();
       statements.push({
-        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, isBundled, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, isBundled, isEnabled, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
               ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version, manifestJson = excluded.manifestJson,
                 approvedJson = CASE WHEN json_extract(addons.approvedJson, '$.limits') IS NULL THEN excluded.approvedJson
                   ELSE json_set(excluded.approvedJson, '$.limits', json_extract(addons.approvedJson, '$.limits')) END`,
@@ -535,6 +548,7 @@ export class Addons implements AddonPort {
           manifest.version,
           JSON.stringify(manifest),
           JSON.stringify(approvalFor(manifest, { promptTokens: 6_000 })),
+          isOffAtFirst ? 0 : 1,
           now,
           now,
         ],
@@ -567,7 +581,14 @@ export class Addons implements AddonPort {
     await Promise.all(
       rows
         .filter((row) => !paused.has(row.id))
-        .map((row) => this.ready(row.id).catch(() => undefined)),
+        .map((row) =>
+          this.ready(row.id)
+            // The app can be in a story before its addons are up.
+            .then(async () => {
+              if (this.openChatId) await this.restoreRememberedWindows(this.openChatId, row.id);
+            })
+            .catch(() => undefined),
+        ),
     );
     this.events.changed("addons");
   }
@@ -583,25 +604,11 @@ export class Addons implements AddonPort {
     for (const [table, key, where] of tables) {
       const rows = await this.store.all<{ id: string; partsJson: string }>(
         `SELECT ${key} AS id, partsJson FROM ${table}
-         WHERE ${where} AND (partsJson LIKE '%"status":"running"%' OR partsJson LIKE '%"status":"starting"%')`,
+         WHERE ${where} AND ${HAS_OPEN_TOOLS}`,
       );
       for (const row of rows) {
-        let changed = false;
-        const next = (JSON.parse(row.partsJson) as MessagePart[]).map((part): MessagePart => {
-          if (
-            part.type !== "tool_call" ||
-            (part.status !== "running" && part.status !== "starting")
-          ) {
-            return part;
-          }
-          changed = true;
-          return {
-            ...part,
-            status: "failed",
-            result: { ...(part.result ?? {}), text: "The app was closed", isError: true },
-          };
-        });
-        if (!changed) continue;
+        const next = endOpenTools(JSON.parse(row.partsJson) as MessagePart[], "The app was closed");
+        if (!next) continue;
         statements.push(
           table === "messages"
             ? {
@@ -3010,6 +3017,13 @@ export class Addons implements AddonPort {
     this.refresh(run);
   }
 
+  /** A copied story starts with the same addons turned off. */
+  storyCopied(from: string, to: string): void {
+    for (const key of [...this.storyDisabled]) {
+      if (key.endsWith(`:${from}`)) this.storyDisabled.add(key.slice(0, -from.length) + to);
+    }
+  }
+
   async setStoryEnabled(input: {
     chatId: string;
     addonId: string;
@@ -3930,8 +3944,10 @@ export class Addons implements AddonPort {
       };
       job?.signal?.addEventListener("abort", onAbort);
 
+      windowSerial += 1;
       const entry: OpenWindow = {
         key,
+        serial: windowSerial,
         addonId: run.id,
         addonName: run.manifest.name,
         id,
@@ -4011,7 +4027,7 @@ export class Addons implements AddonPort {
     ]);
   }
 
-  private async restoreRememberedWindows(chatId: string): Promise<void> {
+  private async restoreRememberedWindows(chatId: string, addonId?: string): Promise<void> {
     const rows = await this.store.all<{
       addonId: string;
       windowId: string;
@@ -4020,6 +4036,7 @@ export class Addons implements AddonPort {
       chatId,
     ]);
     for (const row of rows) {
+      if (addonId && row.addonId !== addonId) continue;
       const run = this.running.get(row.addonId);
       if (!run?.manifest.worksIn.includes("story")) continue;
       if (!(await this.isEnabledInStory(run.id, chatId))) continue;

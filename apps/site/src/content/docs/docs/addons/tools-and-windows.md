@@ -184,7 +184,7 @@ You can call `const answer = await inn.ui.open("confirm-choice", "The trapdoor c
 
 Window modes (`options.as`):
 
-- `"floating"` — draggable window on desktop, sheet on phone (`remember: true` restores its position with the story)
+- `"floating"` — a window beside the story on desktop, which people can drag anywhere; on a phone, a page in the strip above the message box, which people unfold in place (`remember: true` opens it again with the story). The app may make it narrower than you asked, down to 240 pixels, and shorter on a phone, so let the content wrap. The title, close button and placement belong to the app
 - `"popup"` — centered modal dialog
 - `"side"` — side panel
 - `"full"` — full-screen overlay

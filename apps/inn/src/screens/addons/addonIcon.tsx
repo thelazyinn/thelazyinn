@@ -3,6 +3,7 @@ import {
   Dices,
   Heart,
   HeartPulse,
+  Hexagon,
   List,
   Map as MapIcon,
   Pencil,
@@ -33,6 +34,7 @@ const ICONS: Record<string, ReactNode> = {
   map: <MapIcon />,
   star: <Star />,
   list: <List />,
+  hexagon: <Hexagon />,
 };
 
 /** `lucide:<name>` or `emoji:<char>`. Names the app doesn't know get a puzzle piece. */

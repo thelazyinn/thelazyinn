@@ -1,4 +1,4 @@
-import type { CastMember } from "@thelazyinn/core";
+import { CAST_COLORS, type CastMember } from "@thelazyinn/core";
 import {
   ArrowDown,
   ArrowUp,
@@ -13,11 +13,13 @@ import {
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
-import { Button, Choice, IconButton } from "../../ui/controls";
+import { Button, Choice, cx, IconButton } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
+import { Unfold } from "../../ui/motion";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { ModelPicker } from "../settings/ModelPicker";
 import { CharacterPicker } from "./CharacterPicker";
+import { castColors, isGroup } from "./castColors";
 import type { StoryMeta } from "./useStory";
 
 const NONE = "__none";
@@ -41,6 +43,9 @@ export function CastSection({
   const [isAdding, setAdding] = useState(false);
   const [opened, setOpened] = useState<string>();
   const people = meta.cast.filter((member) => member.kind === "ai" && !member.hasLeft);
+  const [coloring, setColoring] = useState<string>();
+  const colors = castColors(meta.cast);
+  const hasColors = isGroup(meta.cast);
   const me = meta.cast.find((member) => member.id === meta.activeParticipantId);
 
   const move = (index: number, by: -1 | 1) => {
@@ -82,6 +87,19 @@ export function CastSection({
                 <Button size="xs" onClick={() => onReplacing(member.id)}>
                   Replace
                 </Button>
+              )}
+              {hasColors && (
+                <button
+                  type="button"
+                  aria-label={`${member.name}'s color: ${nameOf(colors.get(member.id) ?? "none")}`}
+                  title="Color"
+                  aria-expanded={coloring === member.id}
+                  data-tint={colors.get(member.id)}
+                  onClick={() => setColoring(coloring === member.id ? undefined : member.id)}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent/55 max-md:size-11"
+                >
+                  <Dot isPlain={!colors.has(member.id)} />
+                </button>
               )}
               <Menu
                 items={[
@@ -125,6 +143,14 @@ export function CastSection({
                 </IconButton>
               </Menu>
             </div>
+            <Unfold isOpen={hasColors && coloring === member.id}>
+              <Colors
+                member={member}
+                onPick={(color) =>
+                  void attempt(() => ask("cast.update", { chatId, id: member.id, color }))
+                }
+              />
+            </Unfold>
             <button
               type="button"
               aria-expanded={opened === member.id}
@@ -202,5 +228,56 @@ export function CastSection({
         }}
       />
     </div>
+  );
+}
+
+const nameOf = (color: string) => color.charAt(0).toUpperCase() + color.slice(1);
+
+function Dot({ isPlain }: { isPlain?: boolean }) {
+  return (
+    <span
+      className={cx(
+        "size-4 rounded-full border",
+        isPlain ? "border-dashed border-muted" : "border-bubble-who-line bg-who",
+      )}
+      aria-hidden
+    />
+  );
+}
+
+/** What tells this character apart in a group: their bubbles, or their name in the other layouts. */
+function Colors({
+  member,
+  onPick,
+}: {
+  member: CastMember;
+  onPick: (color: CastMember["color"]) => void;
+}) {
+  return (
+    <fieldset className="mt-2 flex flex-wrap items-center gap-0.5">
+      <legend className="sr-only">Color for {member.name}</legend>
+      {[...CAST_COLORS, "none" as const].map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={nameOf(color)}
+          title={nameOf(color)}
+          aria-pressed={member.color === color}
+          data-tint={color === "none" ? undefined : color}
+          onClick={() => onPick(color)}
+          className="flex size-7 items-center justify-center rounded-full border border-transparent transition-colors hover:bg-accent/55 aria-pressed:border-primary max-md:size-10"
+        >
+          <Dot isPlain={color === "none"} />
+        </button>
+      ))}
+      <Button
+        size="xs"
+        look={member.color === null ? "tint" : "quiet"}
+        aria-pressed={member.color === null}
+        onClick={() => onPick(null)}
+      >
+        Automatic
+      </Button>
+    </fieldset>
   );
 }

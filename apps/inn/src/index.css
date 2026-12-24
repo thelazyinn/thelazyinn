@@ -32,8 +32,12 @@
   --inn-surface: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
   --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 13%, var(--inn-card));
   --inn-bubble-user-line: color-mix(in oklab, var(--inn-primary) 26%, var(--inn-border));
+  /* Who is speaking. A group gives each character a hue; alone, a reply stays plain. */
+  --inn-who: var(--inn-narration);
+  --inn-bubble-who: var(--inn-card);
   --inn-line-soft: color-mix(in oklab, var(--inn-border) 58%, transparent);
   --inn-line-hairline: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  --inn-bubble-who-line: var(--inn-line-hairline);
 
   /* Brand lockup colors */
   --logo-bg: var(--inn-primary);
@@ -88,6 +92,41 @@
   color-scheme: light;
 }
 
+[data-tint] {
+  --inn-who: oklch(0.8 0.1 var(--inn-hue));
+  --inn-bubble-who: color-mix(in oklab, var(--inn-who) 10%, var(--inn-card));
+  --inn-bubble-who-line: color-mix(in oklab, var(--inn-who) 26%, var(--inn-border));
+}
+[data-mode="light"] [data-tint] {
+  --inn-who: oklch(0.47 0.11 var(--inn-hue));
+  --inn-bubble-who: color-mix(in oklab, var(--inn-who) 8%, var(--inn-card));
+  --inn-bubble-who-line: color-mix(in oklab, var(--inn-who) 24%, var(--inn-border));
+}
+[data-tint="teal"] {
+  --inn-hue: 190;
+}
+[data-tint="rose"] {
+  --inn-hue: 10;
+}
+[data-tint="violet"] {
+  --inn-hue: 295;
+}
+[data-tint="amber"] {
+  --inn-hue: 85;
+}
+[data-tint="sky"] {
+  --inn-hue: 240;
+}
+[data-tint="sage"] {
+  --inn-hue: 145;
+}
+[data-tint="orchid"] {
+  --inn-hue: 330;
+}
+[data-tint="coral"] {
+  --inn-hue: 45;
+}
+
 /* Inline seamless desktop title bar insets & drag regions (Electron macOS & Windows) */
 :root[data-desktop-titlebar="mac"]:not([data-desktop-fullscreen="true"]) {
   --inn-mac-controls-top: 52px;
@@ -130,6 +169,9 @@
   --color-scrim: var(--inn-scrim);
   --color-bubble-user: var(--inn-bubble-user);
   --color-bubble-user-line: var(--inn-bubble-user-line);
+  --color-who: var(--inn-who);
+  --color-bubble-who: var(--inn-bubble-who);
+  --color-bubble-who-line: var(--inn-bubble-who-line);
   --font-sans: var(--inn-ui-font);
   --font-reading: var(--inn-reading);
 }
@@ -415,6 +457,18 @@
   transform: translateY(-6px) scale(0.97);
 }
 
+.inn-addon-window {
+  transition:
+    opacity 150ms var(--ease-out-quint),
+    transform 150ms var(--ease-out-quint);
+}
+@starting-style {
+  .inn-addon-window {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 /* Roleplay prose & rich markdown typography */
 .inn-prose {
   font-family: var(--inn-reading);
@@ -424,6 +478,35 @@
 }
 .inn-prose-streaming {
   text-wrap: wrap;
+}
+
+/* Novel: a printed page. Paragraphs are told apart by their first line, so the gap a reader
+   chose only counts for what is above the usual one. */
+.inn-novel {
+  --inn-picture-h: min(72dvh, 38rem);
+}
+.inn-novel .inn-prose > p + p {
+  text-indent: 1.5em;
+}
+.inn-novel .inn-prose > p:not(:last-child) {
+  margin-bottom: max(0em, calc(var(--inn-paragraph-gap) - 0.75em));
+}
+/* Nothing has a box there, so what is quiet starts where the words do. */
+.inn-novel .inn-activity,
+.inn-script .inn-activity {
+  margin-left: -0.375rem;
+}
+.inn-novel .inn-pictures {
+  align-items: center;
+  margin-block: 1rem;
+}
+.inn-opening .inn-prose:first-child > p:first-child::first-letter {
+  float: left;
+  margin: 0.06em 0.09em 0 0;
+  color: var(--inn-dialogue);
+  font-size: calc((var(--inn-line-height) + 0.7) * 1.43em);
+  font-style: normal;
+  line-height: 0.82;
 }
 .inn-prose q em {
   color: inherit;

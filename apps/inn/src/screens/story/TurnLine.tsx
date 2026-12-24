@@ -1,6 +1,7 @@
-import type { CastMember } from "@thelazyinn/core";
+import type { CastColor, CastMember } from "@thelazyinn/core";
 import { ask } from "../../lib/engine";
-import { Button } from "../../ui/controls";
+import { useSettings } from "../../lib/settings";
+import { Button, cx } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { InkDots } from "./MessageParts";
@@ -32,19 +33,40 @@ export function TurnLine({
   turn,
   member,
   hasReply,
+  tint,
 }: {
   chatId: string;
   turn: TurnInfo;
   member: CastMember | undefined;
   hasReply: boolean;
+  tint?: CastColor;
 }) {
   const { attempt } = useFeedback();
+  const chatStyle = useSettings()?.chatStyle ?? "bubbles";
   const speaker = member?.name;
   const isAfterwards = turn.stage === "saving" || turn.stage === "addons";
   if (hasReply && !isAfterwards) return null;
+  if (!isAfterwards && chatStyle !== "bubbles") {
+    return (
+      <p
+        role="status"
+        className={cx(
+          "flex items-center gap-2.5 py-1 font-sans text-xs font-medium",
+          chatStyle === "script" && "max-md:pl-4 md:pl-[calc(var(--script-names)+1.25rem)]",
+        )}
+      >
+        <InkDots />
+        <span className="inn-shimmer">{words(turn, speaker)}</span>
+      </p>
+    );
+  }
   if (!isAfterwards && member) {
     return (
-      <div role="status" className="relative flex items-start py-1 font-sans md:gap-3">
+      <div
+        role="status"
+        data-tint={tint}
+        className="relative flex items-start py-1 font-sans md:gap-3"
+      >
         {member && (
           <Portrait
             name={member.name}
@@ -57,7 +79,7 @@ export function TurnLine({
           <span className="inn-shimmer mb-0.5 block px-0.5 text-xs font-medium max-md:mb-1 max-md:pl-8 max-md:leading-6">
             {words(turn, speaker)}
           </span>
-          <div className="inline-flex min-h-11 items-center rounded-2xl rounded-tl-sm border border-hairline bg-card px-4 shadow-[var(--shadow-card)]">
+          <div className="inline-flex min-h-11 items-center rounded-2xl rounded-tl-sm border border-bubble-who-line bg-bubble-who px-4 shadow-[var(--shadow-card)]">
             <InkDots />
           </div>
         </div>

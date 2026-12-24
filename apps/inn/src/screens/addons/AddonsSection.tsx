@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, FileUp, Link2 } from "lucide-react";
-import { ask, platform } from "../../lib/engine";
+import { ask } from "../../lib/engine";
 import { href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, cx, IconButton, Toggle } from "../../ui/controls";
@@ -149,7 +149,6 @@ export function AddonsList({
       <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
         Addons add tools, buttons and panels to your stories. They run closed off from the app and
         can do only what you approve.
-        {platform.target === "capacitor" && " Addons aren't available on Android yet."}
       </p>
       {error && !list && <ErrorState error={error} onRetry={() => void reload()} />}
       {!list && !error && <Loading />}

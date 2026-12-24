@@ -48,6 +48,7 @@ Hear where the story is: rain on the roof, a fire, a street outside. When a door
 3. Choose **Download all**, about 42 MB, or **Download as I play**. With all of them on your device they start at once and work offline.
 
 - Sounds step back while someone speaks, and nearly go silent while the microphone is on.
+- When the story moves on, the background changes once the voice has finished that reply.
 - **Background** and **Effects** each have their own loudness, or can be off.
 - **Kinds of sounds** are Home, Modern world, Old times and adventure, and Dark and strange. Each story gets the kinds that fit it. Change them for one story with the settings button in voice mode.
 - When no sound fits, you hear nothing instead of a wrong one. An effect that arrives too late is left out.

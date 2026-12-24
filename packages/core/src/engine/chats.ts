@@ -4,6 +4,7 @@ import { fillNames } from "../cards/card.js";
 import type { Store } from "../db/store.js";
 import { createChat, deleteChat } from "../stories/chats.js";
 import { exportStory, type StoryExportFormat } from "../stories/export.js";
+import { forkChat } from "../stories/fork.js";
 import {
   addMessage,
   deleteMessage,
@@ -36,6 +37,19 @@ export type ChatSummary = {
   isReplying: boolean;
 };
 
+/** What tells the people of a group apart. The app decides how each one looks in a theme. */
+export const CAST_COLORS = [
+  "teal",
+  "rose",
+  "violet",
+  "amber",
+  "sky",
+  "sage",
+  "orchid",
+  "coral",
+] as const;
+export type CastColor = (typeof CAST_COLORS)[number];
+
 export type CastMember = {
   id: string;
   kind: "human" | "ai";
@@ -49,7 +63,13 @@ export type CastMember = {
   isMissing: boolean;
   model: ModelRef | null;
   generation: Generation;
+  /** Null leaves the choice to the app. */
+  color: CastColor | "none" | null;
 };
+
+/** A newer app can sync a color this one doesn't know. */
+const colorOf = (saved: string | null): CastMember["color"] =>
+  saved === "none" ? saved : (CAST_COLORS.find((color) => color === saved) ?? null);
 
 const member = (row: CastRow): CastMember => ({
   id: row.id,
@@ -63,6 +83,7 @@ const member = (row: CastRow): CastMember => ({
   isMissing: row.kind === "ai" && row.characterId === null && row.leftAt === null,
   model: castRef(row),
   generation: JSON.parse(row.generationJson) as Generation,
+  color: colorOf(row.color),
 });
 
 export type Note = { id: string; text: string; isEnabled: boolean };
@@ -335,6 +356,16 @@ export class Chats {
     this.addons?.emitFeed("options.changed", { chatId: input.id }, by);
   }
 
+  /** A new story with everything up to a message. Refused while a reply is arriving. */
+  async fork(input: { chatId: string; messageId: string }): Promise<{ id: string }> {
+    const id = await this.turns.hold(input.chatId, () =>
+      forkChat(this.store, input.chatId, input.messageId),
+    );
+    this.addons?.storyCopied(input.chatId, id);
+    this.events.changed("chats", id);
+    return { id };
+  }
+
   async delete(ids: string[]): Promise<void> {
     for (const id of ids) {
       await this.turns.stop(id);
@@ -585,6 +616,7 @@ export class Chats {
       isMuted?: boolean;
       model?: ModelRef | null;
       generation?: Generation;
+      color?: CastMember["color"];
     },
     by: By = { kind: "user" },
   ): Promise<void> {
@@ -595,6 +627,7 @@ export class Chats {
       sets.modelId = input.model?.modelId ?? null;
     }
     if (input.generation) sets.generationJson = JSON.stringify(input.generation);
+    if (input.color !== undefined) sets.color = input.color;
     await this.store.batch([
       updateStatement("chat_participants", input.id, sets, this.store.now()),
     ]);
