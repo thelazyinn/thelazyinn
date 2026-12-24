@@ -3882,6 +3882,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       mainModel: { connectionId: connId, modelId: "m" },
       autoTitles: false,
       setUpStories: false,
+      checkCards: false,
     });
     const chatId = await tale(seedEngine, "Mara");
     await seedEngine.request("chats.show", { id: chatId });
@@ -3931,6 +3932,7 @@ describe("step 6: bundled add-ons and upgrades", () => {
       mainModel: { connectionId: nextConnId, modelId: "m" },
       autoTitles: false,
       setUpStories: false,
+      checkCards: false,
     });
     await engine.request("chats.show", { id: chatId });
 

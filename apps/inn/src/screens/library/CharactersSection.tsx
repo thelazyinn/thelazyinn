@@ -29,14 +29,16 @@ function CharacterList() {
   const { data, error, isLoading, reload } = useQuery("characters.list", undefined, ["characters"]);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
-  const visible = useMemo(
-    () => (data ? filterCharacters(data, { query: "", tag: null, showMature }) : []),
+  const [isNsfw, setIsNsfw] = useState<boolean | null>(null);
+  const tags = useMemo(
+    () => tagsOf((data ?? []).filter((card) => showMature || !card.isNsfw)),
     [data, showMature],
   );
-  const tags = useMemo(() => tagsOf(visible), [visible]);
+  const hasBoth = data?.some((card) => card.isNsfw) && data.some((card) => !card.isNsfw);
+  const rating = hasBoth ? isNsfw : null;
   const shown = useMemo(
-    () => (data ? filterCharacters(data, { query, tag, showMature }) : []),
-    [data, query, tag, showMature],
+    () => (data ? filterCharacters(data, { query, tag, isNsfw: rating }) : []),
+    [data, query, tag, rating],
   );
 
   const create = (
@@ -85,12 +87,35 @@ function CharacterList() {
   } else {
     body = (
       <>
-        {tags.length > 0 && (
+        {(tags.length > 0 || hasBoth) && (
           <fieldset className="inn-scroll-x -mx-4 mb-4 flex gap-2 px-4 md:mx-0 md:px-0">
-            <legend className="sr-only">Filter by tag</legend>
-            {[null, ...tags].map((name) => (
-              <Chip key={name ?? "all"} isOn={tag === name} onClick={() => setTag(name)}>
-                {name ?? "All"}
+            <legend className="sr-only">Filter characters</legend>
+            <Chip
+              isOn={tag === null && rating === null}
+              onClick={() => {
+                setTag(null);
+                setIsNsfw(null);
+              }}
+            >
+              All
+            </Chip>
+            {hasBoth &&
+              [false, true].map((one) => (
+                <Chip
+                  key={String(one)}
+                  isOn={rating === one}
+                  onClick={() => setIsNsfw(rating === one ? null : one)}
+                >
+                  {one ? "NSFW" : "Not NSFW"}
+                </Chip>
+              ))}
+            {tags.map((name) => (
+              <Chip
+                key={name}
+                isOn={tag === name}
+                onClick={() => setTag(tag === name ? null : name)}
+              >
+                {name}
               </Chip>
             ))}
           </fieldset>
@@ -105,6 +130,7 @@ function CharacterList() {
                 onClick={() => {
                   setQuery("");
                   setTag(null);
+                  setIsNsfw(null);
                 }}
               >
                 Clear the filter
@@ -115,7 +141,7 @@ function CharacterList() {
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {shown.map((card) => (
               <li key={card.id}>
-                <CharacterCard {...card} />
+                <CharacterCard {...card} isCovered={card.isNsfw && !showMature} />
               </li>
             ))}
           </ul>
@@ -145,26 +171,35 @@ function CharacterCard({
   name,
   summary,
   avatarHash,
+  isCovered,
 }: {
   id: string;
   name: string;
   summary: string;
   avatarHash: string | null;
+  /** An NSFW card while mature content is off. */
+  isCovered: boolean;
 }) {
   return (
     <a
-      href={href("library", "characters", id)}
+      href={isCovered ? href("settings", "app") : href("library", "characters", id)}
       className="group flex flex-col gap-2 rounded-2xl outline-offset-4"
     >
       <Portrait
         name={name}
         hash={avatarHash}
+        isBlurred={isCovered}
         className="w-full rounded-2xl transition-[border-color,transform] duration-150 group-hover:border-primary/60 group-hover:-translate-y-0.5"
         letterClassName="text-4xl"
       />
       <span className="min-w-0 px-0.5">
         <span className="block truncate text-sm font-medium text-text">{name}</span>
-        {summary && (
+        {isCovered && (
+          <span className="mt-0.5 block text-xs leading-snug text-muted">
+            NSFW. Turn on mature content to open it.
+          </span>
+        )}
+        {summary && !isCovered && (
           <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">{summary}</span>
         )}
       </span>

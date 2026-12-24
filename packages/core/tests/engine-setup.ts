@@ -63,6 +63,7 @@ export async function connected(dir?: string, more?: Partial<EngineOptions>) {
     mainModel: { connectionId, modelId: "test-model" },
     autoTitles: false,
     setUpStories: false,
+    checkCards: false,
   });
   return { ...s, connectionId };
 }

@@ -2550,20 +2550,19 @@ export class Addons implements AddonPort {
     layered: LayeredPresetResult;
     switches: { addonId: string; addonName: string; isEnabled: boolean }[];
     /** Whether mature content is on, and who in the story keeps sexual scenes off. */
-    mature: { isOn: boolean; under18: string[] };
+    mature: { isOn: boolean; under18: string[]; unchecked: string[] };
   }> {
     const settings = await readSettings(this.store);
+    const story =
+      settings.showMatureContent && input.chatId
+        ? await this.turns.checks.cast(await readCast(this.store, input.chatId), settings, {
+            isAsking: false,
+          })
+        : undefined;
     const mature = {
       isOn: settings.showMatureContent,
-      under18:
-        settings.showMatureContent && input.chatId
-          ? await this.turns.ages.under18In(
-              input.chatId,
-              await readCast(this.store, input.chatId),
-              settings,
-              { isAsking: false },
-            )
-          : [],
+      under18: story?.under18 ?? [],
+      unchecked: story?.unchecked ?? [],
     };
     let preset: PresetV1;
     let id: string;

@@ -30,6 +30,29 @@ describe("device names", () => {
 });
 
 describe("two engines", () => {
+  it("don't pay the main model twice to check the same card", async () => {
+    const { phone, laptop } = await two();
+    const [connection] = await laptop.engine.request("connections.list");
+    if (!connection) throw new Error("No connection");
+    await laptop.engine.request("connections.save", { ...connection, key: "secret-key" });
+    await phone.engine.request("settings.set", { checkCards: true });
+    const checked = () =>
+      phone.ai.requests
+        .map(({ body }) => JSON.stringify(body.messages))
+        .filter((text) => text.includes("How old are the people"));
+    await phone.engine.request("characters.save", person("Cora"));
+    await expect.poll(() => checked().length).toBe(1);
+    await catchUp(phone.engine, laptop.engine);
+    await expect
+      .poll(async () => (await laptop.engine.request("characters.list")).map((c) => c.name))
+      .toEqual(["Cora"]);
+
+    // Cards are read in turn, so once this one was read, Cora's turn is over.
+    await laptop.engine.request("characters.save", person("Dov"));
+    await expect.poll(() => checked().some((text) => text.includes("Dov"))).toBe(true);
+    expect(checked().filter((text) => text.includes("Cora"))).toHaveLength(1);
+  });
+
   it("end up with the same stories, cards and pictures", async () => {
     const { storage, phone, laptop } = await two();
     const chatId = await tale(phone.engine, "Ada", "Brin");

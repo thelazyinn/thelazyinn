@@ -106,6 +106,7 @@ async function rig(service = "openrouter", modelId = "acme/voice") {
     speechModel: { connectionId: voiceId, modelId },
     autoTitles: false,
     setUpStories: false,
+    checkCards: false,
   });
   const store = new Store(platform.db);
   const story = async (greeting: string) => {

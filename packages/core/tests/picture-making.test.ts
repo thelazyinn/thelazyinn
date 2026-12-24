@@ -61,6 +61,7 @@ async function rig() {
     mainModel: { connectionId: textId, modelId: "test-model" },
     autoTitles: false,
     setUpStories: false,
+    checkCards: false,
   });
 
   const paintWith = async (

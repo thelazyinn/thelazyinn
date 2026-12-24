@@ -533,3 +533,16 @@ export const MIGRATION_V6_TO_V7: readonly string[] = [
 ];
 
 export const SCHEMA_V7: readonly string[] = [...SCHEMA_V6, ...MIGRATION_V6_TO_V7];
+
+/** Version 8 keeps what a small model said about each card and persona. It never syncs. */
+export const MIGRATION_V7_TO_V8: readonly string[] = [
+  `CREATE TABLE card_checks (
+  ownerId TEXT PRIMARY KEY,
+  textHash TEXT NOT NULL,
+  isNsfw INTEGER NOT NULL CHECK (isNsfw IN (0, 1)),
+  ages TEXT NOT NULL CHECK (ages IN ('adults', 'unclear', 'under18')),
+  checkedAt INTEGER NOT NULL
+) STRICT`,
+];
+
+export const SCHEMA_V8: readonly string[] = [...SCHEMA_V7, ...MIGRATION_V7_TO_V8];

@@ -26,8 +26,8 @@ import {
   originalInsertStatement,
   undo,
 } from "../stories/tree.js";
-import { Ages } from "./adults.js";
 import type { Ai, Generation, ModelRef, ReadyModel } from "./ai.js";
+import { CardChecks } from "./checks.js";
 import { decide } from "./decide.js";
 import { EngineError, errorData, toEngineError } from "./errors.js";
 import type { Events, TurnStage } from "./events.js";
@@ -157,7 +157,7 @@ export type Purpose =
   | "title"
   | "speaker"
   | "setup"
-  | "ages"
+  | "cardCheck"
   | "writeAsMe"
   | "addon"
   | "test"
@@ -227,7 +227,7 @@ export class Turns {
   studio: Pick<PictureStudio, "draft" | "paint" | "requirePainter"> | undefined;
   lore: Pick<Lore, "injections"> | undefined;
   setup: Pick<StorySetup, "settled"> | undefined;
-  readonly ages: Ages;
+  readonly checks: CardChecks;
   /** Looks for a missing key where sync may hold it, and says why it isn't here. */
   keyHint: ((connectionId: string) => Promise<string | undefined>) | undefined;
 
@@ -237,7 +237,7 @@ export class Turns {
     readonly ai: Ai,
     private readonly events: Events,
   ) {
-    this.ages = new Ages(store, ai, this, events);
+    this.checks = new CardChecks(store, ai, this, events);
   }
 
   activeIn(
@@ -1842,8 +1842,8 @@ export class Turns {
     options?: { isAsking: boolean },
   ): Promise<boolean> {
     if (!settings.showMatureContent) return false;
-    const { chat, cast } = story;
-    return (await this.ages.under18In(chat.id, cast, settings, options)).length === 0;
+    const { under18, unchecked } = await this.checks.cast(story.cast, settings, options);
+    return under18.length === 0 && unchecked.length === 0;
   }
 
   /** How full the memory is, and what fills it. Nothing is sent. */

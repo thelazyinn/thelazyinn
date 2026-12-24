@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { TextInput } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Sheet } from "../../ui/overlays";
@@ -24,6 +25,7 @@ export function CharacterPicker({
   onPick: (characterId: string) => void;
   onClose: () => void;
 }) {
+  const showMature = useSettings()?.showMatureContent === true;
   const characters = useQuery("characters.list", isOpen ? undefined : null, ["characters"]);
   const [find, setFind] = useState("");
   const shown = useMemo(
@@ -75,7 +77,11 @@ export function CharacterPicker({
                   onClick={() => onPick(character.id)}
                   className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-accent"
                 >
-                  <Avatar name={character.name} hash={character.avatarHash} />
+                  <Avatar
+                    name={character.name}
+                    hash={character.avatarHash}
+                    isBlurred={character.isNsfw && !showMature}
+                  />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
                     {character.name}
                   </span>

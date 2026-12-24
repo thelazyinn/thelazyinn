@@ -33,7 +33,7 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Unencrypted `http` only on your own device and home network.** Internet addresses must use `https`.
 - **Addons run sandboxed**, with a list of permissions the user approves.
 - **Only the app's own page may use the microphone.** Addon frames never can, and recordings aren't saved.
-- **Sexual scenes are off by default**, shown only with mature content on, and left out when someone in the story reads as under 18. Setting up a new story may switch them on when a model is sure that the card asks for it and that everyone is an adult; the story shows it, with Undo. A decision or helper model reads each card once, and a plain text check always runs as well, for people without such a model and for when it fails. Either one is enough to leave the scenes out. Neither can promise to notice everyone.
+- **Sexual scenes are off by default**, shown only with mature content on, and left out when someone in the story reads as under 18 or hasn't been checked. Setting up a new story may switch them on when a model is sure that the card asks for it and that everyone is an adult; the story shows it, with Undo. A model reads each card once, when it is added or edited, and keeps two separate answers: whether it is NSFW, and whether anyone is under 18. No answer counts the same as someone under 18: the scenes stay out until every card and persona in the story was checked. There is no matching of words for ages: it read only English, and got both kinds of mistakes. The check can still miss someone.
 - **Desktop window rules.** The window can only load the app itself. Web links open in your browser, and only `http` and `https` addresses are opened.
 
 ## Sync

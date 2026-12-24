@@ -70,6 +70,13 @@ The Lazy Inn ships with eight built-in looks (with both dark and light modes ins
 
 A theme **look** is different from a character’s **Looks** field. The field is a short description of what a character looks like, used when you [make pictures](/docs/guide/pictures).
 
-## Mature content filter
+## NSFW cards
 
-Cards tagged as mature are hidden in **Library** and **Discover** by default until you turn on **Mature (NSFW) content** in **Settings → This app**.
+When you add or edit a character, a small model reads the card and notes two things: whether it is NSFW, and whether anyone in it is under 18. It uses your decision model, or else your helper model, or else your main model. Personas are checked for age only.
+
+- While **Mature (NSFW) content** is off in **Settings → This app**, NSFW cards in **Library** are blurred and don’t open, and cards tagged as NSFW are hidden in **Discover**.
+- **Library** gets **NSFW** and **Not NSFW** filters once you have both kinds.
+- A tag such as **NSFW** or **18+** on the card always counts. If the check misses a card, add the tag yourself.
+- Cards you had before, and cards that arrive through sync, are read on their own only if you have a decision model. Without one, a card is read when you edit it or, with mature content on, when a story with it needs the answer.
+- With only a main model, it reads every card you import. That is one small request per card, or a few for a very long one.
+- To stop the checks, turn off **Check cards for NSFW and age** in **Settings → Models**. Sexual scenes then stay off in stories with anyone who hasn't been checked.

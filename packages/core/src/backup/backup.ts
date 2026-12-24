@@ -16,6 +16,7 @@ import {
   SCHEMA_V5,
   SCHEMA_V6,
   SCHEMA_V7,
+  SCHEMA_V8,
 } from "../db/schema.js";
 import {
   type Clock,
@@ -51,6 +52,7 @@ const SCHEMAS: Readonly<Record<number, readonly string[]>> = {
   5: SCHEMA_V5,
   6: SCHEMA_V6,
   7: SCHEMA_V7,
+  8: SCHEMA_V8,
 };
 
 export type BackupManifest = {

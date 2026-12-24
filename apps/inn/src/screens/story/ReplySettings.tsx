@@ -145,7 +145,7 @@ export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMe
   const preset = useQuery(
     "presets.layered",
     { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
-    ["presets", "addons", "chats"],
+    ["presets", "addons", "chats", "characters", "personas"],
   );
   return (
     <div className="flex flex-col gap-4">

@@ -54,7 +54,7 @@ describe("characters", () => {
     expect(filterCharacters(cards, { query: "cozy", tag: null }).map((c) => c.id)).toEqual(["1"]);
   });
 
-  it("hides mature-tagged cards when showMature is false", () => {
+  it("tells NSFW cards by their tags or the check, and filters by it", () => {
     const noir = { id: "4", name: "Noir", tags: ["NSFW", "mystery"], summary: "Mature card" };
     const velvet = { id: "5", name: "Velvet", tags: ["18+"], summary: "Adult card" };
     const mixed = [...cards, noir, velvet];
@@ -62,9 +62,14 @@ describe("characters", () => {
     expect(isMatureCard(noir)).toBe(true);
     expect(isMatureCard(velvet)).toBe(true);
     expect(
-      filterCharacters(mixed, { query: "", tag: null, showMature: false }).map((c) => c.id),
+      filterCharacters(mixed, { query: "", tag: null, isNsfw: false }).map((c) => c.id),
     ).toEqual(["1", "2", "3"]);
-    expect(filterCharacters(mixed, { query: "", tag: null, showMature: true })).toHaveLength(5);
+    expect(
+      filterCharacters(mixed, { query: "", tag: null, isNsfw: true }).map((c) => c.id),
+    ).toEqual(["4", "5"]);
+    expect(filterCharacters(mixed, { query: "", tag: null })).toHaveLength(5);
+    expect(isMatureCard({ tags: [], isNsfw: true })).toBe(true);
+    expect(tagsOf(mixed)).not.toContain("NSFW");
   });
 
   it("lists tags, commonest first", () => {

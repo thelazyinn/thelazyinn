@@ -90,7 +90,8 @@ export type EngineEvents = {
     personaId: string | null;
     stage: "writing" | "painting" | "saving" | "done" | "failed";
   };
-  changed: { what: Changed; ids: string[]; by?: By };
+  /** `isFromSync` marks what another device already dealt with. */
+  changed: { what: Changed; ids: string[]; by?: By; isFromSync?: boolean };
   notice: { chatId?: string; addonId?: string; code: string; details?: Record<string, string> };
   /** Something an addon asks of the screen. Always show its name with it. */
   addon: { addonId: string; name: string } & (

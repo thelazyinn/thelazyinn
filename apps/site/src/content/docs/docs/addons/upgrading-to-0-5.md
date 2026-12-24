@@ -28,7 +28,7 @@ An older addon that asks for a removed slot can't be installed. If it was alread
 - **`inn.ai.decide(request)`** lets a small, fast model pick between fixed options. Each answer is one of your options or `null`.
 - **`inn.ai.picture(request?)`** illustrates a message of the open story with the user's picture model.
 - **`inn.ai.readAloud(messageId?)`** reads a message of the open story with the user's voice.
-- **`matureContent`** is a new flag for preset conditions (`isGroupChat` and `hasTools` were there before). It is false whenever someone in the story reads as under 18, whatever the user has set.
+- **`matureContent`** is a new flag for preset conditions (`isGroupChat` and `hasTools` were there before). It is false whenever someone in the story reads as under 18 or hasn't been checked for age yet, whatever the user has set.
 
 All three calls need the `ai` permission and count towards its limits. A picture counts as 30,000 tokens, and reading aloud as 5 for each letter.
 

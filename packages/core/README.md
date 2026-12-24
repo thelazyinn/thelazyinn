@@ -29,7 +29,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `addons/frame.ts`, `addons/runtime.ts`, `addons/protocol.ts` | The closed-off frame, the `inn` object inside it, and the checked messages between the two. |
 | `addons/package.ts`, `addons/manifest.ts` | Reads addon zips and manifests. |
 | `services/*` | One adapter for each AI service (what it can do, its lists and how it is asked), and the shared requests for pictures, speech, dictation and quick choices. |
-| `engine/decide.ts`, `engine/setup.ts`, `engine/adults.ts` | Picking between fixed options with a small model, setting up a new story from its card, and noticing who may be under 18. |
+| `engine/decide.ts`, `engine/setup.ts`, `engine/checks.ts` | Picking between fixed options with a small model, setting up a new story from its card, noting once for each card whether it is NSFW and who may be under 18. |
 | `lore/*` | Finds the lorebook entries a story mentions. Search patterns run in a worker that is stopped when one hangs. |
 | `presets/*` | Converts SillyTavern presets and tidies them with AI. |
 | `pictures/*`, `cards/looks.ts` | The scene sheet, the picture request for each kind of model, painting, and Looks. |

@@ -31,10 +31,12 @@ export {
   SCHEMA_V5,
   SCHEMA_V6,
   SCHEMA_V7,
+  SCHEMA_V8,
 } from "./db/schema.js";
 export * from "./db/store.js";
 export * from "./engine/ai.js";
 export * from "./engine/chats.js";
+export { hasMatureTag } from "./engine/checks.js";
 export * from "./engine/engine.js";
 export * from "./engine/errors.js";
 export * from "./engine/events.js";

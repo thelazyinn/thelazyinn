@@ -24,6 +24,7 @@ export const LOCAL_TABLES = [
   "sent_prompts",
   "addon_windows",
   "addon_files",
+  "card_checks",
 ] as const;
 
 /** Columns of synced tables that stay on the device, or are worked out on each one. */

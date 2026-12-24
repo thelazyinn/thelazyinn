@@ -2,6 +2,7 @@ import { Check, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { Button, Choice, Segments, TextInput } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
@@ -20,6 +21,7 @@ export function NewStorySheet({
   folderId: string | null;
   onClose: () => void;
 }) {
+  const showMature = useSettings()?.showMatureContent === true;
   const characters = useQuery("characters.list", isOpen ? undefined : null, ["characters"]);
   const personas = useQuery("personas.list", isOpen ? undefined : null, ["personas"]);
   const { attempt } = useFeedback();
@@ -126,10 +128,14 @@ export function NewStorySheet({
                       onClick={() => toggle(character.id)}
                       className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left not-aria-pressed:hover:bg-accent not-aria-pressed:active:bg-accent aria-pressed:bg-primary/12"
                     >
-                      <Avatar name={character.name} hash={character.avatarHash} />
+                      <Avatar
+                        name={character.name}
+                        hash={character.avatarHash}
+                        isBlurred={character.isNsfw && !showMature}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{character.name}</span>
-                        {character.summary && (
+                        {character.summary && (showMature || !character.isNsfw) && (
                           <span className="block truncate text-xs text-muted">
                             {character.summary}
                           </span>

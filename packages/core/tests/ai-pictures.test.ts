@@ -50,6 +50,7 @@ async function rig() {
     mainModel: { connectionId: textId, modelId: "test-model" },
     autoTitles: false,
     setUpStories: false,
+    checkCards: false,
   });
   const { id: paintId } = await engine.request("connections.save", {
     name: "Painter",

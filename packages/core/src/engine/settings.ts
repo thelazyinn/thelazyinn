@@ -56,6 +56,8 @@ export type SharedSettings = {
   /** Small jobs of the helper model that can have a model of their own. */
   titleModel: ModelRef | null;
   tidyModel: ModelRef | null;
+  /** Ask a small model about every card and persona that is added or edited. */
+  checkCards: boolean;
   /** Set the default preset from the card when a story starts. */
   setUpStories: boolean;
   defaultPresetId: string | null;
@@ -151,6 +153,7 @@ const SHARED: SharedSettings = {
   decisionModel: null,
   titleModel: null,
   tidyModel: null,
+  checkCards: true,
   setUpStories: true,
   defaultPresetId: null,
   defaultPersonaId: null,

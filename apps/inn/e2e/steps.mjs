@@ -19,11 +19,12 @@ export async function firstStart(page, ai, key) {
   await page.click("test-model");
   await page.waitForText("Meet someone");
   await page.type("What should they call you?", "Robin");
-  // A new story first asks the AI for its settings, which must not take the first reply's answer.
+  // The AI first checks the character and the persona, and picks the story's settings. None of
+  // these may take the first reply's answer.
   const asked = ai.requests.length;
   await page.click("Start the story");
   await waitUntil("the story", () => page.evaluate("location.hash.startsWith('#/story/')"));
-  await waitUntil("the story's setup", () => ai.requests.length > asked);
+  await waitUntil("the checks and the story's setup", () => ai.requests.length >= asked + 3);
 }
 
 export async function sendMessage(page, ai, text, ...reply) {

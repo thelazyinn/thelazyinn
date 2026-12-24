@@ -112,11 +112,14 @@ export function createEngine(options: EngineOptions) {
     await old?.turns.stopAll();
     old?.addons.stopAll();
     old?.lore.close();
+    old?.turns.checks.close();
     await old?.sync.close();
     parts = undefined;
     started = undefined;
   };
-  events.on("changed", ({ what, by }) => {
+  events.on("changed", (change) => {
+    const { what, by } = change;
+    void parts?.turns.checks.changed(change).catch(() => undefined);
     if (what === "lorebooks" || what === "chats" || what === "characters") parts?.lore.forget();
     if (what === "connections" || what === "models") parts?.reader.forget();
     const actor = by ?? { kind: "user" as const };
@@ -140,6 +143,7 @@ export function createEngine(options: EngineOptions) {
     if (!parts) return;
     parts.addons.stopAll();
     parts.lore.close();
+    parts.turns.checks.close();
     void parts.sync.close();
     parts = undefined;
     started = undefined;
@@ -232,6 +236,7 @@ export function createEngine(options: EngineOptions) {
           sync,
         };
         void addons.startAll().catch(() => undefined);
+        void turns.checks.start().catch(() => undefined);
         sync.start();
         const result: StartResult = {
           status: "ready",

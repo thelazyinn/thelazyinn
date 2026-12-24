@@ -2,10 +2,10 @@ import type { PresetControl, PresetControlValues } from "@thelazyinn/sdk";
 import { type Store, searchTextOf } from "../db/store.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
 import type { Ai } from "./ai.js";
-import { decide, type Questions } from "./decide.js";
+import { type Decided, decide, type Questions } from "./decide.js";
 import type { Events } from "./events.js";
 import { characterFor, loadStory, presetFor, type Story } from "./prompt.js";
-import { readSettings } from "./settings.js";
+import { readSettings, type Settings } from "./settings.js";
 import type { Turns } from "./turns.js";
 
 export type SetupChoice = { id: string; label: string; value: string | boolean; text: string };
@@ -18,7 +18,6 @@ export type SetupState =
 const TIME = 15_000;
 const CARD_LENGTH = 8_000;
 const NSFW = "nsfw";
-const ADULTS = "everyoneIsAdult";
 
 /** What a card can tell. Matters of taste, such as reply length, stay with the person. */
 const ASKED: Record<string, { question: string; not?: readonly string[] }> = {
@@ -121,42 +120,35 @@ export class StorySetup {
     const controls = new Map(
       preset.sections.flatMap((section) => section.controls.map((one) => [one.id, one] as const)),
     );
-    const isMatureAllowed =
-      settings.showMatureContent &&
-      (await this.turns.ages.under18In(chatId, story.cast, settings, { isAsking: false }))
-        .length === 0;
-    const questions = questionsFor(controls, set, hasOpening, isMatureAllowed);
-    if (Object.keys(questions).length === 0) return [];
-    const { answers, error } = await decide(
-      { store, ai: this.ai, turns: this.turns },
-      {
-        purpose: "setup",
-        chatId,
-        settings,
-        fallback: settings.mainModel,
-        state: text,
-        keep: "start",
-        questions,
-        signal: AbortSignal.timeout(TIME),
-      },
-    );
+    const questions = questionsFor(controls, set, hasOpening);
+    const isNsfwOn = this.nsfw(story, controls.get(NSFW), set, settings);
+    const asked: Promise<Decided> =
+      Object.keys(questions).length === 0
+        ? Promise.resolve({ answers: {} })
+        : decide(
+            { store, ai: this.ai, turns: this.turns },
+            {
+              purpose: "setup",
+              chatId,
+              settings,
+              fallback: settings.mainModel,
+              state: text,
+              keep: "start",
+              questions,
+              signal: AbortSignal.timeout(TIME),
+            },
+          );
+    const [{ answers, error }, nsfw] = await Promise.all([asked, isNsfwOn]);
     if (error) throw error;
     const isSure = (name: string, least: number) => (answers[name]?.confidence ?? 1) >= least;
     const choices = Object.entries(answers).flatMap(([id, { choice }]): SetupChoice[] => {
       const control = controls.get(id);
       if (!control) return [];
-      if (control.type === "toggle") {
-        const isOn =
-          choice === "yes" &&
-          isSure(id, 0.8) &&
-          answers[ADULTS]?.choice === "yes" &&
-          isSure(ADULTS, 0.8);
-        return isOn ? [{ id, label: control.label, value: true, text: "On" }] : [];
-      }
       if (!("options" in control) || choice === control.defaultValue || !isSure(id, 0.5)) return [];
       const option = control.options.find((one) => one.value === choice);
       return option ? [{ id, label: control.label, value: choice, text: option.label }] : [];
     });
+    if (nsfw) choices.push(nsfw);
     if (choices.length > 0) {
       const chosen = Object.fromEntries(choices.map(({ id, value }) => [id, value]));
       await store.batch([
@@ -169,6 +161,22 @@ export class StorySetup {
       ]);
     }
     return choices;
+  }
+
+  /** On only for a card that is written for it, in a story where everyone is clearly an adult. */
+  private async nsfw(
+    story: Story,
+    control: PresetControl | undefined,
+    set: PresetControlValues,
+    settings: Settings,
+  ): Promise<SetupChoice | undefined> {
+    if (!settings.showMatureContent || control?.type !== "toggle" || set[NSFW] !== undefined) {
+      return undefined;
+    }
+    const { isNsfw, areAdults } = await this.turns.checks.cast(story.cast, settings);
+    return isNsfw && areAdults
+      ? { id: NSFW, label: control.label, value: true, text: "On" }
+      : undefined;
   }
 
   private async read(story: Story): Promise<{ text: string; hasOpening: boolean }> {
@@ -216,7 +224,6 @@ function questionsFor(
   controls: ReadonlyMap<string, PresetControl>,
   set: PresetControlValues,
   hasOpening: boolean,
-  isMatureAllowed: boolean,
 ): Questions {
   const questions: Record<string, Questions[string]> = {};
   for (const [id, { question, not }] of Object.entries(ASKED)) {
@@ -235,22 +242,6 @@ function questionsFor(
           one.description ? `${one.label}. ${one.description}` : one.label,
         ]),
       ),
-    };
-  }
-  if (isMatureAllowed && controls.has(NSFW) && set[NSFW] === undefined) {
-    questions[NSFW] = {
-      question: "Is this card written for a story with sexual scenes between adults?",
-      options: {
-        no: "No, or it doesn't say.",
-        yes: "Yes, its text or tags clearly say so.",
-      },
-    };
-    questions[ADULTS] = {
-      question: "Is every character, and the person the user plays, clearly 18 or older?",
-      options: {
-        unclear: "Someone's age isn't clear, or someone might be under 18.",
-        yes: "Yes, the text leaves no doubt for anyone.",
-      },
     };
   }
   return questions;

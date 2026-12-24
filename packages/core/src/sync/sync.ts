@@ -1168,6 +1168,8 @@ export class AppSync {
         details: { message: error instanceof Error ? error.message : String(error) },
       });
     }
-    for (const [topic, found] of ids) events.changed(topic, ...found);
+    for (const [what, found] of ids) {
+      events.emit("changed", { what, ids: [...found], isFromSync: true });
+    }
   }
 }

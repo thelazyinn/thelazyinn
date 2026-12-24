@@ -146,10 +146,12 @@ export function Avatar({
   name,
   hash,
   className = "size-9",
+  isBlurred = false,
 }: {
   name: string;
   hash?: string | null;
   className?: string;
+  isBlurred?: boolean;
 }) {
   const url = usePicture(hash);
   return (
@@ -160,7 +162,11 @@ export function Avatar({
       )}
     >
       {url ? (
-        <img src={url} alt="" className="size-full object-cover object-top" />
+        <img
+          src={url}
+          alt=""
+          className={cx("size-full object-cover object-top", isBlurred && "scale-125 blur-xl")}
+        />
       ) : (
         <span aria-hidden>{[...name.trim()][0] ?? "?"}</span>
       )}
@@ -174,11 +180,13 @@ export function Portrait({
   hash,
   className = "w-9",
   letterClassName = "text-sm",
+  isBlurred = false,
 }: {
   name: string;
   hash?: string | null;
   className?: string;
   letterClassName?: string;
+  isBlurred?: boolean;
 }) {
   const url = usePicture(hash);
   return (
@@ -189,7 +197,11 @@ export function Portrait({
       )}
     >
       {url ? (
-        <img src={url} alt="" className="size-full object-cover object-top" />
+        <img
+          src={url}
+          alt=""
+          className={cx("size-full object-cover object-top", isBlurred && "scale-125 blur-xl")}
+        />
       ) : (
         <span aria-hidden className={cx("opacity-90", letterClassName)}>
           {[...name.trim()][0] ?? "?"}

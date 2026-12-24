@@ -13,6 +13,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useQuery } from "../lib/engine";
 import { go } from "../lib/nav";
+import { useSettings } from "../lib/settings";
 import { cx } from "./controls";
 import { useFeedback } from "./overlays";
 
@@ -32,6 +33,7 @@ export function CommandPalette() {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { attempt } = useFeedback();
+  const showMature = useSettings()?.showMatureContent === true;
 
   const stories = useQuery("chats.list", open ? { archived: false, limit: 25 } : null, ["chats"]);
   const characters = useQuery("characters.list", open ? undefined : null, ["characters"]);
@@ -120,21 +122,23 @@ export function CommandPalette() {
       icon: <MessageCircle className="size-4" />,
       run: close(() => go("story", chat.id)),
     }));
-    const charItems: Entry[] = (characters.data ?? []).map((card) => ({
-      id: `char-${card.id}`,
-      group: "Characters",
-      label: card.name,
-      hint: "Start a new story",
-      icon: <UserRound className="size-4" />,
-      run: close(() => {
-        void attempt(async () => {
-          const { id } = await ask("chats.create", { characterIds: [card.id] });
-          go("story", id);
-        });
-      }),
-    }));
+    const charItems: Entry[] = (characters.data ?? [])
+      .filter((card) => showMature || !card.isNsfw)
+      .map((card) => ({
+        id: `char-${card.id}`,
+        group: "Characters",
+        label: card.name,
+        hint: "Start a new story",
+        icon: <UserRound className="size-4" />,
+        run: close(() => {
+          void attempt(async () => {
+            const { id } = await ask("chats.create", { characterIds: [card.id] });
+            go("story", id);
+          });
+        }),
+      }));
     return [...storyItems, ...charItems, ...base];
-  }, [stories.data, characters.data, attempt]);
+  }, [stories.data, characters.data, attempt, showMature]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

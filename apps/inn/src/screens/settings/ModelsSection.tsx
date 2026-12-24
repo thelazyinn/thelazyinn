@@ -82,6 +82,14 @@ export function ModelsSection() {
       <Section title="Dictation" guide="dictation">
         <DictationSettings />
       </Section>
+      <Section title="New characters">
+        <Toggle
+          label="Check cards for NSFW and age"
+          help="When you add or edit a character or persona, a small model reads it once and notes whether it is NSFW and whether someone in it is under 18. It uses the decision model, else the helper model, else the main model. Sexual scenes stay off in stories with anyone who hasn't been checked."
+          checked={settings.checkCards}
+          onChange={(checkCards) => void attempt(() => saveSettings({ checkCards }))}
+        />
+      </Section>
       <Section title="New stories">
         <Toggle
           label="Set stories up from the card"

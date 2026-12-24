@@ -85,6 +85,7 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 
 **Library**
 - `characters` — CCv2/CCv3 cards. A card's built-in lorebook becomes a linked lorebook on import and returns to the card on export.
+- `card_checks` — What a small model said about each character and persona: NSFW or not, and whether anyone is under 18 (schema version 8). It holds for one exact text, goes into backups but never into sync, and is never taken from an imported card.
 - `personas`, `presets`, `themes`, `saved_texts`. Personas have a `looks` field.
 - `lorebooks`, `lorebook_entries`, `lorebook_links` — Global, or linked to stories and characters.
 - `files` — Pictures and addon packages, stored outside the database by `sha256` hash.
@@ -156,7 +157,8 @@ Core owns the Zod-validated preset schema, the controls generated from it, and t
 - **Other preset formats:** SillyTavern and NemoEngine presets are converted once, on import (`presets/convert.ts`), and can then be tidied by AI into a copy that must pass the same checks.
 - **Lorebooks** are part of the engine (`lore/`). Entries match on words or patterns in the latest messages, and up to 6,000 tokens go into the prompt.
 - **Story setup:** when a story starts, a small model reads the card once and picks some of the preset's controls. It never runs again during the story, so a scene can't push its own mood further. The user sees what was picked and can undo it. What they set themselves is never changed.
-- **Sexual scenes** are a section of the default preset. It is off, shown only while mature content is on, and left out whenever a card, its Looks, its own lorebook or a persona speaks of someone under 18. Story setup may switch it on for a card that clearly asks for it.
+- **Card check:** a card or persona is read once when it is added or edited, in the background, by the decision model, else the helper model, else the main model (`engine/checks.ts`). The library, story setup and the rule that keeps sexual scenes off all use that one answer. Cards from before the check and cards from sync are read only by a decision model, because a bigger one could cost real money.
+- **Sexual scenes** are a section of the default preset. It is off, shown only while mature content is on, and left out whenever a card, its Looks, its own lorebook or a persona speaks of someone under 18, or hasn't been checked. Story setup may switch it on for a card that clearly asks for it.
 
 ---
 

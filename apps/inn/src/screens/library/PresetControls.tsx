@@ -29,15 +29,20 @@ export function PresetControls({
   switches?: readonly { addonId: string; addonName: string; isEnabled: boolean }[];
   onToggleAddon?: (addonId: string, enabled: boolean) => void;
   /** Whether mature content is on, and who in the story keeps sexual scenes off. */
-  mature?: { isOn: boolean; under18: readonly string[] };
+  mature?: {
+    isOn: boolean;
+    under18: readonly string[];
+    unchecked: readonly string[];
+  };
   onChange: (values: PresetControlValues) => void;
 }) {
   const merged = defaults ? { ...defaults, ...values } : values;
   const resolved = resolveValues(preset, merged);
   const under18 = mature?.isOn ? mature.under18 : [];
-  const hidden = hiddenParts(preset, merged, mature?.isOn === true && under18.length === 0);
-  const isKeptOff =
-    under18.length > 0 && hidden.sections.size > hiddenParts(preset, merged).sections.size;
+  const isAllowed = mature?.isOn === true && under18.length === 0;
+  const hidden = hiddenParts(preset, merged, isAllowed);
+  const hidesMature = hidden.sections.size > hiddenParts(preset, merged).sections.size;
+  const isKeptOff = under18.length > 0 && hidesMature;
   const set = (id: string, value: PresetControlValue) => onChange({ ...values, [id]: value });
   const sections = preset.sections.filter(
     (section) =>
@@ -174,7 +179,13 @@ export function PresetControls({
       {isKeptOff && (
         <p className="px-1 text-[13px] leading-snug text-muted">
           Sexual scenes are off in this story, because the card or persona of {under18.join(", ")}{" "}
-          mentions someone under 18.
+          reads as if someone is under 18.
+        </p>
+      )}
+      {isAllowed && merged.nsfw === true && mature.unchecked.length > 0 && (
+        <p className="px-1 text-[13px] leading-snug text-muted">
+          Sexual scenes stay off until the app has checked {mature.unchecked.join(", ")} for age.
+          That needs card checks to be on in Settings, Models, and a model that answers.
         </p>
       )}
       {extraSwitches.length > 0 && onToggleAddon && (

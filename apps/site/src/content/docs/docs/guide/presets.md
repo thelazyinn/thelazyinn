@@ -26,7 +26,7 @@ That changes this story only. To change the starting point for new stories, open
 | **Format & Language** | How actions are written, and the language of the replies |
 | **Scene & Notes** | A note close to the latest message, to steer the scene |
 
-An **NSFW** section appears only when **Mature (NSFW) content** is on in **Settings → This app**. It is off by default. If **Set stories up from the card** is on, a new story may switch it on when the card clearly asks for it and everyone is clearly an adult; the story tells you, and you can undo it. The app leaves the section out when someone in the story reads as under 18. It looks for ages in the text, and your decision or helper model reads each card too, if you chose one. It can still miss someone.
+An **NSFW** section appears only when **Mature (NSFW) content** is on in **Settings → This app**. It is off by default. If **Set stories up from the card** is on, a new story may switch it on when the card clearly asks for it and everyone is clearly an adult; the story tells you, and you can undo it. The app leaves the section out when someone in the story reads as under 18. It goes by the check that a small model made of each card and persona, and sexual scenes stay off until everyone in the story has been checked. It can still miss someone.
 
 Many choices start at **Natural** or **Follow the card**, which add nothing. Fewer rules usually make better writing.
 
