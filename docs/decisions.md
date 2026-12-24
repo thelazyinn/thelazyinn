@@ -57,7 +57,11 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **All models are chosen on one screen**, one row for each job. Why: they used to be spread over several pages.
 - **A small model tunes a story once, at the start.** Why: tuning along the way feeds on itself; a sad scene gets marked sad and then gets sadder.
 - **A performed reading is checked against the message**, line by line, and refused if anything was made up.
-- **Dictation goes to the service the user chose**, in pieces cut at pauses, and never sends a message by itself.
+- **Dictation goes to the service the user chose**, in pieces cut at pauses, and never sends a message by itself. Voice mode can, when the person turns that on.
+- **Voice mode keeps the story's own model in charge.** One model listens to the story, another writes down speech, another speaks. No all-in-one voice model. Why: the preset, the lorebooks and the memory all go on working.
+- **A backdrop is an ordinary story picture marked `isBackdrop`**, tied to the person's last message. It is left out wherever a message's pictures are listed or counted, and `talk.backdrop` finds the newest on the open branch. Why: it follows branches, sync, backups and deletion without a table of its own, and chat backgrounds can use the same pictures later.
+- **Presets know when it is voice mode** through the `isVoiceMode` condition, and leave out what is only about written prose. Why: asked for on top of prose rules, spoken replies were still narrated.
+- **When the person cuts in, the story keeps only what was heard.** Why: a character shouldn't remember saying what nobody heard.
 
 ## Desktop releases
 

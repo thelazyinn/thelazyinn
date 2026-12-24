@@ -27,6 +27,7 @@ import { dictation } from "../voice/dictation";
 import { ReadingPill } from "../voice/MessageReading";
 import { player, readAloud } from "../voice/player";
 import { useVoiceCast, VoicesNote } from "../voice/VoiceCast";
+import { VoiceMode } from "../voice/VoiceMode";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
@@ -44,15 +45,19 @@ import { TurnLine } from "./TurnLine";
 import { useMemory } from "./useMemory";
 import { isDraftTurn, useStory } from "./useStory";
 
+const NOTHING: StoredMessage[] = [];
+
 /** Stories already asked about missing Looks this session. */
 const askedForLooks = new Set<string>();
 
 export function StoryView({
   chatId,
+  isTalking,
   isListOpen,
   onToggleList,
 }: {
   chatId: string;
+  isTalking: boolean;
   isListOpen: boolean;
   onToggleList: () => void;
 }) {
@@ -71,7 +76,12 @@ export function StoryView({
   const [peeked, setPeeked] = useState<CastMember>();
   const [isPeeking, setPeeking] = useState(false);
   const [missingLooks, setMissingLooks] = useState<{ messageId: string; people: LooksOf[] }>();
-  useReplyHaptics(messages, turn);
+  useReplyHaptics(isTalking ? NOTHING : messages, isTalking ? null : turn);
+  const wasInStory = useRef(false);
+  useEffect(() => {
+    if (!isTalking) wasInStory.current = true;
+  }, [isTalking]);
+  const stopTalking = () => (wasInStory.current ? window.history.back() : swap("story", chatId));
   const [scrollToEnd, setScrollToEnd] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<{ messageId: string; seq: number } | null>(null);
   const [takeoverProblem, setTakeoverProblem] = useState<string | null>(null);
@@ -228,7 +238,8 @@ export function StoryView({
       if (event.tab === "addons") setFocusAddons((n) => n + 1);
       setDetails(true);
     } else if (event.kind === "readAloud") {
-      if (document.visibilityState === "visible" && !dictation.state()) readAloud(event.messageId);
+      const isFree = !isTalking && !dictation.state();
+      if (document.visibilityState === "visible" && isFree) readAloud(event.messageId);
     } else if (event.kind === "scrollTo") {
       if (event.messageId === "latest") setScrollToEnd((n) => n + 1);
       else setScrollTarget((prev) => ({ messageId: event.messageId, seq: (prev?.seq ?? 0) + 1 }));
@@ -277,6 +288,7 @@ export function StoryView({
         <StoryDrawProvider chatId={chatId} takeoverCrashed={takeoverProblem !== null}>
           <StoryColumn
             chatId={chatId}
+            isTalking={isTalking}
             meta={meta}
             story={story}
             turn={turn}
@@ -371,6 +383,9 @@ export function StoryView({
             });
           }}
         />
+        {isTalking && (
+          <VoiceMode chatId={chatId} meta={meta} messages={messages} onClose={stopTalking} />
+        )}
         <PromptInspector
           isOpen={isInspecting}
           onClose={() => setInspecting(false)}
@@ -383,6 +398,7 @@ export function StoryView({
 
 function StoryColumn({
   chatId,
+  isTalking,
   meta,
   story,
   turn,
@@ -418,6 +434,7 @@ function StoryColumn({
   restored: Restored | undefined;
   onRestore: (text: string) => void;
   chatId: string;
+  isTalking: boolean;
   meta: NonNullable<ReturnType<typeof useStory>["meta"]>;
   story: ReturnType<typeof useStory>;
   turn: ReturnType<typeof useStory>["turn"];
@@ -468,7 +485,9 @@ function StoryColumn({
   const settings = useSettings();
   const mainModel = settings?.mainModel ?? null;
   const readsReplies =
-    (meta.own.readReplies ?? settings?.readReplies) === true && settings?.speechModel != null;
+    !isTalking &&
+    (meta.own.readReplies ?? settings?.readReplies) === true &&
+    settings?.speechModel != null;
   const readingPill = <ReadingPill messages={story.messages} cast={meta.cast} />;
   const voices = useVoiceCast(chatId);
   const onSent = () => {

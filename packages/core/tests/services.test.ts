@@ -16,11 +16,18 @@ import {
   modelCan,
   serviceOf,
 } from "../src/services/adapters.js";
-import { download } from "../src/services/http.js";
+import { matchModels, readKnown, withKnown } from "../src/services/database.js";
+import { download, httpError } from "../src/services/http.js";
 import { joinModels } from "../src/services/models.js";
 import { nearestSize } from "../src/services/pictures.js";
-import type { Ability, PaintContext, ServiceAdapter } from "../src/services/types.js";
-import { PNG, setup } from "./engine-setup.js";
+import type {
+  Ability,
+  ModelInfo,
+  PaintContext,
+  Protocol,
+  ServiceAdapter,
+} from "../src/services/types.js";
+import { connected, PNG, say, setup, tale } from "./engine-setup.js";
 
 /** A list as each service really writes it, and what each model must turn into. */
 const LISTS: Record<string, { answers: Record<string, unknown>; can: Record<string, Ability[]> }> =
@@ -177,6 +184,8 @@ const LISTS: Record<string, { answers: Record<string, unknown>; can: Record<stri
         "gemini-3.8-flash-tts": ["speech"],
       },
     },
+    // It has no list to read. What it offers instead has a test of its own.
+    "google-vertex": { answers: {}, can: {} },
     anthropic: {
       answers: { "/v1/models?limit=1000": { data: [{ id: "claude", display_name: "Claude" }] } },
       can: { claude: ["text"] },
@@ -215,10 +224,12 @@ const LISTS: Record<string, { answers: Record<string, unknown>; can: Record<stri
   };
 
 /** What a service that paints answers with. OpenAI's shape when it isn't named here. */
+const GEMINI_PAINTED = {
+  candidates: [{ content: { parts: [{ inlineData: { data: PNG.toString("base64") } }] } }],
+};
 const PAINTED: Record<string, unknown> = {
-  google: {
-    candidates: [{ content: { parts: [{ inlineData: { data: PNG.toString("base64") } }] } }],
-  },
+  google: GEMINI_PAINTED,
+  "google-vertex": GEMINI_PAINTED,
 };
 
 function painting(adapter: ServiceAdapter, answer: () => Response) {
@@ -412,25 +423,184 @@ describe("finding the service of a connection", () => {
   });
 });
 
-describe("Google's prices", () => {
-  const google = ADAPTERS.find(({ id }) => id === "google");
-  const before = Date.UTC(2026, 11, 24);
-  const after = Date.UTC(2027, 0, 1);
+/** Rows as the shared model database really writes them, shortened. */
+const DATABASE = {
+  "gemini-helium": {
+    canonical_id: "google/gemini-helium",
+    type: "chat",
+    family: "gemini-helium",
+    modalities: { input: ["text", "image/png"], output: ["text"] },
+    limit: { context: 1_000_000, output: 65_536 },
+    cost: { text: { input: { price: 1.5, cache: { read: 0.075 } }, output: { price: 7.5 } } },
+  },
+  "gemini-3.8-flash-tts": {
+    type: "speech",
+    cost: {
+      text: { input: { price: 1 } },
+      audio: { output: { price: 18 } },
+      multipliers: [
+        { when: { service_tier: { equals: "flex" } }, factor: 0.1 },
+        { when: { date: { lt: "2027-01-01" } }, factor: 0.5 },
+      ],
+    },
+  },
+  "gemini-3-pro-image": {
+    type: "image",
+    modalities: { input: ["text", "image/png"], output: ["image"] },
+    cost: {
+      text: { input: { price: 2 }, output: { price: 12 } },
+      image: { output: { price: 120 } },
+    },
+  },
+  "gemini-transcribe-live-1": { type: "transcription", api: { "bidi-generate-content": {} } },
+  "gemini-4-live": { type: "realtime" },
+};
+const before = Date.UTC(2026, 11, 24);
+const after = Date.UTC(2027, 0, 1);
 
-  it("knows what stories, voices and pictures cost", () => {
-    expect(google?.prices?.("gemini-4-carbon", before)).toEqual({
-      price: { input: 4, output: 20, cacheRead: 0.2 },
+describe("the model database", () => {
+  const google = ADAPTERS.find(({ id }) => id === "google") as ServiceAdapter;
+  const file = new Map<string, Record<string, unknown>>(Object.entries(DATABASE));
+  const about = (id: string, now: number, said: ModelInfo = {}) =>
+    withKnown({ ...said, known: readKnown(matchModels([id], file).get(id), google, before) }, now);
+
+  it("fills in what the service leaves out", () => {
+    expect(about("gemini-4-helium", before, { contextWindow: 500 })).toMatchObject({
+      contextWindow: 500,
+      price: { input: 1.5, output: 7.5, cacheRead: 0.075 },
+      pictures: true,
+      known: { shared: "google/gemini-helium" },
     });
-    // Google gives 0.0045 dollars for ten seconds of this voice.
-    const speech = google?.prices?.("gemini-3.8-flash-tts", after).speech;
-    expect((speech?.perSecond ?? 0) * 10).toBeCloseTo(0.0045);
-    expect(google?.prices?.("gemini-3-pro-image", before).paint?.perPicture).toBe(0.134);
-    expect(google?.prices?.("gemini-of-tomorrow", before)).toEqual({});
+    const own = { input: 9, output: 9 };
+    expect(about("gemini-4-helium", before, { price: own }).price).toEqual(own);
+    expect(about("gemini-3-pro-image", before).paint?.perPicture).toBeCloseTo(0.1344);
+    expect(about("gemini-of-tomorrow", before).price).toBeUndefined();
   });
 
-  it("ends the lower prices with the year 2026", () => {
-    expect(google?.prices?.("gemini-3.8-flash", before).price).toMatchObject({ input: 0.75 });
-    expect(google?.prices?.("gemini-3.8-flash", after).price).toMatchObject({ input: 1.5 });
+  it("ends a lower price on its day", () => {
+    // Google gives 0.0045 dollars for ten seconds of this voice, and half until the year ends.
+    const tenSeconds = (now: number) =>
+      (about("gemini-3.8-flash-tts", now).speech?.perSecond ?? 0) * 10;
+    expect(tenSeconds(before)).toBeCloseTo(0.00225, 5);
+    expect(tenSeconds(after)).toBeCloseTo(0.0045, 5);
+  });
+
+  it("doesn't guess when a name could mean two models", () => {
+    expect(matchModels(["gemini-4-helium", "gemini-5-helium"], file).size).toBe(0);
+    expect(matchModels(["gemini-4-helium", "gemini-helium"], file).size).toBe(1);
+  });
+
+  it("knows what a model is for", () => {
+    const can = (id: string) => modelCan(google, { id, info: about(id, before) });
+    expect(can("gemini-4-helium")).toEqual(["text", "dictation"]);
+    expect(can("gemini-3-pro-image")).toEqual(["pictures"]);
+    expect(can("gemini-transcribe-live-1")).toEqual([]);
+    expect(can("gemini-4-live")).toEqual([]);
+  });
+
+  it("is read for connected services only, kept, and never needed", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-database-"));
+    const node = createNodePlatform(dir);
+    const seen: StreamFetchRequest[] = [];
+    let isUp = true;
+    const lists: Record<string, unknown> = {
+      "generativelanguage.googleapis.com": {
+        models: [
+          { name: "models/gemini-4-helium", supportedGenerationMethods: ["generateContent"] },
+        ],
+      },
+      "openrouter.ai": { data: [{ id: "google/gemini-4-helium", name: "Helium" }] },
+    };
+    const platform = {
+      ...node,
+      streamFetch: async (request: StreamFetchRequest) => {
+        const { host, pathname } = new URL(request.url);
+        if (host !== "models.test") return Response.json(lists[host] ?? {});
+        seen.push(request);
+        if (!isUp) return new Response("", { status: 503 });
+        const row = DATABASE["gemini-helium"];
+        return Response.json({
+          models: pathname.includes("google") ? DATABASE : { "google/gemini-4-helium": row },
+        });
+      },
+    };
+    const { engine } = await setup(dir, undefined, {
+      platform,
+      modelDatabase: "https://models.test/v2",
+    });
+    const connect = async (name: string, protocol: Protocol, baseUrl: string) => {
+      const { id } = await engine.request("connections.save", {
+        name,
+        protocol,
+        baseUrl,
+        usesKey: true,
+        key: "secret-key",
+      });
+      await engine.request("connections.test", { id });
+      return id;
+    };
+    const id = await connect("Google", "google-generative-ai", google.baseUrl);
+    const first = async () => (await engine.request("models.list", { connectionId: id }))[0];
+    await expect.poll(async () => (await first())?.info.price?.input).toBe(1.5);
+    const tips = async (ability: Ability) =>
+      (await engine.request("models.list", { connectionId: id, ability })).map(
+        (row) => row.tip?.why,
+      );
+    expect(await tips("text")).toEqual([expect.any(String)]);
+    expect(await tips("dictation")).toEqual([undefined]);
+    await connect("Router", "openai-completions", "https://openrouter.ai/api/v1");
+    await expect.poll(async () => (await first())?.alsoAt?.[0]?.name).toBe("Router");
+    expect(seen.map(({ url }) => url)).toEqual([
+      "https://models.test/v2/providers/google.json",
+      "https://models.test/v2/providers/openrouter.json",
+    ]);
+    expect(seen.every((one) => !one.connectionId && !one.headers && !one.body)).toBe(true);
+
+    isUp = false;
+    await engine.request("connections.test", { id });
+    await expect.poll(() => seen.length).toBe(3);
+    expect((await first())?.info.price?.input).toBe(1.5);
+  });
+});
+
+describe("what a refusal over money means", () => {
+  const body = (limit_source?: string) =>
+    JSON.stringify({
+      error: { message: "No.", ...(limit_source && { metadata: { limit_source } }) },
+    });
+
+  it.each([
+    [402, undefined, "NO_CREDIT"],
+    [402, "openrouter_credits", "NO_CREDIT"],
+    [402, "openrouter_in_flight_budget", "CREDIT_IN_USE"],
+    [402, "openrouter_key_limit", "SPENDING_LIMIT"],
+    [403, "openrouter_workspace_budget", "SPENDING_LIMIT"],
+    [403, undefined, "KEY_REFUSED"],
+  ] as const)("reads %i with %s as %s", (status, limit, code) => {
+    expect(httpError(status, body(limit)).code).toBe(code);
+  });
+
+  it("tells a missing permission from a wrong key", () => {
+    const denied = "Permission 'aiplatform.endpoints.predict' denied on resource 'x'";
+    expect(httpError(403, denied).code).toBe("KEY_NOT_ALLOWED");
+    expect(httpError(403, "Forbidden").code).toBe("KEY_REFUSED");
+  });
+
+  it("tells a day's limit from a short break", () => {
+    const said = (message: string) =>
+      httpError(429, message, JSON.stringify({ error: { message } })).code;
+    expect(said("Rate limit exceeded for model m (limit: 100 requests per day on Tier 1).")).toBe(
+      "DAILY_LIMIT",
+    );
+    expect(said("Rate limit exceeded: free-models-per-day")).toBe("DAILY_LIMIT");
+    expect(said("Rate limit exceeded: 10 requests per minute")).toBe("RATE_LIMITED");
+  });
+
+  it("is told for a reply too", async () => {
+    const { engine, ai } = await connected();
+    const id = await tale(engine, "Mara");
+    ai.next({ status: 402, body: body("openrouter_in_flight_budget") });
+    expect((await say(engine, id, "Hi")).error?.code).toBe("CREDIT_IN_USE");
   });
 });
 

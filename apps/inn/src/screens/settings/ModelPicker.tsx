@@ -7,7 +7,15 @@ import { Button, Choice, cx, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { ABILITY_LABELS } from "./abilities";
-import { describeModel, MAX_SHOWN, modelName, searchModels } from "./models";
+import {
+  describeModel,
+  describeOthers,
+  type ListedModel,
+  MAX_SHOWN,
+  modelName,
+  recommended,
+  searchModels,
+} from "./models";
 
 type Props = {
   value: ModelRef | null;
@@ -119,6 +127,21 @@ function Picker({
 
   const result = models ? searchModels(models, query) : undefined;
   const typed = query.trim();
+  const tips = models && typed === "" ? recommended(models) : [];
+  const row = (model: ListedModel, note?: string) =>
+    connectionId && (
+      <li key={model.id}>
+        <Row
+          title={modelName(model)}
+          subtitle={model.info.name ? model.id : undefined}
+          note={note}
+          facts={describeModel(model.info, ability)}
+          others={describeOthers(model, ability)}
+          isChosen={same(value, { connectionId, modelId: model.id })}
+          onPick={() => onPick({ connectionId, modelId: model.id })}
+        />
+      </li>
+    );
   const canUseTyped = typed !== "" && !models?.some((model) => model.id === typed);
 
   const refresh = async () => {
@@ -211,18 +234,16 @@ function Picker({
                   />
                 </li>
               )}
-              {connectionId &&
-                result.shown.map((model) => (
-                  <li key={model.id}>
-                    <Row
-                      title={modelName(model)}
-                      subtitle={model.info.name ? model.id : undefined}
-                      facts={describeModel(model.info, ability)}
-                      isChosen={same(value, { connectionId, modelId: model.id })}
-                      onPick={() => onPick({ connectionId, modelId: model.id })}
-                    />
-                  </li>
-                ))}
+              {tips.length > 0 && (
+                <li>
+                  <Heading>Recommended</Heading>
+                  <ul className="flex flex-col gap-1">
+                    {tips.map((model) => row(model, model.tip?.why))}
+                  </ul>
+                  <Heading>All models</Heading>
+                </li>
+              )}
+              {result.shown.map((model) => row(model))}
               {result.total === 0 && !canUseTyped && (
                 <li className="px-2 py-6 text-center text-sm text-muted">
                   {models?.length === 0
@@ -243,16 +264,24 @@ function Picker({
   );
 }
 
+const Heading = ({ children }: { children: string }) => (
+  <h3 className="px-3 pt-3 pb-1 text-xs font-medium text-muted">{children}</h3>
+);
+
 function Row({
   title,
   subtitle,
+  note,
   facts,
+  others,
   isChosen,
   onPick,
 }: {
   title: string;
   subtitle?: string;
+  note?: string;
   facts: string[];
+  others?: string;
   isChosen: boolean;
   onPick: () => void;
 }) {
@@ -269,7 +298,9 @@ function Row({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{title}</span>
         {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
+        {note && <span className="block truncate text-xs">{note}</span>}
         <span className="block text-xs text-muted">{facts.join(" · ")}</span>
+        {others && <span className="block text-xs text-muted">{others}</span>}
       </span>
       {isChosen && <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />}
     </button>

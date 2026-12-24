@@ -159,6 +159,7 @@ export const nanogpt: ServiceAdapter = {
     },
   ],
   guess: guessByName,
+  database: { id: "nano-gpt" },
   hasText: true,
   pictures: imagesEndpoint,
   decisions: decisionsEndpoint,

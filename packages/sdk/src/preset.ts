@@ -3,8 +3,14 @@ export const PRESET_SCHEMA_VERSION = "lazyinn-preset/v1" as const;
 /**
  * `isGroupChat`: more than one character is in the story. `hasTools`: the AI can use tools.
  * `matureContent`: the user shows mature content, and nobody in the story reads as under 18.
+ * `isVoiceMode`: the reply is spoken in a live conversation, so rules about prose don't fit.
  */
-export const PRESET_CONDITION_FLAGS = ["isGroupChat", "hasTools", "matureContent"] as const;
+export const PRESET_CONDITION_FLAGS = [
+  "isGroupChat",
+  "hasTools",
+  "matureContent",
+  "isVoiceMode",
+] as const;
 export type PresetConditionFlag = (typeof PRESET_CONDITION_FLAGS)[number];
 
 export const BUILTIN_TEMPLATE_VARS = [

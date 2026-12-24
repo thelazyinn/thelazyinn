@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowUp, ImagePlus, Mic, PenLine, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, ImagePlus, Mic, PenLine, Plus, Square, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -608,6 +608,17 @@ export function Composer({
                     onClick={() => void dictate()}
                   >
                     <Mic />
+                  </IconButton>
+                )}
+                {(settings?.talkSpeechModel ?? settings?.speechModel) && (
+                  <IconButton
+                    label="Voice mode"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={isBusy || isDrafting || isSending}
+                    onClick={() => go("story", chatId, "voice")}
+                  >
+                    <AudioLines />
                   </IconButton>
                 )}
                 <button

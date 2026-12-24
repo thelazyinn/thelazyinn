@@ -41,7 +41,12 @@ describe("constants", () => {
 
   it("describes the preset format", () => {
     expect(PRESET_SCHEMA_VERSION).toBe("lazyinn-preset/v1");
-    expect(PRESET_CONDITION_FLAGS).toEqual(["isGroupChat", "hasTools", "matureContent"]);
+    expect(PRESET_CONDITION_FLAGS).toEqual([
+      "isGroupChat",
+      "hasTools",
+      "matureContent",
+      "isVoiceMode",
+    ]);
     expect(BUILTIN_TEMPLATE_VARS).toContain("char.name");
     expect(BUILTIN_TEMPLATE_VARS).toContain("user.name");
     expect(PROMPT_ONLY_TEMPLATE_VARS).toContain("tools.active");

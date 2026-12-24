@@ -59,6 +59,7 @@ export interface PromptAssemblerInput {
   readonly hasTools: boolean;
   /** Mature content is on, and nobody in the cast might be under 18. */
   readonly isMatureAllowed?: boolean;
+  readonly isVoiceMode?: boolean;
 }
 
 export interface AssembledMessage {
@@ -559,6 +560,7 @@ export function assemblePrompt(input: PromptAssemblerInput): AssembledPrompt {
       isGroupChat,
       hasTools: input.hasTools,
       matureContent: input.isMatureAllowed === true,
+      isVoiceMode: input.isVoiceMode === true,
     },
   });
   const evalCtx = contextFor(speakerVoice);

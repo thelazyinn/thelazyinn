@@ -2,9 +2,10 @@ import { ArrowUp, RotateCcw, Square, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { describeError } from "../../lib/errors";
 import { Button, cx, IconButton } from "../../ui/controls";
+import { type Bands, bandsOf } from "./bands";
 import { dictation } from "./dictation";
 import type { Dictating } from "./dictationStore";
-import { type Bands, bandsOf, VoiceGlow, VoiceWave } from "./VoiceWave";
+import { VoiceGlow, VoiceWave } from "./VoiceWave";
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

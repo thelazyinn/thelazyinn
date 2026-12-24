@@ -36,8 +36,8 @@ export function readAloud(
 }
 
 const SAMPLE = "voice:";
-export const tryVoice = (voice: string) =>
-  void player.play(SAMPLE + voice, () => ask("speech.try", voice ? { voice } : {}));
+export const tryVoice = (voice: string, isTalk = false) =>
+  void player.play(SAMPLE + voice, () => ask("speech.try", { isTalk, ...(voice && { voice }) }));
 export const isTrying = (reading: Reading | null, voice: string) => reading?.id === SAMPLE + voice;
 
 export const useReading = (): Reading | null =>

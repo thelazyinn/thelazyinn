@@ -11,7 +11,16 @@ import type { StoryMeta } from "./useStory";
 type Story = { chatId: string; meta: StoryMeta };
 type Option<K extends keyof StoryOwn> = { value: Settings[K]; label: string };
 
+export const GROUP_REPLIES = [
+  { value: "one", label: "One person answers" },
+  { value: "voice", label: "One answers, or several in voice mode" },
+  { value: "several", label: "Whoever has something to say" },
+] as const satisfies readonly Option<"groupReplies">[];
+
 const USUAL = "usual";
+
+export const isGroup = ({ cast }: Pick<StoryMeta, "cast">) =>
+  cast.filter(({ kind, hasLeft }) => kind === "ai" && !hasLeft).length > 1;
 
 function useOwn({ chatId, meta }: Story) {
   const { attempt } = useFeedback();
@@ -104,6 +113,31 @@ export function StoryReading({ isPerformed, ...story }: Story & { isPerformed: b
     </>
   );
 }
+
+/** Whether a narrator joins in voice mode. */
+export const StoryNarrator = (story: Story) => (
+  <OwnChoice
+    {...story}
+    name="talkNarrator"
+    label="Narrator in voice mode"
+    help="Sets the scene out loud, between the lines of the characters."
+    options={[
+      { value: true, label: "Speaks" },
+      { value: false, label: "Stays silent" },
+    ]}
+  />
+);
+
+/** Whether several people of a group may answer before it is the person's turn again. */
+export const StoryGroupReplies = (story: Story) => (
+  <OwnChoice
+    {...story}
+    name="groupReplies"
+    label="After each message"
+    help="When several may answer, they can also answer each other. The decision model says whose turn it is after each reply, and after six it's always yours. Send something or tap Stop to step in."
+    options={GROUP_REPLIES}
+  />
+);
 
 const SPOKEN = [{ value: null, label: "Find out by itself" }, ...LANGUAGES];
 

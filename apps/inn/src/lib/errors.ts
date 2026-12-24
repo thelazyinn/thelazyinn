@@ -45,15 +45,35 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Check that the key is complete and still active.",
     action: "connections",
   },
+  KEY_NOT_ALLOWED: {
+    title: "The key is missing a permission",
+    help: "The service knows this key, but its account isn't allowed to do this. Give it the permission at the service, then try again. New permissions can take a few minutes.",
+    action: "connections",
+  },
   NO_CREDIT: {
     title: "The AI service says you're out of credit",
     help: "Add credit at the service, or choose another connection.",
+    action: "connections",
+  },
+  CREDIT_IN_USE: {
+    title: "Your credit is busy with other requests",
+    help: "You aren't out of credit. The service sets some aside for each running request, so wait a moment and try again. More credit raises how much can run at once.",
+    action: "retry",
+  },
+  SPENDING_LIMIT: {
+    title: "A spending limit is reached",
+    help: "You may still have credit. Raise the limit of this key or its workspace at the service, or wait until it resets.",
     action: "connections",
   },
   RATE_LIMITED: {
     title: "Too many requests",
     help: "The AI service wants a short break. Try again in a minute.",
     action: "retry",
+  },
+  DAILY_LIMIT: {
+    title: "Today's limit for this model is used up",
+    help: "The service allows only so many requests a day with it. Choose another model or connection for now, or go on tomorrow.",
+    action: "chooseModel",
   },
   PROVIDER_ERROR: {
     title: "The AI service had a problem",

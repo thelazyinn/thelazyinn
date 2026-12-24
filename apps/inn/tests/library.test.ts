@@ -324,6 +324,18 @@ describe("preset controls", () => {
     expect([...hiddenParts(nsfw, {}, true).sections]).toEqual([]);
   });
 
+  it("shows what only counts outside voice mode, and what only counts in it", () => {
+    const section = (id: string, showWhen: PresetV1["sections"][number]["showWhen"]) => ({
+      id,
+      title: id,
+      showWhen,
+      controls: [{ id: `${id}On`, type: "toggle" as const, label: id, defaultValue: false }],
+    });
+    const flag = "isVoiceMode" as const;
+    const sections = [section("prose", { not: { flag } }), section("spoken", { flag })];
+    expect([...hiddenParts({ ...preset, sections }, {}).sections]).toEqual([]);
+  });
+
   it("falls back to the default when a saved value does not fit", () => {
     const values = resolveValues(preset, { mode: 5, wild: 7 });
     expect(values.get("mode")).toBe("a");

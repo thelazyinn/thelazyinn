@@ -131,6 +131,7 @@ describe("what syncs", () => {
       "closeToTray",
       "readingControls",
       "waveLook",
+      "talkSounds",
     ];
     const shared = Object.keys(settings).filter((key) => !device.includes(key));
     // A new shared setting syncs. If it is about how the app looks, add it to the list instead.
@@ -166,7 +167,16 @@ describe("what syncs", () => {
       "dictationModel",
       "wordsModel",
       "dictationWords",
+      "groupReplies",
       "readReplies",
+      "talkModel",
+      "talkSpeechModel",
+      "talkDictationModel",
+      "talkNarrator",
+      "talkShowsNarrator",
+      "talkBackdrop",
+      "talkPainter",
+      "talkSendsItself",
     ]);
     for (const key of DEVICE_LOOK_SETTINGS) expect(shared).toContain(key);
   });

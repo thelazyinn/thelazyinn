@@ -27,7 +27,7 @@ export type ScenePerson = {
 };
 
 export type Scene = {
-  purpose: "moment" | "portrait";
+  purpose: "moment" | "portrait" | "backdrop";
   chatId: string | null;
   messageId: string | null;
   people: ScenePerson[];
@@ -60,6 +60,8 @@ export type PictureRequest = {
   /** Who the references show, and what to say about them when theirs isn't sent. */
   cast?: { name: string; references: string[]; features: string }[];
   sheet?: SceneSheet;
+  /** It stands behind the story, so it isn't shown with its message. */
+  isBackdrop?: boolean;
 };
 
 /** What a person says about a model that its service can't tell the app about. */

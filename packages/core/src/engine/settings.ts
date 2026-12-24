@@ -104,8 +104,24 @@ export type SharedSettings = {
   wordsModel: ModelRef | null;
   /** Tell it the story's names, where the model takes them. */
   dictationWords: boolean;
+  /** Whether others may answer too before it is the person's turn again. */
+  groupReplies: "one" | "voice" | "several";
   /** Start reading each new reply by itself. */
   readReplies: boolean;
+  /** Voice mode's own models. Null uses the one that does this job everywhere else. */
+  talkModel: ModelRef | null;
+  talkSpeechModel: ModelRef | null;
+  talkDictationModel: ModelRef | null;
+  /** A narrator sets the scene between the lines of the characters. */
+  talkNarrator: boolean;
+  /** Put the narrator's words on the screen too. */
+  talkShowsNarrator: boolean;
+  /** Paint where the story is, very dim behind everything. */
+  talkBackdrop: boolean;
+  /** Paints the backdrops. Null uses the model for pictures. */
+  talkPainter: ModelRef | null;
+  /** Send after a pause, instead of when the microphone is tapped again. */
+  talkSendsItself: boolean;
 };
 
 /** Choices that belong to this device. */
@@ -131,6 +147,8 @@ export type DeviceSettings = {
   readingControls: "message" | "box";
   /** How the moving wave looks while the app reads or listens. */
   waveLook: WaveLook;
+  /** Small sounds when someone comes up, goes, or is cut off. */
+  talkSounds: boolean;
 };
 
 export type Settings = SharedSettings & DeviceSettings;
@@ -144,6 +162,8 @@ const STORY_OWN = [
   "voiceLanguage",
   "pictureStyle",
   "aiPictureRate",
+  "talkNarrator",
+  "groupReplies",
 ] as const satisfies readonly (keyof SharedSettings)[];
 export type StoryOwn = Partial<Pick<SharedSettings, (typeof STORY_OWN)[number]>>;
 
@@ -184,7 +204,16 @@ const SHARED: SharedSettings = {
   dictationModel: null,
   wordsModel: null,
   dictationWords: true,
+  groupReplies: "voice",
   readReplies: false,
+  talkModel: null,
+  talkSpeechModel: null,
+  talkDictationModel: null,
+  talkNarrator: true,
+  talkShowsNarrator: false,
+  talkBackdrop: false,
+  talkPainter: null,
+  talkSendsItself: false,
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",
@@ -205,6 +234,7 @@ const DEVICE: DeviceSettings = {
   closeToTray: true,
   readingControls: "message",
   waveLook: "ribbons",
+  talkSounds: true,
 };
 
 /** Settings that point to a model, and so to a connection. */
@@ -220,7 +250,21 @@ export const MODEL_SETTINGS = [
   "scriptModel",
   "dictationModel",
   "wordsModel",
+  "talkModel",
+  "talkSpeechModel",
+  "talkDictationModel",
+  "talkPainter",
 ] as const satisfies readonly (keyof SharedSettings)[];
+
+/** The settings as voice mode uses them. */
+export const talkSettings = (settings: Settings): Settings => ({
+  ...settings,
+  picturePainter: settings.talkPainter
+    ? { kind: "builtin", ...settings.talkPainter }
+    : settings.picturePainter,
+  speechModel: settings.talkSpeechModel ?? settings.speechModel,
+  dictationModel: settings.talkDictationModel ?? settings.dictationModel,
+});
 
 /** The model for a small job: its own, else the helper, else the main one. */
 export const jobModel = (

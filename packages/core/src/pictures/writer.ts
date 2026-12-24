@@ -38,6 +38,12 @@ const PORTRAIT_TASK =
 const PORTRAIT_IN_SETTING_TASK =
   "Describe a portrait of the one person listed, framed to fit the setting in the notes.";
 
+const BACKDROP_TASK = `Describe the surroundings as they are at the end of the story: the place, its light and weather, and its mood. It will stand dimly behind words, like the painted backdrop of a stage.
+- Nobody is in it, not even far away or from behind. "people" is an empty list, and "prompt" begins with the place.
+- A wide, calm view with depth and clear light and dark. Nothing small, busy or bright in the middle.
+- When the story doesn't say where they are, choose a place that fits its mood.`;
+const TASKS = { moment: "Describe the moment of the last message.", backdrop: BACKDROP_TASK };
+
 /** The first complete JSON object in the text, even when it's wrapped in other words. */
 export function firstJsonObject(
   text: string,
@@ -109,7 +115,7 @@ export function writerText(scene: Scene, room: number, scale = 1): string {
       ? scene.notes.length > 0
         ? PORTRAIT_IN_SETTING_TASK
         : PORTRAIT_TASK
-      : "Describe the moment of the last message.",
+      : TASKS[scene.purpose],
     STYLES[scene.painter.kind].guide,
     `Picture shape: ${SHAPES[scene.size]}`,
     ...(scene.style.trim() ? [`Art style: ${JSON.stringify(scene.style.trim())}`] : []),
@@ -222,7 +228,7 @@ export function builtinSceneWriter(deps: { store: Store; ai: Ai; turns: Turns })
         size: scene.size,
         references: [...new Set(cast.flatMap((person) => person.references))],
         ...(cast.length > 0 && { cast }),
-        ...(scene.purpose === "moment" && { sheet }),
+        ...(scene.purpose !== "portrait" && { sheet }),
       };
     },
   };

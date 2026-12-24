@@ -1,5 +1,6 @@
 import type { Sound } from "@thelazyinn/core";
 import { createSamples } from "./samples";
+import { createPauses, type Pause } from "./wordTimes";
 
 /** The rate nearly every service speaks at, so its sound needs no conversion between pieces. */
 const RATE = 24_000;
@@ -15,6 +16,20 @@ export type Reading = {
   phase: "loading" | "playing" | "paused";
 };
 
+/** The sound that is heard right now, and where in it the voice is, in seconds. */
+export type Track = {
+  sound: Sound;
+  seconds: number;
+  /** How much of it has arrived. All of it once `isWhole`. */
+  length: number;
+  isWhole: boolean;
+  pauses: readonly Pause[];
+};
+type Heard = Omit<Track, "seconds"> & {
+  pauses: Pause[];
+  pieces: { at: number; from: number; length: number }[];
+};
+
 type Deps = {
   open: (options: AudioContextOptions) => AudioContext;
   onError: (error: unknown, id: string) => void;
@@ -27,6 +42,7 @@ export function createPlayer({ open, onError }: Deps) {
   let state: Reading | null = null;
   let stopRun: (() => void) | undefined;
   let startedAt: number | undefined;
+  let tracks: Heard[] = [];
   const listeners = new Set<() => void>();
 
   const set = (next: Reading | null) => {
@@ -52,6 +68,7 @@ export function createPlayer({ open, onError }: Deps) {
     stopRun?.();
     stopRun = undefined;
     startedAt = undefined;
+    tracks = [];
     set(null);
   };
 
@@ -73,7 +90,7 @@ export function createPlayer({ open, onError }: Deps) {
     };
     set({ id, phase: "loading" });
 
-    const schedule = (buffer: AudioBuffer) => {
+    const schedule = (buffer: AudioBuffer, track: Heard) => {
       if (!analyser) return;
       const source = audio.createBufferSource();
       source.buffer = buffer;
@@ -81,6 +98,8 @@ export function createPlayer({ open, onError }: Deps) {
       const at = Math.max(endsAt, audio.currentTime + 0.05);
       source.start(at);
       endsAt = at + buffer.duration;
+      track.pieces.push({ at, from: track.length, length: buffer.duration });
+      track.length += buffer.duration;
       startedAt ??= at;
       sources.add(source);
       isPlayingFrom = source;
@@ -105,6 +124,10 @@ export function createPlayer({ open, onError }: Deps) {
       });
 
     const hear = async (sound: Sound) => {
+      const track: Heard = { sound, length: 0, isWhole: false, pauses: [], pieces: [] };
+      const now = audio.currentTime;
+      const heard = tracks.findLastIndex(({ pieces }) => pieces[0] && pieces[0].at <= now);
+      tracks = [...tracks.slice(Math.max(0, heard)), track];
       bytes = sound.bytes.getReader();
       if (sound.kind === "file") {
         const parts: Uint8Array<ArrayBuffer>[] = [];
@@ -114,11 +137,15 @@ export function createPlayer({ open, onError }: Deps) {
         if (!isLive) return;
         const whole = await new Blob(parts).arrayBuffer();
         const buffer = await audio.decodeAudioData(whole);
-        if (isLive) schedule(buffer);
+        if (!isLive) return;
+        createPauses(buffer.sampleRate, track.pauses)(buffer.getChannelData(0));
+        schedule(buffer, track);
+        track.isWhole = true;
         return;
       }
       const { rate, channels } = sound;
       const samples = createSamples(channels);
+      const listenForPauses = createPauses(rate, track.pauses);
       let waiting: Float32Array<ArrayBuffer>[][] = [];
       let frames = 0;
       const flush = () => {
@@ -133,15 +160,17 @@ export function createPlayer({ open, onError }: Deps) {
         }
         waiting = [];
         frames = 0;
-        schedule(buffer);
+        schedule(buffer, track);
       };
       for (let next = await bytes.read(); !next.done && isLive; next = await bytes.read()) {
         const piece = samples.add(next.value);
         waiting.push(piece);
+        if (piece[0]) listenForPauses(piece[0]);
         frames += piece[0]?.length ?? 0;
         if (frames >= rate * PIECE_SECONDS) flush();
       }
       flush();
+      track.isWhole = true;
     };
 
     try {
@@ -161,6 +190,8 @@ export function createPlayer({ open, onError }: Deps) {
       await until(0);
       if (isLive) stop();
     } catch (error) {
+      // What arrived before is still heard to its end.
+      await until(0);
       if (!isLive) return;
       stop();
       onError(error, id);
@@ -171,6 +202,13 @@ export function createPlayer({ open, onError }: Deps) {
     play,
     stop,
     unlock,
+    /** Lets go of the sound device. The next press opens it again. */
+    close() {
+      stop();
+      void context?.close();
+      context = undefined;
+      analyser = undefined;
+    },
     pause() {
       if (!state || state.phase === "paused") return;
       void context?.suspend();
@@ -184,6 +222,16 @@ export function createPlayer({ open, onError }: Deps) {
     state: () => state,
     seconds: () =>
       context && startedAt !== undefined ? Math.max(0, context.currentTime - startedAt) : 0,
+    /** What is heard now, or was heard last. Undefined before the first sound. */
+    track(): Track | undefined {
+      const now = context?.currentTime ?? 0;
+      const track = tracks.findLast(({ pieces }) => pieces[0] && pieces[0].at <= now);
+      const piece = track?.pieces.findLast(({ at }) => at <= now);
+      if (!track || !piece) return undefined;
+      const { sound, length, isWhole, pauses } = track;
+      const seconds = piece.from + Math.min(piece.length, now - piece.at);
+      return { sound, seconds, length, isWhole, pauses };
+    },
     /** Fills `out` with how strong each pitch is right now, low to high. */
     pitches(out: Uint8Array<ArrayBuffer>) {
       if (analyser) analyser.getByteFrequencyData(out);

@@ -292,6 +292,11 @@ function Screen({
     case "settings":
       return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
     default:
-      return <StoriesScreen storyId={place.tab === "story" ? place.rest[0] : undefined} />;
+      return (
+        <StoriesScreen
+          storyId={place.tab === "story" ? place.rest[0] : undefined}
+          isTalking={place.tab === "story" && place.rest[1] === "voice"}
+        />
+      );
   }
 }

@@ -11,9 +11,10 @@ export type ReplyPiece = {
 
 /**
  * applied: the message changed. stale: it already had this text. missing: no such message here
- * yet. gap: the piece doesn't continue what is there, so reload.
+ * yet. gap: the piece doesn't continue what is there, so reload. finished: the message here isn't
+ * being written, and its final text can differ from the pieces.
  */
-export type PieceResult = "applied" | "stale" | "missing" | "gap";
+export type PieceResult = "applied" | "stale" | "missing" | "gap" | "finished";
 
 /** Puts an arriving piece into the messages and changes only the message it belongs to. */
 export function applyReplyPiece(
@@ -23,6 +24,7 @@ export function applyReplyPiece(
   const index = messages.findIndex((message) => message.id === piece.messageId);
   const message = messages[index];
   if (!message) return { messages, result: "missing" };
+  if (message.status !== "streaming") return { messages, result: "finished" };
   const part = nextPart(message.parts[piece.part], piece, message.parts.length);
   if (part === "stale" || part === "gap") return { messages, result: part };
   const parts = message.parts.slice();

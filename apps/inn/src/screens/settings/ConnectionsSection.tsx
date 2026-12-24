@@ -134,6 +134,12 @@ function ConnectionRow({
       at(settings?.speechModel) && "your voice",
       at(settings?.scriptModel) && "what writes your performed readings",
       at(settings?.dictationModel) && "what writes down your dictation",
+      [
+        settings?.talkModel,
+        settings?.talkSpeechModel,
+        settings?.talkDictationModel,
+        settings?.talkPainter,
+      ].some(at) && "voice mode",
     ].filter(Boolean);
     const uses = [
       stories > 0 && `${stories} ${stories === 1 ? "story uses" : "stories use"} it`,

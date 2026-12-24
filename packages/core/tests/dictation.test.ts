@@ -182,6 +182,21 @@ describe("dictation", () => {
     expect(s.sent[0]?.body.keyterms).toContain("Mirelle");
   });
 
+  it("asks Vertex AI the way it wants to be asked", async () => {
+    const s = await rig(
+      "google-vertex",
+      "gemini-helium",
+      json({
+        candidates: [{ content: { parts: [{ text: "hm", thought: true }, { text: "Hello." }] } }],
+      }),
+    );
+    expect(await s.offers()).toEqual(["gemini-helium"]);
+    s.sent.length = 0;
+    expect(await s.say()).toBe("Hello.");
+    expect(s.sent[0]?.url).toMatch(/publishers\/google\/models\/gemini-helium:generateContent$/);
+    expect(JSON.stringify(s.sent[0]?.body)).toContain("Mirelle");
+  });
+
   it("asks a Gemini model that listens, and keeps nothing at Google", async () => {
     const s = await rig(
       "google",

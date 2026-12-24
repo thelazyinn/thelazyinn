@@ -26,7 +26,7 @@ export async function deservesPicture(
   const drawn = new Set(
     (
       await parts.store.all<{ messageId: string }>(
-        "SELECT messageId FROM pictures WHERE chatId = ? AND kind = 'moment'",
+        "SELECT messageId FROM pictures WHERE chatId = ? AND kind = 'moment' AND json_extract(requestJson, '$.isBackdrop') IS NULL",
         [chatId],
       )
     ).map((row) => row.messageId),

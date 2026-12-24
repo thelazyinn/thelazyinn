@@ -39,21 +39,61 @@ export function cleanProviderText(text: string): string {
     .slice(0, 400);
 }
 
-export function httpError(status: number, text: string): EngineError {
+/** OpenRouter's own word for which limit was hit, such as `openrouter_in_flight_budget`. */
+function limitIn(body: string): string {
+  try {
+    const answer: unknown = JSON.parse(body);
+    const error = isRecord(answer) ? answer.error : undefined;
+    const metadata = isRecord(error) ? error.metadata : undefined;
+    return isRecord(metadata) ? String(metadata.limit_source ?? "") : "";
+  } catch {
+    return "";
+  }
+}
+
+/** `body` is the whole answer, when `text` is only the message in it. */
+export function httpError(status: number, text: string, body = text): EngineError {
   const providerMessage = cleanProviderText(text) || undefined;
   const make = (code: ConstructorParameters<typeof EngineError>[0], message: string) =>
     new EngineError(code, message, { providerMessage, details: { status } });
+  const limit = status === 402 || status === 403 ? limitIn(body) : "";
+  if (limit === "openrouter_in_flight_budget") {
+    return make("CREDIT_IN_USE", "Requests that are still running hold the credit");
+  }
+  if (/_(key_limit|budget)$/.test(limit)) {
+    return make("SPENDING_LIMIT", "The spending limit is reached");
+  }
+  if (status === 403 && /permission/i.test(text)) {
+    return make("KEY_NOT_ALLOWED", "The key's account lacks a permission");
+  }
   if (status === 401 || status === 403 || /api[ _]key not valid/i.test(text)) {
     return make("KEY_REFUSED", "The service refused the key");
   }
   if (status === 402) return make("NO_CREDIT", "The account has no credit left");
   if (status === 404) return make("MODEL_NOT_FOUND", "The service doesn't know this model");
   if (status === 429) {
+    if (/per[ _-]?day|daily/i.test(`${text} ${body}`)) {
+      return make("DAILY_LIMIT", "No more requests are allowed today");
+    }
     return /quota|credit|billing/i.test(text)
       ? make("NO_CREDIT", "The account's limit is used up")
       : make("RATE_LIMITED", "The service is asking to slow down");
   }
   return make("PROVIDER_ERROR", `The service answered with an error (${status})`);
+}
+
+/** What Google's `generateContent` answered with, and why it stopped when it says so. */
+export function answerIn(body: Record<string, unknown>): {
+  parts: Record<string, unknown>[];
+  reason: unknown;
+} {
+  const candidate = Array.isArray(body.candidates) ? body.candidates[0] : undefined;
+  const content = isRecord(candidate) && isRecord(candidate.content) ? candidate.content : {};
+  const blocked = isRecord(body.promptFeedback) ? body.promptFeedback.blockReason : undefined;
+  return {
+    parts: Array.isArray(content.parts) ? content.parts.filter(isRecord) : [],
+    reason: blocked ?? (isRecord(candidate) ? candidate.finishReason : undefined),
+  };
 }
 
 /** Whether the service turned the request down, so nothing was done and nothing is owed. */

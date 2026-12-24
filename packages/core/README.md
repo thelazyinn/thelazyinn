@@ -21,7 +21,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `cards/*` | PNG text chunks (tEXt/zTXt/iTXt), character cards v1/v2/v3 in and out, lorebook mapping. |
 | `library/characters.ts` | Import a card with its picture and lorebook (ask, keep both or replace), export as PNG or JSON. |
 | `engine/engine.ts` | `createEngine`: the one door for screens. `request(name, input)` and `on(event, listener)`. Every failure is an `EngineError` with a code. |
-| `engine/ai.ts` | Connections, model lists, sizes and prices, and requests through `pi-ai` with the device layer's `streamFetch`. |
+| `engine/ai.ts` | Connections, model lists, sizes and prices, what the shared model database adds, and requests through `pi-ai` with the device layer's `streamFetch`. |
 | `engine/turns.ts` | One reply at a time per story: send, reply, regenerate, continue, stop, undo, "write as me", choosing a speaker, memory limits, tools, titles, and the usage log. |
 | `engine/prompt.ts` | Loads a story and builds the request: preset, every present card, notes, addon text, pictures, size estimates. |
 | `engine/library.ts`, `engine/chats.ts` | Characters, personas, presets, lorebooks, themes, saved texts and sharing; the story list, folders, cast, notes and drafts. |
@@ -33,7 +33,7 @@ Core local-first roleplay engine for **THE LAZY INN** (`AGPL-3.0-or-later`).
 | `lore/*` | Finds the lorebook entries a story mentions. Search patterns run in a worker that is stopped when one hangs. |
 | `presets/*` | Converts SillyTavern presets and tidies them with AI. |
 | `pictures/*`, `cards/looks.ts` | The scene sheet, the picture request for each kind of model, painting, and Looks. |
-| `speech/*` | Reading aloud in one voice or performed from a checked script, and dictation. |
+| `speech/*` | Reading aloud in one voice or performed from a checked script, dictation, and voice mode (`talk*.ts`), where a reply is read as lines and spoken while it is written. |
 | `themes/themes.ts` | The `lazyinn-theme/v1` file format and the eight built-in palettes. |
 | `sync/*` | Which tables sync and how (`kinds.ts`), where to sync to (`storage.ts`), running knapsync (`sync.ts`) and the words for a conflict (`conflicts.ts`). |
 | `backup/backup.ts` | Whole-inn backup (`lazyinn-backup/1` zip with checked files) and restore onto any device. |

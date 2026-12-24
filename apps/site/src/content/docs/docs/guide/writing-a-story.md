@@ -31,6 +31,7 @@ Press the button at the top right to open it. It holds everything that belongs t
 - The box stays compact until you focus it or type. Then it opens to the full width above the buttons.
 - **Take back** puts what you wrote back in the box, so you never lose typed text.
 - **Write as me** asks the AI to suggest your next line. If it fails, the app shows you the error.
+- In a group, one character answers each message. To let them answer each other too, open the story’s side panel and set **After each message** to **Whoever has something to say**. After each reply, your decision model looks at the last messages and says whose turn it is, theirs or yours. After six replies it’s always yours. Send something or press **Stop** to step in. Each reply costs as much as any other.
 - Type `/` for commands such as `/continue`, `/note` or `/me`, `#` for a text saved in **Library → Saved texts**, and `@` for a name in a group.
 - The small ring shows how full [the AI’s memory](/docs/guide/memory) is.
 - **Latest** takes you back to the end of the story.

@@ -26,6 +26,7 @@ export function VoicePicker({
   stand,
   standNote,
   language,
+  isTalk = false,
   emptyLabel,
   onChange,
 }: {
@@ -36,11 +37,13 @@ export function VoicePicker({
   standNote?: string;
   /** Shows voices in this language first. Left out, the usual one counts. */
   language?: string | null;
+  /** Picks for voice mode, which can have a model of its own. */
+  isTalk?: boolean;
   emptyLabel: string;
   onChange: (voice: string | null) => void;
 }) {
   const [isOpen, setOpen] = useState(false);
-  const { data: voices } = useQuery("speech.voices", undefined, ["settings", "models"]);
+  const { data: voices } = useQuery("speech.voices", { isTalk }, ["settings", "models"]);
   const used = value ?? stand;
   const name = voices?.find((voice) => voice.id === used)?.name ?? used;
   return (
@@ -62,6 +65,7 @@ export function VoicePicker({
         value={value}
         emptyLabel={emptyLabel}
         language={language}
+        isTalk={isTalk}
         onClose={() => setOpen(false)}
         onPick={(voice) => {
           setOpen(false);
@@ -77,6 +81,7 @@ function VoiceSheet({
   value,
   emptyLabel,
   language: wanted,
+  isTalk,
   onPick,
   onClose,
 }: {
@@ -84,6 +89,7 @@ function VoiceSheet({
   value: string | null;
   emptyLabel: string;
   language?: string | null;
+  isTalk: boolean;
   onPick: (voice: string | null) => void;
   onClose: () => void;
 }) {
@@ -91,7 +97,7 @@ function VoiceSheet({
     data: voices,
     error,
     reload,
-  } = useQuery("speech.voices", isOpen ? undefined : null, ["settings", "models"]);
+  } = useQuery("speech.voices", isOpen ? { isTalk } : null, ["settings", "models"]);
   const { showError } = useFeedback();
   const reading = useReading();
   const inSettings = useSettings()?.voiceLanguage ?? null;
@@ -188,6 +194,7 @@ function VoiceSheet({
                 isChosen={voice.id === value}
                 isPlaying={isTrying(reading, voice.id)}
                 isLoading={isTrying(reading, voice.id) && reading?.phase === "loading"}
+                onTry={() => tryVoice(voice.id, isTalk)}
                 onPick={() => onPick(voice.id)}
               />
             ))}
@@ -200,6 +207,7 @@ function VoiceSheet({
                 isChosen={false}
                 isPlaying={isTrying(reading, typed)}
                 isLoading={isTrying(reading, typed) && reading?.phase === "loading"}
+                onTry={() => tryVoice(typed, isTalk)}
                 onPick={() => onPick(typed)}
               />
             )}
@@ -215,12 +223,14 @@ function VoiceRow({
   isChosen,
   isPlaying,
   isLoading,
+  onTry,
   onPick,
 }: {
   voice: Voice;
   isChosen: boolean;
   isPlaying: boolean;
   isLoading: boolean;
+  onTry: () => void;
   onPick: () => void;
 }) {
   const about = describeVoice(voice);
@@ -238,7 +248,7 @@ function VoiceRow({
           "rounded-full! bg-primary/14 text-primary hover:bg-primary/22 hover:text-primary",
           isLoading && "motion-safe:animate-pulse",
         )}
-        onClick={() => (isPlaying ? player.stop() : tryVoice(voice.id))}
+        onClick={() => (isPlaying ? player.stop() : onTry())}
       >
         {isPlaying ? <Square className="fill-current" /> : <Play className="fill-current" />}
       </IconButton>

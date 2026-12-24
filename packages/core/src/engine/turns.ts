@@ -193,6 +193,20 @@ type Active = {
   isDraft?: boolean;
 };
 
+/** A reply that is spoken in voice mode, and who listens to it. */
+export type TalkPlan = {
+  withNarrator: boolean;
+  /** The sounds the voice can make. */
+  noises: readonly string[];
+  /** Voice mode's own model, when there is one. */
+  model: ModelRef | null;
+  speaker(participantId: string): void;
+  /** Everything written so far. */
+  hear(raw: string): void;
+  /** Gets the whole text, and returns it as the story keeps it. */
+  finish(raw: string, messageId: string): string;
+};
+
 type Plan = {
   kind: "reply" | "regenerate" | "continue";
   userText: string;
@@ -200,7 +214,13 @@ type Plan = {
   /** The reply to replace or add to. */
   messageId?: string;
   addons?: AddonTurn;
+  talk?: TalkPlan;
+  /** How many replies came before this one since the person's last message. */
+  after?: number;
 };
+
+/** So two characters can't talk to each other forever, at the person's cost. */
+export const MOST_IN_A_ROW = 6;
 
 export type Fit = { limit: number; reserve: number; window: number };
 
@@ -219,6 +239,8 @@ export class Turns {
   private readonly active = new Map<string, Active>();
   /** Stories with a picture on its way that nobody opened a window for. */
   private readonly drawing = new Set<string>();
+  /** Stories where it is being decided whether someone else speaks up. */
+  private readonly asking = new Map<string, AbortController>();
   private readonly unsaved = new Map<string, SqlStatement[]>();
   /** The text of replies being written, as the screen shows it, by message. */
   readonly live = new Map<string, string>();
@@ -249,6 +271,18 @@ export class Turns {
     return { turnId, stage, messageId, ...(isDraft && { isDraft }) };
   }
 
+  /** Nobody else speaks up any more, because the story moved on. */
+  letGo(chatId: string): void {
+    this.asking.get(chatId)?.abort();
+  }
+
+  /** The person speaks, so whoever is still writing stops. */
+  async giveWay(chatId: string): Promise<void> {
+    this.letGo(chatId);
+    const turn = this.active.get(chatId);
+    if (turn && turn.stage !== "addons") await this.stop(chatId);
+  }
+
   /** Runs a short story write while holding the story's turn slot so nothing else can acquire it. */
   async hold<T>(chatId: string, fn: () => Promise<T>): Promise<T> {
     const turn = await this.take(chatId);
@@ -262,6 +296,7 @@ export class Turns {
 
   /** Takes the story's one turn. While addons finish the last reply, the next turn waits. */
   private async take(chatId: string, by: By = { kind: "user" }): Promise<Active> {
+    this.letGo(chatId);
     for (;;) {
       const current = this.active.get(chatId);
       if (!current) break;
@@ -269,6 +304,8 @@ export class Turns {
         throw new EngineError("BUSY", "A reply is already being written in this story");
       }
       await current.done;
+      // The reply that just ended may have asked who speaks next.
+      this.letGo(chatId);
     }
     let finish = () => {};
     const turn: Active = {
@@ -363,6 +400,9 @@ export class Turns {
     replaces?: string;
     /** Only save it. */
     noReply?: boolean;
+    /** It was spoken, so what stands typed in the message box stays there. */
+    keepsDraft?: boolean;
+    talk?: TalkPlan;
     by?: By;
   }): Promise<{ turnId: string; messageId: string }> {
     const { chatId, text } = input;
@@ -381,7 +421,7 @@ export class Turns {
           [input.replaces, chatId],
         );
         if (!existing) throw new EngineError("NOT_FOUND", "The message doesn't exist");
-      } else if (by.kind === "user") {
+      } else if (by.kind === "user" && !input.keepsDraft) {
         await this.store.batch([
           {
             sql: `INSERT INTO drafts (chatId, text, fileHashesJson, updatedAt) VALUES (?, ?, ?, ?)
@@ -436,7 +476,9 @@ export class Turns {
       };
       messageId = this.store.id();
       const extra: SqlStatement[] = [
-        { sql: "DELETE FROM drafts WHERE chatId = ?", params: [chatId] },
+        ...(input.keepsDraft
+          ? []
+          : [{ sql: "DELETE FROM drafts WHERE chatId = ?", params: [chatId] }]),
         ...addons.stateStatements(messageId),
         ...(finalText !== text
           ? [originalInsertStatement(chatId, messageId, origParts, this.store.now())]
@@ -481,15 +523,31 @@ export class Turns {
       return { turnId: turn.turnId, messageId };
     }
     const { turnId } = this.start(turn, () =>
-      this.run(turn, { kind: "reply", userText: finalText, speakerId: input.speakerId, addons }),
+      this.run(turn, {
+        kind: "reply",
+        userText: finalText,
+        speakerId: input.speakerId,
+        addons,
+        talk: input.talk,
+      }),
     );
     return { turnId, messageId };
   }
 
-  async reply(input: { chatId: string; speakerId?: string; by?: By }): Promise<{ turnId: string }> {
+  async reply(input: {
+    chatId: string;
+    speakerId?: string;
+    talk?: TalkPlan;
+    by?: By;
+  }): Promise<{ turnId: string }> {
     const turn = await this.take(input.chatId, input.by ?? { kind: "user" });
     return this.start(turn, () =>
-      this.run(turn, { kind: "reply", userText: "", speakerId: input.speakerId }),
+      this.run(turn, {
+        kind: "reply",
+        userText: "",
+        speakerId: input.speakerId,
+        talk: input.talk,
+      }),
     );
   }
 
@@ -532,6 +590,38 @@ export class Turns {
     );
   }
 
+  /** Starts a turn and waits until that turn is over, whatever else ends in the story meanwhile. */
+  async untilEnded(
+    chatId: string,
+    start: () => Promise<{ turnId: string }>,
+    onStart: () => void,
+  ): Promise<{ status?: string; error?: EngineError }> {
+    const over = new Map<string, { status?: string; error?: EngineError }>();
+    let look = () => {};
+    const forget = this.events.on("turn", (turn) => {
+      if (turn.chatId !== chatId || turn.stage !== "ended") return;
+      const { status, error } = turn;
+      over.set(turn.turnId, {
+        status,
+        error: error && new EngineError(error.code, "The reply failed", error),
+      });
+      look();
+    });
+    try {
+      const { turnId } = await start();
+      onStart();
+      return await new Promise((resolve) => {
+        look = () => {
+          const result = over.get(turnId);
+          if (result) resolve(result);
+        };
+        look();
+      });
+    } finally {
+      forget();
+    }
+  }
+
   private async onReply(
     chatId: string,
     messageId: string,
@@ -556,6 +646,7 @@ export class Turns {
   }
 
   async stop(chatId: string): Promise<void> {
+    this.letGo(chatId);
     const turn = this.active.get(chatId);
     if (turn) {
       turn.stop.abort();
@@ -566,6 +657,7 @@ export class Turns {
   }
 
   async stopAll(): Promise<void> {
+    for (const asked of this.asking.values()) asked.abort();
     await Promise.all([...this.active.keys()].map((chatId) => this.stop(chatId)));
   }
 
@@ -664,6 +756,72 @@ export class Turns {
       details: { name: next.name },
     });
     return next;
+  }
+
+  /** In a group, someone else may have something to say before the person does. */
+  private async letOthersAnswer(chatId: string, lastId: string, after: number): Promise<void> {
+    if (after >= MOST_IN_A_ROW || this.active.has(chatId)) return;
+    const asked = new AbortController();
+    this.asking.set(chatId, asked);
+    try {
+      const settings = await settingsIn(this.store, chatId);
+      if (settings.groupReplies !== "several") return;
+      const speakerId = await this.whoReacts(chatId, lastId, settings, asked.signal);
+      // Whatever the person did meanwhile comes first.
+      if (!speakerId || asked.signal.aborted || this.active.has(chatId)) return;
+      const turn = await this.take(chatId);
+      this.start(turn, () => this.run(turn, { kind: "reply", userText: "", speakerId, after }));
+    } catch (error) {
+      if (!asked.signal.aborted) console.warn("Nobody else was asked to speak", error);
+    } finally {
+      if (this.asking.get(chatId) === asked) this.asking.delete(chatId);
+    }
+  }
+
+  /** Whether someone else would speak up after `lastId`, before the person does. */
+  async whoReacts(
+    chatId: string,
+    lastId: string,
+    settings: Settings,
+    signal: AbortSignal,
+    isTalk = false,
+  ): Promise<string | undefined> {
+    const story = await loadStory(this.store, chatId);
+    const others = this.candidates(story.cast).filter(({ id }) => id !== lastId);
+    if (others.length === 0) return undefined;
+    const names = new Map(story.cast.map(({ id, name }) => [id, name]));
+    const player = names.get(story.chat.activeParticipantId ?? "") ?? "The player";
+    const latest = story.messages.slice(-10).map((message) => {
+      const who = names.get(message.participantId ?? "") ?? "Narrator";
+      return `${who}: ${searchTextOf(message.parts).slice(-800)}`;
+    });
+    // The person is one of the names, described like all others. Any hint about who should speak
+    // tips the answer: "had something to add" was always true.
+    const everyone = [...others.map(({ name }) => name), player];
+    const { answers, error } = await decide(
+      { store: this.store, ai: this.ai, turns: this },
+      {
+        purpose: "speaker",
+        chatId,
+        settings,
+        fallback: (isTalk && settings.talkModel) || modelFor(story, undefined, settings),
+        state: latest.join("\n\n"),
+        keep: "end",
+        questions: {
+          next: {
+            question: `This is a ${isTalk ? "spoken conversation" : "scene"} between several people. Whose turn is it most likely to be now?`,
+            options: Object.fromEntries(
+              everyone.map((name) => [name, `It is most likely the turn of ${name}.`]),
+            ),
+          },
+        },
+        signal,
+      },
+    );
+    if (error) console.warn("Nobody was found to speak next", error);
+    const choice = answers.next?.choice;
+    // A character may be called the same as the person. Then the person goes first.
+    return choice === player ? undefined : others.find(({ name }) => name === choice)?.id;
   }
 
   /** A short request outside the story: titles, choosing a speaker, addons. */
@@ -956,11 +1114,17 @@ export class Turns {
         speaker = await this.pickSpeaker(turn, story, plan.userText, settings);
       }
       const who = speaker;
+      const { talk } = plan;
+      talk?.speaker(who.id);
       this.stage(turn, "preparing", { speakerId: who.id });
 
-      const ref = modelFor(story, who, settings);
+      const ref = talk?.model ?? modelFor(story, who, settings);
       const ready = await this.ai.ready(ref);
-      const generation = generationFor(ready, story, who);
+      const generation: Generation = {
+        ...generationFor(ready, story, who),
+        // Nobody wants to wait in a conversation.
+        ...(talk && { thinking: "off" }),
+      };
       if (ready.connection.usesKey && !(await this.platform.vault.hasSecret(ready.connection.id))) {
         const keySync = await this.keyHint?.(ready.connection.id);
         if (keySync !== "here") {
@@ -990,12 +1154,22 @@ export class Turns {
         speakerId: who.id,
         onProgress: (callId, progress) => onToolProgress?.(callId, progress),
       });
-      const instruction =
+      const request =
         plan.kind === "continue"
           ? await hiddenPrompt(store, "continue")
           : story.messages.at(-1)?.role === "user" || story.messages.length === 0
             ? undefined
             : await hiddenPrompt(store, "nextReply");
+      const instruction = talk
+        ? [
+            request,
+            await hiddenPrompt(store, talk.withNarrator ? "speakWithNarrator" : "speakAlone"),
+            talk.noises.length > 0 &&
+              `[${who.name} can also make these sounds, written exactly like this among the words, and rarely: ${talk.noises.join(" ")}]`,
+          ]
+            .filter(Boolean)
+            .join("\n\n")
+        : request;
       const size = fitFor(ready, story, generation);
       const isMatureAllowed = await this.isMatureAllowed(story, settings);
       const fitted = await this.fit(
@@ -1009,6 +1183,7 @@ export class Turns {
             getInjections,
             hasTools: tools.length > 0,
             isMatureAllowed,
+            isVoiceMode: talk !== undefined,
             instruction,
             addonNames: this.addons?.addonNames(),
           }),
@@ -1237,6 +1412,7 @@ export class Turns {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const update = () => {
         if (!reply.hasStarted()) return;
+        talk?.hear(proseOf(reply.parts));
         if (!opening) {
           void open().then(flush, (error) => {
             storageError = error;
@@ -1444,6 +1620,13 @@ export class Turns {
       unsaved.isOpen = false;
       reply.closeTools();
       flush();
+      if (talk) {
+        const text = talk.finish(proseOf(reply.parts), turn.messageId);
+        const at = reply.parts.findIndex((part) => part.type === "text");
+        reply.parts = reply.parts.flatMap((part, index): MessagePart[] =>
+          part.type !== "text" ? [part] : index === at ? [{ type: "text", text }] : [],
+        );
+      }
       const cut = cutOff ? new EngineError("CUT_OFF", "The reply reached its length limit") : null;
       const problem = stopped ? null : (failure ?? cut);
       const status = outcome === "complete" ? (cut ? "stopped" : "complete") : outcome;
@@ -1548,6 +1731,16 @@ export class Turns {
       this.end(turn, outcome, problem ?? undefined, cost);
       events.changed("chats", chatId);
       if (outcome === "complete") void this.nameStory(chatId, settings);
+      const isGroup = this.candidates(story.cast).length > 1;
+      if (
+        isGroup &&
+        status === "complete" &&
+        plan.kind === "reply" &&
+        !talk &&
+        turn.by.kind === "user"
+      ) {
+        void this.letOthersAnswer(chatId, who.id, (plan.after ?? 0) + 1);
+      }
     } finally {
       markSaved();
       if (turn.messageId) this.live.delete(turn.messageId);

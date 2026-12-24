@@ -17,9 +17,10 @@ import { cx, IconButton } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
 import { settle, Unfold } from "../../ui/motion";
 import { useFeedback } from "../../ui/overlays";
+import { type Bands, bandsOf } from "./bands";
 import { onReadingProblem, player, readAloud, useReading } from "./player";
 import type { Reading } from "./playerStore";
-import { type Bands, bandsOf, VoiceGlow, VoiceWave } from "./VoiceWave";
+import { VoiceGlow, VoiceWave } from "./VoiceWave";
 
 /** Whether the controls inside the message can be seen, so the small ones know when to appear. */
 let isInSight = false;

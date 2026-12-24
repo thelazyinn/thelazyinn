@@ -49,15 +49,18 @@ export function VoiceCast({
   chatId,
   cast,
   language,
+  isTalk,
 }: {
   chatId: string;
   cast: StoryCast;
   /** The story's own language, when it has one. */
   language?: string | null;
+  /** For voice mode, which can have a model with other voices. */
+  isTalk?: boolean;
 }) {
   const { attempt } = useFeedback();
   const change = (owner: VoiceOwner) => (voice: string | null) =>
-    void attempt(() => ask("speech.setVoice", { owner, voice }));
+    void attempt(() => ask("speech.setVoice", { owner, voice, isTalk }));
   return (
     <div className="flex flex-col gap-4">
       <Field label="Narrator">
@@ -68,6 +71,7 @@ export function VoiceCast({
             stand={cast.narrator.voice}
             standNote="your usual voice"
             language={language}
+            isTalk={isTalk}
             emptyLabel="Your usual voice"
             onChange={change({ kind: "story", id: chatId })}
           />
@@ -82,6 +86,7 @@ export function VoiceCast({
               stand={person.voice}
               standNote="picked by the app"
               language={language}
+              isTalk={isTalk}
               emptyLabel={
                 cast.isPerformed && !person.voice
                   ? "Picked when they first speak"
@@ -92,7 +97,7 @@ export function VoiceCast({
           )}
         </Field>
       ))}
-      <p className="text-[13px] leading-snug text-muted">{explain(cast)}</p>
+      {!isTalk && <p className="text-[13px] leading-snug text-muted">{explain(cast)}</p>}
     </div>
   );
 }

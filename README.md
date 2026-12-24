@@ -32,7 +32,7 @@ Most roleplay frontends make you pick between *simple but rigid* and *powerful b
 - **Sanctuary, not a dashboard** — Open a story and write. Switch between **Bubbles**, **Novel**, and **Tavern Script** layouts across **8 themes** (dark & light) with customizable reading typography.
 - **Branching stories & full state rollback** — Swipe for alternate replies or branch from any earlier message. Every path is preserved in local SQLite, and addon state (HP, inventory, scene trackers) rolls back with the branch automatically.
 - **Pictures when you want them** — Illustrate a story moment, paint character and persona portraits, or start a character from a few pictures. The app writes for the kind of model you picked, keeps people and clothes the same from picture to picture, and makes nothing until you ask. Works with cloud services and your own ComfyUI.
-- **Voices and dictation** — Hear a message in one voice, or performed with a narrator, a voice for each character and feeling. Say your next line instead of typing it; the app knows the names in your story.
+- **Voices and dictation** — Hear a message in one voice, or performed with a narrator, a voice for each character and feeling. Say your next line instead of typing it; the app knows the names in your story. Or open voice mode and talk with your characters out loud.
 - **Character tools** — Tidy up imported cards, rewrite a single field with AI, and write or generate your own story opening.
 - **Sandboxed, permission-gated addons** — Addons run in an isolated worker/iframe sandbox with **9 plain-language permissions**, spending/token caps, and typed AI tool calls—no XML scraping, no raw access to your API keys. **RPG Dice & Trackers** comes built in, made with the same public MIT SDK.
 - **100% local-first & bring your own key** — No login wall, no cloud database, no subscription markup, no tracking. Stories live on your device, requests go straight to the AI service or local model you choose, and backups are single `.zip` files you own. While sync is on, the app sends [a few anonymous numbers](https://thelazyinn.app/privacy) once a day; one switch in Settings, Sync turns that off.
@@ -93,7 +93,7 @@ See the [Troubleshooting guide](https://thelazyinn.app/docs/guide/troubleshootin
 
 Connect any cloud provider with your own key or run **100% offline** with a local server:
 
-- **Built-in cloud services (11):** OpenRouter, NanoGPT, OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, Groq, Together, xAI, and ElevenLabs for voices.
+- **Built-in cloud services (12):** OpenRouter, NanoGPT, OpenAI, Anthropic, Google Gemini, Google Vertex AI, DeepSeek, Mistral, Groq, Together, xAI, and ElevenLabs for voices.
 - **Built-in local servers (4):** Ollama (`localhost:11434`), LM Studio (`localhost:1234`), KoboldCpp (`localhost:5001`), ComfyUI for pictures (`localhost:8188`), plus plain `http://` support for home LAN addresses (`192.168.*`, `10.*`, `.local`).
 - **Custom endpoints:** Any OpenAI-style, Anthropic, or Google Gemini compatible server.
 - **Key safety:** API keys are encrypted at rest on device, optionally locked with a user passphrase, isolated from addons, and never written to backup `.zip` files.
@@ -163,7 +163,7 @@ export default defineAddon({
 | [Writing a story](https://thelazyinn.app/docs/guide/writing-a-story) | [How addons work (sandbox, permissions, state)](https://thelazyinn.app/docs/addons/how-it-works) |
 | [Connecting an AI service](https://thelazyinn.app/docs/guide/connecting-ai) | [Tools, views, and windows](https://thelazyinn.app/docs/addons/tools-and-windows) |
 | [Using a local model](https://thelazyinn.app/docs/guide/local-models) | [Drawing, hooks, and presets](https://thelazyinn.app/docs/addons/drawing-and-hooks) |
-| [Making pictures](https://thelazyinn.app/docs/guide/pictures) · [Reading aloud](https://thelazyinn.app/docs/guide/reading-aloud) · [Dictation](https://thelazyinn.app/docs/guide/dictation) | [SDK examples cookbook](https://thelazyinn.app/docs/addons/examples) |
+| [Making pictures](https://thelazyinn.app/docs/guide/pictures) · [Reading aloud](https://thelazyinn.app/docs/guide/reading-aloud) · [Dictation](https://thelazyinn.app/docs/guide/dictation) · [Voice mode](https://thelazyinn.app/docs/guide/voice-mode) | [SDK examples cookbook](https://thelazyinn.app/docs/addons/examples) |
 | [Backups & moving devices](https://thelazyinn.app/docs/guide/backups-and-devices) | [Packaging, testing, and sharing](https://thelazyinn.app/docs/addons/packaging-and-publishing) |
 | [Importing cards, lorebooks & presets](https://thelazyinn.app/docs/guide/importing-cards-and-presets) | [SDK API reference](https://thelazyinn.app/docs/addons/sdk-reference) |
 | [Using addons safely](https://thelazyinn.app/docs/guide/using-addons) | [Upgrading from 0.4 to 0.5](https://thelazyinn.app/docs/addons/upgrading-to-0-5) |

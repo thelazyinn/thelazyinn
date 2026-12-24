@@ -55,6 +55,8 @@ export type SpeechInfo = {
   takesDirection?: boolean;
   /** Says it can hand sound over while it is still being made. */
   streams?: boolean;
+  /** Sends the time of each word together with the sound. */
+  wordTimes?: boolean;
   /** US dollars. */
   perCharacter?: number;
   perSecond?: number;
@@ -81,6 +83,24 @@ export type ModelInfo = {
     /** Shorter recordings are billed as this many seconds. */
     leastSeconds?: number;
   };
+  known?: KnownModel;
+};
+
+/** What the shared model database says about a model, as it was read last. */
+export type KnownModel = {
+  readAt: number;
+  /** The name it has everywhere, so the same model is known at another service. */
+  shared?: string;
+  family?: string;
+  /** The database's own word, such as `chat` or `transcription`. */
+  kind?: string;
+  /** Works only over a connection that stays open. */
+  isLiveOnly?: boolean;
+  /** The service will take it away. */
+  isRetiring?: boolean;
+  /** A lower price until a moment in time. `info` holds the full price. */
+  offer?: { before: number; share: number };
+  info: ModelInfo;
 };
 
 export type ListedModel = { id: string; info: ModelInfo };
@@ -123,12 +143,21 @@ export type SpeechRequest = {
   speed?: number;
   /** The language to read in, such as `en`, for services that take one. */
   language?: string;
+  /** Ask for the time of each word, where the service has them. */
+  wantsWordTimes?: boolean;
 };
 
+/** When a word is heard, in seconds from the start of the sound. */
+export type WordTime = { text: string; start: number; end: number };
+
 /** Sound as it arrives, or a whole file when it can't be played before its end. */
-export type Sound =
+export type Sound = (
   | { kind: "pcm"; rate: number; channels: number; bytes: ReadableStream<Uint8Array> }
-  | { kind: "file"; bytes: ReadableStream<Uint8Array> };
+  | { kind: "file"; bytes: ReadableStream<Uint8Array> }
+) & {
+  /** The times that have arrived so far, from services that send them. */
+  words?: () => readonly WordTime[];
+};
 
 export type SpeechUsage = { inputTokens?: number; outputTokens?: number };
 export type Spoken = {
@@ -235,13 +264,24 @@ export type ServiceAdapter = {
   /** Hosts that belong to this service. The one in `baseUrl` is always included. */
   hosts?: readonly string[];
   /** Read before the models, for services that list those to anyone. */
-  keyCheck?: string;
+  keyCheck?: string | { path: string; body: unknown };
+  /**
+   * For services that don't list their models: these, and those of the shared model database that
+   * `takes` accepts.
+   */
+  unlisted?: { models: readonly string[]; takes: RegExp };
   /** Lists to read, as paths, and how. Models named in several lists are joined. */
   lists: readonly { path: string; read(body: unknown): ListedModel[] }[];
   /** Goes by the name of a model when the service doesn't say what it can do. */
   guess(modelId: string): Ability[];
-  /** Published prices, for services that don't list them. What the service says wins. */
-  prices?(modelId: string, now: number): ModelInfo;
+  /** Its name in the shared model database, and how it counts what isn't text. */
+  database?: {
+    id: string;
+    /** Tokens for a second of sound. */
+    soundTokens?: number;
+    /** Tokens for a picture of the usual size. */
+    pictureTokens?: number;
+  };
   /** Whether it writes stories. */
   hasText: boolean;
   pictures?: PictureJob;

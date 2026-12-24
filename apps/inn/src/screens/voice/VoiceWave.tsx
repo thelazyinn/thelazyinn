@@ -4,11 +4,8 @@ import * as m from "motion/react-m";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useSettings } from "../../lib/settings";
 import { cx } from "../../ui/controls";
+import { BANDS, type Bands } from "./bands";
 import { lights } from "./lightWave";
-
-/** How strong the voice is in each ribbon's range, low to high, 0 to 1. */
-export type Bands = Float32Array;
-export const BANDS = 3;
 
 type Ribbon = {
   band: number;
@@ -273,18 +270,4 @@ export function pretendVoice(out: Bands) {
   for (let band = 0; band < BANDS; band += 1) {
     out[band] = talks * (0.4 + 0.35 * Math.sin(at * (5 + band * 2.3) + band));
   }
-}
-
-/** Splits what an `AnalyserNode` hears into the three ranges that make up a voice. */
-export function bandsOf(pitches: Uint8Array, out: Bands) {
-  const ranges = [
-    [1, 7],
-    [7, 20],
-    [20, 55],
-  ] as const;
-  ranges.forEach(([from, to], band) => {
-    let sum = 0;
-    for (let at = from; at < to; at += 1) sum += pitches[at] ?? 0;
-    out[band] = Math.min(1, (sum / (to - from) / 255) ** 1.5 * (1.25 + band * 0.55));
-  });
 }

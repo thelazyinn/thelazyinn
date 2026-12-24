@@ -1,7 +1,7 @@
 import { fromBase64 } from "@thelazyinn/platform";
 import { EngineError } from "../engine/errors.js";
 import { asGender, GEMINI_VOICES, voiceFromId } from "../speech/voices.js";
-import { baseOf, cleanProviderText, isRecord, num, send, texts } from "./http.js";
+import { answerIn, baseOf, cleanProviderText, isRecord, num, send, texts } from "./http.js";
 import { priceOf, readModelList, rowsOf } from "./models.js";
 import type {
   JobContext,
@@ -14,6 +14,7 @@ import type {
   SpeechTraits,
   SpeechUsage,
   Voice,
+  WordTime,
 } from "./types.js";
 
 /** What services send for raw sound when they don't say. HeyGen is the one known exception. */
@@ -164,6 +165,11 @@ export function readSpokenModels(body: unknown): ListedModel[] {
             speed: min !== undefined && max !== undefined ? { min, max } : undefined,
             maxCharacters: num(text?.max_characters),
             takesDirection: "instructions" in takes,
+            // Without events the times come only after all of the sound.
+            wordTimes:
+              (valuesOf(takes.timestamp_granularities)?.includes("word") &&
+                valuesOf(takes.stream_format)?.includes("sse")) ||
+              undefined,
             streams: true,
           },
         },
@@ -223,9 +229,14 @@ export function speechEndpoint({
     }),
     voices: async ({ info }) =>
       (info.speech?.voices ?? []).map((id) => voiceFromId(id, voiceName(id))),
-    async speak(ctx, { turns, speed }) {
+    async speak(ctx, { turns, speed, wantsWordTimes }) {
       const { modelId, info } = ctx;
       const formats = info.speech?.formats;
+      const isTimed =
+        way === "openrouter" &&
+        wantsWordTimes &&
+        info.speech?.wordTimes &&
+        formats?.includes("pcm") === true;
       const format = !formats
         ? "wav"
         : (["pcm", "wav"].find((one) => formats.includes(one)) ?? formats[0] ?? "mp3");
@@ -249,6 +260,7 @@ export function speechEndpoint({
         response_format: format,
         ...(speed !== undefined && speed !== 1 && { speed }),
         ...(way === "nanogpt" && info.speech?.streams && { stream: true }),
+        ...(isTimed && { stream_format: "sse", timestamp_granularities: ["word"] }),
       };
       const response = await send(
         ctx,
@@ -256,9 +268,60 @@ export function speechEndpoint({
         { "content-type": "application/json" },
         JSON.stringify(body),
       );
+      if (isTimed && /event-stream/.test(response.headers.get("content-type") ?? "")) {
+        return { sound: timedSound(response, rateOf(modelId)) };
+      }
       return { sound: await soundOf(response, rateOf(modelId)) };
     },
   };
+}
+
+/** Sound that comes as events, with the times of the words between them. */
+function timedSound(response: Response, rate: number): Sound {
+  if (!response.body) throw noSound();
+  const events = eventsOf(response.body);
+  const words: WordTime[] = [];
+  let hasSound = false;
+  const bytes = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        for (;;) {
+          const { done, value: event } = await events.next();
+          if (done) {
+            if (hasSound) controller.close();
+            else controller.error(noSound());
+            return;
+          }
+          if (!isRecord(event)) continue;
+          if (isRecord(event.error)) {
+            await events.return(undefined);
+            controller.error(noSound(String(event.error.message ?? "")));
+            return;
+          }
+          if (Array.isArray(event.words)) {
+            for (const word of event.words.filter(isRecord)) {
+              const [start, end] = [num(word.start), num(word.end)];
+              const text = word.text ?? word.word;
+              if (typeof text === "string" && start !== undefined && end !== undefined) {
+                words.push({ text, start, end });
+              }
+            }
+          }
+          const data = event.audio ?? event.delta ?? event.data;
+          if (event.type === "speech.audio.delta" && typeof data === "string") {
+            hasSound = true;
+            controller.enqueue(fromBase64(data));
+            return;
+          }
+        }
+      },
+      async cancel() {
+        await events.return(undefined);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { kind: "pcm", rate, channels: 1, bytes, words: () => words };
 }
 
 // Google
@@ -405,6 +468,105 @@ export const geminiSpeech: SpeechJob = {
               controller.enqueue(fromBase64(delta.data));
               return;
             }
+          }
+        },
+        async cancel() {
+          await events.return(undefined);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return {
+      sound: { kind: "pcm", rate: USUAL_RATE, channels: 1, bytes },
+      usage: () => usage,
+    };
+  },
+};
+
+// Vertex AI has the same voices behind another kind of request.
+
+export const vertexSpeech: SpeechJob = {
+  traits: geminiSpeech.traits,
+  voices: async () => [...GEMINI_VOICES],
+  async speak(ctx, { turns }) {
+    const voices = [...new Set(turns.map(({ voice }) => voice))];
+    const isCast = voices.length > 1;
+    const isNew = isGemini38(ctx.modelId);
+    const voiceConfig = (voice: string | undefined) =>
+      isNew ? { voice } : { prebuiltVoiceConfig: { voiceName: voice } };
+    const response = await send(
+      ctx,
+      `${baseOf(ctx)}/models/${ctx.modelId}:streamGenerateContent?alt=sse`,
+      { "content-type": "application/json" },
+      JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: turns.map(({ text, voice, direction }) => ({
+              text,
+              ...(isNew &&
+                (isCast || direction) && {
+                  speechMetadata: {
+                    ...(isCast && { speaker: voice }),
+                    ...(direction && { style: direction }),
+                  },
+                }),
+            })),
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: isCast
+            ? {
+                multiSpeakerVoiceConfig: {
+                  speakerVoiceConfigs: voices.map((voice) => ({
+                    speaker: voice,
+                    voiceConfig: voiceConfig(voice),
+                  })),
+                },
+              }
+            : { voiceConfig: voiceConfig(voices[0]) },
+        },
+      }),
+    );
+    if (!response.body) throw noSound();
+    const events = eventsOf(response.body);
+    let usage: SpeechUsage | undefined;
+    let hasSound = false;
+    let reason: unknown;
+    const bytes = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          for (;;) {
+            const { done, value: event } = await events.next();
+            if (done) {
+              if (hasSound) controller.close();
+              else controller.error(noSound(typeof reason === "string" ? reason : undefined));
+              return;
+            }
+            if (!isRecord(event)) continue;
+            if (isRecord(event.error)) {
+              await events.return(undefined);
+              controller.error(noSound(String(event.error.message ?? "")));
+              return;
+            }
+            if (isRecord(event.usageMetadata)) {
+              usage = {
+                inputTokens: num(event.usageMetadata.promptTokenCount),
+                outputTokens: num(event.usageMetadata.candidatesTokenCount),
+              };
+            }
+            const said = answerIn(event);
+            reason = said.reason ?? reason;
+            const sound = said.parts.flatMap(({ inlineData }) =>
+              isRecord(inlineData) && typeof inlineData.data === "string"
+                ? [fromBase64(inlineData.data)]
+                : [],
+            );
+            if (sound.length === 0) continue;
+            hasSound = true;
+            for (const piece of sound) controller.enqueue(piece);
+            return;
           }
         },
         async cancel() {

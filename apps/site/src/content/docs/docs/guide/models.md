@@ -12,7 +12,9 @@ Every AI the app uses is chosen in one place: **Settings → Models**. Only the 
 3. Choose a cheap, fast **Helper model**. It does the small jobs, so your main model doesn’t have to.
 4. Add **Pictures**, **Voice** or **Dictation** when you want them.
 
-Each list shows only models that can do that job. The service’s price is beside a model when the app knows it.
+Each list shows only models that can do that job. Prices come from the service, or from the open database [models.dev](https://models.dev) when the service doesn’t give them. If another service you connected has the same model, the list says so, with its price there.
+
+Models under **Recommended** are ones we tried in the app ourselves. They are a good place to start, and nobody pays to be there.
 
 ## Stories
 

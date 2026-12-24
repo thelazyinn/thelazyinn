@@ -1,6 +1,12 @@
 import { comfyui } from "./comfyui.js";
-import { dictationForm, ELEVEN_LISTENERS, elevenDictation, geminiDictation } from "./dictation.js";
-import { googlePrices } from "./google-prices.js";
+import { abilitiesKnown } from "./database.js";
+import {
+  dictationForm,
+  ELEVEN_LISTENERS,
+  elevenDictation,
+  geminiDictation,
+  vertexDictation,
+} from "./dictation.js";
 import { isRecord } from "./http.js";
 import { guessByName, readModelList, rowsOf } from "./models.js";
 import { nanogpt } from "./nanogpt.js";
@@ -12,6 +18,7 @@ import {
   readElevenModels,
   readGoogleModels,
   speechEndpoint,
+  vertexSpeech,
 } from "./speech.js";
 import type { Ability, ListedModel, Protocol, ServiceAdapter } from "./types.js";
 
@@ -26,6 +33,7 @@ const openai: ServiceAdapter = {
   keyPage: "https://platform.openai.com/api-keys",
   lists: plainList,
   guess: (modelId) => (/audio|davinci|babbage/.test(modelId) ? [] : guessByName(modelId)),
+  database: { id: "openai" },
   hasText: true,
   pictures: openAiPictures({}),
 };
@@ -43,10 +51,33 @@ const google: ServiceAdapter = {
     return can.includes("text") && /^gemini-/.test(modelId) ? [...can, "dictation"] : can;
   },
   hasText: true,
-  prices: googlePrices,
+  database: { id: "google", soundTokens: 25, pictureTokens: 1120 },
   pictures: geminiPictures,
   speech: geminiSpeech,
   dictation: geminiDictation,
+};
+
+/** Google's service for companies. It has the same models, and no number of requests for a day. */
+const vertex: ServiceAdapter = {
+  ...google,
+  id: "google-vertex",
+  name: "Google Vertex AI",
+  baseUrl: "https://aiplatform.googleapis.com/v1/publishers/google",
+  hosts: ["aiplatform.us.rep.googleapis.com", "aiplatform.eu.rep.googleapis.com"],
+  keyPage: "https://console.cloud.google.com/apis/credentials",
+  // Counting is free, and refused with a key that doesn't work here.
+  keyCheck: {
+    path: "/models/gemini-3.8-flash:countTokens",
+    body: { contents: [{ role: "user", parts: [{ text: "Hello" }] }] },
+  },
+  lists: [],
+  unlisted: {
+    models: ["gemini-helium", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"],
+    takes: /^gemini-(?!embedding)/,
+  },
+  database: { id: "google-vertex", soundTokens: 25, pictureTokens: 1120 },
+  speech: vertexSpeech,
+  dictation: vertexDictation,
 };
 
 const anthropic: ServiceAdapter = {
@@ -58,6 +89,7 @@ const anthropic: ServiceAdapter = {
   keyPage: "https://console.anthropic.com/settings/keys",
   lists: [{ path: "/v1/models?limit=1000", read: readModelList }],
   guess: () => ["text"],
+  database: { id: "anthropic" },
   hasText: true,
 };
 
@@ -92,6 +124,7 @@ const together: ServiceAdapter = {
   ],
   guess: guessByName,
   hasText: true,
+  database: { id: "togetherai" },
   pictures: openAiPictures({
     fields: (width, height) => ({ width, height, response_format: "base64" }),
   }),
@@ -107,6 +140,7 @@ const xai: ServiceAdapter = {
   lists: plainList,
   guess: guessByName,
   hasText: true,
+  database: { id: "xai" },
   pictures: openAiPictures({ fields: () => ({ response_format: "b64_json" }) }),
 };
 
@@ -129,6 +163,7 @@ const mistral: ServiceAdapter = {
     },
   ],
   guess: guessByName,
+  database: { id: "mistral" },
   hasText: true,
 };
 
@@ -146,6 +181,7 @@ const writers = [
     keyPage,
     lists: plainList,
     guess: guessByName,
+    database: { id: id as string },
     hasText: true,
   }),
 );
@@ -184,6 +220,7 @@ const elevenlabs: ServiceAdapter = {
   isUntried: true,
   lists: [{ path: "/models", read: readElevenLists }],
   guess: () => ["speech"],
+  database: { id: "elevenlabs" },
   hasText: false,
   speech: elevenSpeech,
   dictation: elevenDictation,
@@ -196,6 +233,7 @@ export const ADAPTERS: readonly ServiceAdapter[] = [
   openai,
   anthropic,
   google,
+  vertex,
   ...writers,
   mistral,
   together,
@@ -269,7 +307,12 @@ export function adapterFor(connection: {
   const id = serviceOf(connection);
   const found = ADAPTERS.find((adapter) => adapter.id === id);
   if (found) return found;
-  return { ...custom[connection.protocol], id: CUSTOM, name: "Custom address" };
+  return {
+    ...custom[connection.protocol],
+    id: CUSTOM,
+    name: "Custom address",
+    database: undefined,
+  };
 }
 
 /** What the app can do with a service, which follows from the jobs its adapter has. */
@@ -285,6 +328,6 @@ export function abilitiesOf(adapter: ServiceAdapter): Ability[] {
 
 /** What a model can be used for in this app. */
 export function modelCan(adapter: ServiceAdapter, model: ListedModel): Ability[] {
-  const can = model.info.can ?? adapter.guess(model.id);
+  const can = model.info.can ?? abilitiesKnown(model, adapter.guess(model.id));
   return abilitiesOf(adapter).filter((ability) => can.includes(ability));
 }

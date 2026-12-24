@@ -19,6 +19,8 @@ export const GUIDE_PAGES = [
   "troubleshooting",
   "usage",
   "using-addons",
+  "vertex-ai",
+  "voice-mode",
   "writing-a-story",
 ] as const;
 export type GuidePage = (typeof GUIDE_PAGES)[number];

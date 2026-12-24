@@ -7,7 +7,13 @@ import { StoryList } from "./StoryList";
 import { StoryView } from "./StoryView";
 
 /** The story list and the open story: side by side on wide windows, one at a time on phones. */
-export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
+export function StoriesScreen({
+  storyId,
+  isTalking,
+}: {
+  storyId: string | undefined;
+  isTalking: boolean;
+}) {
   const isWide = useIsWide();
   const [isListOpen, setListOpen] = useState(true);
 
@@ -26,6 +32,7 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
     <StoryView
       key={storyId}
       chatId={storyId}
+      isTalking={isTalking}
       isListOpen={isListOpen}
       onToggleList={() => setListOpen((open) => !open)}
     />

@@ -20,6 +20,7 @@ import type {
   PainterChoice,
   PaintOptions,
   PictureRequest,
+  PictureSize,
   PictureUsage,
   Scene,
   SceneWriter,
@@ -379,31 +380,18 @@ export class PictureStudio {
       const id = this.store.id();
       await this.store.batch([
         saved.statement,
-        {
-          // The message may have been deleted while the picture was being painted.
-          sql: `INSERT INTO pictures (id, hash, chatId, messageId, characterId, personaId, kind, madeBy, requestJson,
-                  writerId, painterId, modelId, width, height, createdAt)
-                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-                WHERE ?16 IS NULL OR EXISTS (SELECT 1 FROM messages WHERE id = ?16 AND isDeleted = 0)`,
-          params: [
-            id,
-            saved.hash,
-            isMoment ? (input.chatId as string) : null,
-            isMoment ? (input.messageId as string) : null,
-            isMoment ? null : (input.characterId ?? null),
-            isMoment ? null : (input.personaId ?? null),
-            input.purpose,
-            input.madeBy,
-            JSON.stringify(request),
-            this.writer.id,
-            painter.id,
-            modelId,
-            saved.width,
-            saved.height,
-            this.store.now(),
-            isMoment ? (input.messageId as string) : null,
-          ],
-        },
+        this.keep({
+          id,
+          ...saved,
+          ...(isMoment
+            ? { chatId: input.chatId, messageId: input.messageId }
+            : { characterId: input.characterId, personaId: input.personaId }),
+          kind: input.purpose,
+          madeBy: input.madeBy,
+          request,
+          painterId: painter.id,
+          modelId,
+        }),
       ]);
       if (!(await this.store.one("SELECT 1 AS x FROM pictures WHERE id = ?", [id]))) {
         throw new EngineError("NOT_FOUND", "The message was deleted while the picture was made");
@@ -415,6 +403,95 @@ export class PictureStudio {
       this.stage(jobId, input, "failed");
       throw error;
     }
+  }
+
+  /** Paints where a story is, without anyone in it, and says nothing about it until it is there. */
+  async paintBackdrop(input: {
+    chatId: string;
+    messageId: string;
+    keptWith: string;
+    size: PictureSize;
+    settings: Settings;
+  }): Promise<void> {
+    const { chatId, messageId, keptWith, size } = input;
+    const settings = { ...input.settings, pictureSize: size };
+    const known = await this.painterFor(settings);
+    const scene = await buildScene(
+      this.store,
+      { purpose: "backdrop", chatId, messageId },
+      settings,
+      known,
+    );
+    const written = await this.write(scene, settings);
+    const isTags = isTagKind(known.kind);
+    const { painter, request, made, modelId } = await this.makePicture(
+      {
+        ...written,
+        prompt: isTags ? joinTags("no humans, scenery", written.prompt) : written.prompt,
+        leaveOut: isTags ? joinTags(written.leaveOut, "1girl, 1boy, people") : written.leaveOut,
+      },
+      settings,
+      { chatId },
+    );
+    const saved = await this.saveBytes(made);
+    const id = this.store.id();
+    await this.store.batch([
+      saved.statement,
+      this.keep({
+        id,
+        ...saved,
+        chatId,
+        messageId: keptWith,
+        kind: "moment",
+        madeBy: "ai",
+        request: { ...request, isBackdrop: true },
+        painterId: painter.id,
+        modelId,
+      }),
+    ]);
+    this.events.changed("pictures", id);
+  }
+
+  /** Saves a picture, unless its message was deleted while it was being painted. */
+  private keep(row: {
+    id: string;
+    hash: string;
+    chatId?: string | null;
+    messageId?: string | null;
+    characterId?: string | null;
+    personaId?: string | null;
+    kind: Row["kind"];
+    madeBy: Row["madeBy"];
+    request: PictureRequest;
+    painterId: string;
+    modelId: string;
+    width: number | null;
+    height: number | null;
+  }): SqlStatement {
+    return {
+      sql: `INSERT INTO pictures (id, hash, chatId, messageId, characterId, personaId, kind, madeBy, requestJson,
+              writerId, painterId, modelId, width, height, createdAt)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE ?16 IS NULL OR EXISTS (SELECT 1 FROM messages WHERE id = ?16 AND isDeleted = 0)`,
+      params: [
+        row.id,
+        row.hash,
+        row.chatId ?? null,
+        row.messageId ?? null,
+        row.characterId ?? null,
+        row.personaId ?? null,
+        row.kind,
+        row.madeBy,
+        JSON.stringify(row.request),
+        this.writer.id,
+        row.painterId,
+        row.modelId,
+        row.width,
+        row.height,
+        this.store.now(),
+        row.messageId ?? null,
+      ],
+    };
   }
 
   /** Paints a fixed, harmless request to check the chosen service. Only the file is kept. */
@@ -632,7 +709,8 @@ export class PictureStudio {
       if (input.messageIds.length === 0) return [];
       rows = await this.store.all<Row>(
         `SELECT ${columns} FROM pictures p JOIN messages m ON m.id = p.messageId
-         WHERE m.isDeleted = 0 AND p.messageId IN (SELECT value FROM json_each(?))
+         WHERE m.isDeleted = 0 AND json_extract(p.requestJson, '$.isBackdrop') IS NULL
+           AND p.messageId IN (SELECT value FROM json_each(?))
          ORDER BY p.createdAt, p.id`,
         [JSON.stringify(input.messageIds)],
       );

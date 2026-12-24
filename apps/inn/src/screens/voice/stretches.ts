@@ -9,6 +9,8 @@ const LONG_PAUSE = RATE * 1.4;
 const SHORT_PAUSE = RATE * 0.5;
 const SHORT_PAUSE_AFTER = RATE * 14;
 const EARLIEST = RATE * 2.5;
+/** Long enough to mean that someone has finished talking. */
+const SILENCE = RATE * 1.8;
 /** Without any pause at all. */
 const LATEST = RATE * 45;
 
@@ -43,13 +45,18 @@ export function createDownsampler(from: number) {
  * Cuts speech into stretches at its pauses, so words appear while the person goes on talking.
  * Stretches without a voice are dropped, since models make words up for silence.
  */
-export function createStretches(onStretch: (samples: Float32Array) => void) {
+export function createStretches(
+  onStretch: (samples: Float32Array) => void,
+  /** Called once each time the person has spoken and then stopped for a while. */
+  onSilence?: () => void,
+) {
   let held: Float32Array[] = [];
   let size = 0;
   let rest = new Float32Array(0);
   let room = 0.002;
   let hasVoice = false;
   let quiet = 0;
+  let silence = Number.POSITIVE_INFINITY;
 
   const cut = () => {
     if (hasVoice) {
@@ -74,6 +81,9 @@ export function createStretches(onStretch: (samples: Float32Array) => void) {
     // Follows the room down at once and up slowly, so a voice doesn't count as the room.
     room = loud < room ? loud : room * 1.001;
     const isVoice = loud > Math.min(LOUDEST_ROOM, Math.max(QUIETEST_VOICE, room * 2.5));
+    if (isVoice) silence = 0;
+    else if (silence < SILENCE && silence + frame.length >= SILENCE) onSilence?.();
+    if (!isVoice) silence += frame.length;
     held.push(frame);
     size += frame.length;
     if (isVoice) {

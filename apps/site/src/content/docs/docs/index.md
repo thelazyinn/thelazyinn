@@ -68,7 +68,7 @@ More: [Making pictures](/docs/guide/pictures)
 1. Choose a model under **Voice** or **Dictation** in **Settings → Models**.
 2. Press **Read aloud** under a reply, or the microphone in the message box.
 
-More: [Reading aloud](/docs/guide/reading-aloud) · [Dictation](/docs/guide/dictation)
+More: [Reading aloud](/docs/guide/reading-aloud) · [Dictation](/docs/guide/dictation) · [Voice mode](/docs/guide/voice-mode)
 
 ### Appearance
 
@@ -94,6 +94,7 @@ More: [Backups](/docs/guide/backups-and-devices) · [Syncing between devices](/d
 - [The AI’s memory](/docs/guide/memory) — what to do when a story gets long.
 - [Reading aloud](/docs/guide/reading-aloud) — one voice, or a narrator with characters.
 - [Dictation](/docs/guide/dictation) — speak your messages, with names spelled right.
+- [Voice mode](/docs/guide/voice-mode) — talk with your characters out loud.
 - [Making pictures](/docs/guide/pictures) — illustrate a moment, paint portraits, and choose a painter.
 
 ### Library and Discover

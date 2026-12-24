@@ -64,6 +64,7 @@ export * from "./presets/layer.js";
 export * from "./presets/schema.js";
 export * from "./services/index.js";
 export type { StoryCast, VoiceOwner } from "./speech/reader.js";
+export type { TalkLine } from "./speech/talk.js";
 export { speaksLanguage } from "./speech/voices.js";
 export * from "./stories/chats.js";
 export * from "./stories/export.js";

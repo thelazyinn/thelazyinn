@@ -114,4 +114,47 @@ describe("the player", () => {
     expect(problems).toHaveLength(1);
     expect(player.state()).toBeNull();
   });
+
+  it("knows which line is heard, however many short ones wait behind it", async () => {
+    const { context, started } = fakeAudio();
+    const player = createPlayer({ open: () => context, onError: () => {} });
+    const lines = Array.from({ length: 8 }, () => sound(2));
+    void player.play("m1", async () => streamOf([...lines]));
+    await vi.waitFor(() => expect(started).toHaveLength(8));
+    context.currentTime = 0.5;
+    expect(player.track()?.sound).toBe(lines[0]);
+    context.currentTime = 3;
+    expect(player.track()?.sound).toBe(lines[1]);
+    player.stop();
+  });
+
+  it("plays what it has before it tells about a failure", async () => {
+    const { context, started } = fakeAudio();
+    const onError = vi.fn();
+    const player = createPlayer({ open: () => context, onError });
+    const first = sound(10);
+    const asked = vi.fn();
+    void player.play(
+      "m1",
+      async () =>
+        new ReadableStream<Sound>(
+          {
+            pull(controller) {
+              if (asked.mock.calls.length === 0) controller.enqueue(first);
+              else controller.error(new Error("No credit"));
+              asked();
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+    );
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+    expect(started).toHaveLength(1);
+    context.currentTime = 5;
+    expect(player.track()?.sound).toBe(first);
+    expect(onError).not.toHaveBeenCalled();
+    context.currentTime = 11;
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect(player.state()).toBeNull();
+  });
 });

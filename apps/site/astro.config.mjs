@@ -33,6 +33,7 @@ export default defineConfig({
             { label: "The AI’s memory", slug: "docs/guide/memory" },
             { label: "Reading aloud", slug: "docs/guide/reading-aloud" },
             { label: "Dictation", slug: "docs/guide/dictation" },
+            { label: "Voice mode", slug: "docs/guide/voice-mode" },
             { label: "Making pictures", slug: "docs/guide/pictures" },
           ],
         },
@@ -50,6 +51,7 @@ export default defineConfig({
           label: "Settings",
           items: [
             { label: "Connecting an AI service", slug: "docs/guide/connecting-ai" },
+            { label: "Google Vertex AI, step by step", slug: "docs/guide/vertex-ai" },
             { label: "Using a local model", slug: "docs/guide/local-models" },
             { label: "Choosing models", slug: "docs/guide/models" },
             { label: "Usage and cost", slug: "docs/guide/usage" },

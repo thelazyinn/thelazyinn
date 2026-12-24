@@ -2,11 +2,14 @@ import type { Api, Model, SimpleStreamOptions, TranscriptContext } from "@earend
 import type { PlatformBridge } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
 import { adapterFor, modelCan, serviceOf } from "../services/adapters.js";
+import { matchModels, readDatabase, readKnown, withKnown } from "../services/database.js";
 import { cleanProviderText, httpError } from "../services/http.js";
 import { joinModels } from "../services/models.js";
+import { recommendedFor } from "../services/recommended.js";
 import {
   type Ability,
   type Connection,
+  type KnownModel,
   type ListedModel,
   type ModelInfo,
   PROTOCOLS,
@@ -60,6 +63,9 @@ const CATALOGS: Record<string, () => Promise<Catalog>> = {
     (await import("@earendil-works/pi-ai/providers/anthropic.models")).ANTHROPIC_MODELS as Catalog,
   google: async () =>
     (await import("@earendil-works/pi-ai/providers/google.models")).GOOGLE_MODELS as Catalog,
+  "google-vertex": async () =>
+    (await import("@earendil-works/pi-ai/providers/google-vertex.models"))
+      .GOOGLE_VERTEX_MODELS as Catalog,
   deepseek: async () =>
     (await import("@earendil-works/pi-ai/providers/deepseek.models")).DEEPSEEK_MODELS as Catalog,
   mistral: async () =>
@@ -82,17 +88,30 @@ const fromRow = (row: ConnectionRow): Connection => ({
 
 /** For models that never said their size. The user can correct it. */
 const GUESSED_WINDOW = 32_768;
+const MINUTE = 60_000;
 const STORED_KEY = "kept-by-the-device-layer";
 
 /** What went wrong in one request, kept beside the AI library, which rewords errors. */
-type Seen = { status?: number; error?: EngineError };
+type Seen = { status?: number; body?: string; error?: EngineError };
+
+export type ModelRow = ListedModel & {
+  /** Other connected services that have the same model. */
+  alsoAt?: { name: string; info: ModelInfo }[];
+  /** Recommended for the job it was asked for, and its place among those. */
+  tip?: { place: number; why: string };
+};
 
 /** Connections, models and requests to AI services. Keys are added by the device layer. */
 export class Ai {
   constructor(
     private readonly store: Store,
     readonly platform: PlatformBridge,
+    /** Where the shared model database is, and who to tell when something new came from it. */
+    private readonly database?: { address: string; onNews(connectionId: string): void },
   ) {}
+
+  /** When each connection last asked the database, so one that is down isn't asked over and over. */
+  private readonly asked = new Map<string, number>();
 
   async connections(): Promise<Connection[]> {
     return (await this.store.all<ConnectionRow>(`${CONNECTION} ORDER BY createdAt`)).map(fromRow);
@@ -126,6 +145,7 @@ export class Ai {
           signal: init?.signal ?? undefined,
         });
         seen.status = response.status;
+        seen.body = response.ok ? undefined : await response.clone().text();
         return response;
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
@@ -140,7 +160,20 @@ export class Ai {
   async listModels(connection: Connection): Promise<ListedModel[]> {
     const base = connection.baseUrl.replace(/\/+$/, "");
     const adapter = adapterFor(connection);
-    if (adapter.keyCheck) await this.read(connection, `${base}${adapter.keyCheck}`);
+    if (typeof adapter.keyCheck === "string") {
+      await this.read(connection, `${base}${adapter.keyCheck}`);
+    } else if (adapter.keyCheck) {
+      await this.read(connection, `${base}${adapter.keyCheck.path}`, adapter.keyCheck.body);
+    }
+    if (adapter.unlisted) {
+      const { models, takes } = adapter.unlisted;
+      const file =
+        this.database &&
+        adapter.database &&
+        (await readDatabase(this.platform, this.database.address, adapter.database.id));
+      const more = [...(file?.keys() ?? [])].filter((id) => takes.test(id));
+      return [...new Set([...models, ...more])].map((id) => ({ id, info: {} }));
+    }
     const lists = await Promise.allSettled(
       adapter.lists.map(async ({ path, read }) => read(await this.read(connection, base + path))),
     );
@@ -159,13 +192,43 @@ export class Ai {
       "SELECT modelId, infoJson FROM model_catalog WHERE connectionId = ? ORDER BY modelId COLLATE NOCASE",
       [connectionId],
     );
+    void this.learn(connectionId);
     const known = await CATALOGS[adapter.id]?.();
+    const now = this.store.now();
     const models = rows.map(({ modelId, infoJson }) => {
-      const info = this.priced(adapter, modelId, JSON.parse(infoJson) as ModelInfo);
+      const info = withKnown(JSON.parse(infoJson) as ModelInfo, now);
       const cost = known?.[modelId]?.cost;
       return { id: modelId, info: cost && !info.price ? { ...info, price: cost } : info };
     });
     return ability ? models.filter((model) => modelCan(adapter, model).includes(ability)) : models;
+  }
+
+  /** The models of a connection, each with the other services that have the same one. */
+  async modelsWithOthers(connectionId: string, ability?: Ability): Promise<ModelRow[]> {
+    const connections = await this.connections();
+    const service = connections.find(({ id }) => id === connectionId)?.service;
+    const models = await this.models(connectionId, ability);
+    const elsewhere = new Map<string, { name: string; info: ModelInfo }[]>();
+    for (const other of connections) {
+      if (other.id === connectionId || other.service === service) continue;
+      for (const { info } of await this.models(other.id, ability)) {
+        if (!info.known?.shared) continue;
+        const others = elsewhere.get(info.known.shared) ?? [];
+        if (others.some(({ name }) => name === other.name)) continue;
+        elsewhere.set(info.known.shared, [...others, { name: other.name, info }]);
+      }
+    }
+    const tips = recommendedFor(service ?? "", ability ?? "text");
+    return models.map((model) => {
+      const alsoAt = elsewhere.get(model.info.known?.shared ?? "");
+      const place = tips.findIndex(({ id }) => id === model.id);
+      const why = tips[place]?.why;
+      return {
+        ...model,
+        ...(alsoAt && { alsoAt }),
+        ...(why && { tip: { place, why } }),
+      };
+    });
   }
 
   /** One model as the service listed it, with the adapter that can use it. */
@@ -179,32 +242,67 @@ export class Ai {
     );
     const adapter = adapterFor(connection);
     const said = (row ? JSON.parse(row.infoJson) : {}) as ModelInfo;
-    return { connection, adapter, info: this.priced(adapter, ref.modelId, said) };
+    void this.learn(ref.connectionId);
+    return { connection, adapter, info: withKnown(said, this.store.now()) };
   }
 
-  private priced(adapter: ServiceAdapter, modelId: string, said: ModelInfo): ModelInfo {
-    const { price, speech, paint } = adapter.prices?.(modelId, this.store.now()) ?? {};
-    return {
-      ...said,
-      ...(price && !said.price && { price }),
-      ...(speech && { speech: { ...speech, ...said.speech } }),
-      ...(paint && { paint: { ...paint, ...said.paint } }),
-    };
+  /** Reads what the database says about a connection's models, when that is missing or old. */
+  private async learn(connectionId: string, isAsked = false): Promise<void> {
+    if (!this.database) return;
+    const now = this.store.now();
+    const last = this.asked.get(connectionId);
+    if (!isAsked && last !== undefined && now - last < 10 * MINUTE) return;
+    this.asked.set(connectionId, now);
+    try {
+      const adapter = adapterFor(await this.connection(connectionId));
+      if (!adapter.database) return;
+      const rows = await this.store.all<{ modelId: string; readAt: number | null }>(
+        "SELECT modelId, json_extract(infoJson, '$.known.readAt') AS readAt FROM model_catalog WHERE connectionId = ?",
+        [connectionId],
+      );
+      const isOld = rows.some(
+        ({ readAt }) => readAt === null || now - readAt > 7 * 24 * 60 * MINUTE,
+      );
+      if (rows.length === 0 || !(isAsked || isOld)) return;
+      const file = await readDatabase(this.platform, this.database.address, adapter.database.id);
+      if (!file) {
+        this.asked.set(connectionId, now + 24 * 60 * MINUTE);
+        return;
+      }
+      const found = matchModels(
+        rows.map((row) => row.modelId),
+        file,
+      );
+      await this.store.batch(
+        rows.map(({ modelId }) => ({
+          sql: "UPDATE model_catalog SET infoJson = json_set(infoJson, '$.known', json(?)) WHERE connectionId = ? AND modelId = ?",
+          params: [
+            JSON.stringify(readKnown(found.get(modelId), adapter, now)),
+            connectionId,
+            modelId,
+          ],
+        })),
+      );
+      this.database.onNews(connectionId);
+    } catch {
+      // The connection was deleted or the app closed meanwhile. Nothing depends on this.
+    }
   }
 
-  private async read(connection: Connection, url: string): Promise<unknown> {
+  private async read(connection: Connection, url: string, body?: unknown): Promise<unknown> {
     const seen: Seen = {};
     const send = this.fetchFor(connection, seen, () => {});
     let response: Response;
     try {
       response = await send(url, {
-        headers:
-          connection.protocol === "anthropic-messages"
-            ? {
-                "anthropic-version": "2023-06-01",
-                "anthropic-dangerous-direct-browser-access": "true",
-              }
-            : {},
+        ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
+        headers: {
+          ...(body !== undefined && { "content-type": "application/json" }),
+          ...(connection.protocol === "anthropic-messages" && {
+            "anthropic-version": "2023-06-01",
+            "anthropic-dangerous-direct-browser-access": "true",
+          }),
+        },
         signal: AbortSignal.timeout(20_000),
       });
     } catch (error) {
@@ -227,13 +325,19 @@ export class Ai {
   async refreshModels(connectionId: string): Promise<number> {
     const models = await this.listModels(await this.connection(connectionId));
     const now = this.store.now();
+    const had = await this.store.all<{ modelId: string; known: string }>(
+      "SELECT modelId, json_extract(infoJson, '$.known') AS known FROM model_catalog WHERE connectionId = ? AND known IS NOT NULL",
+      [connectionId],
+    );
+    const known = new Map(had.map((row) => [row.modelId, JSON.parse(row.known) as KnownModel]));
     await this.store.batch([
       { sql: "DELETE FROM model_catalog WHERE connectionId = ?", params: [connectionId] },
       ...models.map((m) => ({
         sql: "INSERT INTO model_catalog (connectionId, modelId, infoJson, fetchedAt) VALUES (?, ?, ?, ?)",
-        params: [connectionId, m.id, JSON.stringify(m.info), now],
+        params: [connectionId, m.id, JSON.stringify({ ...m.info, known: known.get(m.id) }), now],
       })),
     ]);
+    void this.learn(connectionId, true);
     return models.length;
   }
 
@@ -332,7 +436,7 @@ export class Ai {
       explain: (message?: string): EngineError =>
         seen.error ??
         (seen.status && seen.status >= 400
-          ? httpError(seen.status, message ?? "")
+          ? httpError(seen.status, message ?? "", seen.body)
           : new EngineError("PROVIDER_ERROR", "The reply failed", { providerMessage: message })),
     };
   }

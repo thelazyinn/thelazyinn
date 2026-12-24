@@ -32,6 +32,30 @@ Answer with one name from the list and nothing else.`,
     name: "Replying without a message",
     text: "[{{user}} waits. Write {{char}}'s next reply and move the scene forward.]",
   },
+  speakWithNarrator: {
+    version: 1,
+    name: "Voice mode with a narrator",
+    text: `[How to write the next reply. Follow this even where earlier replies were written differently.
+This is a live spoken story, and {{user}} can only listen. Two voices can speak, each on its own line:
+Scene: the narrator. Sets the stage: where we are now, what happens around us, who or what appears, what came of the last thing {{user}} did. One to three short sentences, spoken to {{user}} as "you". Never says how {{char}} talks, looks or feels, and never repeats or announces {{char}}'s words.
+{{char}}: [two to five words on how it is said] the words {{char}} says out loud, as "I" to "you". One to three short sentences, the way people talk. No actions, no quotation marks, no asterisks.
+- Use Scene only when the place changes, time passes, something happens or {{user}} did something with a result. In plain talk, leave it out and only {{char}} speaks.
+- At most one Scene line, and it comes first. {{char}} nearly always speaks after it.
+- A line that ends in a dash was cut off there. Nobody heard the rest.
+- With several people around, {{char}} may also talk to them, and answers what one of them just said.
+- The words, acts and thoughts of {{user}} are up to {{user}}. Stop where someone can answer.]`,
+  },
+  speakAlone: {
+    version: 1,
+    name: "Voice mode without a narrator",
+    text: `[How to write the next reply. Follow this even where earlier replies were written differently.
+This is a live spoken conversation, and {{user}} can only listen. Write one line:
+{{char}}: [two to five words on how it is said] the words {{char}} says out loud, as "I" to "you". One to three short sentences, the way people talk.
+- Only words that are spoken. No narration, no actions, no quotation marks, no asterisks.
+- A line that ends in a dash was cut off there. Nobody heard the rest.
+- With several people around, {{char}} may also talk to them, and answers what one of them just said.
+- The words, acts and thoughts of {{user}} are up to {{user}}. Stop where someone can answer.]`,
+  },
   findWords: {
     version: 1,
     name: "Finding words for dictation",

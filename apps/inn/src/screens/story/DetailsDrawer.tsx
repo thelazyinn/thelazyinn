@@ -43,7 +43,14 @@ import { useVoiceCast, VoiceCast } from "../voice/VoiceCast";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
 import { NotesSection } from "./NotesSection";
-import { StoryLanguage, StoryPictures, StoryReading } from "./OwnChoices";
+import {
+  isGroup,
+  StoryGroupReplies,
+  StoryLanguage,
+  StoryNarrator,
+  StoryPictures,
+  StoryReading,
+} from "./OwnChoices";
 import { PresetSettings, ReplySettings } from "./ReplySettings";
 import type { StoryMeta } from "./useStory";
 import { useStoryMenu } from "./useStoryMenu";
@@ -352,6 +359,11 @@ export function DetailsDrawer({
           replacing={replacing}
           onReplacing={onReplacing}
         />
+        {isGroup(meta) && (
+          <div className="mt-4">
+            <StoryGroupReplies chatId={chatId} meta={meta} />
+          </div>
+        )}
       </Block>
       <FoldableBlock
         title="How the AI writes"
@@ -377,6 +389,7 @@ export function DetailsDrawer({
             {voices && (
               <StoryReading chatId={chatId} meta={meta} isPerformed={voices.isPerformed} />
             )}
+            {voices && hasDictation && <StoryNarrator chatId={chatId} meta={meta} />}
             <StoryLanguage chatId={chatId} meta={meta} />
             <StoryWords chatId={chatId} />
           </div>

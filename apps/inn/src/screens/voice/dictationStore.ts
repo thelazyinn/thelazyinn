@@ -93,7 +93,7 @@ export function createDictation({ open, write, isHidden }: Deps) {
 
   return {
     /** Fails when the microphone can't be used. */
-    async start(chatId: string, onLost: () => void) {
+    async start(chatId: string, onLost: () => void, onSilence?: () => void) {
       cancel();
       const mine: NonNullable<typeof run> = {
         chatId,
@@ -106,7 +106,7 @@ export function createDictation({ open, write, isHidden }: Deps) {
         const seconds = samples.length / RATE;
         mine.parts.push({ sound: toWav(samples), seconds, text: "" });
         if (mine.isLive) void goOn(mine);
-      });
+      }, onSilence);
       set({ phase: "starting", text: "" });
       try {
         const opened = await open(

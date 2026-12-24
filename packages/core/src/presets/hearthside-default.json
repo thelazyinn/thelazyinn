@@ -2,7 +2,7 @@
   "schemaVersion": "lazyinn-preset/v1",
   "id": "thelazyinn.hearthside-default",
   "name": "Hearthside Default",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "THE LAZY INN",
   "description": "Balanced, literary roleplay preset designed for clear prose, strong character agency, and clean multi-participant scenes.",
   "tags": ["default", "balanced", "literary"],
@@ -42,7 +42,12 @@
               "description": "Intimate \"I\" narration directly from the character's voice.",
               "prompt": "Point of view: first person. {{char}} tells it as “I”, in their own voice, limited to what they see, sense and know."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "tense",
@@ -68,7 +73,12 @@
               "description": "“She closes the door.”",
               "prompt": "Tense: narrate in the present tense throughout."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "youAre",
@@ -94,7 +104,12 @@
               "description": "“Robin steps inside.”",
               "prompt": "In narration, refer to {{user.name}} by name and by the pronouns their description gives, never as “you”."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "proseStyle",
@@ -127,7 +142,12 @@
               "description": "Brisk, character-driven exchanges with light stage direction.",
               "prompt": "Style: led by talk. At least half of each reply is spoken lines, with only short actions between them."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "narration",
@@ -153,7 +173,12 @@
               "description": "Places, weather, bodies, small sounds.",
               "prompt": "Narration: give it room. Show the place, small movements and sounds around what people say, always something not mentioned before."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "responseLength",
@@ -186,7 +211,12 @@
               "description": "A line or two in quick talk, more when a scene opens.",
               "prompt": "Length: match the moment and {{user.name}}'s last message. Quick back-and-forth gets one to three sentences. A new scene or a turning point gets up to four paragraphs. Never pad."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         }
       ]
     },
@@ -452,7 +482,12 @@
               "description": "Teasing, quick and witty.",
               "prompt": "Let dialogue be playful, with teasing, quick returns and running jokes between people who know each other."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "thoughts",
@@ -484,7 +519,12 @@
               "description": "Thoughts are part of the telling.",
               "prompt": "Let each reply include some of the characters' own thoughts and doubts, above all where they differ from what they say aloud."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "initiative",
@@ -834,7 +874,12 @@
               "description": "Scenes stay open instead of being wrapped up.",
               "prompt": "Don't wrap scenes up. Leave threads open, avoid closing reflections and summaries, and end a reply on something that is still moving."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         }
       ]
     },
@@ -868,7 +913,12 @@
               "description": "*She smiles.* “Come in.”",
               "prompt": "Write actions and narration between single asterisks, *like this*, and put speech in quotation marks."
             }
-          ]
+          ],
+          "showWhen": {
+            "not": {
+              "flag": "isVoiceMode"
+            }
+          }
         },
         {
           "id": "replyLanguage",
@@ -994,7 +1044,12 @@
       "id": "replyForm",
       "name": "How to Write the Reply",
       "role": "system",
-      "prompt": "[How to write the next reply. Follow this even where earlier replies were written differently.]"
+      "prompt": "[How to write the next reply. Follow this even where earlier replies were written differently.]",
+      "showWhen": {
+        "not": {
+          "flag": "isVoiceMode"
+        }
+      }
     },
     {
       "id": "groupSpeakerCue",

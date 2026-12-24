@@ -2,9 +2,10 @@ import type { HiddenPrompt, HiddenPromptKey } from "@thelazyinn/core";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { Button, TextArea, Toggle } from "../../ui/controls";
+import { Button, Choice, Field, TextArea, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { GROUP_REPLIES } from "../story/OwnChoices";
 
 const WHAT: Record<HiddenPromptKey, string> = {
   chooseSpeaker: "Asks the helper model who should speak next when a story has several characters.",
@@ -13,6 +14,8 @@ const WHAT: Record<HiddenPromptKey, string> = {
   continue: "Used when a reply is cut short and you press Continue.",
   performScript:
     "Tells the script writer how to turn a message into a performance with voices and feelings.",
+  speakWithNarrator: "Tells the model how to answer in voice mode when a narrator sets the scene.",
+  speakAlone: "Tells the model how to answer in voice mode when only the characters speak.",
   findWords: "Finds names and made-up words in your stories, so dictation spells them right.",
   nextReply: "Used when you ask for a reply without writing a message first.",
 };
@@ -34,6 +37,24 @@ export function WritingSection() {
           checked={settings?.autoTitles ?? true}
           onChange={(on) => void attempt(() => saveSettings({ autoTitles: on }))}
         />
+      </Section>
+      <Section title="Group stories">
+        <Field
+          label="After each message"
+          help="When several may answer, they can also answer each other. The decision model says whose turn it is after each reply, and after six it's always yours. Each reply costs as much as any other. A story can have its own choice."
+        >
+          {(id) => (
+            <Choice
+              id={id}
+              value={settings?.groupReplies ?? "voice"}
+              options={GROUP_REPLIES}
+              onChange={(picked) => {
+                const groupReplies = GROUP_REPLIES.find(({ value }) => value === picked)?.value;
+                void attempt(() => saveSettings({ groupReplies }));
+              }}
+            />
+          )}
+        </Field>
       </Section>
       <Section
         title="Hidden instructions"

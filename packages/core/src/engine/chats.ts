@@ -442,6 +442,7 @@ export class Chats {
     if (turn && turn.stage !== "addons") {
       throw new EngineError("BUSY", "Stop the reply first");
     }
+    this.turns.letGo(chatId);
   }
 
   /** Changes the words and keeps the message's pictures and everything else. */

@@ -1,23 +1,9 @@
 import type { Painter } from "./VoiceWave";
 
-const CORNERS = "attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }";
+export const CORNERS = "attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }";
 
-/** What every look shares. `dark` is 1 on a dark background and 0 on a light one. */
-const SHARED = `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform vec2 size;
-uniform float time;
-uniform vec3 bands;
-uniform vec3 colourA;
-uniform vec3 colourB;
-uniform float density;
-uniform float dark;
-
-float hash(vec2 at) {
+/** Noise that never repeats, and a palette made from two colours of the theme. */
+export const NOISE = `float hash(vec2 at) {
   vec3 v = fract(vec3(at.xyx) * 0.1031);
   v += dot(v, v.yzx + 33.33);
   return fract((v.x + v.y) * v.z);
@@ -66,7 +52,24 @@ vec3 palette(float at) {
   vec3 colour = mix(gold, own, smoothstep(0.0, 1.0, spot));
   colour = mix(colour, rose, smoothstep(1.0, 2.0, spot));
   return mix(colour, violet, smoothstep(2.0, 3.0, spot));
-}
+}`;
+
+/** What every look shares. `dark` is 1 on a dark background and 0 on a light one. */
+const SHARED = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 size;
+uniform float time;
+uniform vec3 bands;
+uniform vec3 colourA;
+uniform vec3 colourB;
+uniform float density;
+uniform float dark;
+
+${NOISE}
 float voiceOf(float n) {
   float which = mod(n, 3.0);
   return clamp(which < 0.5 ? bands.x : (which < 1.5 ? bands.y : bands.z), 0.0, 1.0);
@@ -208,7 +211,11 @@ void main() {
 const LIGHTS = { glow: GLOW, silk: SILK, prism: PRISM };
 export type LightLook = keyof typeof LIGHTS;
 
-function compile(gl: WebGLRenderingContext, kind: number, source: string): WebGLShader | null {
+export function compile(
+  gl: WebGLRenderingContext,
+  kind: number,
+  source: string,
+): WebGLShader | null {
   const shader = gl.createShader(kind);
   if (!shader) return null;
   gl.shaderSource(shader, source);
@@ -217,7 +224,10 @@ function compile(gl: WebGLRenderingContext, kind: number, source: string): WebGL
 }
 
 /** Any CSS colour as three numbers from 0 to 1. */
-function readColour(css: string, into: CanvasRenderingContext2D | null): [number, number, number] {
+export function readColour(
+  css: string,
+  into: CanvasRenderingContext2D | null,
+): [number, number, number] {
   if (!into) return [0.5, 0.5, 0.5];
   into.fillStyle = "#888";
   into.fillStyle = css;

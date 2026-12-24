@@ -6,7 +6,7 @@ import type { Settings } from "../engine/settings.js";
 import type { Scene, ScenePerson, SceneSheet } from "./types.js";
 
 export type DraftInput = {
-  purpose: "moment" | "portrait";
+  purpose: Scene["purpose"];
   chatId?: string;
   messageId?: string;
   characterId?: string;
@@ -106,6 +106,7 @@ export async function buildScene(
   if (story.messages.at(-1)?.id !== input.messageId) {
     throw new EngineError("INVALID", "That message isn't part of the story as it is now");
   }
+  const isBackdrop = input.purpose === "backdrop";
   const present = story.cast.filter((member) => member.leftAt === null);
   const people: ScenePerson[] = [];
   for (const member of present.filter((m) => m.kind === "ai" && m.characterId)) {
@@ -153,8 +154,8 @@ export async function buildScene(
     ...base,
     chatId: story.chat.id,
     messageId: input.messageId,
-    people,
-    earlier: await earlierSheet(store, story, input.messageId),
+    people: isBackdrop ? [] : people,
+    earlier: await earlierSheet(store, story, input.messageId, isBackdrop),
     messages: messages.map((message) => ({
       id: message.id,
       speaker:
@@ -167,11 +168,12 @@ export async function buildScene(
   };
 }
 
-/** The sheet of the nearest picture before this message, on the same branch. */
+/** The sheet of the nearest picture of the same sort before this message, on the same branch. */
 async function earlierSheet(
   store: Store,
   story: Story,
   messageId: string,
+  isBackdrop: boolean,
 ): Promise<Scene["earlier"]> {
   const path = story.tree
     .pathTo(messageId)
@@ -181,8 +183,9 @@ async function earlierSheet(
     `SELECT p.messageId, json_extract(p.requestJson, '$.sheet') AS sheet
      FROM pictures p JOIN json_each(?) at ON at.value = p.messageId
      WHERE p.kind = 'moment' AND json_extract(p.requestJson, '$.sheet') IS NOT NULL
+       AND (json_extract(p.requestJson, '$.isBackdrop') IS NOT NULL) = ?
      ORDER BY at.key DESC, p.createdAt DESC, p.id DESC LIMIT 1`,
-    [JSON.stringify(path.slice(0, -1))],
+    [JSON.stringify(path.slice(0, -1)), isBackdrop ? 1 : 0],
   );
   if (!row) return null;
   return {

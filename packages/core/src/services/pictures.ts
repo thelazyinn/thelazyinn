@@ -1,7 +1,7 @@
 import { fromBase64, toBase64 } from "@thelazyinn/platform";
 import { EngineError } from "../engine/errors.js";
 import { addressed, isTagKind } from "../pictures/styles.js";
-import { baseOf, download, isRecord, num, sendForm, sendJson } from "./http.js";
+import { answerIn, baseOf, download, isRecord, num, sendForm, sendJson } from "./http.js";
 import type {
   PaintContext,
   Painted,
@@ -201,9 +201,7 @@ export const geminiPictures: PictureJob = {
         imageConfig: { aspectRatio: RATIOS[request.size] },
       },
     });
-    const candidate = Array.isArray(answer.candidates) ? answer.candidates[0] : undefined;
-    const content = isRecord(candidate) && isRecord(candidate.content) ? candidate.content : {};
-    const answered = Array.isArray(content.parts) ? content.parts.filter(isRecord) : [];
+    const { parts: answered, reason: ending } = answerIn(answer);
     const told = isRecord(answer.usageMetadata) ? answer.usageMetadata : {};
     const usage = {
       inputTokens: num(told.promptTokenCount),
@@ -216,9 +214,7 @@ export const geminiPictures: PictureJob = {
       }
     }
     const said = answered.flatMap((part) => (typeof part.text === "string" ? [part.text] : []));
-    const blocked = isRecord(answer.promptFeedback) ? answer.promptFeedback.blockReason : undefined;
-    const finish = isRecord(candidate) ? candidate.finishReason : undefined;
-    const reason = [said.join(" ").trim(), blocked, finish].find(
+    const reason = [said.join(" ").trim(), ending].find(
       (one): one is string => typeof one === "string" && one !== "",
     );
     throw new EngineError("PROVIDER_ERROR", "The service didn't make a picture", {

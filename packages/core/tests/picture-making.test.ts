@@ -1055,3 +1055,67 @@ describe("suiting the prompt to the model", () => {
     });
   });
 });
+
+describe("the backdrop of a story", () => {
+  it("is painted quietly, stays out of the chat, and follows the story to a new place", async () => {
+    const { ai, engine, canned, sent, stages, paintWith, story } = await rig();
+    const { chatId, messageId } = await story();
+    // Nobody speaks in this test, so opening voice mode fails after it has looked at the backdrop.
+    const look = () =>
+      engine.request("talk.open", { chatId, size: "landscape" }).catch(() => undefined);
+    const latest = async () => (await engine.request("talk.backdrop", { chatId }))?.hash;
+    const scene = (place: string) =>
+      WRITTEN({ prompt: place, people: [], place, light: "dusk", framing: "wide" });
+    const picture = (seed: number) =>
+      reply({ data: [{ b64_json: Buffer.from([...PNG, seed]).toString("base64") }] });
+    await paintWith("openai-completions", "https://api.openai.com/v1", "gpt-image-1");
+    await look();
+    expect(await latest()).toBeUndefined();
+    expect(ai.requests).toHaveLength(0);
+
+    await engine.request("settings.set", { talkBackdrop: true });
+    ai.next([scene("An empty tavern")]);
+    canned.push(picture(1));
+    await look();
+    await expect.poll(latest).toBeDefined();
+    const first = await latest();
+    const asked = JSON.stringify(ai.requests[0]?.body.messages);
+    expect(asked).toContain("Nobody is in it");
+    expect(asked).toContain("landscape, wider than tall");
+    expect(sent).toHaveLength(1);
+    expect(stages).toEqual([]);
+    expect(await engine.request("pictures.list", { messageIds: [messageId] })).toEqual([]);
+
+    // Nothing happens until the person has said a few things, and then only in a new place.
+    await say(engine, chatId, "Hello");
+    await look();
+    await say(engine, chatId, "Nice place");
+    ai.next(["backdrop: fits"]);
+    await look();
+    await expect.poll(() => ai.requests.length).toBe(4);
+    expect(JSON.stringify(ai.requests[3]?.body.messages)).toContain("An empty tavern; dusk");
+    await say(engine, chatId, "Let's go to the harbour");
+    ai.next(["backdrop: changed"], [scene("A foggy harbour")]);
+    canned.push(picture(2));
+    await look();
+    await expect.poll(latest).not.toBe(first);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("keeps the old one when a new one can't be made, and doesn't try at every turn", async () => {
+    const { ai, engine, canned, sent, stages, paintWith, story } = await rig();
+    const { chatId } = await story();
+    await paintWith("openai-completions", "https://api.openai.com/v1", "gpt-image-1");
+    await engine.request("settings.set", { talkBackdrop: true });
+    const look = () => engine.request("talk.open", { chatId }).catch(() => undefined);
+    ai.next([WRITTEN({ people: [] })]);
+    canned.push(reply({ error: { message: "no" } }, 401));
+    await look();
+    await expect.poll(() => sent.length).toBe(1);
+    await say(engine, chatId, "Hello");
+    await look();
+    expect(ai.requests).toHaveLength(2);
+    expect(await engine.request("talk.backdrop", { chatId })).toBeNull();
+    expect(stages).toEqual([]);
+  });
+});

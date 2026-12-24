@@ -307,6 +307,8 @@ export async function buildPrompt(
     hasTools?: boolean;
     /** Mature content is on, and nobody in the story is under 18. */
     isMatureAllowed: boolean;
+    /** The reply is spoken in a live conversation. */
+    isVoiceMode?: boolean;
     /** Added after everything else, as a request to the AI. */
     instruction?: string;
     /** Sizes only: leave the pictures out. */
@@ -392,6 +394,7 @@ export async function buildPrompt(
     ],
     hasTools: input.hasTools ?? false,
     isMatureAllowed: input.isMatureAllowed,
+    isVoiceMode: input.isVoiceMode,
   });
 
   const byId = new Map(story.messages.map((message) => [message.id, message]));

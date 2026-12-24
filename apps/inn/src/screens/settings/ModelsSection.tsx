@@ -7,6 +7,7 @@ import { Button, Choice, Field, Range, Segments, TextInput, Toggle } from "../..
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { LANGUAGES } from "../voice/languages";
+import { TalkSettings } from "../voice/TalkSettings";
 import { DictationSettings } from "./DictationSettings";
 import { ModelPicker } from "./ModelPicker";
 import { formatCount } from "./models";
@@ -81,6 +82,13 @@ export function ModelsSection() {
       </Section>
       <Section title="Dictation" guide="dictation">
         <DictationSettings />
+      </Section>
+      <Section
+        title="Voice mode"
+        guide="voice-mode"
+        help="Talk with the people of a story out loud. Open it with the wave button in the message box."
+      >
+        <TalkSettings />
       </Section>
       <Section title="New characters">
         <Toggle

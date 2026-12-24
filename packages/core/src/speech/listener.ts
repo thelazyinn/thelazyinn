@@ -2,7 +2,7 @@ import type { PlatformBridge } from "@thelazyinn/platform";
 import type { Store } from "../db/store.js";
 import type { Ai } from "../engine/ai.js";
 import { EngineError, toEngineError } from "../engine/errors.js";
-import { readSettings, settingsIn } from "../engine/settings.js";
+import { readSettings, settingsIn, talkSettings } from "../engine/settings.js";
 import type { Turns } from "../engine/turns.js";
 import { isRefusal } from "../services/http.js";
 import type { Dictated, DictationTraits } from "../services/types.js";
@@ -24,8 +24,9 @@ export class Listener {
     private readonly learned: StoryWords,
   ) {}
 
-  private async chosen() {
-    const settings = await readSettings(this.store);
+  private async chosen(isTalk = false) {
+    const saved = await readSettings(this.store);
+    const settings = isTalk ? talkSettings(saved) : saved;
     const ref = settings.dictationModel;
     if (!ref) {
       throw new EngineError(
@@ -46,9 +47,14 @@ export class Listener {
   }
 
   /** Writes down one stretch of speech, a WAV file. */
-  async write(input: { chatId: string; sound: Uint8Array; seconds: number }): Promise<string> {
-    const { chatId, sound, seconds } = input;
-    const { ref, settings, job, connection, info, traits } = await this.chosen();
+  async write(input: {
+    chatId: string;
+    sound: Uint8Array;
+    seconds: number;
+    isTalk?: boolean;
+  }): Promise<string> {
+    const { chatId, sound, seconds, isTalk } = input;
+    const { ref, settings, job, connection, info, traits } = await this.chosen(isTalk);
     const takesWords = settings.dictationWords && traits.words > 0;
     const words = takesWords ? (await this.words(chatId)).slice(0, traits.words) : [];
     // What it finds helps from the next stretch on, so nothing waits for it.

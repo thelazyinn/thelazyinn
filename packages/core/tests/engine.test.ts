@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodePlatform } from "@thelazyinn/node-host";
 import { describe, expect, it } from "vitest";
+import { Store } from "../src/db/store.js";
 import { createEngine, type EngineEvents } from "../src/index.js";
 import { connected, ended, PNG, person, say, setup, tale, words } from "./engine-setup.js";
 
@@ -368,6 +369,70 @@ describe("group stories", () => {
     await say(engine, chatId, "Anyone?");
     expect(await speaker()).toBe("Mara");
     expect(events.some((e) => e.name === "notice")).toBe(true);
+  });
+
+  it("lets them answer each other until it is the turn of the person", async () => {
+    const { engine, ai } = await connected();
+    const chatId = await tale(engine, "Mara", "Tobin");
+    const { cast } = await engine.request("chats.open", { id: chatId });
+    const mara = cast.find((m) => m.name === "Mara")?.id;
+    const said = async () =>
+      (await engine.request("messages.page", { chatId })).messages.map(words).slice(1);
+    await engine.request("chats.update", { id: chatId, own: { groupReplies: "several" } });
+    const player = cast.find((m) => m.kind === "human")?.name ?? "";
+    ai.next(["Ask Tobin."], ["next: Tobin"], ["No idea."], [`next: ${player}`]);
+    await say(engine, chatId, "Who did it?", mara);
+    await expect.poll(() => ai.requests.length).toBe(4);
+    expect(await said()).toEqual(["Who did it?", "Ask Tobin.", "No idea."]);
+    // The person is described just like everyone else, and whoever spoke last isn't offered.
+    const question = JSON.stringify(ai.requests[1]?.body.messages);
+    expect(question).toContain("- Tobin: It is most likely the turn of Tobin.");
+    expect(question).toContain(`- ${player}: It is most likely the turn of ${player}.`);
+    expect(question).not.toContain("the turn of Mara");
+
+    // The person speaks up while it is being decided, so it is their turn.
+    ai.next(["Well."], { text: ["next: Tobin"], hold: true }, ["Yes?"], [`next: ${player}`]);
+    await say(engine, chatId, "And now?", mara);
+    await expect.poll(() => ai.requests.length).toBe(6);
+    await say(engine, chatId, "Wait.", mara);
+    ai.letGo();
+    await expect.poll(() => ai.requests.length).toBe(8);
+    expect((await said()).slice(3)).toEqual(["And now?", "Well.", "Wait.", "Yes?"]);
+  });
+
+  it("has nobody speak up any more once the story was changed", async () => {
+    const { engine, ai, platform } = await connected();
+    const chatId = await tale(engine, "Mara", "Tobin");
+    const { cast } = await engine.request("chats.open", { id: chatId });
+    await engine.request("chats.update", { id: chatId, own: { groupReplies: "several" } });
+    ai.next(["Well."], { text: ["next: Tobin"], hold: true });
+    await say(engine, chatId, "Hm?", cast.find((m) => m.name === "Mara")?.id);
+    await expect.poll(() => ai.requests.length).toBe(2);
+    const { messages } = await engine.request("chats.open", { id: chatId });
+    const messageId = messages.at(-1)?.id ?? "";
+    await engine.request("messages.delete", { chatId, messageId });
+    const store = new Store(platform.db);
+    await expect
+      .poll(() => store.one("SELECT outcome FROM usage_log WHERE purpose = 'speaker'"))
+      .toEqual({ outcome: "stopped" });
+    ai.letGo();
+  });
+
+  it("gives the person the turn after six replies", async () => {
+    const { engine, ai } = await connected();
+    const chatId = await tale(engine, "Mara", "Tobin");
+    const { cast } = await engine.request("chats.open", { id: chatId });
+    await engine.request("chats.update", { id: chatId, own: { groupReplies: "several" } });
+    for (let round = 0; round < 6; round += 1) {
+      ai.next([`Reply ${round + 1}`], [`next: ${round % 2 ? "Mara" : "Tobin"}`]);
+    }
+    const mara = cast.find((m) => m.name === "Mara")?.id;
+    await say(engine, chatId, "Discuss.", mara);
+    await expect.poll(() => ai.requests.length).toBe(11);
+    const said = async () =>
+      (await engine.request("messages.page", { chatId })).messages.map(words);
+    await expect.poll(async () => (await said()).at(-1)).toBe("Reply 6");
+    expect(ai.requests).toHaveLength(11);
   });
 
   it("asks for a replacement when a character was deleted", async () => {

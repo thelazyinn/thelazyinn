@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Where the user is, kept in the address after `#`, so Back works everywhere, including Android.
- * `#/` stories, `#/story/<id>`, `#/library/<section>/<id>`, `#/discover/<section>/<id>`, `#/addons/<id>`, `#/settings/<section>`.
+ * `#/` stories, `#/story/<id>`, `#/story/<id>/voice`, `#/library/<section>/<id>`, `#/discover/<section>/<id>`, `#/addons/<id>`, `#/settings/<section>`.
  */
 export type Place = {
   tab: "stories" | "story" | "library" | "discover" | "addons" | "settings";

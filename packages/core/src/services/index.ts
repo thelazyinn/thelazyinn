@@ -8,4 +8,5 @@ export {
   type Sound,
   type SpeechTraits,
   type Voice,
+  type WordTime,
 } from "./types.js";

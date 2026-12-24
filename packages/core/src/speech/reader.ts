@@ -4,7 +4,13 @@ import type { Ai } from "../engine/ai.js";
 import { EngineError, toEngineError } from "../engine/errors.js";
 import type { Events } from "../engine/events.js";
 import { hiddenPrompt } from "../engine/hidden-prompts.js";
-import { jobModel, readSettings, type Settings, settingsIn } from "../engine/settings.js";
+import {
+  jobModel,
+  readSettings,
+  type Settings,
+  settingsIn,
+  talkSettings,
+} from "../engine/settings.js";
 import type { Turns } from "../engine/turns.js";
 import { isRefusal } from "../services/http.js";
 import { charactersIn, estimateCost } from "../services/speech.js";
@@ -30,6 +36,8 @@ import {
 import { voicesFor } from "./voices.js";
 import { FIRST, LATER, nextCut, placeAfterChange, speakable } from "./words.js";
 
+/** Whether it is about voice mode, which can have a model of its own. */
+type ForTalk = { isTalk?: boolean };
 export type VoiceOwner = { kind: "story" | "character" | "persona"; id: string };
 
 const CHOOSE_READER = "Choose who reads aloud in Settings \u2192 Models";
@@ -41,7 +49,7 @@ const VOICES_TOLD = 60;
 const SCRIPTS_KEPT = 12;
 const SAMPLE = "The fire is lit and the kettle is on. Come in, sit down, and tell me everything.";
 
-type Chosen = {
+export type Chosen = {
   ctx: Omit<JobContext, "signal">;
   job: SpeechJob;
   traits: SpeechTraits;
@@ -56,9 +64,10 @@ type Told = {
   personaId: string | null;
 };
 
-type CastPerson = {
+export type CastPerson = {
   participantId: string;
   name: string;
+  nickname: string | null;
   kind: "ai" | "human";
   characterId: string | null;
   personaId: string | null;
@@ -104,7 +113,7 @@ export class Reader {
     private readonly turns: Turns,
   ) {}
 
-  private async chosen(settings: Settings): Promise<Chosen> {
+  async chosen(settings: Settings): Promise<Chosen> {
     const choice = settings.speechModel;
     if (!choice) throw new EngineError("NO_MODEL", CHOOSE_READER);
     const { connection, adapter, info } = await this.ai.listed(choice);
@@ -120,19 +129,26 @@ export class Reader {
   }
 
   /** What the chosen model can do, so the screens offer only that. */
-  async about(): Promise<(SpeechTraits & { voiceSet: string; canPerform: boolean }) | null> {
-    const settings = await readSettings(this.store);
+  async about({
+    isTalk,
+  }: ForTalk = {}): Promise<(SpeechTraits & { voiceSet: string; canPerform: boolean }) | null> {
+    const settings = await this.settings(isTalk);
     if (!settings.speechModel) return null;
     const { traits, voiceSet } = await this.chosen(settings);
     return { ...traits, voiceSet, canPerform: canPerform(traits) };
   }
 
   /** The voices of the chosen model. Empty when the service has no list, so ids are typed. */
-  async voices(): Promise<Voice[]> {
-    return this.voicesOf(await this.chosen(await readSettings(this.store)));
+  async voices({ isTalk }: ForTalk = {}): Promise<Voice[]> {
+    return this.voicesOf(await this.chosen(await this.settings(isTalk)));
   }
 
-  private voicesOf({ ctx, job, voiceSet }: Chosen): Promise<Voice[]> {
+  private async settings(isTalk = false): Promise<Settings> {
+    const settings = await readSettings(this.store);
+    return isTalk ? talkSettings(settings) : settings;
+  }
+
+  voicesOf({ ctx, job, voiceSet }: Chosen): Promise<Voice[]> {
     const key = `${ctx.connection.id}/${voiceSet}`;
     const known = this.lists.get(key);
     if (known) return known;
@@ -147,8 +163,8 @@ export class Reader {
     this.lists.clear();
   }
 
-  async voiceOf(owner: VoiceOwner): Promise<string | null> {
-    const settings = await readSettings(this.store);
+  async voiceOf({ isTalk, ...owner }: VoiceOwner & ForTalk): Promise<string | null> {
+    const settings = await this.settings(isTalk);
     if (!settings.speechModel) return null;
     const { voiceSet } = await this.chosen(settings);
     return this.saved(owner, voiceSet);
@@ -162,8 +178,12 @@ export class Reader {
     return row?.voice ?? null;
   }
 
-  async setVoice({ owner, voice }: { owner: VoiceOwner; voice: string | null }): Promise<void> {
-    const { voiceSet } = await this.chosen(await readSettings(this.store));
+  async setVoice({
+    owner,
+    voice,
+    isTalk,
+  }: { owner: VoiceOwner; voice: string | null } & ForTalk): Promise<void> {
+    const { voiceSet } = await this.chosen(await this.settings(isTalk));
     const key = [owner.kind, owner.id, voiceSet];
     const table = { story: "chats", character: "characters", persona: "personas" }[owner.kind];
     if (!(await this.store.one(`SELECT 1 AS x FROM ${table} WHERE id = ?`, [owner.id]))) {
@@ -184,8 +204,9 @@ export class Reader {
     this.events.changed("voices", owner.id);
   }
 
-  async cast(chatId: string): Promise<StoryCast | null> {
-    const settings = await settingsIn(this.store, chatId);
+  async cast({ chatId, isTalk }: { chatId: string } & ForTalk): Promise<StoryCast | null> {
+    const saved = await settingsIn(this.store, chatId);
+    const settings = isTalk ? talkSettings(saved) : saved;
     if (!settings.speechModel) return null;
     const chosen = await this.chosen(settings);
     const { traits, voiceSet } = chosen;
@@ -212,7 +233,7 @@ export class Reader {
     return readingStyle === "performed" && canPerform(traits);
   }
 
-  private async narratorOf(chosen: Chosen, chatId: string, settings: Settings): Promise<string> {
+  async narratorOf(chosen: Chosen, chatId: string, settings: Settings): Promise<string> {
     const own = await this.saved({ kind: "story", id: chatId }, chosen.voiceSet);
     return own ?? (await this.usualVoice(chosen, settings));
   }
@@ -241,7 +262,7 @@ export class Reader {
   }
 
   /** Sends one request and counts it once its sound has ended or was left. */
-  private async speak(
+  async speak(
     chosen: Chosen,
     request: SpeechRequest,
     signal: AbortSignal,
@@ -481,7 +502,7 @@ export class Reader {
     }
   }
 
-  private async people(
+  async people(
     chatId: string,
     chosen: Chosen,
     narrator: string,
@@ -490,6 +511,7 @@ export class Reader {
     const rows = await this.store.all<{
       participantId: string;
       name: string;
+      nickname: string | null;
       kind: "ai" | "human";
       characterId: string | null;
       personaId: string | null;
@@ -497,7 +519,8 @@ export class Reader {
       voice: string | null;
       isGuess: number | null;
     }>(
-      `SELECT p.id AS participantId, p.name, p.kind, p.characterId, p.personaId, coalesce(json_extract(c.cardJson, '$.data.description'), u.description) AS about,
+      `SELECT p.id AS participantId, p.name, coalesce(c.nickname, u.nickname) AS nickname, p.kind, p.characterId, p.personaId,
+              coalesce(json_extract(c.cardJson, '$.data.description'), u.description) AS about,
               v.voice, v.isGuess
          FROM chat_participants p
          LEFT JOIN characters c ON c.id = p.characterId
@@ -592,6 +615,21 @@ export class Reader {
     return script;
   }
 
+  /** Each device may guess for itself, so a guess never counts as a change to the character. */
+  async keepGuess(owner: VoiceOwner, { voiceSet }: Chosen, voice: string): Promise<void> {
+    await this.store.batch(
+      this.store.unrecorded([
+        {
+          sql: `INSERT INTO voices (ownerKind, ownerId, voiceSet, voice, isGuess, updatedAt)
+                VALUES (?, ?, ?, ?, 1, ?)
+                ON CONFLICT (ownerKind, ownerId, voiceSet) DO UPDATE
+                SET voice = excluded.voice, updatedAt = excluded.updatedAt WHERE isGuess = 1`,
+          params: [owner.kind, owner.id, voiceSet, voice, this.store.now()],
+        },
+      ]),
+    );
+  }
+
   /** Gives everyone who speaks a voice, and keeps the ones the app picked. */
   private async castOf(
     chosen: Chosen,
@@ -617,18 +655,7 @@ export class Reader {
       person.voice = voice;
       taken.add(voice);
       hasPicked = true;
-      // Each device may guess for itself, so a guess never counts as a change to the character.
-      await this.store.batch(
-        this.store.unrecorded([
-          {
-            sql: `INSERT INTO voices (ownerKind, ownerId, voiceSet, voice, isGuess, updatedAt)
-                VALUES (?, ?, ?, ?, 1, ?)
-                ON CONFLICT (ownerKind, ownerId, voiceSet) DO UPDATE
-                SET voice = excluded.voice, updatedAt = excluded.updatedAt WHERE isGuess = 1`,
-            params: [owner.kind, owner.id, chosen.voiceSet, voice, this.store.now()],
-          },
-        ]),
-      );
+      await this.keepGuess(owner, chosen, voice);
     }
     if (hasPicked) {
       this.picked.set(chatId, messageId);
@@ -684,7 +711,7 @@ export class Reader {
     );
   }
 
-  private manner(
+  manner(
     { traits: { speed } }: Chosen,
     { speechSpeed, voiceLanguage }: Settings,
   ): Pick<SpeechRequest, "speed" | "language"> {
@@ -695,8 +722,8 @@ export class Reader {
   }
 
   /** Reads a line of its own, to hear a voice before choosing it. */
-  async try({ voice }: { voice?: string }): Promise<ReadableStream<Sound>> {
-    const settings = await readSettings(this.store);
+  async try({ voice, isTalk }: { voice?: string } & ForTalk): Promise<ReadableStream<Sound>> {
+    const settings = await this.settings(isTalk);
     const chosen = await this.chosen(settings);
     const request = {
       turns: [{ voice: voice ?? (await this.usualVoice(chosen, settings)), text: SAMPLE }],

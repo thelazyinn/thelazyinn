@@ -3,12 +3,19 @@ import { ChevronLeft, ExternalLink, Search } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
-import { openPage } from "../../lib/guides";
+import { openGuide, openPage } from "../../lib/guides";
 import { Button, Chip, Choice, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { ABILITY_LABELS, abilityWords, findServices } from "./abilities";
-import { CUSTOM, isLocalAddress, PROTOCOL_LABELS } from "./services";
+import {
+  CUSTOM,
+  isLocalAddress,
+  PROTOCOL_LABELS,
+  projectIn,
+  VERTEX,
+  withProject,
+} from "./services";
 
 /** Adds or changes a connection, saves it and tests it. `onDone` runs once a test has worked. */
 export function ConnectionForm(props: {
@@ -32,6 +39,9 @@ type Service = {
   isUntried: boolean;
   can: Ability[];
 };
+
+const originOf = (address: string) =>
+  URL.canParse(address.trim()) ? new URL(address.trim()).origin : address.trim();
 
 function LoadedForm({
   existing,
@@ -65,7 +75,11 @@ function LoadedForm({
   }, []);
 
   const service = services.find((row) => row.id === serviceId);
-  const hasKey = existing?.hasKey === true && usesKey && !isReplacing;
+  // A key belongs to one server, so saving another address lets go of it.
+  const isMoved =
+    existing !== undefined &&
+    (originOf(existing.baseUrl) !== originOf(baseUrl) || existing.protocol !== protocol);
+  const hasKey = existing?.hasKey === true && usesKey && !isReplacing && !isMoved;
 
   const choose = (id: string) => {
     setServiceId(id);
@@ -87,7 +101,11 @@ function LoadedForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (usesKey && !hasKey && !key.trim()) {
-      setMissing("Paste the key from the service.");
+      setMissing(
+        isMoved && existing?.hasKey
+          ? "The address changed, so paste the key again."
+          : "Paste the key from the service.",
+      );
       return;
     }
     setMissing(undefined);
@@ -210,6 +228,19 @@ function LoadedForm({
               <div className="mt-3 flex flex-col gap-4">{advanced}</div>
             </details>
           )}
+      {serviceId === VERTEX && !hasKey && (
+        <p className="text-[13px] leading-snug text-muted">
+          This key takes a few more steps than most.{" "}
+          <button
+            type="button"
+            onClick={() => openGuide("vertex-ai")}
+            className="inline-flex items-center gap-1 text-primary underline"
+          >
+            Follow them in the guide
+            <ExternalLink className="size-3" aria-hidden />
+          </button>
+        </p>
+      )}
       {usesKey &&
         (hasKey ? (
           <div className="flex flex-col gap-2">
@@ -257,6 +288,22 @@ function LoadedForm({
             )}
           </Field>
         ))}
+      {serviceId === VERTEX && (
+        <Field
+          label="Google Cloud project"
+          help="The project's ID or number, from the Google Cloud console. Without it Google picks a region by itself, where some models are missing."
+        >
+          {(id) => (
+            <TextInput
+              id={id}
+              autoComplete="off"
+              spellCheck={false}
+              value={projectIn(baseUrl)}
+              onChange={(event) => setBaseUrl(withProject(baseUrl, event.target.value))}
+            />
+          )}
+        </Field>
+      )}
       {isLocal && <LocalNotes serviceId={serviceId} />}
       {service?.isUntried && (
         <p className="text-[13px] leading-snug text-muted">

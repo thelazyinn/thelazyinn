@@ -61,6 +61,7 @@ export const openrouter: ServiceAdapter = {
     { path: "/audio/transcriptions/models", read: readDictationModels },
   ],
   guess: guessByName,
+  database: { id: "openrouter" },
   hasText: true,
   pictures: imagesEndpoint,
   decisions: decisionsEndpoint,

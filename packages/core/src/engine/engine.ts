@@ -22,14 +22,16 @@ import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { Lore, takeOverLoreAddon } from "../lore/lore.js";
 import { PatternRunner, type PatternWorker } from "../lore/patterns.js";
+import { Backdrops } from "../pictures/backdrop.js";
 import { PictureStudio } from "../pictures/studio.js";
 import { tidyPreset } from "../presets/tidy.js";
 import { ADAPTERS, abilitiesOf, adapterFor, serviceOf } from "../services/adapters.js";
 import { checkWorkflow } from "../services/comfyui.js";
 import type { Ability, Connection } from "../services/types.js";
 import { Listener } from "../speech/listener.js";
-import { Reader, type VoiceOwner } from "../speech/reader.js";
+import { Reader } from "../speech/reader.js";
 import { StoryWords } from "../speech/story-words.js";
+import { Talk } from "../speech/talk.js";
 import type { DeviceKind } from "../sync/device.js";
 import type { StorageInput } from "../sync/storage.js";
 import { AppSync, forgetSync } from "../sync/sync.js";
@@ -58,6 +60,8 @@ export type EngineOptions = {
   syncStorage?: SyncStorage;
   /** The relay a new sync code points at. */
   syncRelay?: string;
+  /** Where the shared model database is. Without it, models have only what their service says. */
+  modelDatabase?: string;
   /** How slow a sync passphrase is made to guess. Lowered in tests. */
   syncPassphraseRounds?: number;
   /** Lets connections to addresses on this device or network sync, as tests need. */
@@ -80,8 +84,10 @@ type Parts = {
   chats: Chats;
   addons: Addons;
   studio: PictureStudio;
+  backdrops: Backdrops;
   reader: Reader;
   listener: Listener;
+  talk: Talk;
   storyWords: StoryWords;
   setup: StorySetup;
   lore: Lore;
@@ -109,6 +115,7 @@ export function createEngine(options: EngineOptions) {
 
   const close = async () => {
     const old = parts;
+    await old?.talk.close();
     await old?.turns.stopAll();
     old?.addons.stopAll();
     old?.lore.close();
@@ -166,7 +173,16 @@ export function createEngine(options: EngineOptions) {
       if (opened.status === "failed") return { status: "failed", message: opened.message };
       if (opened.status !== "ready") return { status: opened.status };
       const store = new Store(platform.db, clock);
-      const ai = new Ai(store, platform);
+      const ai = new Ai(
+        store,
+        platform,
+        options.modelDatabase === undefined
+          ? undefined
+          : {
+              address: options.modelDatabase,
+              onNews: (id) => events.changed("models", id),
+            },
+      );
       const library = new Library(store, platform, events, pictures);
       const turns = new Turns(store, platform, ai, events);
       const chats = new Chats(store, events, turns, library);
@@ -175,6 +191,8 @@ export function createEngine(options: EngineOptions) {
       const reader = new Reader(store, platform, events, ai, turns);
       const storyWords = new StoryWords(store, turns, events);
       const listener = new Listener(store, platform, ai, turns, storyWords);
+      const backdrops = new Backdrops({ store, ai, turns }, studio);
+      const talk = new Talk(store, events, turns, chats, reader, listener, backdrops);
       const addons = new Addons(
         store,
         platform,
@@ -228,8 +246,10 @@ export function createEngine(options: EngineOptions) {
           chats,
           addons,
           studio,
+          backdrops,
           reader,
           listener,
+          talk,
           storyWords,
           setup,
           lore,
@@ -502,7 +522,7 @@ export function createEngine(options: EngineOptions) {
       return { models };
     },
     "models.list": (input: { connectionId: string; ability?: Ability }) =>
-      on().ai.models(input.connectionId, input.ability),
+      on().ai.modelsWithOthers(input.connectionId, input.ability),
     "models.get": async (input: ModelRef) => {
       const ready = await on().ai.ready(input);
       return {
@@ -571,15 +591,22 @@ export function createEngine(options: EngineOptions) {
     "dictation.words": ({ chatId }: { chatId: string }) => on().storyWords.list(chatId),
     "dictation.saveWords": ({ chatId, words }: { chatId: string; words: string[] }) =>
       on().storyWords.save(chatId, words),
-    "speech.about": (_: undefined) => on().reader.about(),
-    "speech.voices": (_: undefined) => on().reader.voices(),
-    "speech.cast": ({ chatId }: { chatId: string }) => on().reader.cast(chatId),
+    "speech.about": (input: { isTalk?: boolean } | undefined) => on().reader.about(input),
+    "speech.voices": (input: { isTalk?: boolean } | undefined) => on().reader.voices(input),
+    "speech.cast": (input: { chatId: string; isTalk?: boolean }) => on().reader.cast(input),
     "speech.keepCast": ({ chatId }: { chatId: string }) => on().reader.keepCast(chatId),
-    "speech.voiceOf": (input: VoiceOwner) => on().reader.voiceOf(input),
+    "speech.voiceOf": (input: Parameters<Reader["voiceOf"]>[0]) => on().reader.voiceOf(input),
     "speech.setVoice": (input: Parameters<Reader["setVoice"]>[0]) => on().reader.setVoice(input),
     /** Sound to play, made only as fast as it is taken. Cancel the stream to stop. */
     "speech.read": (input: Parameters<Reader["read"]>[0]) => on().reader.read(input),
     "speech.try": (input: Parameters<Reader["try"]>[0]) => on().reader.try(input),
+
+    /** Voice mode. The app plays the lines and says how much was heard. */
+    "talk.open": (input: Parameters<Talk["open"]>[0]) => on().talk.open(input),
+    "talk.backdrop": ({ chatId }: { chatId: string }) => on().backdrops.latest(chatId),
+    "talk.write": (input: Parameters<Talk["write"]>[0]) => on().talk.write(input),
+    "talk.say": (input: Parameters<Talk["say"]>[0]) => on().talk.say(input),
+    "talk.cut": (input: Parameters<Talk["cut"]>[0]) => on().talk.cut(input),
 
     "keys.status": (_: undefined) => platform.vault.status(),
     "keys.unlock": async (input: { passphrase: string }) => {

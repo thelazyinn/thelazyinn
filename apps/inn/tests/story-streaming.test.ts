@@ -29,6 +29,14 @@ const piece = (start: number, text: string, extra = {}) => ({
 });
 
 describe("applyReplyPiece", () => {
+  it("adds nothing to a reply that is finished, even when the piece is longer", () => {
+    const list = [
+      { ...message("a", [{ type: "text", text: "Hello." }]), status: "complete" as const },
+    ];
+    const late = applyReplyPiece(list, piece(0, "Mara: [warm] Hello."));
+    expect(late).toEqual({ messages: list, result: "finished" });
+  });
+
   it("creates the first part and then appends, changing only that message", () => {
     const other = message("b", [{ type: "text", text: "x" }]);
     const list = [other, message("a", [])];

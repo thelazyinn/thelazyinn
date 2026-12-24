@@ -122,6 +122,7 @@ export interface ConditionEvalContext {
     readonly isGroupChat: boolean;
     readonly hasTools: boolean;
     readonly matureContent: boolean;
+    readonly isVoiceMode: boolean;
   };
 }
 
