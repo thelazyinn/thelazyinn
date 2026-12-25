@@ -97,6 +97,15 @@ export function StoryView({
     rowWatch.current.observe(row);
   }, []);
 
+  const [remembered, setRemembered] = useState(0);
+  useEngineEvent("changed", ({ what, ids }) => {
+    if (what !== "memory" || !ids.includes(chatId)) return;
+    // Measuring reads the whole story, so it waits until every chapter is there.
+    void ask("memory.state", { chatId }).then(
+      ({ kind }) => kind !== "writing" && setRemembered((times) => times + 1),
+      () => undefined,
+    );
+  });
   const measureKey = JSON.stringify([
     messages.at(-1)?.id,
     messages.at(-1)?.status,
@@ -107,6 +116,8 @@ export function StoryView({
     meta?.presetValues,
     meta?.cast.map((m) => [m.id, m.isMuted, m.hasLeft, m.model]),
     meta?.notes,
+    meta?.own.rememberStories,
+    remembered,
   ]);
   const { memory, error: memoryError } = useMemory(chatId, measureKey, turn !== null || !meta);
 

@@ -78,6 +78,7 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 - `folders` — Groups of stories. They don't nest.
 - `chat_participants` — One roster for people and characters, with a saved name and picture, turn order, mute, and an optional model. Switching persona adds a participant, so old messages keep their speaker.
 - `messages` — The branching tree (`parentMessageId`). Swipes and edited resends are siblings. `status` is `streaming`, `complete`, `stopped`, or `failed`. `partsJson` holds text, pictures, thinking, and tool calls. Each message remembers the child last open under it (`lastChildId`) and where the AI starts reading (`contextStartId`).
+- `story_chapters`, `story_facts` — What is remembered of a long story (schema version 10, section 5). They are backed up with their story, and sync apart from it.
 - `message_files`, `message_search` — Pictures used by messages, and the full-text search index.
 - `pictures` — Pictures made in stories or for portraits (schema version 4). `chats.aiPictures` is the per-story switch that lets the story AI make them, and it is off by default.
 - `node_state` — Addon state per message, so undo, swipes, and branches roll it back.
@@ -131,16 +132,17 @@ Background replies on phones are a bonus. Nothing may depend on them.
 
 ## 5. Long Stories
 
-Version one sends the story word for word and never summarizes it. The engine, not an addon, decides what happens when a story outgrows the limit.
+A story is sent word for word while it fits. When it outgrows the limit, its oldest part is remembered: the engine writes chapters and facts from the original messages and sends those instead. The engine does this, not an addon (`packages/core/src/memory`). Original messages are never changed or deleted.
 
-1. **The user sets a memory limit** per model, up to the model's full context window. A story can have its own. It starts at 200,000 tokens, or the model's full size if that is smaller.
+1. **The memory limit** can be set per model, up to the model's full context window, and per story. It starts at 100,000 tokens, or the model's full size if that is smaller.
 2. **Before each turn, the engine estimates the size of every prompt part** and keeps room for the reply. It corrects its estimates with the token counts providers report. The memory gauge shows the same numbers and what a reply could cost.
-3. **Near the limit, the app warns the user.** They can raise the limit, pick a model with more memory, or leave out the oldest messages.
-4. **Messages are never left out silently.** A line in the story shows where the AI starts reading. It belongs to its branch. The user can let it move forward automatically for a story, in steps rather than on every turn, so providers can keep reusing their cached copy.
-5. **Pinned notes are always sent.** Original messages are never changed or deleted.
-6. If the parts that must always be sent are too big by themselves, the app lists the largest and the turn does not start.
-
-**Automatic memory comes later**, and its design is open. Its place in the prompt is the `beforeHistory` anchor, between the characters and the messages. Until then, an addon can fill that place with `prompt.inject`.
+3. **Chapters are written in the background after a reply**, when the messages fill 90% of their room, and make room down to about half. That happens rarely, so providers can keep reusing their cached copy. If a story is too large before a reply, such as an imported one, the reply waits for its chapters, and Stop works meanwhile.
+4. **A chapter covers a run of messages** (`story_chapters`): one line, a recap, its scenes, and facts (`story_facts`), each with the passage it came from. A later fact can mark an earlier one as no longer true.
+5. **Memory follows branches.** A chapter counts only when its messages are on the open branch, one after the other from the first message. It keeps a hash of its text. After an edit it is hidden at once, along with facts whose passage is gone, and the next reply waits until it is written again. What the person edited, pinned or deleted stays that way.
+6. **Two parts reach the prompt.** What always holds stands before the messages, at `beforeHistory`. What fits the latest message stands right before that message. It is found by a word search on the device, and when there is more than fits, the helper model may say where to look. A reply waits at most three seconds for that and never fails with it.
+7. **The helper model writes, or a model chosen for it.** Without either, the app shows the cost and asks before it uses the story's own model. It also asks before writing that costs a dollar or more at once.
+8. **A start the person set by hand holds.** Nothing before it is read or remembered. When memory is on but can't be written, a story that may leave out its oldest messages does so for that reply. With memory turned off, the story stops at the limit, or leaves out its oldest messages if the person allows it.
+9. **Pinned notes are always sent.** If the parts that must always be sent are too big by themselves, the app lists the largest and the turn does not start.
 
 ---
 
@@ -218,7 +220,6 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 
 - **Sync** is the `packages/knapsync` engine, run by `packages/core/src/sync`. It keeps an encrypted copy in the user's own storage: Google Drive, WebDAV, or S3. `apps/counter` adds up anonymous totals about it.
 - Devices share data through sync. There is no device pairing or remote control.
-- **Story memory** condenses or recalls older scenes automatically. It works from the stored messages, so it can be added to existing stories.
 - Long-term character memory and multiplayer rooms build on the participant model above.
 
 ---

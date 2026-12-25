@@ -49,6 +49,8 @@ export const PURPOSES: Record<string, string> = {
   title: "Story titles",
   speaker: "Choosing who speaks",
   setup: "Setting up stories",
+  memory: "Writing memories",
+  recall: "Finding memories",
   writeAsMe: "Write as me",
   addon: "Addons",
   speech: "Reading aloud",

@@ -72,6 +72,30 @@ This is a live spoken conversation, and {{user}} can only listen. Write one line
 
 Take names of people, creatures, places, shops, ships, groups and things, and words made up for this story, such as those of a science fiction or fantasy world. Leave out ordinary words, well-known names and places, and anything a dictionary has.`,
   },
+  rememberFacts: {
+    version: 1,
+    name: "Memory: finding facts",
+    text: `List the facts from this part of a long roleplay that a careful reader would remember much later.
+
+Give 12 to 25 facts. Cover events, promises, objects and who has them, names and nicknames, passwords and signals, injuries, likes, fears, places, feelings between people, and anything that changed. Things mentioned only once and in passing count most: what someone was given or paid with, what a thing was called or looked like, what they can't eat, how they got in, what was lost.
+
+Grade 3 = concrete and one of a kind; 2 = useful; 1 = mood or background.`,
+  },
+  rememberChapter: {
+    version: 1,
+    name: "Memory: writing a chapter",
+    text: "Condense this part of a long roleplay: what happens in one sentence, and a recap that keeps the names, places and feelings that matter later.",
+  },
+  rememberChanges: {
+    version: 1,
+    name: "Memory: what is no longer true",
+    text: `For each pair of facts from a story, decide: after the later fact, is the earlier fact still true today? Answer "replaced" only if both are about the very same thing and the later one makes the earlier one untrue now, for example an object that moved, was given away or broke, or a habit that ended. Past events stay true: "keep". When unsure: "keep".`,
+  },
+  findMemories: {
+    version: 1,
+    name: "Memory: where to look",
+    text: "A roleplay goes on. Which earlier scenes does the character need to remember to answer the last message? Pick them from the guide, and think of the words that stood there.",
+  },
   performScript: {
     version: 1,
     name: "Performing a message",

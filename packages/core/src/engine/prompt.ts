@@ -9,6 +9,7 @@ import type {
 } from "@thelazyinn/sdk";
 import { fillNames } from "../cards/card.js";
 import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
+import { chosenStart, isRemembered, readChapters, wordForWord } from "../memory/chapters.js";
 import {
   type AssembledMessage,
   assemblePrompt,
@@ -76,6 +77,8 @@ export type Story = {
   tree: StoryTree;
   /** The messages the AI can read, oldest first. */
   messages: PathMessage[];
+  /** So many of them, from the oldest on, are in a chapter too and can be left out. */
+  covered: number;
   leafId: string | null;
 };
 
@@ -90,7 +93,7 @@ export const readCast = (store: Store, chatId: string): Promise<CastRow[]> =>
     chatId,
   ]);
 
-/** The story up to `leafId`, from where the AI starts reading. */
+/** The story up to `leafId`, from where the AI reads it word for word. */
 export async function loadStory(
   store: Store,
   chatId: string,
@@ -99,9 +102,16 @@ export async function loadStory(
   const chat = await readChat(store, chatId);
   const tree = await StoryTree.load(store, chatId);
   const leaf = tree.visibleAtOrAbove(leafId === undefined ? tree.currentLeafId : leafId);
-  let path = tree.pathTo(leaf).filter((row) => !row.isDeleted);
-  const start = tree.contextStart(leaf);
-  if (start) path = path.slice(path.findIndex((row) => row.id === start));
+  let path = tree.pathTo(leaf);
+  let covered = 0;
+  if (await isRemembered(store, chat)) {
+    const chapters = await readChapters(store, chatId);
+    ({ rows: path, covered } = wordForWord(path, chapters, chosenStart(tree, leaf, chat)));
+  } else {
+    path = path.filter((row) => !row.isDeleted);
+    const start = tree.contextStart(leaf);
+    if (start) path = path.slice(path.findIndex((row) => row.id === start));
+  }
   const rows = new Map<string, PathMessage>();
   for (let i = 0; i < path.length; i += 500) {
     const ids = path.slice(i, i + 500).map((row) => row.id);
@@ -118,6 +128,7 @@ export async function loadStory(
     cast: await readCast(store, chatId),
     tree,
     messages: path.flatMap((row) => rows.get(row.id) ?? []),
+    covered,
     leafId: leaf,
   };
 }
@@ -218,6 +229,7 @@ export type PromptPartKind =
   | "persona"
   | "notes"
   | "lore"
+  | "memory"
   | "addons"
   | "story";
 export type PromptPart = {
@@ -252,6 +264,8 @@ export type Injection = { addonId: string; injection: PromptInjection };
 const NOTES = "notes";
 /** Who lorebook entries belong to in a prompt. */
 export const LORE = "lore";
+/** Who the memory of a story belongs to in a prompt. */
+export const MEMORY = "memory";
 
 export function sdkParticipants(cast: readonly CastRow[]): Person[] {
   return cast
@@ -419,7 +433,9 @@ export async function buildPrompt(
   const kindOf = (source: string): PromptPartKind => {
     const [from, id = ""] = source.split(":");
     if (from === "history") return "story";
-    if (from === "addon") return id === NOTES ? "notes" : id === LORE ? "lore" : "addons";
+    if (from === "addon") {
+      return id === NOTES || id === LORE || id === MEMORY ? id : "addons";
+    }
     if (layered && (layered.addedBlockAddons[id] || layered.addedControlAddons[id])) {
       return "addons";
     }

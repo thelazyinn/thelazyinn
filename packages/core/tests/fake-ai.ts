@@ -30,6 +30,7 @@ export async function fakeAi() {
   const requests: { headers: IncomingMessage["headers"]; body: ChatRequest }[] = [];
   const decisions: { status?: number; body: unknown }[] = [];
   const release: (() => void)[] = [];
+  let writer: ((request: { body: ChatRequest }) => Turn | string) | undefined;
   let onRequest: (() => void)[] = [];
   let models: unknown = { data: [{ id: "test-model", context_length: 32_000 }] };
 
@@ -61,7 +62,9 @@ export async function fakeAi() {
       res.end(JSON.stringify(said));
       return;
     }
-    const answer = answers.shift() ?? ["Fine."];
+    const written = answers.length === 0 ? writer?.({ body }) : undefined;
+    const answer =
+      typeof written === "string" ? [written] : (written ?? answers.shift() ?? ["Fine."]);
     if ("status" in answer) {
       res.writeHead(answer.status, { "content-type": "application/json" });
       res.end(answer.body);
@@ -124,6 +127,10 @@ export async function fakeAi() {
         body: { answers, usage: { input_tokens: 90, output_tokens: 0, cost: 0.00002 } },
       }),
     next: (...turns: Turn[]) => answers.push(...turns),
+    /** Answers by what is asked, once no prepared answers are left. */
+    answerWith: (given: NonNullable<typeof writer>) => {
+      writer = given;
+    },
     setModels: (value: unknown) => {
       models = value;
     },

@@ -47,7 +47,13 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 ## Replies and long stories
 
 - **Tool calls, not text scraping.** The engine changes story state through typed tool calls and never parses tags out of prose.
-- **Your memory limit.** Stories are sent word for word up to a limit you choose. Near it, the app warns you and you decide what to do. Nothing is deleted.
+- **Your memory limit.** Stories are sent word for word up to a limit you choose. Past it, the oldest part is remembered. Nothing is deleted.
+- **Memory is written once, from the original messages**, as chapters with small facts beside them. No summary is ever summarized again. Why: a rolling summary loses the small things first, and those are what people notice.
+- **Facts are found with a word search on the device**, not with embeddings. The helper model may add words to look for. Why: it works the same on a phone, a desktop and the web, downloads nothing, and works in every language.
+- **What fits the moment stands right before the latest message**, not at the top. Why: models use it more there, and the start of the prompt stays the same, which keeps the provider's cache.
+- **A chapter belongs to its messages, not to the story.** It holds only where all of them are on the open branch, so swipes and branches need no clean-up.
+- **Memory syncs apart from its story, and the newest version of a row wins.** Why: it is written in the background, and that must never lead to a question about messages. An app that doesn't know memory yet still gets the story.
+- **The story's own model writes memory only after a yes.** Why: it can be a costly one, and it spends the user's credit.
 - **Closing mid-reply.** The reply stops and what had arrived is kept. On desktop the app can keep running in the tray so a reply can finish. On Android a foreground service keeps a reply running while the app is in the background, and swiping the app away stops it.
 
 ## AI services, pictures and voice

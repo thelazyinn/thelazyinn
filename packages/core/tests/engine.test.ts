@@ -467,7 +467,11 @@ describe("long stories", () => {
         noReply: true,
       });
     }
-    await engine.request("chats.update", { id: chatId, memoryLimit: 4_000 });
+    await engine.request("chats.update", {
+      id: chatId,
+      memoryLimit: 4_000,
+      own: { rememberStories: false },
+    });
     const memory = await engine.request("memory.measure", { chatId });
     expect(memory).toMatchObject({ isOverLimit: true, isNearLimit: true, limit: 4_000 });
     expect(memory.parts.story).toBeGreaterThan(memory.parts.characters ?? 0);

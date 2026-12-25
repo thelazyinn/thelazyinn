@@ -64,6 +64,22 @@ export function ModelsSection() {
           emptyLabel="Use the helper model"
         />
       </Section>
+      <Section title="Long stories" guide="memory">
+        <Toggle
+          label="Remember long stories"
+          help="When a story grows too long for the AI to read whole, its oldest part is kept as chapters and memories, and the ones that matter are brought up again. A story can have its own way, in its memory."
+          checked={settings.rememberStories}
+          onChange={(rememberStories) => void attempt(() => saveSettings({ rememberStories }))}
+        />
+        {settings.rememberStories && (
+          <Role
+            setting="memoryModel"
+            label="Writing memories"
+            help="It reads the story once, in parts. Without a helper model, the story's own model does this, after the app has asked you."
+            emptyLabel="Use the helper model"
+          />
+        )}
+      </Section>
       <Section
         title="Pictures"
         guide="pictures"
@@ -172,7 +188,8 @@ function Role({
     | "decisionModel"
     | "titleModel"
     | "tidyModel"
-    | "pictureWriterModel";
+    | "pictureWriterModel"
+    | "memoryModel";
   label: string;
   help?: string;
   emptyLabel: string;
@@ -358,7 +375,7 @@ function ModelForm({
       )}
       <Setting
         label="Memory limit"
-        help="Thousands of tokens shown to the AI before older messages are trimmed. Leave blank for model default."
+        help="Thousands of tokens the AI reads at most. Leave blank for 100, or less if the model can hold less."
         isDefault={limit.trim() === ""}
         onReset={() => setLimit("")}
       >
@@ -367,7 +384,7 @@ function ModelForm({
           type="number"
           inputMode="numeric"
           min={1}
-          placeholder="Model default (e.g. 100)"
+          placeholder="100"
           value={limit}
           onChange={(event) => setLimit(event.target.value)}
         />

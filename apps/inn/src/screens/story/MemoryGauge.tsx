@@ -28,7 +28,7 @@ export function MemoryGauge({
         ? "text-primary"
         : "text-muted";
   const label = memory
-    ? `The AI's memory is ${pct}% full${memory.isNearLimit ? ". Nearly full" : ""}`
+    ? `The AI's memory is ${pct}% full${!memory.isNearLimit ? "" : memory.isMemoryOn ? ". It needs your help" : ". Nearly full"}`
     : error
       ? "The AI's memory: no information yet"
       : "Measuring the AI's memory";
