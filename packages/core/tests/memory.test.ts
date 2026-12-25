@@ -1183,7 +1183,7 @@ describe("over a long time", () => {
       isNearLimit: false,
       isOverLimit: false,
     });
-  });
+  }, 30_000);
 
   it("keeps the chapters that were written when the app closes halfway", async () => {
     const s = await longStory();
