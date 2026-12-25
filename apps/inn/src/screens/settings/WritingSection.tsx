@@ -19,6 +19,10 @@ const WHAT: Record<HiddenPromptKey, string> = {
   speakAlone: "Tells the model how to answer in voice mode when only the characters speak.",
   addSounds: "Asks for sound effects in voice mode, when sounds are on.",
   findWords: "Finds names and made-up words in your stories, so dictation spells them right.",
+  rememberFacts: "Finds the facts to remember in the oldest part of a long story.",
+  rememberChapter: "Sums up the oldest part of a long story as a chapter.",
+  rememberChanges: "Checks which remembered facts the story has changed since.",
+  findMemories: "Asks the helper model which earlier scenes matter for your message.",
   nextReply: "Used when you ask for a reply without writing a message first.",
 };
 

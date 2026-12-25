@@ -144,6 +144,11 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Raise the limit, use a model with more memory, or leave out the oldest messages.",
     action: "memory",
   },
+  MEMORY_ASKS: {
+    title: "The story is too long to send whole",
+    help: "The app can remember its oldest part for you. Open its memory to see the cost and choose a model.",
+    action: "memory",
+  },
   FIXED_PARTS_TOO_LARGE: {
     title: "Characters and notes alone fill the AI's memory",
     help: "Raise the limit, use a model with more memory, or shorten the characters and notes.",

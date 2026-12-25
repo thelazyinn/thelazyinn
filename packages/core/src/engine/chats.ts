@@ -2,6 +2,8 @@ import type { SqlStatement } from "@thelazyinn/platform";
 import type { By } from "@thelazyinn/sdk";
 import { fillNames } from "../cards/card.js";
 import type { Store } from "../db/store.js";
+import { chooseStart, isRemembered } from "../memory/chapters.js";
+import type { Memory } from "../memory/memory.js";
 import { createChat, deleteChat } from "../stories/chats.js";
 import { exportStory, type StoryExportFormat } from "../stories/export.js";
 import { forkChat } from "../stories/fork.js";
@@ -14,7 +16,6 @@ import {
   type StoredMessage,
   StoryTree,
   selectMessage,
-  setContextStart,
 } from "../stories/tree.js";
 import type { Generation, ModelRef } from "./ai.js";
 import { EngineError } from "./errors.js";
@@ -93,6 +94,7 @@ export type Draft = { text: string; files: { hash: string; mimeType: string }[] 
 export class Chats {
   addons: AddonPort | undefined;
   setup: Pick<StorySetup, "begin" | "stateOf"> | undefined;
+  memory: Pick<Memory, "forget"> | undefined;
 
   constructor(
     private readonly store: Store,
@@ -287,12 +289,17 @@ export class Chats {
     };
   }
 
-  page(input: { chatId: string; before?: string; limit?: number }): Promise<{
+  async page(input: { chatId: string; before?: string; limit?: number }): Promise<{
     messages: StoredMessage[];
     hasOlder: boolean;
     contextStartId: string | null;
   }> {
-    return readBranch(this.store, input.chatId, input);
+    const page = await readBranch(this.store, input.chatId, input);
+    if (page.contextStartId === null) return page;
+    const chat = await readChat(this.store, input.chatId);
+    // The app moved this start itself, and memory takes the place of that.
+    const isIgnored = chat.autoMoveStart === 1 && (await isRemembered(this.store, chat));
+    return isIgnored ? { ...page, contextStartId: null } : page;
   }
 
   async update(
@@ -351,6 +358,7 @@ export class Chats {
     if (input.aiPictures !== undefined) sets.aiPictures = input.aiPictures ? 1 : 0;
     if (input.takeoverAddonId !== undefined) sets.takeoverAddonId = input.takeoverAddonId;
     await this.store.batch([updateStatement("chats", input.id, sets, now)]);
+    if (input.own?.rememberStories === false) await this.memory?.forget(input.id);
     this.events.changed("chats", input.id);
     if (input.takeoverAddonId !== undefined) this.events.changed("addons", input.id);
     this.addons?.emitFeed("options.changed", { chatId: input.id }, by);
@@ -369,6 +377,7 @@ export class Chats {
   async delete(ids: string[]): Promise<void> {
     for (const id of ids) {
       await this.turns.stop(id);
+      await this.memory?.forget(id);
       await deleteChat(this.store, id);
     }
     this.events.changed("chats", ...ids);
@@ -567,7 +576,7 @@ export class Chats {
 
   async setStart(input: { chatId: string; messageId: string | null }): Promise<void> {
     this.idle(input.chatId);
-    await setContextStart(this.store, input.chatId, input.messageId);
+    await chooseStart(this.store, input.chatId, input.messageId);
     this.events.changed("messages", input.chatId);
   }
 

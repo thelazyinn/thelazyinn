@@ -98,6 +98,7 @@ const TOPICS: Record<string, Changed[]> = {
   lorebook: ["lorebooks"],
   link: ["lorebooks"],
   story: ["chats", "messages", "cast", "notes", "pictures"],
+  memory: ["memory"],
   text: ["savedTexts"],
   setting: ["settings"],
   prompt: ["settings"],

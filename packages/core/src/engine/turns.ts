@@ -16,6 +16,8 @@ import type {
 import { toSdkToolCall } from "../addons/host.js";
 import { type MessagePart, proseOf, type Store, searchTextOf } from "../db/store.js";
 import type { Lore } from "../lore/lore.js";
+import { isRemembered } from "../memory/chapters.js";
+import type { Find, Memory, Need } from "../memory/memory.js";
 import { deservesPicture } from "../pictures/moment.js";
 import type { PictureStudio } from "../pictures/studio.js";
 import type { LayeredPresetResult } from "../presets/layer.js";
@@ -171,12 +173,16 @@ export type Purpose =
   | "script"
   | "dictation"
   | "words"
-  | "sounds";
+  | "sounds"
+  | "memory"
+  | "recall";
 
 /** Where `usageRow` puts the cost among its values. */
 const COST_AT = 14;
 const DECIDE_PICTURE = 30_000;
-const DEFAULT_MEMORY = 200_000;
+const DEFAULT_MEMORY = 100_000;
+/** How often a reply waits for more of the story to be remembered. */
+const MOST_WAITS = 3;
 const MAX_TOOL_ROUNDS = 8;
 const SEND_EVERY = 50;
 const SAVE_EVERY = 1_000;
@@ -227,7 +233,13 @@ type Plan = {
 /** So two characters can't talk to each other forever, at the person's cost. */
 export const MOST_IN_A_ROW = 6;
 
-export type Fit = { limit: number; reserve: number; window: number };
+export type Fit = {
+  limit: number;
+  reserve: number;
+  window: number;
+  /** How much larger this service counts a text than the app does. */
+  scale: number;
+};
 
 export function fitFor(ready: ReadyModel, story: Story, generation: Generation): Fit {
   const window = ready.model.contextWindow;
@@ -237,8 +249,29 @@ export function fitFor(ready: ReadyModel, story: Story, generation: Generation):
     generation.thinking !== "off" &&
     ready.info.thinking !== false;
   const reply = generation.maxTokens ?? (wantsThinking ? 16_384 : 8_192);
-  return { limit, window, reserve: Math.min(reply, ready.model.maxTokens, Math.floor(limit / 4)) };
+  return {
+    limit,
+    window,
+    reserve: Math.min(reply, ready.model.maxTokens, Math.floor(limit / 4)),
+    scale: ready.sizeCorrection,
+  };
 }
+
+/** What memory has to know of a prompt to see whether the story still fits. */
+const needOf = (built: BuiltPrompt, fit: Fit, ready: ReadyModel): Need => ({
+  limit: fit.limit,
+  room: fit.limit - fit.reserve,
+  fixed: built.fixed,
+  sizes: storySizes(built),
+  scale: ready.sizeCorrection,
+});
+
+const storySizes = (built: BuiltPrompt): Map<string, number> =>
+  new Map(
+    built.parts.flatMap((part) =>
+      part.kind === "story" ? [[part.source.slice("history:".length), part.tokens] as const] : [],
+    ),
+  );
 
 export class Turns {
   private readonly active = new Map<string, Active>();
@@ -253,6 +286,7 @@ export class Turns {
   addons: AddonPort | undefined;
   studio: Pick<PictureStudio, "draft" | "paint" | "requirePainter"> | undefined;
   lore: Pick<Lore, "injections"> | undefined;
+  memory: Pick<Memory, "injections" | "tend" | "makeRoom" | "isStuck" | "isOutdated"> | undefined;
   setup: Pick<StorySetup, "settled"> | undefined;
   readonly checks: CardChecks;
   /** Looks for a missing key where sync may hold it, and says why it isn't here. */
@@ -366,7 +400,9 @@ export class Turns {
       ...(turn.messageId && { messageId: turn.messageId }),
       ...more,
     });
-    this.addons?.emitFeed("reply.stage", { chatId: turn.chatId, stage }, turn.by);
+    // Addons know of no such stage, and it is part of preparing.
+    const told = stage === "remembering" ? "preparing" : stage;
+    this.addons?.emitFeed("reply.stage", { chatId: turn.chatId, stage: told }, turn.by);
   }
 
   private end(
@@ -1026,16 +1062,34 @@ export class Turns {
     this.events.changed("usage");
   }
 
+  /** Builds the prompt, with less memory when the characters and notes leave little room for it. */
+  private async withRoom(
+    build: (story: Story) => Promise<BuiltPrompt>,
+    story: Story,
+    fit: Fit,
+  ): Promise<{ built: BuiltPrompt; story: Story }> {
+    const built = await build(story);
+    const memory = built.parts
+      .filter((part) => part.kind === "memory")
+      .reduce((sum, part) => sum + part.tokens, 0);
+    const free = fit.limit - fit.reserve - (built.fixed - memory);
+    const most = Math.max(0, Math.floor(free / 4));
+    if (memory <= most || story.memoryRoom !== undefined) return { built, story };
+    const smaller = { ...story, memoryRoom: Math.floor(most / fit.scale) };
+    return { built: await build(smaller), story: smaller };
+  }
+
   /**
    * Builds the prompt and checks its size. When the story lets the start move by itself, the
    * oldest messages are left out in one step, so services can keep reusing what they cached.
    */
   private async fit(
     build: (story: Story) => Promise<BuiltPrompt>,
-    story: Story,
+    whole: Story,
     fit: Fit,
+    isTrimmed = false,
   ): Promise<{ built: BuiltPrompt; story: Story; movedTo: string | null }> {
-    const built = await build(story);
+    const { built, story } = await this.withRoom(build, whole, fit);
     const room = fit.limit - fit.reserve;
     if (built.estimate <= room) return { built, story, movedTo: null };
     if (built.fixed > room) {
@@ -1046,17 +1100,28 @@ export class Turns {
         details: { limit: fit.limit, size: built.fixed, largest: largest?.source ?? "" },
       });
     }
-    if (story.chat.autoMoveStart !== 1) {
-      throw new EngineError("STORY_TOO_LARGE", "The story is larger than the memory limit", {
+    const tooLarge = () =>
+      new StoryTooLarge(built, {
         details: { limit: fit.limit, size: built.estimate, reserve: fit.reserve },
       });
-    }
-    const sizes = new Map<string, number>();
-    for (const part of built.parts) {
-      if (part.kind === "story") sizes.set(part.source.slice("history:".length), part.tokens);
-    }
+    const sizes = storySizes(built);
     let size = built.estimate;
     let index = 0;
+    if (!isTrimmed && (await isRemembered(this.store, story.chat))) {
+      // What chapters cover can go. Anything more has to be remembered first.
+      while (size > room && index < story.covered) {
+        size -= sizes.get(story.messages[index]?.id ?? "") ?? 0;
+        index += 1;
+      }
+      if (size > room) throw tooLarge();
+      const less = {
+        ...story,
+        messages: story.messages.slice(index),
+        covered: story.covered - index,
+      };
+      return { built: await build(less), story: less, movedTo: null };
+    }
+    if (story.chat.autoMoveStart !== 1) throw tooLarge();
     const target = Math.max(room * 0.6, built.fixed);
     while (size > target && index < story.messages.length - 2) {
       size -= sizes.get(story.messages[index]?.id ?? "") ?? 0;
@@ -1069,7 +1134,73 @@ export class Turns {
         details: { limit: fit.limit, size: again.estimate, reserve: fit.reserve },
       });
     }
-    return { built: again, story: shorter, movedTo: shorter.messages[0]?.id ?? null };
+    // While memory is on the start isn't moved: this is only until the rest is remembered.
+    const movedTo = isTrimmed ? null : (shorter.messages[0]?.id ?? null);
+    return { built: again, story: shorter, movedTo };
+  }
+
+  /**
+   * Fits a story into its limit. While it is too large and can be remembered, waits for its
+   * oldest part to be, and starts over with what is left word for word.
+   */
+  private async fitRemembering(
+    turn: Active,
+    build: (story: Story) => Promise<BuiltPrompt>,
+    story: Story,
+    fit: Fit,
+    ready: ReadyModel,
+    more: { speakerId?: string; onReload?: (story: Story) => void } = {},
+  ): Promise<{ built: BuiltPrompt; story: Story; movedTo: string | null }> {
+    const { memory } = this;
+    const { chatId } = turn;
+    let from = story;
+    let isRenewed = false;
+    for (let wait = 0; ; wait += 1) {
+      let fitted: Awaited<ReturnType<Turns["fit"]>> | undefined;
+      let tooLarge: StoryTooLarge | undefined;
+      try {
+        fitted = await this.fit(build, from, fit);
+      } catch (error) {
+        if (!(error instanceof StoryTooLarge)) throw error;
+        tooLarge = error;
+      }
+      const isOn = memory && (await isRemembered(this.store, from.chat));
+      if (fitted && (!isOn || isRenewed || !memory.isOutdated(chatId))) return fitted;
+      if (tooLarge && (!isOn || wait >= MOST_WAITS)) throw tooLarge;
+      if (!memory) throw tooLarge;
+      // A story that may leave out its oldest messages goes on when they can't be remembered.
+      const canTrim = tooLarge && from.chat.autoMoveStart === 1;
+      if (canTrim && memory.isStuck(chatId)) return this.fit(build, from, fit, true);
+
+      this.stage(turn, "remembering", { speakerId: more.speakerId });
+      const built = fitted?.built ?? tooLarge?.built;
+      isRenewed = true;
+      try {
+        if (built) {
+          const need = needOf(built, fit, ready);
+          await memory.makeRoom(chatId, from, need, turn.stop.signal, !fitted);
+        }
+      } catch (error) {
+        if (turn.stop.signal.aborted) throw error;
+        // Without the outdated chapter the story still fits, and the screen says what is wrong.
+        if (fitted) return fitted;
+        if (canTrim) return this.fit(build, from, fit, true);
+        // Anything else means that memory was turned off meanwhile, so the story starts over.
+        if (error instanceof EngineError) throw error;
+      }
+      const next = await loadStory(this.store, chatId, from.leafId, from.startId);
+      const isStillOn = await isRemembered(this.store, next.chat);
+      // Nothing more can be remembered, so the newest messages alone are too large.
+      const isNoSmaller =
+        next.messages.length - next.covered >= from.messages.length - from.covered;
+      if (tooLarge && isStillOn && isNoSmaller) {
+        if (canTrim) return this.fit(build, from, fit, true);
+        throw tooLarge;
+      }
+      from = next;
+      more.onReload?.(from);
+      this.stage(turn, "preparing", { speakerId: more.speakerId });
+    }
   }
 
   private async run(turn: Active, plan: Plan): Promise<void> {
@@ -1093,10 +1224,14 @@ export class Turns {
     signal.throwIfAborted();
     const settings = await readSettings(store);
     const replaced = plan.messageId
-      ? await store.one<{ parentMessageId: string | null; partsJson: string; status: string }>(
-          "SELECT parentMessageId, partsJson, status FROM messages WHERE id = ?",
-          [plan.messageId],
-        )
+      ? await store.one<{
+          parentMessageId: string | null;
+          partsJson: string;
+          status: string;
+          contextStartId: string | null;
+        }>("SELECT parentMessageId, partsJson, status, contextStartId FROM messages WHERE id = ?", [
+          plan.messageId,
+        ])
       : undefined;
     const leafId =
       plan.kind === "regenerate"
@@ -1104,7 +1239,9 @@ export class Turns {
         : plan.kind === "continue"
           ? plan.messageId
           : undefined;
-    let story = await loadStory(store, chatId, leafId);
+    // A start is kept on the last message only, which is the one being replaced here.
+    const start = plan.kind === "regenerate" ? replaced?.contextStartId : undefined;
+    let story = await loadStory(store, chatId, leafId, start);
     const addons = plan.addons ?? this.addons?.beginTurn(chatId, turn.turnId, signal) ?? NO_ADDONS;
     let markSaved = () => {};
     try {
@@ -1138,20 +1275,23 @@ export class Turns {
           });
         }
       }
-      let cachedInjections: Promise<Injection[]> | undefined;
-      const getInjections = (layered: LayeredPresetResult | undefined) => {
-        cachedInjections ??= this.injections(
+      const size = fitFor(ready, story, generation);
+      let fromAddons: Promise<Injection[]> | undefined;
+      let fromOthers: Promise<Injection[]> | undefined;
+      const memories = new Map<number | undefined, Promise<Injection[]>>();
+      let find: Find = { signal };
+      const injectionsFor = (from: Story) => async (layered: LayeredPresetResult | undefined) => {
+        fromAddons ??= addons.inject({
           story,
-          settings,
-          addons.inject({
-            story,
-            speakerId: who.id,
-            isPreview: false,
-            usedPresetTokens: layered?.usedTokensByAddon,
-            totalPresetTokens: layered?.totalUsedTokens,
-          }),
-        );
-        return cachedInjections;
+          speakerId: who.id,
+          isPreview: false,
+          usedPresetTokens: layered?.usedTokensByAddon,
+          totalPresetTokens: layered?.totalUsedTokens,
+        });
+        fromOthers ??= this.otherInjections(from, settings, fromAddons);
+        const memory = memories.get(from.memoryRoom) ?? this.remembered(from, settings, size, find);
+        memories.set(from.memoryRoom, memory);
+        return [...(await memory), ...(await fromOthers)];
       };
       let onToolProgress: ((callId: string, progress: Progress) => void) | undefined;
       const tools = await addons.tools({
@@ -1176,9 +1316,9 @@ export class Turns {
             .filter(Boolean)
             .join("\n\n")
         : request;
-      const size = fitFor(ready, story, generation);
       const isMatureAllowed = await this.isMatureAllowed(story, settings);
-      const fitted = await this.fit(
+      const fitted = await this.fitRemembering(
+        turn,
         (from) =>
           buildPrompt(store, this.platform, {
             story: from,
@@ -1186,7 +1326,7 @@ export class Turns {
             ready,
             settings,
             layerPreset: (args) => addons.layerPreset({ ...args, isPreview: false }),
-            getInjections,
+            getInjections: injectionsFor(from),
             hasTools: tools.length > 0,
             isMatureAllowed,
             isVoiceMode: talk !== undefined,
@@ -1195,6 +1335,16 @@ export class Turns {
           }),
         story,
         size,
+        ready,
+        {
+          speakerId: who.id,
+          onReload: (reloaded) => {
+            story = reloaded;
+            fromOthers = undefined;
+            memories.clear();
+            find = { signal };
+          },
+        },
       );
       story = fitted.story;
       const { built } = fitted;
@@ -1738,6 +1888,7 @@ export class Turns {
       this.end(turn, outcome, problem ?? undefined, cost);
       events.changed("chats", chatId);
       if (outcome === "complete") void this.nameStory(chatId, settings);
+      this.memory?.tend(chatId, needOf(built, size, ready));
       const isGroup = this.candidates(story.cast).length > 1;
       if (
         isGroup &&
@@ -1856,18 +2007,22 @@ export class Turns {
         const size = fitFor(ready, story, generation);
         const instruction = await hiddenPrompt(store, "writeAsMe");
         const isMatureAllowed = await this.isMatureAllowed(story, settings);
-        const { built } = await this.fit(
-          (from) =>
-            buildPrompt(store, this.platform, {
+        const { built } = await this.fitRemembering(
+          turn,
+          async (from) => {
+            return buildPrompt(store, this.platform, {
               story: from,
               speaker,
               ready,
               settings,
+              injections: await this.remembered(from, settings, size),
               isMatureAllowed,
               instruction,
-            }),
+            });
+          },
           story,
           size,
+          ready,
         );
         this.addons?.adjustReplySpend(by, built.estimate + size.reserve);
         this.stage(turn, "waiting");
@@ -2026,14 +2181,25 @@ export class Turns {
     return { text, speakerId: speaker.id };
   }
 
-  /** What joins the prompt for this moment of the story: lorebook entries, then addons' text. */
-  private async injections(
+  /** What joins the prompt beside memory: lorebook entries, then addons' text. */
+  private async otherInjections(
     story: Story,
     settings: Settings,
     fromAddons: Promise<Injection[]>,
   ): Promise<Injection[]> {
     const [lore, added] = await Promise.all([this.lore?.injections(story, settings), fromAddons]);
     return [...(lore ?? []), ...added];
+  }
+
+  /** What is remembered of the story. With `find`, the helper model may be asked where to look. */
+  private async remembered(
+    story: Story,
+    settings: Settings,
+    { limit, reserve }: Fit,
+    find?: Find,
+  ): Promise<Injection[]> {
+    const input = { limit, room: limit - reserve, find };
+    return (await this.memory?.injections(story, settings, input)) ?? [];
   }
 
   private async isMatureAllowed(
@@ -2054,39 +2220,49 @@ export class Turns {
       this.candidates(story.cast)[0] ?? story.cast.find((member) => member.kind === "ai");
     if (!speaker) throw new EngineError("CHARACTER_MISSING", "Nobody else is in this story");
     const ready = await this.ai.ready(modelFor(story, speaker, settings));
+    const fit = fitFor(ready, story, generationFor(ready, story, speaker));
+    const isMemoryOn = await isRemembered(this.store, story.chat);
     const addons =
       this.addons?.beginTurn(chatId, "preview", new AbortController().signal) ?? NO_ADDONS;
+    let fromOthers: Promise<Injection[]> | undefined;
     let built: BuiltPrompt;
     try {
-      built = await buildPrompt(this.store, this.platform, {
-        story,
-        speaker,
-        ready,
-        settings,
-        isMatureAllowed: await this.isMatureAllowed(story, settings, { isAsking: false }),
-        layerPreset: (args) => addons.layerPreset({ ...args, isPreview: true }),
-        getInjections: (layered) =>
-          this.injections(
-            story,
-            settings,
-            addons.inject({
-              story,
-              speakerId: speaker.id,
-              isPreview: true,
-              usedPresetTokens: layered?.usedTokensByAddon,
-              totalPresetTokens: layered?.totalUsedTokens,
-            }),
-          ),
-        isPreview: true,
-        addonNames: this.addons?.addonNames(),
-      });
+      const isMatureAllowed = await this.isMatureAllowed(story, settings, { isAsking: false });
+      const build = (from: Story) =>
+        buildPrompt(this.store, this.platform, {
+          story: from,
+          speaker,
+          ready,
+          settings,
+          isMatureAllowed,
+          layerPreset: (args) => addons.layerPreset({ ...args, isPreview: true }),
+          getInjections: async (layered) => {
+            fromOthers ??= this.otherInjections(
+              from,
+              settings,
+              addons.inject({
+                story: from,
+                speakerId: speaker.id,
+                isPreview: true,
+                usedPresetTokens: layered?.usedTokensByAddon,
+                totalPresetTokens: layered?.totalUsedTokens,
+              }),
+            );
+            return [...(await this.remembered(from, settings, fit)), ...(await fromOthers)];
+          },
+          isPreview: true,
+          addonNames: this.addons?.addonNames(),
+        });
+      ({ built } = await this.withRoom(build, story, fit));
     } finally {
       addons.cleanup();
     }
-    const fit = fitFor(ready, story, generationFor(ready, story, speaker));
     const parts: Record<string, number> = {};
     for (const part of built.parts) parts[part.kind] = (parts[part.kind] ?? 0) + part.tokens;
     const price = ready.info.price;
+    // Memory makes room by itself, so there is only something to say when it can't.
+    const isStuck = isMemoryOn && this.memory?.isStuck(chatId) === true;
+    const isTold = !isMemoryOn || isStuck;
     return {
       total: built.estimate,
       limit: fit.limit,
@@ -2095,15 +2271,26 @@ export class Turns {
       knowsSize: ready.knowsSize,
       parts,
       /** Near the limit: time to say so. */
-      isNearLimit: built.estimate > (fit.limit - fit.reserve) * 0.85,
-      isOverLimit: built.estimate > fit.limit - fit.reserve,
+      isNearLimit: isStuck || (isTold && built.estimate > (fit.limit - fit.reserve) * 0.85),
+      isOverLimit: isTold && built.estimate > fit.limit - fit.reserve,
       costUsd: price
         ? (built.estimate * price.input + Math.min(fit.reserve, 800) * price.output) / 1e6
         : null,
-      startId: story.tree.contextStart(story.leafId),
+      startId: story.startId,
+      /** The oldest part is remembered instead of being left out. */
+      isMemoryOn,
       modelId: ready.model.id,
       seesPictures: ready.info.pictures ?? null,
     };
+  }
+}
+
+class StoryTooLarge extends EngineError {
+  constructor(
+    readonly built: BuiltPrompt,
+    options: { details: EngineError["details"] },
+  ) {
+    super("STORY_TOO_LARGE", "The story is larger than the memory limit", options);
   }
 }
 

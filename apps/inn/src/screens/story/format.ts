@@ -51,6 +51,10 @@ export function describePart(part: { kind: PromptPartKind; source: string }): st
       return "Your persona";
     case "notes":
       return "Pinned notes";
+    case "lore":
+      return "From a lorebook";
+    case "memory":
+      return "Remembered from earlier in the story";
     case "addons":
       return from === "addon"
         ? `Added by the addon ${id}${detail ? ` (${detail})` : ""}`

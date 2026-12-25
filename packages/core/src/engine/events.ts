@@ -5,6 +5,8 @@ import type { EngineErrorData } from "./errors.js";
 export type TurnStage =
   | "choosingSpeaker"
   | "preparing"
+  /** The story no longer fits, and the reply waits until its oldest part is remembered. */
+  | "remembering"
   | "waiting"
   | "writing"
   | "saving"
@@ -30,7 +32,8 @@ export type Changed =
   | "usage"
   | "pictures"
   | "voices"
-  | "sounds";
+  | "sounds"
+  | "memory";
 
 export type EngineEvents = {
   turn: {

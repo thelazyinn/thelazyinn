@@ -33,6 +33,7 @@ export {
   SCHEMA_V7,
   SCHEMA_V8,
   SCHEMA_V9,
+  SCHEMA_V10,
 } from "./db/schema.js";
 export * from "./db/store.js";
 export * from "./engine/ai.js";

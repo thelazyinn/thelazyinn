@@ -553,3 +553,46 @@ export const MIGRATION_V8_TO_V9: readonly string[] = [
 ];
 
 export const SCHEMA_V9: readonly string[] = [...SCHEMA_V8, ...MIGRATION_V8_TO_V9];
+
+/** Version 10 keeps what the AI remembers of a story: chapters of it, and facts from them. */
+export const MIGRATION_V9_TO_V10: readonly string[] = [
+  `CREATE TABLE story_chapters (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  firstMessageId TEXT NOT NULL,
+  lastMessageId TEXT NOT NULL,
+  line TEXT NOT NULL,
+  recap TEXT NOT NULL,
+  scenesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(scenesJson)),
+  sourceHash TEXT NOT NULL,
+  modelId TEXT,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  "CREATE INDEX story_chapters_chat ON story_chapters(chatId)",
+  `CREATE TABLE story_facts (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  chapterId TEXT,
+  messageId TEXT,
+  sortOrder INTEGER NOT NULL DEFAULT 0,
+  about TEXT NOT NULL DEFAULT '',
+  fact TEXT NOT NULL,
+  quote TEXT NOT NULL DEFAULT '',
+  passage TEXT NOT NULL DEFAULT '',
+  was TEXT NOT NULL DEFAULT '',
+  findJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(findJson)),
+  replacesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(replacesJson)),
+  grade INTEGER NOT NULL DEFAULT 2 CHECK (grade IN (1, 2, 3)),
+  isPinned INTEGER NOT NULL DEFAULT 0 CHECK (isPinned IN (0, 1)),
+  isEdited INTEGER NOT NULL DEFAULT 0 CHECK (isEdited IN (0, 1)),
+  isDeleted INTEGER NOT NULL DEFAULT 0 CHECK (isDeleted IN (0, 1)),
+  fromChatId TEXT,
+  fromFactId TEXT,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  "CREATE INDEX story_facts_chat ON story_facts(chatId)",
+];
+
+export const SCHEMA_V10: readonly string[] = [...SCHEMA_V9, ...MIGRATION_V9_TO_V10];

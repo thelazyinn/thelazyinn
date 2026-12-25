@@ -22,6 +22,7 @@ import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { Lore, takeOverLoreAddon } from "../lore/lore.js";
 import { PatternRunner, type PatternWorker } from "../lore/patterns.js";
+import { Memory } from "../memory/memory.js";
 import { Backdrops } from "../pictures/backdrop.js";
 import { PictureStudio } from "../pictures/studio.js";
 import { tidyPreset } from "../presets/tidy.js";
@@ -97,6 +98,7 @@ type Parts = {
   storyWords: StoryWords;
   setup: StorySetup;
   lore: Lore;
+  memory: Memory;
   sync: AppSync;
 };
 
@@ -124,6 +126,7 @@ export function createEngine(options: EngineOptions) {
     await old?.talk.close();
     await old?.sounds.shelf.close();
     await old?.turns.stopAll();
+    await old?.memory.close();
     old?.addons.stopAll();
     old?.lore.close();
     old?.turns.checks.close();
@@ -157,6 +160,7 @@ export function createEngine(options: EngineOptions) {
     if (!parts) return;
     parts.addons.stopAll();
     parts.lore.close();
+    void parts.memory.close();
     parts.turns.checks.close();
     void parts.sync.close();
     parts = undefined;
@@ -218,7 +222,10 @@ export function createEngine(options: EngineOptions) {
         options.patternWorker && new PatternRunner(options.patternWorker),
       );
       turns.addons = addons;
+      const memory = new Memory(store, ai, turns, events);
       turns.lore = lore;
+      turns.memory = memory;
+      chats.memory = memory;
       turns.studio = studio;
       turns.setup = setup;
       chats.setup = setup;
@@ -265,6 +272,7 @@ export function createEngine(options: EngineOptions) {
           storyWords,
           setup,
           lore,
+          memory,
           sync,
         };
         void addons.startAll().catch(() => undefined);
@@ -292,6 +300,7 @@ export function createEngine(options: EngineOptions) {
     const { store } = on();
     const statements = settingsStatements(store, changes);
     if (statements.length > 0) await store.batch(statements);
+    if (changes.rememberStories === false) await on().memory.stopUnwanted();
     events.changed("settings");
   };
 
@@ -369,6 +378,12 @@ export function createEngine(options: EngineOptions) {
     "draft.save": (input: Parameters<Chats["saveDraft"]>[0]) => on().chats.saveDraft(input),
 
     "memory.measure": (input: { chatId: string }) => on().turns.measure(input.chatId),
+    "memory.read": (input: { chatId: string }) => on().memory.read(input.chatId),
+    "memory.state": async (input: { chatId: string }) => on().memory.state(input.chatId),
+    "memory.save": (input: Parameters<Memory["save"]>[0]) => on().memory.save(input),
+    "memory.pin": (input: Parameters<Memory["pin"]>[0]) => on().memory.pin(input),
+    "memory.delete": (input: Parameters<Memory["delete"]>[0]) => on().memory.delete(input),
+    "memory.retry": (input: Parameters<Memory["retry"]>[0]) => on().memory.retry(input),
     "memory.setStart": (input: Parameters<Chats["setStart"]>[0]) => on().chats.setStart(input),
 
     "prompt.lastSent": (input: { chatId: string }) => on().chats.lastSent(input.chatId),

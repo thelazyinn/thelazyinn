@@ -30,6 +30,8 @@ export type EngineErrorCode =
   | "BAD_ANSWER"
   | "STORY_TOO_LARGE"
   | "FIXED_PARTS_TOO_LARGE"
+  /** The story's own model would write its memory. The person hasn't agreed to the cost yet. */
+  | "MEMORY_ASKS"
   | "BUSY"
   | "NOT_FOUND"
   | "CHARACTER_MISSING"

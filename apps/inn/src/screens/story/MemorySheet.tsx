@@ -3,10 +3,12 @@ import { Eye } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ask } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
-import { Button, Field, TextInput, Toggle } from "../../ui/controls";
+import { Button, Field, TAB_BAR, Tab, TextInput, Toggle } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { shortCount } from "./format";
 import { fillOf } from "./MemoryGauge";
+import { OwnChoice } from "./OwnChoices";
+import { Remembered } from "./Remembered";
 import type { Memory } from "./useMemory";
 import type { StoryMeta } from "./useStory";
 
@@ -16,9 +18,12 @@ const PARTS: Record<string, string> = {
   persona: "Your persona",
   notes: "Pinned notes",
   lore: "Lorebooks",
+  memory: "What it remembers",
   addons: "Addons",
-  story: "The story so far",
+  story: "The story, word for word",
 };
+const TABS = { remembered: "What it remembers", size: "Size and settings" };
+type TabName = keyof typeof TABS;
 
 /** How full the AI's memory is, what fills it, and what to do about it. */
 export function MemorySheet({
@@ -39,16 +44,37 @@ export function MemorySheet({
   onInspect: () => void;
 }) {
   const { attempt } = useFeedback();
+  const [tab, setTab] = useState<TabName>("remembered");
   const fill = memory ? fillOf(memory) : 0;
+  const isOn = memory?.isMemoryOn ?? true;
   return (
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
       title="The AI's memory"
       guide="memory"
-      description="The AI can only read so much at once. Older messages are left out when a story grows past it."
+      isWide
+      description="The AI can only read so much at once. When a story grows past that, its oldest part is remembered instead of read."
     >
-      <div className="flex flex-col gap-5">
+      <div className={TAB_BAR}>
+        {(Object.keys(TABS) as TabName[]).map((name) => (
+          <Tab
+            key={name}
+            layoutId="memory-tabs"
+            isCurrent={tab === name}
+            aria-pressed={tab === name}
+            onClick={() => setTab(name)}
+          >
+            {TABS[name]}
+          </Tab>
+        ))}
+      </div>
+      {tab === "remembered" && (
+        <div className="mt-5">
+          <Remembered chatId={chatId} />
+        </div>
+      )}
+      <div className="mt-5 flex flex-col gap-5" hidden={tab !== "size"}>
         {error && !memory && (
           <p role="alert" className="text-sm text-danger">
             {describeError(error).title}. {describeError(error).help}
@@ -78,9 +104,11 @@ export function MemorySheet({
             </div>
             {(memory.isNearLimit || memory.isOverLimit) && (
               <p role="alert" className="mt-2 text-sm text-primary">
-                {memory.isOverLimit
-                  ? "The story no longer fits. Raise the limit, or leave out the oldest messages."
-                  : "Nearly full. Soon the oldest messages will have to be left out."}
+                {isOn
+                  ? "The oldest part can't be remembered yet. See What it remembers."
+                  : memory.isOverLimit
+                    ? "The story no longer fits. Raise the limit, or leave out the oldest messages."
+                    : "Nearly full. Soon the oldest messages will have to be left out."}
               </p>
             )}
             {!memory.knowsSize && (
@@ -120,9 +148,27 @@ export function MemorySheet({
               attempt(() => ask("chats.update", { id: chatId, memoryLimit: value }))
             }
           />
+          <OwnChoice
+            chatId={chatId}
+            meta={meta}
+            name="rememberStories"
+            label="When this story grows too long"
+            options={[
+              { value: true, label: "Remember the oldest part" },
+              { value: false, label: "Don't remember it" },
+            ]}
+          />
           <Toggle
-            label="Leave out the oldest messages by itself"
-            help="When the memory is full, the AI starts reading later in the story."
+            label={
+              isOn
+                ? "Go on when the oldest part can't be remembered"
+                : "Leave out the oldest messages by itself"
+            }
+            help={
+              isOn
+                ? "It is left out until it can be, instead of stopping the story."
+                : "When the memory is full, the AI starts reading later in the story."
+            }
             checked={meta.autoMoveStart}
             onChange={(on) =>
               void attempt(() => ask("chats.update", { id: chatId, autoMoveStart: on }))
@@ -130,7 +176,7 @@ export function MemorySheet({
           />
           <p className="text-[13px] leading-snug text-muted">
             You can also pick where the AI starts reading: open a message's menu and choose "Start
-            the AI's memory here".
+            the AI's memory here". Nothing before it is read or remembered.
           </p>
         </section>
         <Button
@@ -161,7 +207,7 @@ function LimitField({
   return (
     <Field
       label="Memory limit"
-      help={`Leave empty to use the model's own limit${window ? ` (${shortCount(window)})` : ""}. A smaller limit is cheaper.`}
+      help={`Leave empty for the limit set for this model, or 100k tokens if it has none.${window ? ` This model can read ${shortCount(window)}.` : ""} A smaller limit is cheaper.`}
       error={isValid ? undefined : "Use a number of at least 1000, or leave it empty."}
     >
       {(id) => (

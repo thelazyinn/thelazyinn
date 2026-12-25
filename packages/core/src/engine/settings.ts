@@ -80,6 +80,12 @@ export type SharedSettings = {
   /** How many recent messages are searched for lorebook keywords. */
   loreDepth: number;
   loreWholeWords: boolean;
+  /** Write chapters of a long story, so that nothing is lost when it no longer fits. */
+  rememberStories: boolean;
+  /** Writes them. Null uses the helper model, else the story's own. */
+  memoryModel: ModelRef | null;
+  /** The person agreed that the story's own model may write them. */
+  memoryCostAccepted: boolean;
   /** The model the built-in writer uses; null uses the helper model, else the main one. */
   pictureWriterModel: ModelRef | null;
   picturePainter: PainterChoice | null;
@@ -180,6 +186,7 @@ const STORY_OWN = [
   "backgroundLevel",
   "effectLevel",
   "soundSections",
+  "rememberStories",
 ] as const satisfies readonly (keyof SharedSettings)[];
 export type StoryOwn = Partial<Pick<SharedSettings, (typeof STORY_OWN)[number]>>;
 
@@ -204,6 +211,9 @@ const SHARED: SharedSettings = {
   loreIsOn: true,
   loreDepth: 4,
   loreWholeWords: true,
+  rememberStories: true,
+  memoryModel: null,
+  memoryCostAccepted: false,
   pictureWriterModel: null,
   picturePainter: null,
   pictureSize: "portrait",
@@ -271,6 +281,7 @@ export const MODEL_SETTINGS = [
   "scriptModel",
   "dictationModel",
   "wordsModel",
+  "memoryModel",
   "talkModel",
   "talkSpeechModel",
   "talkDictationModel",
