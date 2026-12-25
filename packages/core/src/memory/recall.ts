@@ -1,5 +1,5 @@
 import { estimateTokens } from "../engine/prompt.js";
-import type { KnownFact, KnownStory } from "./facts.js";
+import { type KnownFact, type KnownStory, splitScripts } from "./facts.js";
 
 /** Common words of a question, which would match everything. */
 const COMMON = new Set(
@@ -7,24 +7,14 @@ const COMMON = new Set(
     " ",
   ),
 );
+/** Of the words looked for, so many of the rarest count. */
 const MOST_WORDS = 30;
+const MOST_LOOKED_FOR = 200;
 const MOST_MATCHES = 60;
-/** Scripts that put no spaces between words, so their words can only be cut into pieces. */
-const NO_SPACES =
-  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]+/gu;
-
 /** The words of a text worth searching for. */
 export function searchWords(text: string): string[] {
-  const lower = text.toLowerCase();
-  const pieces = [...lower.matchAll(NO_SPACES)].flatMap(([run]) => {
-    const letters = [...run];
-    return letters.length < 2
-      ? letters
-      : letters.slice(1).map((letter, index) => `${letters[index]}${letter}`);
-  });
-  const words = (lower.replace(NO_SPACES, " ").match(/\p{L}[\p{L}\p{M}]{3,}/gu) ?? []).filter(
-    (word) => !COMMON.has(word),
-  );
+  const { rest, pieces } = splitScripts(text.toLowerCase());
+  const words = (rest.match(/\p{L}[\p{L}\p{M}]{3,}/gu) ?? []).filter((word) => !COMMON.has(word));
   return [...words, ...pieces];
 }
 
@@ -47,10 +37,15 @@ export function rank(texts: readonly string[], words: readonly string[]): Map<nu
   const lengths = texts.map((text) => Math.max(1, [...text].length - 2));
   const average = lengths.reduce((sum, one) => sum + one, 0) / Math.max(1, total);
   const scores = new Map<number, number>();
-  for (const word of words) {
-    const counts = texts.map((text) => count(text, word));
-    const having = counts.filter(Boolean).length;
-    if (having === 0) continue;
+  const rarest = words
+    .map((word) => {
+      const counts = texts.map((text) => count(text, word));
+      return { counts, having: counts.filter(Boolean).length };
+    })
+    .filter(({ having }) => having > 0)
+    .sort((a, b) => a.having - b.having)
+    .slice(0, MOST_WORDS);
+  for (const { counts, having } of rarest) {
     const rarity = Math.max(1e-6, Math.log((total - having + 0.5) / (having + 0.5)));
     counts.forEach((n, i) => {
       if (n === 0) return;
@@ -63,10 +58,17 @@ export function rank(texts: readonly string[], words: readonly string[]): Map<nu
   return new Map(best.map(([i, score]) => [i, score / top]));
 }
 
-/** The room for memory in a prompt: what is always sent, and what is brought forward. */
-export function memoryRoom(limit: number, room: number): { always: number; forward: number } {
+/**
+ * The room for memory in a prompt: what is always sent, and what is brought forward. `most` is
+ * given when the characters and notes leave little.
+ */
+export function memoryRoom(
+  limit: number,
+  room: number,
+  most = Math.floor(room / 4),
+): { always: number; forward: number } {
   const wanted = Math.min(16_000, Math.max(3_000, Math.floor(limit / 10)));
-  const all = Math.min(wanted, Math.floor(room / 4));
+  const all = Math.min(wanted, most);
   return { always: Math.floor(all * 0.75), forward: Math.floor(all / 4) };
 }
 
@@ -88,20 +90,24 @@ export function alwaysSent(story: KnownStory, room: number): { text: string; isA
         .flatMap((id) => facts.get(id)?.fact ?? [])
         .slice(0, 2)
         .join("; ") || fact.was;
-    return `- ${fact.fact}${fact.quote ? ` ("${fact.quote}")` : ""}${was ? ` [before, no longer true: ${was}]` : ""}`;
+    return `- ${fact.fact}${fact.quote ? ` ("${fact.quote}")` : ""}${was ? ` [before, no longer true: ${was}]` : ""}${fact.replacedBy ? " [no longer true]" : ""}`;
   };
   let left = room - 80;
   const kept = new Set<KnownFact>();
+  const headings = new Set<string>();
   const keep = (list: readonly KnownFact[]) => {
     for (const fact of list) {
-      const size = estimateTokens(rowOf(fact)) + 3;
+      const heading = headings.has(fact.about) ? 0 : estimateTokens(fact.about) + 1;
+      const size = estimateTokens(rowOf(fact)) + 3 + heading;
       if (size > left) continue;
+      headings.add(fact.about);
       kept.add(fact);
       left -= size;
     }
   };
   const newest = [...nowTrue].sort((a, b) => byPlace(b, a));
-  keep(newest.filter((fact) => fact.isPinned));
+  // A pinned one is always sent, also when the story has moved on from it.
+  keep(story.facts.filter((fact) => fact.isPinned).sort((a, b) => byPlace(b, a)));
 
   const told = story.chapters
     .map((one, index) => ({ ...one, number: index + 1 }))
@@ -116,7 +122,7 @@ export function alwaysSent(story: KnownStory, room: number): { text: string; isA
   }
   const others = newest.filter((fact) => !fact.isPinned);
   // What the person wrote themselves matters as much as the best the story has.
-  const gradeOf = (fact: KnownFact) => (fact.chapterId || fact.fromChatId ? fact.grade : 3);
+  const gradeOf = (fact: KnownFact) => (fact.isEdited ? 3 : fact.grade);
   for (const grade of [3, 2, 1]) keep(others.filter((fact) => gradeOf(fact) === grade));
   const recaps = new Map<number, string>();
   for (const { number, chapter } of [...told].reverse()) {
@@ -126,6 +132,7 @@ export function alwaysSent(story: KnownStory, room: number): { text: string; isA
     left -= size;
   }
 
+  if (kept.size === 0 && lines.size === 0) return { text: "", isAll: false };
   const happened = told.flatMap(({ number }) => {
     const line = lines.get(number);
     const recap = recaps.get(number);
@@ -145,7 +152,7 @@ export function alwaysSent(story: KnownStory, room: number): { text: string; isA
   ]
     .filter(Boolean)
     .join("\n\n");
-  return { text, isAll: kept.size === nowTrue.length };
+  return { text, isAll: nowTrue.every((fact) => kept.has(fact)) };
 }
 
 /** The facts that fit the moment, in the order of the story, with the words they came from. */
@@ -158,18 +165,23 @@ export function broughtForward(
   const { facts } = story;
   const wanted = [...new Set(words.map((word) => word.toLowerCase().trim()))]
     .filter((word) => word.length > (/^[\p{ASCII}]*$/u.test(word) ? 2 : 0))
-    .slice(0, MOST_WORDS);
+    .slice(0, MOST_LOOKED_FOR);
   const scores = rank(facts.map(wordsOf), wanted);
   facts.forEach((fact, i) => {
     if (fact.scene !== null && scenes.includes(fact.scene)) {
       scores.set(i, (scores.get(i) ?? 0) + 0.4);
     }
   });
-  // An old fact always brings the one that replaced it.
+  // An old fact always brings those that replaced it, up to the one that is true now.
   const places = new Map(facts.map((fact, i) => [fact.id, i]));
   for (const [i, score] of [...scores]) {
-    const next = places.get(facts[i]?.replacedBy ?? "");
-    if (next !== undefined) scores.set(next, Math.max(scores.get(next) ?? 0, score + 0.01));
+    const passed = new Set([i]);
+    let next = places.get(facts[i]?.replacedBy ?? "");
+    while (next !== undefined && !passed.has(next)) {
+      scores.set(next, Math.max(scores.get(next) ?? 0, score + 0.01 * passed.size));
+      passed.add(next);
+      next = places.get(facts[next]?.replacedBy ?? "");
+    }
   }
   let left = room;
   const seen = new Set<string>();

@@ -62,7 +62,7 @@ export function TurnLine({
         )}
       >
         <InkDots />
-        <span className="inn-shimmer">{words(turn, speaker, progress)}</span>
+        <span className="inn-shimmer tabular-nums">{words(turn, speaker, progress)}</span>
       </p>
     );
   }
@@ -82,7 +82,7 @@ export function TurnLine({
           />
         )}
         <div className="min-w-0">
-          <span className="inn-shimmer mb-0.5 block px-0.5 text-xs font-medium max-md:mb-1 max-md:pl-8 max-md:leading-6">
+          <span className="inn-shimmer mb-0.5 block tabular-nums px-0.5 text-xs font-medium max-md:mb-1 max-md:pl-8 max-md:leading-6">
             {words(turn, speaker, progress)}
           </span>
           <div className="inline-flex min-h-11 items-center rounded-2xl rounded-tl-sm border border-bubble-who-line bg-bubble-who px-4 shadow-[var(--shadow-card)]">
@@ -98,7 +98,9 @@ export function TurnLine({
       className="flex items-center gap-2.5 px-2 py-2 font-sans text-[13px] text-muted"
     >
       <span className="size-1.5 shrink-0 rounded-full bg-primary/80" aria-hidden />
-      <span className="inn-shimmer flex-1 font-medium">{words(turn, speaker, progress)}</span>
+      <span className="inn-shimmer flex-1 font-medium tabular-nums">
+        {words(turn, speaker, progress)}
+      </span>
       {turn.stage === "addons" && (
         <Button
           size="xs"

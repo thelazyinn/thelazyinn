@@ -13,7 +13,7 @@ export type Grade = 1 | 2 | 3;
 
 export type Fact = {
   id: string;
-  /** None when the person wrote it, or it came from another story. */
+  /** None for the person's own rows and for what came from another story. */
   chapterId: string | null;
   messageId: string | null;
   sortOrder: number;
@@ -31,6 +31,8 @@ export type Fact = {
   isEdited: boolean;
   isDeleted: boolean;
   fromChatId: string | null;
+  /** The memory of a chapter that this row of the person's takes the place of. */
+  fromFactId: string | null;
   createdAt: number;
 };
 
@@ -70,6 +72,8 @@ export type KnownStory = {
   facts: KnownFact[];
   /** Every fact of the story, also those of other branches and deleted ones. */
   allFacts: Fact[];
+  /** Which of the person's rows a memory of a chapter is hidden behind. */
+  standsFor: ReadonlyMap<string, string>;
   start: number;
   /** The first row that no chapter covers. */
   end: number;
@@ -83,17 +87,13 @@ type FactRow = Omit<Fact, "find" | "replaces" | "isPinned" | "isEdited" | "isDel
   isDeleted: number;
 };
 
-export async function readFacts(
-  store: Store,
-  chatId: string,
-  chapterId: string | null = null,
-): Promise<Fact[]> {
+export async function readFacts(store: Store, chatId: string): Promise<Fact[]> {
   const rows = await store.all<FactRow>(
     `SELECT id, chapterId, messageId, sortOrder, about, fact, quote, passage, was, findJson,
-            replacesJson, grade, isPinned, isEdited, isDeleted, fromChatId, createdAt
-     FROM story_facts WHERE chatId = ? AND chapterId IS coalesce(?, chapterId)
-     ORDER BY createdAt, sortOrder, id`,
-    [chatId, chapterId],
+            replacesJson, grade, isPinned, isEdited, isDeleted, fromChatId,
+            fromFactId, createdAt
+     FROM story_facts WHERE chatId = ? ORDER BY createdAt, sortOrder, id`,
+    [chatId],
   );
   return rows.map(({ findJson, replacesJson, isPinned, isEdited, isDeleted, ...row }) => ({
     ...row,
@@ -106,6 +106,85 @@ export async function readFacts(
 }
 
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const SENTENCE = /.+?(?:[.!?…。！？]+["'”’*»」』)]*|$)/gu;
+/** Each sentence of a text on one line, and where it begins. */
+export const sentencesOf = (text: string): { text: string; index: number }[] =>
+  [...text.matchAll(SENTENCE)].map((one) => ({ text: one[0], index: one.index }));
+
+/** Scripts that put no spaces between words, so their words can only be cut into pieces. */
+const NO_SPACES =
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]+/gu;
+
+/** A text without the scripts that have no spaces, and those cut into pieces of two letters. */
+export function splitScripts(text: string): { rest: string; pieces: string[] } {
+  const pieces = [...text.matchAll(NO_SPACES)].flatMap(([run]) => {
+    const letters = [...run];
+    return letters.length < 2
+      ? letters
+      : letters.slice(1).map((letter, index) => `${letters[index]}${letter}`);
+  });
+  return { rest: text.replace(NO_SPACES, " "), pieces };
+}
+
+/** Words by their first letters, so that forms of one word count as the same. Numbers stay whole. */
+export function stems(text: string): Set<string> {
+  const { rest, pieces } = splitScripts(text.toLowerCase());
+  const words = (rest.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .filter((word) => word.length > 3 || /[^\p{ASCII}]|\d/u.test(word))
+    .map((word) => (/\d/.test(word) ? word : word.slice(0, 6)));
+  return new Set([...words, ...pieces]);
+}
+
+export const shared = (a: ReadonlySet<string>, b: ReadonlySet<string>): number =>
+  [...a].filter((word) => b.has(word)).length;
+
+/** The words of a memory without what it is about, which every other one about it has too. */
+function tellingWords(fact: Pick<Fact, "fact" | "about">): string[] {
+  const all = [...stems(fact.fact)];
+  const about = stems(fact.about);
+  const telling = all.filter((word) => !about.has(word));
+  return telling.length > 0 ? telling : all;
+}
+
+/**
+ * The words that a memory the person decides about is known by later. `beside` are the others of
+ * its message, which the decision isn't about.
+ */
+export function ownWords(fact: Fact, beside: readonly Fact[]): string[] {
+  const others = new Set(beside.flatMap((one) => [...stems(one.fact)]));
+  const all = tellingWords(fact);
+  const telling = all.filter((word) => !others.has(word));
+  return telling.length > 0 ? telling : all;
+}
+
+/** Whether what the person decided is about this memory, which can say it in other words. */
+export function isAbout(
+  own: Fact,
+  fact: Pick<Fact, "id" | "messageId" | "fact" | "about" | "passage">,
+): boolean {
+  if (own.fromFactId === fact.id) return true;
+  if (!own.messageId || own.messageId !== fact.messageId) return false;
+  const known = new Set(own.find);
+  const words = new Set(tellingWords(fact));
+  const both = shared(known, words);
+  const least = Math.min(known.size, words.size);
+  if (both === 0 || both < 0.3 * least) return false;
+  if (both >= 0.6 * least) return true;
+  const from = new Set(sentencesOf(own.passage).map((one) => one.text.trim()));
+  return sentencesOf(fact.passage).some((one) => from.has(one.text.trim()));
+}
+
+/** Whether a decision still counts: what it was about is still in the message, or it has own words. */
+export function isHeld(own: Fact, text: string | undefined): boolean {
+  if (own.isEdited) return true;
+  if (text === undefined) return false;
+  if (text.includes(own.passage)) return true;
+  const words = new Set(own.find);
+  return sentencesOf(own.passage).some(
+    (one) => shared(words, stems(one.text)) > 0 && text.includes(one.text.trim()),
+  );
+}
 
 /**
  * What was read of one story, because a long one is read several times for each reply. It is only
@@ -233,28 +312,65 @@ export async function knownStory(
     );
     return chapter.firstScene + Math.max(0, index);
   };
-  const facts = allFacts.flatMap((fact): KnownFact[] => {
-    if (fact.isDeleted) return [];
-    if (!fact.chapterId) return [{ ...fact, at: -1, scene: null, who: "", replacedBy: null }];
-    const chapter = byId.get(fact.chapterId);
-    const place = at.get(fact.messageId ?? "");
-    // What the person changed or pinned doesn't need its chapter, which may be gone or cut.
-    if (!chapter && !fact.isEdited && !fact.isPinned) return [];
-    if (place === undefined || place < start) return [];
+  const wordsAt = (place: number) => {
     const row = path[place] as PathText;
+    return row.isDeleted ? undefined : oneLine(row.text);
+  };
+  const fromChapters = allFacts.flatMap((fact): KnownFact[] => {
+    const chapter = byId.get(fact.chapterId ?? "");
+    const place = at.get(fact.messageId ?? "");
+    if (!chapter || place === undefined || place < start) return [];
     // The message was changed or deleted, and what the fact came from is gone.
-    const isGone = row.isDeleted === 1 || !oneLine(row.text).includes(fact.passage);
-    if (isGone && !fact.isEdited) return [];
+    if (!wordsAt(place)?.includes(fact.passage)) return [];
+    const { who } = path[place] as PathText;
+    return [{ ...fact, at: place, scene: sceneAt(chapter, place), who, replacedBy: null }];
+  });
+  const byMessage = new Map<string, KnownFact[]>();
+  for (const fact of fromChapters) {
+    const others = byMessage.get(fact.messageId ?? "") ?? [];
+    byMessage.set(fact.messageId ?? "", [...others, fact]);
+  }
+  const hidden = new Set<string>();
+  const standsFor = new Map<string, string>();
+  const own = allFacts.flatMap((fact): KnownFact[] => {
+    if (fact.chapterId) return [];
+    if (!fact.messageId) {
+      return fact.isDeleted ? [] : [{ ...fact, at: -1, scene: null, who: "", replacedBy: null }];
+    }
+    const place = at.get(fact.messageId);
+    if (place === undefined || place < start) return [];
+    const words = wordsAt(place);
+    const held = isHeld(fact, words);
+    if (!held && !fact.isPinned) return [];
+    const same = (byMessage.get(fact.messageId) ?? []).filter((one) => isAbout(fact, one));
+    for (const one of same) hidden.add(one.id);
+    if (fact.isDeleted) return [];
+    const isExact = words?.includes(fact.passage) === true;
+    // Its message was changed: what the chapter says now, still pinned.
+    const now = isExact || fact.isEdited ? undefined : same[0];
+    if (!isExact && !fact.isEdited && !now) return [];
+    if (fact.fromFactId) standsFor.set(fact.fromFactId, fact.id);
+    for (const one of same) standsFor.set(one.id, fact.id);
+    const chapter = chapters.find((one) => one.from <= place && place <= one.to);
     return [
       {
         ...fact,
+        ...(now && { about: now.about, fact: now.fact, quote: now.quote, was: now.was }),
+        passage: now?.passage ?? (isExact ? fact.passage : ""),
+        replaces: [...fact.replaces, ...same.flatMap((one) => one.replaces)],
         at: place,
         scene: chapter ? sceneAt(chapter, place) : null,
-        who: row.who,
+        who: (path[place] as PathText).who,
         replacedBy: null,
       },
     ];
   });
+  const facts = [...fromChapters.filter((fact) => !hidden.has(fact.id)), ...own]
+    .map((fact) => ({
+      ...fact,
+      replaces: [...new Set(fact.replaces.map((id) => standsFor.get(id) ?? id))],
+    }))
+    .sort((a, b) => a.createdAt - b.createdAt || a.sortOrder - b.sortOrder);
   const known = new Map(facts.map((fact) => [fact.id, fact]));
   for (const fact of facts) {
     for (const old of fact.replaces) {
@@ -262,5 +378,5 @@ export async function knownStory(
       if (replaced && replaced !== fact) replaced.replacedBy ??= fact.id;
     }
   }
-  return { path, chapters, allChapters, facts, allFacts, start, end };
+  return { path, chapters, allChapters, facts, allFacts, standsFor, start, end };
 }

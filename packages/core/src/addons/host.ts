@@ -45,6 +45,7 @@ import {
 import { readSettings } from "../engine/settings.js";
 import type { AddonPort, AddonTurn, OpenReply, Turns, TurnTool } from "../engine/turns.js";
 import { sha256Hex, storeFile } from "../library/characters.js";
+import { chooseStart } from "../memory/chapters.js";
 import { resolvePresetControlValues } from "../presets/assembler.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
 import {
@@ -59,7 +60,6 @@ import {
   readNodeState,
   type StoredMessage,
   StoryTree,
-  setContextStart,
 } from "../stories/tree.js";
 import { ERASED } from "../sync/kinds.js";
 import { RETIRED_ADDON_IDS } from "./bundled.js";
@@ -1820,7 +1820,7 @@ export class Addons implements AddonPort {
   }
 
   async setMemoryStart(chatId: string, messageId: string | null): Promise<void> {
-    await setContextStart(this.store, chatId, messageId);
+    await chooseStart(this.store, chatId, messageId);
     this.events.changed("messages", chatId);
   }
 

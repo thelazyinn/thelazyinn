@@ -19,14 +19,14 @@ This is on for all stories, old ones too.
 - **What happened** is a list of chapters. Press one to read its recap.
 - **Memories** are single facts. The AI gets the ones that fit the moment. Pinned ones come first, and are sent every time there is room.
 
-You can pin, change or forget each memory, or add one yourself. **From the story** shows the words it came from. When the story changes something, the older memory is marked **No longer true**.
+You can pin, change or forget each memory, or add one yourself. **From the story** shows the words it came from. When the story changes something, the older memory is marked **No longer true**. If that is wrong, change it: what you write yourself counts as true again.
 
-The AI can miss a detail or get one wrong, so have a look now and then. What you change, pin or forget stays that way.
+The AI can miss a detail or get one wrong, so have a look now and then. What you change, pin or forget stays that way, on your other devices too. If you delete a message, its memories go with it, except the ones you changed yourself.
 
 ## While you write
 
 - The newest messages are normally still read word for word.
-- Memories are written after a reply, so you can keep writing. If a story is already far too long, the next reply waits and shows how far it is. **Stop** works as always.
+- Memories are written after a reply, so you can keep writing. If a story is already far too long, the next reply waits and shows how far it is. **Stop** ends that writing too, and what is already written is kept.
 - If you change an old message, the memories that came from those words are hidden at once. The next reply waits a moment while that chapter is written again.
 - Each branch has its own memory. When you go back to another version, the AI doesn’t know what happened in the one you left.
 
@@ -34,7 +34,7 @@ The AI can miss a detail or get one wrong, so have a look now and then. What you
 
 Writing memories sends the old part of the story to a model, in pieces. Each part is normally written once.
 
-- With a **Helper model**, the app starts by itself. If it would cost a dollar or more at once, it asks first. It can only do that when it knows the model’s price.
+- With a **Helper model**, the app starts by itself. If it would cost a dollar or more at once, it asks first, and it asks again if you pick another model or the price goes up. It can only do that when it knows the model’s price.
 - Without one, the app shows the cost if it knows it, and asks before the story’s own model does it. After you say yes, it doesn’t ask again for small amounts.
 - To use another model, choose it at **Writing memories** in **Settings → Models**.
 - When there are more memories than fit, the helper model is also asked where to look before a reply.

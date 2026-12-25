@@ -53,7 +53,8 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **What fits the moment stands right before the latest message**, not at the top. Why: models use it more there, and the start of the prompt stays the same, which keeps the provider's cache.
 - **A chapter belongs to its messages, not to the story.** It holds only where all of them are on the open branch, so swipes and branches need no clean-up.
 - **Memory syncs apart from its story, and the newest version of a row wins.** Why: it is written in the background, and that must never lead to a question about messages. An app that doesn't know memory yet still gets the story.
-- **The story's own model writes memory only after a yes.** Why: it can be a costly one, and it spends the user's credit.
+- **What the person decides about a memory has its own row, which only they change.** Why: chapters are written again in the background, on any device, and the newest version of a row wins in sync. In one shared row, that undid what they had changed.
+- **The story's own model writes memory only after a yes.** Why: it can be a costly one, and it spends the user's credit. A yes is for the model and price that were shown.
 - **Closing mid-reply.** The reply stops and what had arrived is kept. On desktop the app can keep running in the tray so a reply can finish. On Android a foreground service keeps a reply running while the app is in the background, and swiping the app away stops it.
 
 ## AI services, pictures and voice

@@ -2,7 +2,7 @@ import type { Store } from "../db/store.js";
 import type { ChatRow } from "../engine/prompt.js";
 import { splitGeneration } from "../engine/settings.js";
 import { sha256Hex } from "../library/characters.js";
-import type { StoryTree } from "../stories/tree.js";
+import { type StoryTree, setContextStart } from "../stories/tree.js";
 
 /** A stretch of a chapter, and one line on what happens in it. */
 export type Scene = { messageId: string; line: string };
@@ -108,6 +108,35 @@ export const chosenStart = (
   leafId: string | null,
   chat: Pick<ChatRow, "autoMoveStart">,
 ): string | null => (chat.autoMoveStart === 1 ? null : tree.contextStart(leafId));
+
+/**
+ * Moves the start for the person or an addon. The app then stops moving it by itself while memory
+ * is on, or it couldn't tell their start from one of its own.
+ */
+export async function chooseStart(
+  store: Store,
+  chatId: string,
+  messageId: string | null,
+): Promise<void> {
+  const chat = await store.one<Pick<ChatRow, "generationJson">>(
+    "SELECT generationJson FROM chats WHERE id = ?",
+    [chatId],
+  );
+  const isOn = messageId !== null && chat !== undefined && (await isRemembered(store, chat));
+  await setContextStart(
+    store,
+    chatId,
+    messageId,
+    isOn
+      ? [
+          {
+            sql: "UPDATE chats SET autoMoveStart = 0, updatedAt = ? WHERE id = ? AND autoMoveStart = 1",
+            params: [store.now(), chatId],
+          },
+        ]
+      : [],
+  );
+}
 
 /** The rows of a path that are sent word for word, and how many of them chapters cover too. */
 export function wordForWord<T extends PathRow>(

@@ -80,6 +80,10 @@ export type Story = {
   /** So many of them, from the oldest on, are in a chapter too and can be left out. */
   covered: number;
   leafId: string | null;
+  /** Where the AI starts reading, if someone chose that. */
+  startId: string | null;
+  /** The most that memory may take, when everything else in the prompt leaves little. */
+  memoryRoom?: number;
 };
 
 export async function readChat(store: Store, chatId: string): Promise<ChatRow> {
@@ -93,24 +97,33 @@ export const readCast = (store: Store, chatId: string): Promise<CastRow[]> =>
     chatId,
   ]);
 
-/** The story up to `leafId`, from where the AI reads it word for word. */
+/**
+ * The story up to `leafId`, from where the AI reads it word for word. `from` is where it starts
+ * when the leaf doesn't know, as for a message that is being replaced.
+ */
 export async function loadStory(
   store: Store,
   chatId: string,
   leafId?: string | null,
+  from?: string | null,
 ): Promise<Story> {
   const chat = await readChat(store, chatId);
   const tree = await StoryTree.load(store, chatId);
   const leaf = tree.visibleAtOrAbove(leafId === undefined ? tree.currentLeafId : leafId);
   let path = tree.pathTo(leaf);
   let covered = 0;
-  if (await isRemembered(store, chat)) {
+  const isOn = await isRemembered(store, chat);
+  let startId = isOn ? chosenStart(tree, leaf, chat) : tree.contextStart(leaf);
+  const isIgnored = isOn && chat.autoMoveStart === 1;
+  if (from !== undefined && !isIgnored && (!from || path.some((row) => row.id === from))) {
+    startId = from;
+  }
+  if (isOn) {
     const chapters = await readChapters(store, chatId);
-    ({ rows: path, covered } = wordForWord(path, chapters, chosenStart(tree, leaf, chat)));
+    ({ rows: path, covered } = wordForWord(path, chapters, startId));
   } else {
     path = path.filter((row) => !row.isDeleted);
-    const start = tree.contextStart(leaf);
-    if (start) path = path.slice(path.findIndex((row) => row.id === start));
+    if (startId) path = path.slice(path.findIndex((row) => row.id === startId));
   }
   const rows = new Map<string, PathMessage>();
   for (let i = 0; i < path.length; i += 500) {
@@ -130,6 +143,7 @@ export async function loadStory(
     messages: path.flatMap((row) => rows.get(row.id) ?? []),
     covered,
     leafId: leaf,
+    startId,
   };
 }
 

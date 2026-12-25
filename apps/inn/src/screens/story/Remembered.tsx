@@ -3,7 +3,6 @@ import { useDeferredValue, useState } from "react";
 import { ask, type RequestResult, useQuery } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { href } from "../../lib/nav";
-import { saveSettings } from "../../lib/settings";
 import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton, TextArea, TextInput } from "../../ui/controls";
 import { ErrorState, Loading } from "../../ui/layout";
@@ -95,12 +94,8 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             look="primary"
-            onClick={() =>
-              void attempt(async () => {
-                if (!isLarge) await saveSettings({ memoryCostAccepted: true });
-                await retry({ isAgreed: true });
-              })
-            }
+            size="md"
+            onClick={() => void attempt(() => retry({ isAgreed: true }))}
           >
             Use this model
           </Button>
@@ -120,11 +115,11 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
         <p className="mt-1 break-words text-xs text-muted">The service said: {service}</p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button look="primary" onClick={() => void attempt(() => retry())}>
+        <Button look="primary" size="md" onClick={() => void attempt(() => retry())}>
           Try again
         </Button>
         {state.canUseStoryModel && (
-          <Button onClick={() => void attempt(() => retry({ useStoryModel: true }))}>
+          <Button size="md" onClick={() => void attempt(() => retry({ useStoryModel: true }))}>
             Use the story's model
           </Button>
         )}
@@ -204,11 +199,11 @@ function Facts({ chatId, facts }: { chatId: string; facts: Fact[] }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <Button type="submit" disabled={!text.trim()}>
+        <Button type="submit" size="md" disabled={!text.trim()}>
           Add
         </Button>
       </form>
-      {facts.length > 8 && (
+      {(facts.length > 8 || search) && (
         <TextInput
           type="search"
           aria-label="Search memories"

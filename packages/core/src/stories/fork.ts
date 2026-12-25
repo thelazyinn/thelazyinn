@@ -137,25 +137,24 @@ async function copyMemory(
       messageId: string | null;
       replacesJson: string;
       isEdited: number;
+      fromFactId: string | null;
     }>(
-      "SELECT id, chapterId, messageId, replacesJson, isEdited FROM story_facts WHERE chatId = ?",
+      "SELECT id, chapterId, messageId, replacesJson, isEdited, fromFactId FROM story_facts WHERE chatId = ?",
       [chatId],
     )
   ).filter(
     (row) =>
-      // What the person changed outlives its message, and comes along as one of their own.
-      (row.isEdited === 1 && (!row.messageId || at.has(row.messageId))) ||
       ((!row.chapterId || toChapter.has(row.chapterId)) &&
-        (!row.messageId || newIds.has(row.messageId))),
+        (!row.messageId || newIds.has(row.messageId))) ||
+      // What the person changed outlives its message, and comes along as one of their own.
+      (row.isEdited === 1 && at.has(row.messageId ?? "")),
   );
   const toFact = new Map(facts.map((row) => [row.id, store.id()]));
   const factMap = facts.map((row) => ({
     from: row.id,
     to: toFact.get(row.id),
-    chapter:
-      newIds.has(row.messageId ?? "") && row.chapterId
-        ? (toChapter.get(row.chapterId) ?? null)
-        : null,
+    chapter: toChapter.get(row.chapterId ?? "") ?? null,
+    fact: toFact.get(row.fromFactId ?? "") ?? null,
     message: newIds.get(row.messageId ?? "") ?? null,
     replaces: JSON.stringify(
       (JSON.parse(row.replacesJson) as string[]).flatMap((old) => toFact.get(old) ?? []),
@@ -186,6 +185,7 @@ async function copyMemory(
         chatId: value(id),
         chapterId: ofMap("chapter"),
         messageId: ofMap("message"),
+        fromFactId: ofMap("fact"),
         replacesJson: ofMap("replaces"),
       },
       from(factMap),

@@ -7,7 +7,18 @@ import { estimateTokens } from "../engine/prompt.js";
 import type { Purpose, Turns } from "../engine/turns.js";
 import { firstJsonObject } from "../pictures/writer.js";
 import { type Chapter, type Scene, sourceHash } from "./chapters.js";
-import { type Fact, type Grade, oneLine, type PathText } from "./facts.js";
+import {
+  type Fact,
+  type Grade,
+  isAbout,
+  isHeld,
+  oneLine,
+  type PathText,
+  readFacts,
+  sentencesOf,
+  shared,
+  stems,
+} from "./facts.js";
 
 const CHAPTER_TOKENS = 18_000;
 const SCENE_TOKENS = 3_500;
@@ -65,6 +76,23 @@ export function cut(rows: readonly PathText[], most: number): PathText[][] {
   });
   if (part.length > 0) parts.push(part);
   return parts;
+}
+
+/** A message in pieces of at most so many tokens, each still from that message. */
+function piecesOf(row: PathText, most: number): PathText[] {
+  const size = sizeOf(row);
+  if (size <= most) return [row];
+  const length = Math.max(200, Math.floor((row.text.length * most) / size));
+  const pieces: PathText[] = [];
+  let { text } = row;
+  while (text.length > length) {
+    const head = text.slice(0, length);
+    const ends = [/[.!?…。！？\n][^.!?…。！？\n]*$/u, /\s\S*$/u].map((end) => head.search(end) + 1);
+    const end = ends.find((at) => at > length / 2) ?? length;
+    pieces.push({ ...row, text: text.slice(0, end) });
+    text = text.slice(end);
+  }
+  return [...pieces, { ...row, text }];
 }
 
 export type Sizes = { chapter: number; scene: number };
@@ -195,14 +223,6 @@ export function readFactAnswer(said: string): { line: string; facts: SaidFact[] 
   return { line: line || (facts[0]?.fact ?? ""), facts };
 }
 
-const SENTENCE = /.+?(?:[.!?…。！？]+["'”’*»」』)]*|$)/gu;
-/** Words by their first letters, so that forms of one word count as the same. Numbers stay whole. */
-const stems = (text: string): Set<string> =>
-  new Set(
-    (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
-      .filter((word) => word.length > 3 || /[^\p{ASCII}]|\d/u.test(word))
-      .map((word) => (/\d/.test(word) ? word : word.slice(0, 6))),
-  );
 const known = new WeakMap<Fact, Set<string>>();
 /** The words of a fact, worked out once: a long story compares thousands again and again. */
 const stemsOf = (fact: Fact): Set<string> => {
@@ -210,29 +230,35 @@ const stemsOf = (fact: Fact): Set<string> => {
   known.set(fact, words);
   return words;
 };
-const shared = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  [...a].filter((word) => b.has(word)).length;
 
-/** Which message a fact came from, and which one or two sentences of it. */
+const everyWord = (text: string): Set<string> =>
+  new Set(text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+
+/** Which message a fact came from, and which one or two sentences of it, if any word says so. */
 export function sourceOf(
   rows: readonly PathText[],
   fact: Pick<Fact, "fact" | "quote">,
 ): { messageId: string; passage: string } | undefined {
-  const wanted = stems(`${fact.fact} ${fact.quote}`);
-  let best: { score: number; messageId: string; passage: string } | undefined;
-  for (const row of rows) {
-    const text = oneLine(row.text);
-    const sentences = [...text.matchAll(SENTENCE)];
-    sentences.forEach((sentence, i) => {
-      const last = sentences[i + 1] ?? sentence;
-      const passage = text.slice(sentence.index, last.index + last[0].length).trim();
-      if (!passage) return;
-      // Of two that fit as well, the shorter one.
-      const score = shared(wanted, stems(passage)) - passage.length / 4_000;
-      if (!best || score > best.score) best = { score, messageId: row.id, passage };
-    });
+  // Some facts only have short words, which say little beside longer ones.
+  for (const wordsOf of [stems, everyWord]) {
+    const wanted = wordsOf(`${fact.fact} ${fact.quote}`);
+    let best: { score: number; messageId: string; passage: string } | undefined;
+    for (const row of rows) {
+      const text = oneLine(row.text);
+      const sentences = sentencesOf(text);
+      sentences.forEach((sentence, i) => {
+        const last = sentences[i + 1] ?? sentence;
+        const passage = text.slice(sentence.index, last.index + last.text.length).trim();
+        const found = shared(wanted, wordsOf(passage));
+        if (found === 0) return;
+        // Of two that fit as well, the shorter one.
+        const score = found - passage.length / 4_000;
+        if (!best || score > best.score) best = { score, messageId: row.id, passage };
+      });
+    }
+    if (best) return { messageId: best.messageId, passage: best.passage.slice(0, 600) };
   }
-  return best && { messageId: best.messageId, passage: best.passage.slice(0, 600) };
+  return undefined;
 }
 
 const onlyWords = (text: string) =>
@@ -256,17 +282,17 @@ export async function writeChapter(
   rows: readonly PathText[],
   sizes: Sizes,
 ): Promise<WrittenChapter> {
-  const { model } = await desk.ai.ready(desk.ref);
   // One message can be longer than a small model can read.
-  const most = Math.floor(model.contextWindow * 0.5) * 3;
-  const passage = (part: readonly PathText[]) => textOf(part).slice(0, most);
-  const [told, ...scenes] = await Promise.all([
+  const pieces = (most: number) => rows.flatMap((row) => piecesOf(row, most));
+  const isTooLong = sum(rows.map(sizeOf)) > sizes.chapter * 1.5;
+  const parts = isTooLong ? cut(pieces(sizes.chapter), sizes.chapter) : [rows];
+  const telling = parts.map((part) =>
     desk.lane(() =>
       askFor(desk, {
         purpose: "memory",
         prompt: "rememberChapter",
         format: CHAPTER_FORMAT,
-        text: passage(rows),
+        text: textOf(part),
         room: RECAP_ROOM,
         read: (said) => {
           const answer = firstJsonObject(said, (value) => typeof value.recap === "string");
@@ -277,26 +303,29 @@ export async function writeChapter(
         },
       }),
     ),
-    ...cut(rows, sizes.scene).map((part) =>
+  );
+  const [told, ...scenes] = await Promise.all([
+    Promise.all(telling),
+    ...cut(pieces(sizes.scene), sizes.scene).map((part) =>
       desk.lane(async () => {
         const { line, facts } = await askFor(desk, {
           purpose: "memory",
           prompt: "rememberFacts",
           format: FACTS_FORMAT,
-          text: passage(part),
+          text: textOf(part),
           room: FACTS_ROOM,
           read: readFactAnswer,
         });
         const text = onlyWords(textOf(part));
         return {
           scene: { messageId: part[0]?.id ?? "", line },
-          facts: facts.flatMap((fact) => {
+          facts: facts.map((fact) => {
             const said = onlyWords(fact.quote);
             // Only words that are really in the story, and only when the fact lacks them.
             const isWanted = said && text.includes(said) && !onlyWords(fact.fact).includes(said);
             const exact = { ...fact, quote: isWanted ? fact.quote : "" };
-            const source = sourceOf(part, exact);
-            return source ? [{ ...exact, ...source }] : [];
+            const source = sourceOf(part, exact) ?? { messageId: part[0]?.id ?? "", passage: "" };
+            return { ...exact, ...source };
           }),
         };
       }),
@@ -304,43 +333,42 @@ export async function writeChapter(
   ]);
   return {
     rows,
-    ...told,
+    line: told[0]?.line ?? "",
+    recap: told.map((one) => one.recap).join("\n"),
     scenes: scenes.map(({ scene }) => scene),
     sourceHash: await sourceHash(rows),
     facts: scenes.flatMap(({ facts }) => facts),
   };
 }
 
-/** The person changed or deleted it, so its words don't say what the story said. */
-const isPersons = (fact: Fact) => fact.isEdited || fact.isDeleted;
-
 /** Whether a fact says what an older one said before its chapter was written again. */
 function isSame(old: Fact, fresh: WrittenChapter["facts"][number]): boolean {
-  if (old.messageId !== fresh.messageId || isPersons(old)) return false;
+  if (old.messageId !== fresh.messageId) return false;
   const [a, b] = [stems(old.fact), stems(fresh.fact)];
   return shared(a, b) >= 0.6 * Math.max(1, Math.min(a.size, b.size));
 }
 
 /**
- * The facts of a chapter as they will be saved. Facts it had before keep their ids, because later
- * ones may have replaced them. What the person changed stays, and what they deleted stays gone.
+ * The facts of a chapter as they will be saved. Those it had before keep their ids, because later
+ * ones may have replaced them. What the person changed or deleted isn't written down again.
  */
 export function mergeFacts(
   store: Store,
   chapterId: string,
   written: WrittenChapter,
   before: readonly Fact[],
+  own: readonly Fact[],
 ): { facts: Fact[]; gone: Fact[] } {
   const left = new Set(before);
   const now = store.now();
-  const fresh = written.facts.flatMap((said, sortOrder): Fact[] => {
+  const texts = new Map(written.rows.map((row) => [row.id, oneLine(row.text)]));
+  const decided = own.filter(
+    (one) => (one.isEdited || one.isDeleted) && isHeld(one, texts.get(one.messageId ?? "")),
+  );
+  const facts = written.facts.flatMap((said, sortOrder): Fact[] => {
     const old = [...left].find((one) => isSame(one, said));
+    if (decided.some((one) => isAbout(one, { ...said, id: old?.id ?? "" }))) return [];
     if (old) left.delete(old);
-    // The words of these are gone or the person's own, so they go by where they came from.
-    const isTaken = before.some(
-      (one) => isPersons(one) && one.messageId === said.messageId && one.passage === said.passage,
-    );
-    if (!old && isTaken) return [];
     return [
       {
         ...said,
@@ -348,23 +376,16 @@ export function mergeFacts(
         chapterId,
         sortOrder,
         replaces: [],
-        isPinned: old?.isPinned ?? false,
+        isPinned: false,
         isEdited: false,
         isDeleted: false,
         fromChatId: null,
+        fromFactId: null,
         createdAt: old?.createdAt ?? now,
       },
     ];
   });
-  const texts = new Map(written.rows.map((row) => [row.id, oneLine(row.text)]));
-  const stays = (fact: Fact) =>
-    fact.isEdited ||
-    ((fact.isDeleted || fact.isPinned) &&
-      texts.get(fact.messageId ?? "")?.includes(fact.passage) === true);
-  return {
-    facts: [...fresh, ...[...left].filter(stays)],
-    gone: [...left].filter((fact) => !stays(fact)),
-  };
+  return { facts, gone: [...left] };
 }
 
 type Pair = { old: Fact; later: Fact };
@@ -376,7 +397,8 @@ export function changePairs(facts: readonly Fact[], isNew: (fact: Fact) => boole
   const seenIn = new Map<string, number>();
   for (const set of words) for (const word of set) seenIn.set(word, (seenIn.get(word) ?? 0) + 1);
   return facts.flatMap((later, n) => {
-    if (!later.was || later.isDeleted) return [];
+    // The person's own rows are never written here.
+    if (!later.was || !later.chapterId) return [];
     const wanted = stems(`${later.was} ${later.fact}`);
     return facts
       .slice(0, n)
@@ -430,16 +452,17 @@ async function replacedIn(desk: Desk, pairs: readonly Pair[]): Promise<Pair[]> {
   return found.flat();
 }
 
-const factStatement = (store: Store, chatId: string, fact: Fact): SqlStatement => ({
+export const factStatement = (store: Store, chatId: string, fact: Fact): SqlStatement => ({
   sql: `INSERT INTO story_facts (id, chatId, chapterId, messageId, sortOrder, about, fact, quote,
           passage, was, findJson, replacesJson, grade, isPinned, isEdited, isDeleted, fromChatId,
-          createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          fromFactId, createdAt, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET messageId = excluded.messageId, sortOrder = excluded.sortOrder,
           about = excluded.about, fact = excluded.fact, quote = excluded.quote,
           passage = excluded.passage, was = excluded.was, findJson = excluded.findJson,
-          replacesJson = excluded.replacesJson, grade = excluded.grade, updatedAt = excluded.updatedAt
-        WHERE isEdited = 0 AND isDeleted = 0`,
+          replacesJson = excluded.replacesJson, grade = excluded.grade,
+          isPinned = excluded.isPinned, isEdited = excluded.isEdited,
+          isDeleted = excluded.isDeleted, updatedAt = excluded.updatedAt`,
   params: [
     fact.id,
     chatId,
@@ -458,26 +481,33 @@ const factStatement = (store: Store, chatId: string, fact: Fact): SqlStatement =
     fact.isEdited ? 1 : 0,
     fact.isDeleted ? 1 : 0,
     fact.fromChatId,
+    fact.fromFactId,
     fact.createdAt,
     store.now(),
   ],
 });
 
 /**
- * Everything that saves one chapter, in one step. `old` is the chapter it takes the place of, and
- * `before` its facts. `story` has the facts that count, which this brings up to date.
+ * Everything that saves one chapter, in one step. `old` is the chapter it takes the place of.
+ * `story` has the facts that count, which this brings up to date.
  */
 export async function chapterStatements(
   desk: Desk,
   written: WrittenChapter,
   story: { path: readonly PathText[]; facts: Map<string, Fact> },
   old?: Chapter,
-  before: readonly Fact[] = [],
 ): Promise<SqlStatement[]> {
   const { store, chatId } = desk;
   const id = old?.id ?? store.id();
   const now = store.now();
-  const { facts, gone } = mergeFacts(store, id, written, before);
+  const saved = await readFacts(store, chatId);
+  const { facts, gone } = mergeFacts(
+    store,
+    id,
+    written,
+    saved.filter((fact) => fact.chapterId === id),
+    saved.filter((fact) => !fact.chapterId),
+  );
   const own = new Set(facts.map((fact) => fact.id));
   const at = new Map(story.path.map((row, index) => [row.id, index]));
   const place = (fact: Fact) => at.get(fact.messageId ?? "") ?? -1;
@@ -526,11 +556,7 @@ export async function chapterStatements(
         now,
       ],
     },
-    // The person may have changed one since it was read, and that must stay.
-    ...gone.map((fact) => ({
-      sql: "DELETE FROM story_facts WHERE id = ? AND isEdited = 0 AND isPinned = ? AND isDeleted = ?",
-      params: [fact.id, fact.isPinned ? 1 : 0, fact.isDeleted ? 1 : 0],
-    })),
+    ...gone.map((fact) => ({ sql: "DELETE FROM story_facts WHERE id = ?", params: [fact.id] })),
     ...[...changed.values()].map((fact) => factStatement(store, chatId, fact)),
   ];
 }

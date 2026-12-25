@@ -158,16 +158,22 @@ export function MemorySheet({
               { value: false, label: "Don't remember it" },
             ]}
           />
-          {!isOn && (
-            <Toggle
-              label="Leave out the oldest messages by itself"
-              help="When the memory is full, the AI starts reading later in the story."
-              checked={meta.autoMoveStart}
-              onChange={(on) =>
-                void attempt(() => ask("chats.update", { id: chatId, autoMoveStart: on }))
-              }
-            />
-          )}
+          <Toggle
+            label={
+              isOn
+                ? "Go on when the oldest part can't be remembered"
+                : "Leave out the oldest messages by itself"
+            }
+            help={
+              isOn
+                ? "It is left out until it can be, instead of stopping the story."
+                : "When the memory is full, the AI starts reading later in the story."
+            }
+            checked={meta.autoMoveStart}
+            onChange={(on) =>
+              void attempt(() => ask("chats.update", { id: chatId, autoMoveStart: on }))
+            }
+          />
           <p className="text-[13px] leading-snug text-muted">
             You can also pick where the AI starts reading: open a message's menu and choose "Start
             the AI's memory here". Nothing before it is read or remembered.
@@ -201,7 +207,7 @@ function LimitField({
   return (
     <Field
       label="Memory limit"
-      help={`Leave empty for the model's usual limit, 100k tokens at most.${window ? ` This model can read ${shortCount(window)}.` : ""} A smaller limit is cheaper.`}
+      help={`Leave empty for the limit set for this model, or 100k tokens if it has none.${window ? ` This model can read ${shortCount(window)}.` : ""} A smaller limit is cheaper.`}
       error={isValid ? undefined : "Use a number of at least 1000, or leave it empty."}
     >
       {(id) => (

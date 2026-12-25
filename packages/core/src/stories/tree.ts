@@ -472,7 +472,11 @@ export async function editMessage(
   await store.batch(statements, { erase: !options.keepOriginal });
 }
 
-function scrubPromptJson(promptJson: string, messageId: string): string | null {
+function scrubPromptJson(
+  promptJson: string,
+  messageId: string,
+  isRemembered: boolean,
+): string | null {
   try {
     const parsed = JSON.parse(promptJson) as {
       parts?: { id?: string; source?: string; text?: string }[];
@@ -480,18 +484,20 @@ function scrubPromptJson(promptJson: string, messageId: string): string | null {
       [k: string]: unknown;
     };
     const historySource = `history:${messageId}`;
+    const stays = (part: { id?: string; source?: string }) =>
+      part.source !== historySource &&
+      part.id !== historySource &&
+      !(isRemembered && part.source?.startsWith("addon:memory:"));
     let changed = false;
     if (Array.isArray(parsed.parts)) {
-      const next = parsed.parts.filter((p) => p.source !== historySource && p.id !== historySource);
+      const next = parsed.parts.filter(stays);
       if (next.length !== parsed.parts.length) {
         parsed.parts = next;
         changed = true;
       }
     }
     if (Array.isArray(parsed.removedParts)) {
-      const next = parsed.removedParts.filter(
-        (p) => p.source !== historySource && p.id !== historySource,
-      );
+      const next = parsed.removedParts.filter(stays);
       if (next.length !== parsed.removedParts.length) {
         parsed.removedParts = next;
         changed = true;
@@ -566,12 +572,41 @@ export async function deleteMessage(
       sql: "DELETE FROM message_originals WHERE messageId = ?",
       params: [messageId],
     });
+    const chapters = (
+      await store.all<{ id: string; firstMessageId: string; lastMessageId: string }>(
+        "SELECT id, firstMessageId, lastMessageId FROM story_chapters WHERE chatId = ?",
+        [chatId],
+      )
+    ).filter((one) => {
+      if (!tree.byId.has(one.lastMessageId)) return false;
+      const ids = tree.pathTo(one.lastMessageId).map((step) => step.id);
+      const first = ids.indexOf(one.firstMessageId);
+      return first !== -1 && ids.indexOf(messageId) >= first;
+    });
+    const isRemembered = chapters.length > 0;
+    statements.push(
+      // Memory keeps nothing of it either: these chapters are written again without it.
+      {
+        sql: "DELETE FROM story_facts WHERE messageId = ? AND isEdited = 0",
+        params: [messageId],
+      },
+      {
+        sql: `UPDATE story_facts SET passage = '', findJson = '[]', updatedAt = ?
+              WHERE messageId = ?`,
+        params: [now, messageId],
+      },
+      ...chapters.map(({ id }) => ({
+        sql: `UPDATE story_chapters SET line = '', recap = '', scenesJson = '[]', sourceHash = '',
+                updatedAt = ? WHERE id = ?`,
+        params: [now, id],
+      })),
+    );
     const sentRow = await store.one<{ messageId: string; promptJson: string }>(
       "SELECT messageId, promptJson FROM sent_prompts WHERE chatId = ?",
       [chatId],
     );
     if (sentRow && sentRow.messageId !== messageId) {
-      const scrubbed = scrubPromptJson(sentRow.promptJson, messageId);
+      const scrubbed = scrubPromptJson(sentRow.promptJson, messageId, isRemembered);
       if (scrubbed !== null) {
         statements.push({
           sql: "UPDATE sent_prompts SET promptJson = ? WHERE chatId = ?",
@@ -590,7 +625,7 @@ export async function deleteMessage(
           promptJson: string;
           createdAt: number;
         };
-        const scrubbed = scrubPromptJson(parsedOrig.promptJson, messageId);
+        const scrubbed = scrubPromptJson(parsedOrig.promptJson, messageId, isRemembered);
         if (scrubbed !== null) {
           statements.push({
             sql: "UPDATE message_originals SET sentPromptJson = ? WHERE messageId = ?",
@@ -721,6 +756,7 @@ export async function setContextStart(
   store: Store,
   chatId: string,
   startId: string | null,
+  extra: readonly SqlStatement[] = [],
 ): Promise<void> {
   const tree = await StoryTree.load(store, chatId);
   if (!tree.currentLeafId) throw new StoryError("INVALID", "The story has no messages yet");
@@ -732,6 +768,7 @@ export async function setContextStart(
       sql: "UPDATE messages SET contextStartId = ? WHERE id = ?",
       params: [startId, tree.currentLeafId],
     },
+    ...extra,
   ]);
 }
 

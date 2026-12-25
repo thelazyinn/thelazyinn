@@ -2,7 +2,7 @@ import type { SqlStatement } from "@thelazyinn/platform";
 import type { By } from "@thelazyinn/sdk";
 import { fillNames } from "../cards/card.js";
 import type { Store } from "../db/store.js";
-import { isRemembered } from "../memory/chapters.js";
+import { chooseStart, isRemembered } from "../memory/chapters.js";
 import type { Memory } from "../memory/memory.js";
 import { createChat, deleteChat } from "../stories/chats.js";
 import { exportStory, type StoryExportFormat } from "../stories/export.js";
@@ -16,7 +16,6 @@ import {
   type StoredMessage,
   StoryTree,
   selectMessage,
-  setContextStart,
 } from "../stories/tree.js";
 import type { Generation, ModelRef } from "./ai.js";
 import { EngineError } from "./errors.js";
@@ -577,7 +576,7 @@ export class Chats {
 
   async setStart(input: { chatId: string; messageId: string | null }): Promise<void> {
     this.idle(input.chatId);
-    await setContextStart(this.store, input.chatId, input.messageId);
+    await chooseStart(this.store, input.chatId, input.messageId);
     this.events.changed("messages", input.chatId);
   }
 
