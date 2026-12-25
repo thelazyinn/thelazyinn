@@ -65,3 +65,35 @@ Without it, a story that no longer fits needs a higher limit, or you can turn on
 - **Notes** in the [side panel](/docs/guide/story-panel) are read with every message. Use them for what must never be forgotten.
 - **[Lorebooks](/docs/guide/lorebooks)** bring back facts about your world when they come up.
 - **See what the AI was sent** shows exactly what it read for the last reply.
+
+## How it compares with other kinds of memory
+
+Before building this, we tested its design against other ways to remember. We took a story of 600 messages and asked about 40 small things from it, such as a nickname said once or a key that had moved. We also asked about 8 things that never happened, to see whether the character would play along. Every way got the same recent messages and was asked three times.
+
+| Kind of memory | More room | Less room | Not fooled |
+| --- | --- | --- | --- |
+| **This design, with a helper model** | **88%** | **81%** | **100%** |
+| This design, without one | 85% | 60% | 96% |
+| Chapters only | 82% | 62% | 92% |
+| Chapters and a search | 76% | 77% | 54% |
+| Chosen sentences and a search | 72% | 70% | 83% |
+| The whole story, sent every time | 70% | – | 71% |
+| One running summary | 42% | 31% | 71% |
+| Notes the AI keeps condensing | 41% | 14% | 88% |
+| Older messages left out | 9% | – | 83% |
+
+The first two numbers are how many of the 40 were right. “More room” is about 6,000 words of memory, and “less room” about 3,000. At its usual limit, the app is closer to the first. **Not fooled** is how often the character didn’t play along with what never happened, with more room.
+
+What makes the difference:
+
+- **It isn’t a summary of a summary.** A running summary is rewritten again and again, and small details fade each time. Here each chapter is written from your original messages.
+- **The right facts come at the right time.** Even with the whole story in front of it, an AI overlooks things. The app puts the facts that fit next to your new message.
+- **It knows what changed.** Later facts mark the older ones as no longer true, so a key that moved isn’t back in its old place.
+- **It costs less than sending everything.** In our test each reply read about 17,000 tokens, against 105,000 for the whole story.
+
+How far to trust this:
+
+- It was one story in English, written by an AI for this test, and one small model (DeepSeek V4.1 Flash) wrote the memories, answered and graded. Your stories and models will differ.
+- We tested the design before it was built into the app, and haven’t repeated the test with the finished app yet.
+- We compared kinds of memory, not other apps.
+- The lead over running summaries, condensed notes and the whole story is clear. Over the others it is smaller: with more room, the lead over chapters alone could be luck. With less room, so could the lead over the two with a search.
