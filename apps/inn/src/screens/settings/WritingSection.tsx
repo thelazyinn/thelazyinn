@@ -47,7 +47,7 @@ export function WritingSection() {
       <Section title="Group stories">
         <Field
           label="After each message"
-          help="When several may answer, they can also answer each other. The decision model says whose turn it is after each reply, and after six it's always yours. Each reply costs as much as any other. A story can have its own choice."
+          help="When several may answer, they can also answer each other. The decision model says whose turn it is after each reply, and after six it's always yours. Whoever answered you first twice in a row lets someone else go first, if anyone else is there. Each reply costs as much as any other. A story can have its own choice."
         >
           {(id) => (
             <Choice
@@ -106,10 +106,10 @@ function PromptEditor({ prompt }: { prompt: HiddenPrompt }) {
 
   return (
     <div className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
-      <h3 className="text-[13px] font-medium">{prompt.name}</h3>
-      <p className="text-[13px] leading-snug text-muted">{WHAT[prompt.key]}</p>
+      <h3 className="text-label font-medium">{prompt.name}</h3>
+      <p className="text-label leading-snug text-muted">{WHAT[prompt.key]}</p>
       {prompt.hasNewOriginal && (
-        <p className="text-[13px] leading-snug text-primary">
+        <p className="text-label leading-snug text-primary">
           The app's own version changed since you edited this one. Yours is still used.
         </p>
       )}

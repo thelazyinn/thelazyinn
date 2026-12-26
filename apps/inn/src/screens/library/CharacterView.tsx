@@ -157,11 +157,11 @@ export function CharacterView({ id }: { id: string }) {
           <Portrait
             name={character.name}
             hash={character.avatarHash}
-            className="w-44 rounded-2xl lg:w-full"
+            className="w-[11rem] rounded-2xl lg:w-full"
             letterClassName="text-5xl"
           />
           <div className="min-w-0 w-full">
-            <h2 className="inline-flex max-w-full items-center gap-1.5 text-[28px]/[1.15] font-semibold tracking-tight text-balance">
+            <h2 className="inline-flex max-w-full items-center gap-1.5 text-display/[1.15] font-semibold tracking-tight text-balance">
               <span className="min-w-0">{character.name}</span>
               {character.isOptimized && (
                 <span
@@ -288,7 +288,7 @@ export function CharacterView({ id }: { id: string }) {
                   className="text-sm text-text/90"
                 />
               ) : (
-                <p className="text-[13px] text-muted">No scenario written yet.</p>
+                <p className="text-label text-muted">No scenario written yet.</p>
               )}
             </Accordion>
             {character.personality.trim() && (
@@ -391,7 +391,7 @@ function GreetingsCarousel({
     <section className="rounded-2xl border border-hairline bg-card p-2 shadow-[var(--shadow-card)]">
       <div className="mb-2 flex items-center justify-between gap-2 px-2 pt-1">
         <div>
-          <h3 className="text-[13px] font-semibold tracking-tight text-text">
+          <h3 className="text-label font-semibold tracking-tight text-text">
             {count === 1 ? "Opening greeting" : `Opening greetings (${selected + 1} / ${count})`}
           </h3>
           {count > 1 && (

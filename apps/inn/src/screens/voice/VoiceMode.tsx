@@ -18,6 +18,7 @@ import { microphoneWords } from "./dictation";
 import { faceOf } from "./faces";
 import { readColour } from "./lightWave";
 import { holdNewest } from "./newest";
+import { createPace, moveAnimations } from "./pace";
 import { createSharpness } from "./sharpness";
 import { createStage, type Wish } from "./stage";
 import { type Face, stageLight } from "./stageLight";
@@ -25,7 +26,7 @@ import { LogButton, TalkLog } from "./TalkLog";
 import { TalkSheet } from "./TalkSettings";
 import { type Moment, type Talking, whoIsOut } from "./talkStore";
 import { hasSounds, useSoundscape } from "./useSoundscape";
-import { type TalkSession, useStayAwake, useTalk } from "./useTalk";
+import { type TalkSession, useCalmScreen, useStayAwake, useTalk } from "./useTalk";
 
 type Props = {
   chatId: string;
@@ -120,6 +121,7 @@ function Room({ chatId, meta, messages, onClose }: Props) {
   const words = useRef<HTMLParagraphElement>(null);
   useQuietRest();
   useStayAwake();
+  useCalmScreen();
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
   }, []);
@@ -472,7 +474,7 @@ function Hint({ state, name }: { state: Talking; name: string | undefined }) {
   return (
     <div
       aria-live="polite"
-      className="relative mt-3 h-5 w-full short:mt-1.5 text-center text-[13px] text-muted"
+      className="relative mt-3 h-5 w-full short:mt-1.5 text-center text-label text-muted"
     >
       <AnimatePresence initial={false}>
         <m.span
@@ -652,6 +654,7 @@ function Stage({
 
     let width = 0;
     let height = 0;
+    const pace = createPace();
     const sharpness = createSharpness();
     let sharp = 1;
     let isFitting = true;
@@ -721,6 +724,7 @@ function Stage({
 
     const draw = (at: number) => {
       frame = requestAnimationFrame(draw);
+      if (!pace.isDue(at)) return;
       const passed = Math.min(0.06, Math.max(0.001, (at - last) / 1000));
       const wanted = sharpness.next((at - last) / 1000);
       last = at;
@@ -807,6 +811,7 @@ function Stage({
         const seat = refs.row.current?.querySelector<HTMLElement>(`[data-person="${id}"]`);
         if (seat) seat.style.opacity = stage.isAway(id) ? "0" : "1";
       }
+      moveAnimations(room, passed * 1000, pace.isFast());
     };
     frame = requestAnimationFrame(draw);
     return () => {

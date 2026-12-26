@@ -75,13 +75,13 @@ export function ThemePreview({
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex gap-1.5">
             <span
-              className="rounded-md px-2 py-0.5 text-[11px] font-medium"
+              className="rounded-md px-2 py-0.5 text-tiny font-medium"
               style={{ background: palette.primary, color: palette.bg }}
             >
               Send
             </span>
             <span
-              className="rounded-md px-2 py-0.5 text-[11px]"
+              className="rounded-md px-2 py-0.5 text-tiny"
               style={{ background: palette.accent }}
             >
               Menu
@@ -176,7 +176,7 @@ export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: (
                       className="absolute inset-0 cursor-pointer opacity-0"
                     />
                   </label>
-                  <span className="min-w-0 flex-1 text-[13px] font-medium text-text">{label}</span>
+                  <span className="min-w-0 flex-1 text-label font-medium text-text">{label}</span>
                   <input
                     type="text"
                     aria-label={`${label} hex value`}

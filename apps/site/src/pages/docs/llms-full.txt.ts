@@ -6,6 +6,7 @@ import { SITE } from "../../site";
 const ORDER = [
   "docs",
   "docs/guide/getting-started",
+  "docs/guide/iphone",
   "docs/guide/writing-a-story",
   "docs/guide/story-panel",
   "docs/guide/memory",

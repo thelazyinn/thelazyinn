@@ -42,7 +42,7 @@ THE LAZY INN is one complete app. The engine ships inside it, with no server to 
 | **Desktop** | macOS, Windows | Electron | Electron main process | Electron's built-in `node:sqlite`, in a helper process | AES-256-GCM encrypted file, opened only in the main process |
 | **Android** | Yes | Capacitor | `capacitor-stream-http` plugin | `@capacitor-community/sqlite` plugin | AES-256-GCM encrypted file in the app's private folder |
 | **Web** | Yes, as an installable PWA | Browser | Browser `fetch` | SQLite WASM on OPFS (`@sqlite.org/sqlite-wasm`, `opfs-sahpool`) | WebCrypto, with an optional passphrase |
-| **iPhone, iPad** | Later | Capacitor | As Android | As Android | As Android |
+| **iPhone, iPad** | Yes, iOS 16 and newer | Capacitor | As Android | As Android | As Android, outside iCloud's reach |
 | **Linux** | Later | Electron | As Desktop | As Desktop | As Desktop |
 
 Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on the web.
@@ -55,9 +55,9 @@ Binary files are stored by `sha256` hash in the app-data folder, or in OPFS on t
 - Each key is bound to the server origin it was saved for and is never sent to another origin. Requests with a key never follow redirects.
 - Plain `http` works only for this device and the home network.
 - A passphrase for the vault is optional on every target and off by default.
-- Android's own cloud backup is turned off, so stories and keys don't leave the device that way.
-- On Desktop, code in the app's page cannot read a stored model key. On Android and the web the page must handle the key to send it, and addons can't reach it because they run in sandboxes.
-- Android uses ready-made plugins for the database, files, streaming, notifications and the service that keeps a reply running. The database rules live once, in `packages/platform/src/db-host.ts`. Its SQL must not use `RETURNING`, or columns named `last_modified` or `sql_deleted`, because the SQLite plugin rewrites such statements.
+- Android's own cloud backup is turned off, so stories and keys don't leave the device that way. On an iPhone they are in `Library`, in folders marked to stay out of iCloud and computer backups. Only files the user saves are in `Documents`, which the Files app shows and iCloud backs up. The shared network cache is off, because iOS would write requests to disk with the keys in them.
+- On Desktop, code in the app's page cannot read a stored model key. On phones and the web the page must handle the key to send it, and addons can't reach it because they run in sandboxes.
+- Phones use ready-made plugins for the database, files, streaming, notifications and the service that keeps a reply running. The database rules live once, in `packages/platform/src/db-host.ts`. Its SQL must not use `RETURNING`, or columns named `last_modified` or `sql_deleted`, because the SQLite plugin rewrites such statements. On an iPhone our own Swift does what no plugin does: `InnRequestPlugin` (sync's storage requests, the sign-in window, whether there is internet) and `InnReplyPlugin` (time to finish a reply).
 
 **Desktop rules:** the page runs with context isolation and sandboxing on and Node integration off. It reaches the main process only through the typed bridge, and every browser permission request is refused unless the app itself needs it. Closing the window hides it to the tray. `electron-builder` makes the installers.
 
@@ -118,11 +118,11 @@ One SQLite database on the device, used only by the engine. User data has **UUID
 
 **Interrupted replies.** The reply row is created when streaming starts and updated at short intervals. On the next start, any row still marked `streaming` becomes `stopped` and is shown with **Continue** and **Try again**. `node_state` staged by an unfinished turn is discarded. The engine never restarts a reply by itself, because that would spend the user's credit.
 
-| Event | Desktop | Android | Web |
-| :--- | :--- | :--- | :--- |
-| App in the background | Continues | Continues under a foreground service with a notification, where the system allows it | May be paused by the browser |
-| Window closed or app swiped away | Continues in the tray | Request cancelled, saved part kept | Stopped, saved part kept |
-| Quit, crash, or power loss | Saved part restored | Saved part restored | Saved part restored |
+| Event | Desktop | Android | iPhone, iPad | Web |
+| :--- | :--- | :--- | :--- | :--- |
+| App in the background | Continues | Continues under a foreground service with a notification, where the system allows it | About half a minute; longer from iOS 26, where the system allows it | May be paused by the browser |
+| Window closed or app swiped away | Continues in the tray | Request cancelled, saved part kept | Request cancelled, saved part kept | Stopped, saved part kept |
+| Quit, crash, or power loss | Saved part restored | Saved part restored | Saved part restored | Saved part restored |
 
 Background replies on phones are a bonus. Nothing may depend on them.
 
@@ -176,6 +176,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - The app never loads an internet address supplied by an addon, a card, or the AI, because an address can carry story text out.
 - A crashed or stuck addon is stopped and reported. It never takes the chat down.
 - No addon can start programs or background services on the user's computer.
+- Safari's engine lets a worker open `caches`, which every addon would share. `WORKER_LOCK` in `packages/core/src/addons/frame.ts` removes it in each worker before any addon code runs, also in workers an addon starts itself.
 - Addons are turned on for a browser engine only after the sandbox attack tests pass on it.
 
 **Permissions**
@@ -195,7 +196,7 @@ Addons are the only public way to extend the app. Each one runs in its own sandb
 - **AI calls:** `ai.ask` for text, `ai.decide` to pick between fixed options, and `ai.picture` and `ai.readAloud`, which ask the app to do it with the models the user chose.
 - **One slot:** `catalog` adds a source to Discover. Pictures, voices, sync storage and lorebooks belong to the app; see "AI services" below.
 
-**Status:** runs on the web, desktop and Android, with attack tests in `apps/inn/e2e`.
+**Status:** runs on the web, desktop, Android, and iPhone and iPad, with attack tests in `apps/inn/e2e`.
 
 ---
 

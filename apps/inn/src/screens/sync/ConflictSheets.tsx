@@ -77,7 +77,7 @@ export function StoryConflict({ chatId }: { chatId: string }) {
   return (
     <>
       {isLater && (
-        <div role="status" className="flex items-center gap-2 bg-accent px-4 py-2 text-[13px]">
+        <div role="status" className="flex items-center gap-2 bg-accent px-4 py-2 text-label">
           <span className="min-w-0 flex-1">This story was changed on two devices.</span>
           <Button size="sm" look="tint" onClick={() => setLater(undefined)}>
             Choose
@@ -167,7 +167,7 @@ export function ConflictList({
             <li key={conflict.item} className="py-3 first:pt-0">
               <h3 className="mb-2 text-sm font-semibold break-words">{conflictTitle(conflict)}</h3>
               {conflict.canAccept && (
-                <p className="mb-2 text-[13px] text-muted">
+                <p className="mb-2 text-label text-muted">
                   A choice was already made on {otherName(conflict)}. Use it here too?
                 </p>
               )}

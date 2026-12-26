@@ -90,7 +90,7 @@ function About({
       </Field>
       {about.hasDetails && (
         <details>
-          <summary className="min-h-10 cursor-pointer py-2 text-[13px] font-medium">
+          <summary className="min-h-10 cursor-pointer py-2 text-label font-medium">
             What to leave out, and sizes
           </summary>
           <Details key={about.kind} chosen={chosen} kind={about.kind} onChange={onChange} />
@@ -123,7 +123,7 @@ function Workflow({
     });
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         In ComfyUI, choose Export (API) and add that file here. The app finds the places for the
         description, the size and the portraits. If it can't, write {"{{prompt}}"} and{" "}
         {"{{leaveOut}}"} in the workflow where they belong.
@@ -228,7 +228,7 @@ function TryIt() {
         <Wand2 aria-hidden />
         Paint a test picture
       </Button>
-      <p className="text-[13px] leading-snug text-muted">This may cost a little.</p>
+      <p className="text-label leading-snug text-muted">This may cost a little.</p>
       {url && <img src={url} alt="The test painting" className="max-h-80 max-w-full rounded-2xl" />}
     </div>
   );

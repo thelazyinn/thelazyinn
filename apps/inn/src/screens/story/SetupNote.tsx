@@ -18,7 +18,7 @@ export function SetupNote({
   const putAway = () => void attempt(() => ask("chats.dismissSetup", { id: chatId }));
   if (setup.status === "running") {
     return (
-      <p role="status" className="py-2 text-center font-sans text-[13px] text-muted">
+      <p role="status" className="py-2 text-center font-sans text-label text-muted">
         <span className="inn-shimmer font-medium">Reading the card to set the story up…</span>
       </p>
     );
@@ -29,12 +29,12 @@ export function SetupNote({
       className="mx-auto my-2 w-full max-w-md rounded-2xl border border-hairline bg-card p-4 font-sans shadow-[var(--shadow-card)]"
     >
       {setup.status === "failed" ? (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           The AI couldn't set this story up from the card, so it starts with your usual settings.
         </p>
       ) : (
         <>
-          <h3 className="text-[13px] font-semibold">Set up from the card</h3>
+          <h3 className="text-label font-semibold">Set up from the card</h3>
           <dl className="mt-2 flex flex-wrap gap-1.5">
             {setup.choices.map((choice) => (
               <div

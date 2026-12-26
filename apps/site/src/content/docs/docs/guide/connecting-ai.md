@@ -67,6 +67,6 @@ Open **Settings → Models** and choose a **Main model**. See [Choosing models](
 ## How your API keys are protected
 
 - **Encrypted at rest:** API keys are stored encrypted on your device and never leave your machine except as the auth header sent straight to the provider you configured.
-- **Isolated from addons:** Addons never receive your raw API keys. On desktop, the Electron main process injects keys outside the renderer; on Android and web, only the app’s own host page attaches them.
+- **Isolated from addons:** Addons never receive your raw API keys. On desktop, the Electron main process injects keys outside the renderer; on phones and the web, only the app’s own host page attaches them.
 - **Excluded from backups:** Exporting a backup never copies your API keys.
 - **Optional passphrase lock:** In **Settings → Connections → Lock your keys**, you can set a passphrase (at least 6 characters). When set, you enter it once per app session to unlock your keys. If you ever forget the passphrase, you can clear your saved keys and re-enter them without touching your stories.

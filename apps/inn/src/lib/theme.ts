@@ -2,15 +2,14 @@ import {
   BUILT_IN_THEMES,
   type ConversationWidth,
   type ReadingFont,
-  STORY_TYPOGRAPHY_DEFAULTS,
   type ThemePalette,
   type ThemeV1,
-  type UiScale,
 } from "@thelazyinn/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { toHex } from "../screens/settings/colors";
 import { platform, useQuery } from "./engine";
 import { useSettings } from "./settings";
+import { DENSITY, screenKind, storyType } from "./sizes";
 
 export const FONTS: Record<ReadingFont, { name: string; css: string; kind: string }> = {
   "plus-jakarta-sans": {
@@ -34,12 +33,6 @@ export const FONTS: Record<ReadingFont, { name: string; css: string; kind: strin
   "patrick-hand": { name: "Patrick Hand", css: '"Patrick Hand", cursive', kind: "Handwritten" },
   caveat: { name: "Caveat", css: '"Caveat Variable", cursive', kind: "Handwritten" },
   system: { name: "Device font", css: "system-ui, sans-serif", kind: "System" },
-};
-
-export const UI_SCALE_VALUE: Record<UiScale, string> = {
-  compact: "0.93",
-  default: "1",
-  relaxed: "1.06",
 };
 
 export const CONVERSATION_WIDTH_VALUE: Record<ConversationWidth, string> = {
@@ -89,20 +82,16 @@ export function useTheme(): void {
     const { style } = document.documentElement;
     const width =
       CONVERSATION_WIDTH_VALUE[settings.conversationWidth] ?? CONVERSATION_WIDTH_VALUE.default;
-    const textSize = Number.isFinite(settings.textSize)
-      ? settings.textSize
-      : STORY_TYPOGRAPHY_DEFAULTS.textSize;
-    const lineHeight = Number.isFinite(settings.lineHeight)
-      ? settings.lineHeight
-      : STORY_TYPOGRAPHY_DEFAULTS.lineHeight;
-    const paragraphGap = Number.isFinite(settings.paragraphGap)
-      ? settings.paragraphGap
-      : STORY_TYPOGRAPHY_DEFAULTS.paragraphGap;
+    const kind = screenKind();
+    const { textSize, lineHeight, paragraphGap } = storyType(settings, kind);
+    const density = DENSITY[kind][settings.uiScale] ?? DENSITY[kind].default;
+    document.documentElement.dataset.screen = kind;
     style.setProperty(
       "--inn-ui-font",
       FONTS[settings.uiFont]?.css ?? FONTS["plus-jakarta-sans"].css,
     );
-    style.setProperty("--inn-ui-scale", UI_SCALE_VALUE[settings.uiScale] ?? "1");
+    style.setProperty("--inn-ui-scale", String(density.text));
+    style.setProperty("--inn-ui-space", String(density.space));
     style.setProperty("--inn-reading", FONTS[settings.readingFont]?.css ?? FONTS.lora.css);
     style.setProperty("--inn-text-size", `${textSize}px`);
     style.setProperty("--inn-line-height", String(lineHeight));

@@ -177,7 +177,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
     <div className="flex h-full min-h-0 bg-bg">
       <aside
         aria-label="Settings navigation"
-        className="flex h-full w-64 shrink-0 flex-col border-r border-hairline bg-sidebar"
+        className="flex h-full w-[16rem] shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center px-4">
@@ -197,7 +197,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
                 {shown.label}
               </h2>
               <Guide page={GUIDES[shown.id]} about={shown.label} className="-ml-2" />
-              <p className="min-w-0 truncate text-[13px] text-muted">{shown.hint}</p>
+              <p className="min-w-0 truncate text-label text-muted">{shown.hint}</p>
             </div>
           </header>
         )}

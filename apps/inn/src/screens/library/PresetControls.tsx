@@ -59,7 +59,7 @@ export function PresetControls({
 
   if (sections.length === 0 && extraSwitches.length === 0) {
     return (
-      <p className="text-[13px] leading-snug text-muted">This preset has no settings of its own.</p>
+      <p className="text-label leading-snug text-muted">This preset has no settings of its own.</p>
     );
   }
   return (
@@ -82,13 +82,13 @@ export function PresetControls({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold">{section.title}</span>
                   {owner && (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-muted">
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-tiny font-medium text-muted">
                       {owner.name}
                     </span>
                   )}
                 </span>
                 {section.description && (
-                  <span className="block text-[13px] leading-snug text-muted">
+                  <span className="block text-label leading-snug text-muted">
                     {section.description}
                   </span>
                 )}
@@ -120,7 +120,7 @@ export function PresetControls({
                   return (
                     <div key={control.id} className="flex flex-col gap-1.5">
                       {(controlOwner && !owner) || hiddenBy?.length ? (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                        <div className="flex flex-wrap items-center gap-1.5 text-tiny text-muted">
                           {controlOwner && !owner && (
                             <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
                               From {controlOwner.name}
@@ -177,13 +177,13 @@ export function PresetControls({
         );
       })}
       {isKeptOff && (
-        <p className="px-1 text-[13px] leading-snug text-muted">
+        <p className="px-1 text-label leading-snug text-muted">
           Sexual scenes are off in this story, because the card or persona of {under18.join(", ")}{" "}
           reads as if someone is under 18.
         </p>
       )}
       {isAllowed && merged.nsfw === true && mature.unchecked.length > 0 && (
-        <p className="px-1 text-[13px] leading-snug text-muted">
+        <p className="px-1 text-label leading-snug text-muted">
           Sexual scenes stay off until the app has checked {mature.unchecked.join(", ")} for age.
           That needs card checks to be on in Settings, Models, and a model that answers.
         </p>
@@ -246,12 +246,12 @@ function ControlView({
     );
   }
   const label = (
-    <label htmlFor={id} className="text-[13px] font-medium">
+    <label htmlFor={id} className="text-label font-medium">
       {control.label}
     </label>
   );
   const help = control.description && (
-    <p className="text-[13px] leading-snug text-muted">{control.description}</p>
+    <p className="text-label leading-snug text-muted">{control.description}</p>
   );
   switch (control.type) {
     case "select":
@@ -274,7 +274,7 @@ function ControlView({
     case "radio":
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[13px] font-medium">{control.label}</legend>
+          <legend className="text-label font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -293,7 +293,7 @@ function ControlView({
       const chosen = texts(value);
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[13px] font-medium">{control.label}</legend>
+          <legend className="text-label font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -333,7 +333,7 @@ function ControlView({
                     onChange(Math.min(control.max, Math.max(control.min, next)));
                   }
                 }}
-                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base md:h-8 md:text-[13px]"
+                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base pointer-fine:h-8 pointer-fine:text-label"
               />
               {control.unit && <span className="text-sm text-muted">{control.unit}</span>}
             </span>
@@ -422,7 +422,7 @@ function OptionRow({
         className="inn-check mt-0.5"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium">{label}</span>
+        <span className="block text-label font-medium">{label}</span>
         {hint && <span className="block text-xs leading-snug text-muted">{hint}</span>}
       </span>
     </label>

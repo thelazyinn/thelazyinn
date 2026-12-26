@@ -20,7 +20,7 @@ export const GET: APIRoute = async () => {
   const lines = [
     `# ${SITE.name}`,
     "",
-    "> Free, open-source, local-first app for roleplay and storytelling with AI. Runs in the browser, on desktop (macOS & Windows), and on Android.",
+    "> Free, open-source, local-first app for roleplay and storytelling with AI. Runs in the browser, on desktop (macOS & Windows), on Android, and on iPhone and iPad.",
     "",
     `- Full plain-text documentation: ${SITE.url}/docs/llms-full.txt`,
     `- Website: ${SITE.url}`,

@@ -65,7 +65,7 @@ export function ReplyProblem({
           {link && (
             <a
               href={link[0]}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary md:min-h-9"
+              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary pointer-fine:min-h-9"
             >
               {link[1]}
             </a>

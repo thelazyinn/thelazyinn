@@ -63,8 +63,8 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability 
         }}
         className={
           compact
-            ? "relative inline-flex min-w-0 max-w-44 items-center gap-1 rounded-lg max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text md:h-8 md:px-2"
-            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base md:min-h-8 md:text-[13px]"
+            ? "relative inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-lg max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text pointer-fine:h-8 md:px-2"
+            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label"
         }
       >
         <span className={cx("truncate", !value && !compact && "text-muted")}>

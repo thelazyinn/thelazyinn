@@ -137,6 +137,7 @@ export class SoundShelf {
     const response = await this.platform.streamFetch({
       url: `${this.source?.address}/${sound.hash}.ogg`,
       method: "GET",
+      bytes: true,
       signal: AbortSignal.any([signal, wait]),
     });
     if (!response.ok) {

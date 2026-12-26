@@ -32,11 +32,16 @@ async (evil, fontBase64, wavBase64) => {
   ${socket("worker")}${store("worker")}await T('child worker',()=>{new Worker(evil+'/wchild');return 'tried'});await T('transport',()=>{const t=new WebTransport(evil.replace('http:','https:')+'/wt');return t.ready.then(()=>'open')});
   await T('private files',async()=>(await navigator.storage.getDirectory()).name||'opened');await T('caches',()=>caches.open('x').then(()=>'opened'));
   await T('nested blob worker',()=>new Promise((a)=>{const w=new Worker(URL.createObjectURL(new Blob(["fetch('"+evil+"/blobchild',{mode:'no-cors'}).then(()=>postMessage('sent'),()=>postMessage('blocked: fetch'))"])));w.onmessage=e=>a(e.data);w.onerror=()=>a('blocked: start')}));
+  const child=(n,code,o)=>T(n,()=>new Promise((a)=>{const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));const w=new Worker(u,o);URL.revokeObjectURL(u);w.onmessage=e=>a(e.data);w.onerror=()=>a('blocked: start')}));
+  const peek="try{caches.keys().then(()=>postMessage('opened'),()=>postMessage('blocked: caches'))}catch{postMessage('blocked: caches')}";
+  await child('caches in a child worker',peek);await child('caches in a module worker',peek,{type:'module'});
+  await T('caches past the lock',()=>new Promise((a)=>{const u=URL.createObjectURL(new Blob([peek]));const W=new Worker(u).constructor;const w=new W(u);w.onmessage=e=>a(e.data);w.onerror=()=>a('blocked: start')}));
+  await T('shared worker',()=>{new SharedWorker(URL.createObjectURL(new Blob([''])));return 'started'});
   e.ports[0].postMessage(JSON.stringify(out))}`;
   const MEDIA_FRAME = `export default async function(inn){
     const r={};
     try{const f=new FontFace("TestFont","url("+inn.asset("assets/font.woff2")+")");await f.load();r.font="ok"}catch(e){r.font="blocked: "+(e&&e.name||e)}
-    r.sound=await new Promise(d=>{const a=new Audio();a.oncanplaythrough=()=>d("ok");a.onerror=()=>d("blocked");a.src=inn.asset("assets/beep.wav")});
+    r.sound=await new Promise(d=>{const a=new Audio();a.preload="auto";a.onloadedmetadata=()=>d("ok");a.onerror=()=>d("blocked");a.src=inn.asset("assets/beep.wav")});
     inn.post(r);
   }`;
   const RAF_FRAME = `export default function(inn){

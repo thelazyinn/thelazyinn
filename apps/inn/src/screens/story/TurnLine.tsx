@@ -95,7 +95,7 @@ export function TurnLine({
   return (
     <div
       role="status"
-      className="flex items-center gap-2.5 px-2 py-2 font-sans text-[13px] text-muted"
+      className="flex items-center gap-2.5 px-2 py-2 font-sans text-label text-muted"
     >
       <span className="size-1.5 shrink-0 rounded-full bg-primary/80" aria-hidden />
       <span className="inn-shimmer flex-1 font-medium tabular-nums">

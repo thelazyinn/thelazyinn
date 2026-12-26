@@ -19,18 +19,27 @@ export function choosePlatform(): PlatformBridge {
   if (window.lazyinnDesktop) return createDesktopPlatform(window.lazyinnDesktop);
   if (Capacitor.isNativePlatform()) {
     // By name, so the plugins' own web versions stay out of every build.
-    return createCapacitorPlatform({
-      sqlite: registerPlugin<CapacitorPlugins["sqlite"]>("CapacitorSQLite"),
-      filesystem: registerPlugin<CapacitorPlugins["filesystem"]>("Filesystem"),
-      stream: registerPlugin<CapacitorPlugins["stream"]>("StreamHttp"),
-      foreground: registerPlugin<CapacitorPlugins["foreground"]>("ForegroundService"),
-      notifications: registerPlugin<CapacitorPlugins["notifications"]>("LocalNotifications"),
-      updater: registerPlugin<NonNullable<CapacitorPlugins["updater"]>>("InnUpdater"),
-      request: registerPlugin<NonNullable<CapacitorPlugins["request"]>>("InnRequest"),
-      haptics: registerPlugin<NonNullable<CapacitorPlugins["haptics"]>>("Haptics"),
-      http: CapacitorHttp,
-      convertFileSrc: (uri) => Capacitor.convertFileSrc(uri),
-    });
+    const isIos = Capacitor.getPlatform() === "ios";
+    return createCapacitorPlatform(
+      {
+        sqlite: registerPlugin<CapacitorPlugins["sqlite"]>("CapacitorSQLite"),
+        filesystem: registerPlugin<CapacitorPlugins["filesystem"]>("Filesystem"),
+        stream: registerPlugin<CapacitorPlugins["stream"]>("StreamHttp"),
+        foreground: registerPlugin<CapacitorPlugins["foreground"]>("ForegroundService"),
+        notifications: registerPlugin<CapacitorPlugins["notifications"]>("LocalNotifications"),
+        request: registerPlugin<NonNullable<CapacitorPlugins["request"]>>("InnRequest"),
+        haptics: registerPlugin<NonNullable<CapacitorPlugins["haptics"]>>("Haptics"),
+        ...(isIos
+          ? { reply: registerPlugin<NonNullable<CapacitorPlugins["reply"]>>("InnReply") }
+          : {
+              updater: registerPlugin<NonNullable<CapacitorPlugins["updater"]>>("InnUpdater"),
+              display: registerPlugin<NonNullable<CapacitorPlugins["display"]>>("InnDisplay"),
+            }),
+        http: CapacitorHttp,
+        convertFileSrc: (uri) => Capacitor.convertFileSrc(uri),
+      },
+      isIos ? "ios" : "android",
+    );
   }
   return createWebPlatform({
     createDbWorker: () =>

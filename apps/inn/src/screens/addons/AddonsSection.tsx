@@ -146,7 +146,7 @@ export function AddonsList({
           <FileUp className="size-4" aria-hidden /> From a file
         </Button>
       </div>
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
         Addons add tools, buttons and panels to your stories. They run closed off from the app and
         can do only what you approve.
       </p>

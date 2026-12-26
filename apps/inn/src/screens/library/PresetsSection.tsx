@@ -191,9 +191,9 @@ function PresetPage({ id }: { id: string }) {
       {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
       <div className="mb-5 flex flex-col gap-2 px-1">
         {preset.description && (
-          <p className="text-[13px] leading-snug text-muted">{preset.description}</p>
+          <p className="text-label leading-snug text-muted">{preset.description}</p>
         )}
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           {isBuiltIn ? "Built in. " : ""}
           {[preset.author && `By ${preset.author}`, preset.version && `Version ${preset.version}`]
             .filter(Boolean)
@@ -205,7 +205,7 @@ function PresetPage({ id }: { id: string }) {
           onChange={(on) => void attempt(() => saveSettings({ defaultPresetId: on ? id : null }))}
         />
       </div>
-      <h2 className="mb-2 px-1 text-[13px] font-semibold text-text">Starting settings</h2>
+      <h2 className="mb-2 px-1 text-label font-semibold text-text">Starting settings</h2>
       <PresetControls
         preset={layered.preset}
         layered={layered}
@@ -252,7 +252,7 @@ function PresetPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <p className="mt-2 px-1 text-[13px] leading-snug text-muted">
+      <p className="mt-2 px-1 text-label leading-snug text-muted">
         New stories begin with these settings.
       </p>
       {isBuiltIn ? (

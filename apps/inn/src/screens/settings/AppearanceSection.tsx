@@ -8,11 +8,7 @@ import type {
   UiScale,
   WaveLook,
 } from "@thelazyinn/core";
-import {
-  READING_FONTS,
-  STORY_TYPOGRAPHY_BOUNDS,
-  STORY_TYPOGRAPHY_DEFAULTS,
-} from "@thelazyinn/core";
+import { READING_FONTS, STORY_TYPOGRAPHY_BOUNDS } from "@thelazyinn/core";
 import {
   Check,
   Copy,
@@ -27,6 +23,7 @@ import {
 import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
+import { STORY_USUAL, screenKind, storyType } from "../../lib/sizes";
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
 import { Button, Choice, cx, Field, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
@@ -133,9 +130,13 @@ export function AppearanceSection() {
   }, [settings]);
   if (!settings) return <Loading />;
   const chosenWave = WAVES.find(({ id }) => id === settings.waveLook)?.id ?? "ribbons";
-  const shownSize = draft.textSize ?? settings.textSize;
-  const shownLineHeight = draft.lineHeight ?? settings.lineHeight;
-  const shownParagraphGap = draft.paragraphGap ?? settings.paragraphGap;
+  const kind = screenKind();
+  const usual = STORY_USUAL[kind];
+  const {
+    textSize: shownSize,
+    lineHeight: shownLineHeight,
+    paragraphGap: shownParagraphGap,
+  } = { ...storyType(settings, kind), ...draft };
   const activeFont = FONTS[settings.readingFont] ?? FONTS.lora;
   const set = (changes: Parameters<typeof saveSettings>[0]) => attempt(() => saveSettings(changes));
   const commitTypography = (key: "textSize" | "lineHeight" | "paragraphGap", value: number) => {
@@ -149,6 +150,11 @@ export function AppearanceSection() {
         });
       }
     });
+  };
+
+  const backToUsual = (key: "textSize" | "lineHeight" | "paragraphGap") => {
+    setDraft(({ [key]: _dropped, ...rest }) => rest);
+    void set({ [key]: null });
   };
 
   const importTheme = () =>
@@ -214,7 +220,7 @@ export function AppearanceSection() {
         </div>
         <div className="hidden flex-col gap-1.5 border-t border-hairline pt-4 md:flex">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <span className="text-[13px] font-medium text-text">Conversation width</span>
+            <span className="text-label font-medium text-text">Conversation width</span>
             <span className="text-xs text-muted">How wide the reading column stretches</span>
           </div>
           <Segments
@@ -368,7 +374,7 @@ export function AppearanceSection() {
                       className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
                       {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                      <span className="truncate text-[13px] font-medium text-text">
+                      <span className="truncate text-label font-medium text-text">
                         {row.theme.name}
                       </span>
                     </button>
@@ -447,7 +453,7 @@ export function AppearanceSection() {
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text">Interface font</span>
+            <span className="text-label font-medium text-text">Interface font</span>
             <Choice
               label="Interface font"
               value={settings.uiFont}
@@ -456,7 +462,7 @@ export function AppearanceSection() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text">Interface density</span>
+            <span className="text-label font-medium text-text">Interface density</span>
             <Segments
               label="Interface density"
               value={settings.uiScale}
@@ -503,7 +509,7 @@ export function AppearanceSection() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-text">Story typeface</span>
+          <span className="text-label font-medium text-text">Story typeface</span>
           <Choice
             label="Story typeface"
             value={settings.readingFont}
@@ -524,10 +530,10 @@ export function AppearanceSection() {
             min={STORY_TYPOGRAPHY_BOUNDS.textSize.min}
             max={STORY_TYPOGRAPHY_BOUNDS.textSize.max}
             step={STORY_TYPOGRAPHY_BOUNDS.textSize.step}
-            isDefault={shownSize === STORY_TYPOGRAPHY_DEFAULTS.textSize}
+            isDefault={shownSize === usual.textSize}
             onChange={(value) => setDraft((prev) => ({ ...prev, textSize: value }))}
             onDone={(value) => commitTypography("textSize", value)}
-            onReset={() => commitTypography("textSize", STORY_TYPOGRAPHY_DEFAULTS.textSize)}
+            onReset={() => backToUsual("textSize")}
           />
           <TypographySlider
             label="Line spacing"
@@ -537,10 +543,10 @@ export function AppearanceSection() {
             min={STORY_TYPOGRAPHY_BOUNDS.lineHeight.min}
             max={STORY_TYPOGRAPHY_BOUNDS.lineHeight.max}
             step={STORY_TYPOGRAPHY_BOUNDS.lineHeight.step}
-            isDefault={Math.abs(shownLineHeight - STORY_TYPOGRAPHY_DEFAULTS.lineHeight) < 0.001}
+            isDefault={Math.abs(shownLineHeight - usual.lineHeight) < 0.001}
             onChange={(value) => setDraft((prev) => ({ ...prev, lineHeight: value }))}
             onDone={(value) => commitTypography("lineHeight", value)}
-            onReset={() => commitTypography("lineHeight", STORY_TYPOGRAPHY_DEFAULTS.lineHeight)}
+            onReset={() => backToUsual("lineHeight")}
           />
           <TypographySlider
             label="Paragraph spacing"
@@ -550,10 +556,10 @@ export function AppearanceSection() {
             min={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.min}
             max={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.max}
             step={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.step}
-            isDefault={Math.abs(shownParagraphGap - STORY_TYPOGRAPHY_DEFAULTS.paragraphGap) < 0.001}
+            isDefault={Math.abs(shownParagraphGap - usual.paragraphGap) < 0.001}
             onChange={(value) => setDraft((prev) => ({ ...prev, paragraphGap: value }))}
             onDone={(value) => commitTypography("paragraphGap", value)}
-            onReset={() => commitTypography("paragraphGap", STORY_TYPOGRAPHY_DEFAULTS.paragraphGap)}
+            onReset={() => backToUsual("paragraphGap")}
           />
         </div>
       </Section>
@@ -710,13 +716,13 @@ function TypographySlider({
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="text-[13px] font-medium text-text">{label}</span>
+          <span className="text-label font-medium text-text">{label}</span>
           {help && <p className="text-xs text-muted">{help}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
           {isDefault ? (
-            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
               Default
             </span>
           ) : (

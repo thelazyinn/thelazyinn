@@ -177,9 +177,7 @@ export function CastSection({
             )}
           </li>
         ))}
-        {people.length === 0 && (
-          <li className="text-[13px] text-muted">Nobody is in this story.</li>
-        )}
+        {people.length === 0 && <li className="text-label text-muted">Nobody is in this story.</li>}
       </ul>
       <Button size="sm" onClick={() => setAdding(true)}>
         <Plus aria-hidden /> Add a character

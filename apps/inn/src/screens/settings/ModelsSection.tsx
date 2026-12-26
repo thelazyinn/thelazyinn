@@ -139,7 +139,7 @@ export function ModelsSection() {
         {target ? (
           <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
         ) : (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             Choose a model to change its settings.
           </p>
         )}
@@ -232,15 +232,15 @@ function Setting({
     <div className="flex flex-col gap-2 border-t border-hairline pt-4 first:border-0 first:pt-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-text">{label}</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-muted">{help}</p>
+          <p className="text-label font-medium text-text">{label}</p>
+          <p className="mt-0.5 text-label leading-snug text-muted">{help}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {valueText && (
             <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
           )}
           {isDefault ? (
-            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
               Default
             </span>
           ) : (
@@ -393,7 +393,7 @@ function ModelForm({
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">
           Memory size and price
         </summary>
-        <p className="mb-3 text-[13px] text-muted">
+        <p className="mb-3 text-label text-muted">
           {data.knowsSize && data.knowsPrice
             ? "The app knows this model. Change these only if they are wrong."
             : "The app doesn't know everything about this model. Fill in what you know so memory and costs are shown correctly."}

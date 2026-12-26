@@ -186,7 +186,7 @@ export function AddonDetail({
     <div>
       {hasHeader && <BackRow onBack={back} title={addon.name} />}
       <Section>
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Version {addon.version}
           {manifest.author && ` by ${manifest.author}`}
           {manifest.license && `, ${manifest.license}`}
@@ -273,7 +273,7 @@ export function AddonDetail({
           </p>
         )}
         {lines.length === 0 ? (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             Nothing beyond adding buttons and panels. It can't read your stories.
           </p>
         ) : (
@@ -352,7 +352,7 @@ export function AddonDetail({
         </Section>
       )}
       {addon.isBundled && (
-        <p className="px-1 text-[13px] leading-snug text-muted">
+        <p className="px-1 text-label leading-snug text-muted">
           This addon comes with the app. You can turn it off above.
         </p>
       )}

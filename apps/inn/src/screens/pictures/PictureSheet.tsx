@@ -269,7 +269,7 @@ function Open({
               />
             )}
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-text">Shape</span>
+              <span className="text-label font-medium text-text">Shape</span>
               <Segments
                 label="Shape"
                 value={draft.request.size}
@@ -288,7 +288,7 @@ function Working({ text }: { text: string }) {
   return (
     <p
       role="status"
-      className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
+      className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-label text-muted"
     >
       <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
       {text}
@@ -304,7 +304,7 @@ export function Problem({ error, children }: { error: unknown; children?: React.
       className="flex flex-col gap-2 rounded-xl border border-danger/45 px-3 py-2.5"
     >
       <p className="text-sm font-medium">{title}</p>
-      {help && <p className="text-[13px] leading-snug text-muted">{help}</p>}
+      {help && <p className="text-label leading-snug text-muted">{help}</p>}
       {service && <p className="text-xs break-words text-muted">{service}</p>}
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
@@ -322,7 +322,7 @@ export function References({
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-[13px] font-medium text-text">Pictures to look like</legend>
+      <legend className="mb-1.5 text-label font-medium text-text">Pictures to look like</legend>
       <div className="flex flex-wrap gap-3">
         {draft.references.map((reference) => {
           const isOn = draft.request.references.includes(reference.hash);
@@ -337,7 +337,7 @@ export function References({
           );
         })}
       </div>
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         Tap one to leave it out. Painters that can't use pictures ignore these.
       </p>
     </fieldset>
@@ -392,6 +392,6 @@ function Result({ hash }: { hash: string }) {
       className="mx-auto max-h-[60dvh] max-w-full rounded-2xl"
     />
   ) : (
-    <div className="mx-auto aspect-2/3 w-48 animate-pulse rounded-2xl bg-accent" aria-hidden />
+    <div className="mx-auto aspect-2/3 w-[12rem] animate-pulse rounded-2xl bg-accent" aria-hidden />
   );
 }

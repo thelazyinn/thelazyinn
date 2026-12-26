@@ -6,7 +6,12 @@ const config = {
     androidScheme: "https",
   },
   plugins: {
-    CapacitorSQLite: { androidIsEncryption: false },
+    CapacitorSQLite: {
+      androidIsEncryption: false,
+      // The default is the folder that the Files app shows.
+      iosIsEncryption: false,
+      iosDatabaseLocation: "Library/CapacitorDatabase",
+    },
     SystemBars: {
       insetsHandling: "css",
       initialViewportFitValueHint: "cover",

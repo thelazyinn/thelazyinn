@@ -28,6 +28,7 @@ export default defineConfig({
           label: "Stories",
           items: [
             { label: "Getting started", slug: "docs/guide/getting-started" },
+            { label: "The iPhone and iPad app", slug: "docs/guide/iphone" },
             { label: "Writing a story", slug: "docs/guide/writing-a-story" },
             { label: "The story side panel", slug: "docs/guide/story-panel" },
             { label: "The AI’s memory", slug: "docs/guide/memory" },

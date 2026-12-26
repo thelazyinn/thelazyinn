@@ -452,6 +452,21 @@ describe("sounds on this device", () => {
     expect(await s.platform.files.list()).toEqual([]);
   });
 
+  it("arrive whole on Android, where a reply is text unless bytes are asked for", async () => {
+    const recording = Uint8Array.from([0x4f, 0x67, 0x67, 0x53, 0x00, 0xff, 0xc3, 0x28, 0x80]);
+    const hash = createHash("sha256").update(recording).digest("hex");
+    const s = await withSounds([{ ...DOOR, id: "5", size: recording.length, hash }]);
+    s.served.set(`${ADDRESS}/${hash}.ogg`, () => new Response(recording));
+    const send = s.platform.streamFetch;
+    s.platform.streamFetch = async (request) => {
+      const reply = await send(request);
+      return request.bytes ? reply : new Response(await reply.text(), { status: reply.status });
+    };
+    await s.engine.request("sounds.download", { sections: ["home"] });
+    const kept = await s.engine.request("sounds.file", { id: "5" });
+    expect(new Uint8Array((await kept?.arrayBuffer()) ?? new ArrayBuffer())).toEqual(recording);
+  });
+
   it("come from the internet once", async () => {
     const s = await withSounds();
     const get = () => s.engine.request("sounds.file", { id: DOOR.id });

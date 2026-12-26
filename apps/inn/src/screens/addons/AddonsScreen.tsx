@@ -137,7 +137,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
     <div className="flex h-full min-h-0 bg-bg">
       <aside
         aria-label="Installed addons"
-        className="flex h-full w-80 shrink-0 flex-col border-r border-hairline bg-sidebar"
+        className="flex h-full w-[20rem] shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center gap-1 px-4">

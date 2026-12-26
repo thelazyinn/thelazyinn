@@ -179,7 +179,7 @@ export function ToolPill({
         </div>
       )}
       {isOpen && (
-        <div className="mt-1.5 rounded-xl border border-hairline bg-surface/70 p-3 text-[13px] text-text/90">
+        <div className="mt-1.5 rounded-xl border border-hairline bg-surface/70 p-3 text-label text-text/90">
           <RichMarkdown text={text || "No result yet."} mode="notes" />
         </div>
       )}

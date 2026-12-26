@@ -205,7 +205,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
         {isRunning && (
           <p
             role="status"
-            className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
+            className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-label text-muted"
           >
             <LoaderCircle
               className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -222,7 +222,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
             {result.notes.length > 0 && (
               <div className="rounded-2xl border border-hairline bg-surface/60 p-3">
                 <p className="mb-1.5 text-xs font-semibold text-text">What changed</p>
-                <ul className="list-disc space-y-1 pl-4 text-[13px] leading-snug text-muted">
+                <ul className="list-disc space-y-1 pl-4 text-label leading-snug text-muted">
                   {result.notes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
@@ -232,7 +232,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
 
             {result.hasPromptInstructions && (
               <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-surface/70 p-3">
-                <p className="flex items-center gap-2 text-[13px] font-medium text-text">
+                <p className="flex items-center gap-2 text-label font-medium text-text">
                   <AlertTriangle className="size-4 shrink-0 text-primary" aria-hidden />
                   This card includes built-in AI instructions
                 </p>
@@ -249,7 +249,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
             )}
 
             {changedFields.length === 0 ? (
-              <p className="text-[13px] text-muted">
+              <p className="text-label text-muted">
                 Everything already looks clean. You can still mark this card as tidied.
               </p>
             ) : (
@@ -263,7 +263,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
                       className="flex flex-col gap-2 rounded-2xl border border-hairline bg-card p-2"
                     >
                       <div className="flex items-center justify-between gap-2 px-1.5 pt-0.5">
-                        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-text">
+                        <label className="flex cursor-pointer items-center gap-2 text-label font-semibold text-text">
                           <input
                             type="checkbox"
                             checked={isKept}
@@ -290,7 +290,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
                           {isBefore ? "Show after" : "Show before"}
                         </Button>
                       </div>
-                      <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-hairline bg-surface/65 p-2.5 font-sans text-[13px] leading-relaxed text-text/90">
+                      <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-hairline bg-surface/65 p-2.5 font-sans text-label leading-relaxed text-text/90">
                         {formatForDiff(key, isBefore ? character[key] : result.cleaned[key]) ||
                           "(empty)"}
                       </pre>
@@ -490,7 +490,7 @@ function OpenRewrite({
         {isBusy && (
           <p
             role="status"
-            className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13px] text-muted"
+            className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-label text-muted"
           >
             <LoaderCircle
               className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -505,7 +505,7 @@ function OpenRewrite({
         {hasDraft && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-text">
+              <span className="text-label font-medium text-text">
                 {showOriginal ? `Original ${label.toLowerCase()}` : `New ${label.toLowerCase()}`}
               </span>
               <Button size="xs" look="quiet" onClick={() => setShowOriginal((v) => !v)}>
@@ -513,7 +513,7 @@ function OpenRewrite({
               </Button>
             </div>
             {showOriginal ? (
-              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-hairline bg-surface/65 p-3 font-sans text-[13px] leading-relaxed text-muted">
+              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-hairline bg-surface/65 p-3 font-sans text-label leading-relaxed text-muted">
                 {character[field] || "(empty)"}
               </pre>
             ) : (

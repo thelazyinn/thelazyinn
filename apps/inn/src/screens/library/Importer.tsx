@@ -111,7 +111,7 @@ export function useImporter() {
                 </p>
               )}
               {outcome.item?.notes && outcome.item.notes.length > 0 && (
-                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-snug text-muted">
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-label leading-snug text-muted">
                   {outcome.item.notes.map((note) => (
                     <li key={note.text} className={note.level === "warning" ? "text-text" : ""}>
                       {note.text}

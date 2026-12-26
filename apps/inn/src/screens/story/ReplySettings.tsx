@@ -53,13 +53,13 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
       </Field>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-text">Creativity</span>
+          <span className="text-label font-medium text-text">Creativity</span>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-muted tabular-nums">
               {shownTemp.toFixed(2)}
             </span>
             {isTempDefault ? (
-              <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+              <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
                 Default
               </span>
             ) : (

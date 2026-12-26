@@ -75,11 +75,11 @@ export function Section({
     <section className="mb-6 last:mb-0">
       {title && (
         <div className="mb-2 flex items-center gap-1 px-0.5">
-          <h2 className="text-[13px] font-semibold text-text">{title}</h2>
+          <h2 className="text-label font-semibold text-text">{title}</h2>
           {guide && <Guide page={guide} about={title} className="-my-1.5" />}
         </div>
       )}
-      {help && <p className="mb-3 px-0.5 text-[13px] leading-snug text-muted">{help}</p>}
+      {help && <p className="mb-3 px-0.5 text-label leading-snug text-muted">{help}</p>}
       <div
         className={cx(
           "flex flex-col gap-4",

@@ -218,6 +218,8 @@ export type DriveAuthRequest = {
 
 export type PlatformBridge = {
   target: RuntimeTarget;
+  /** Which phone app this is. */
+  phone?: "android" | "ios";
   db: DatabaseBridge;
   files: FileStore;
   vault: VaultBridge;
@@ -255,6 +257,8 @@ export type PlatformBridge = {
     /** `pattern` is milliseconds on, off, on… as `navigator.vibrate` takes them. */
     play(pattern: readonly number[]): Promise<void>;
   };
+  /** Asks the screen for at most this many frames a second, or gives it back with null. */
+  limitFrameRate?(rate: number | null): Promise<void>;
   android?: {
     installApk(options: {
       url: string;

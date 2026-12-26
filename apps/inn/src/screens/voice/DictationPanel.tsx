@@ -53,7 +53,7 @@ export function DictationPanel(props: Props) {
       <div
         ref={words}
         aria-live="polite"
-        className="max-h-36 min-h-6 overflow-y-auto overscroll-contain px-2.5 font-reading leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+        className="max-h-36 min-h-6 overflow-y-auto overscroll-contain px-2.5 font-reading text-[length:var(--inn-input-size)] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
       >
         {text || (
           <span className="text-muted/70">
@@ -62,7 +62,7 @@ export function DictationPanel(props: Props) {
         )}
       </div>
       {problem && (
-        <p role="alert" className="px-2.5 py-1 font-sans text-[13px] leading-snug text-danger">
+        <p role="alert" className="px-2.5 py-1 font-sans text-label leading-snug text-danger">
           {problem.title}. {problem.help} What you said is still here.
         </p>
       )}

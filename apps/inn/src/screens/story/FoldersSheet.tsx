@@ -79,7 +79,7 @@ export function FoldersSheet({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           <ErrorState error={folders.error} onRetry={() => void folders.reload()} />
         )}
         {folders.data?.length === 0 && (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             No folders yet. Folders keep related stories together.
           </p>
         )}

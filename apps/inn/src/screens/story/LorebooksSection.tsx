@@ -11,7 +11,7 @@ export function LorebooksSection({ chatId }: { chatId: string }) {
   if (books.error) return <ErrorState error={books.error} onRetry={() => void books.reload()} />;
   if (!books.data?.length) {
     return (
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         You have no lorebooks yet. A lorebook holds facts about your world that the AI reads when
         they come up.{" "}
         <a className="text-primary underline" href={href("library", "lorebooks")}>
@@ -41,7 +41,7 @@ function InUse({ chatId }: { chatId: string }) {
   const { isOn, isOnHere, books } = lore.data;
   if (!isOn) {
     return (
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         Lorebooks are switched off for every story.{" "}
         <a className="text-primary underline" href={href("library", "lorebooks")}>
           Open lorebooks
@@ -62,9 +62,9 @@ function InUse({ chatId }: { chatId: string }) {
       />
       {isOnHere && (
         <section aria-label="In use now" className="flex flex-col gap-2">
-          <h3 className="text-[13px] font-medium text-text">In use now</h3>
+          <h3 className="text-label font-medium text-text">In use now</h3>
           {used.length === 0 && (
-            <p className="text-[13px] leading-snug text-muted">
+            <p className="text-label leading-snug text-muted">
               Nothing in the latest messages matches an entry.
             </p>
           )}
@@ -74,7 +74,7 @@ function InUse({ chatId }: { chatId: string }) {
               <ul className="mt-1 flex flex-col gap-1">
                 {book.entries.map((entry, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a name
-                  <li key={index} className="text-[13px] leading-snug">
+                  <li key={index} className="text-label leading-snug">
                     <span className="font-medium">{entry.name}</span>{" "}
                     <span className="text-muted">
                       {entry.why}
@@ -88,7 +88,7 @@ function InUse({ chatId }: { chatId: string }) {
           {slow.map((pattern) => (
             <p
               key={`${pattern.book}:${pattern.entry}:${pattern.pattern}`}
-              className="text-[13px] leading-snug break-words text-danger"
+              className="text-label leading-snug break-words text-danger"
             >
               {pattern.entry} in {pattern.book} is skipped: its search pattern {pattern.pattern}{" "}
               takes too long.

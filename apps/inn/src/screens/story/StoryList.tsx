@@ -67,7 +67,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
             <span className="sr-only">Stories</span>
             <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
           </h1>
-          <Guide page="writing-a-story" about="Stories" className="size-9! md:size-8!" />
+          <Guide page="writing-a-story" about="Stories" className="size-9! pointer-fine:size-8!" />
           <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
             <FolderCog />
           </IconButton>
@@ -90,7 +90,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
           type="search"
           aria-label="Search stories"
           placeholder="Search stories…"
-          className="border-hairline bg-surface/80 pr-8 pl-8 md:text-[13px]"
+          className="border-hairline bg-surface/80 pr-8 pl-8 pointer-fine:text-label"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -216,7 +216,7 @@ function StoryRow({
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
               {chat.title}
             </span>
-            <time className="shrink-0 text-[11px] text-muted/85 tabular-nums">
+            <time className="shrink-0 text-tiny text-muted/85 tabular-nums">
               {formatWhen(chat.lastActivityAt)}
             </time>
           </span>
@@ -295,7 +295,7 @@ function SearchResults({
           >
             <span className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{hit.title}</span>
-              <time className="shrink-0 text-[11px] text-muted tabular-nums">
+              <time className="shrink-0 text-tiny text-muted tabular-nums">
                 {formatWhen(hit.createdAt)}
               </time>
             </span>

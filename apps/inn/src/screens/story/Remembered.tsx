@@ -70,7 +70,7 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
   const choose = (
     <a
       href={href("settings", "models")}
-      className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium hover:bg-accent md:min-h-9"
+      className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium hover:bg-accent pointer-fine:min-h-9"
     >
       Choose another model
     </a>
@@ -132,7 +132,7 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
 function Chapters({ chapters }: { chapters: Memory["chapters"] }) {
   return (
     <section aria-label="Chapters">
-      <h3 className="mb-1 text-[13px] font-medium">What happened</h3>
+      <h3 className="mb-1 text-label font-medium">What happened</h3>
       <ol className="divide-y divide-hairline">
         {chapters.map((chapter) => (
           <li key={chapter.id}>
@@ -148,7 +148,7 @@ function Chapters({ chapters }: { chapters: Memory["chapters"] }) {
                 </span>
               </summary>
               {!chapter.isStale && (
-                <p className="pb-3 pl-8 text-[13px] leading-relaxed whitespace-pre-line text-muted">
+                <p className="pb-3 pl-8 text-label leading-relaxed whitespace-pre-line text-muted">
                   {chapter.recap}
                 </p>
               )}
@@ -180,8 +180,8 @@ function Facts({ chatId, facts }: { chatId: string; facts: Fact[] }) {
   return (
     <section aria-label="Memories" className="flex flex-col gap-3">
       <div>
-        <h3 className="text-[13px] font-medium">Memories</h3>
-        <p className="mt-0.5 text-[13px] leading-snug text-muted">
+        <h3 className="text-label font-medium">Memories</h3>
+        <p className="mt-0.5 text-label leading-snug text-muted">
           The AI gets the ones that fit the moment. Pinned ones come first and are sent every time
           there is room.
         </p>

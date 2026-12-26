@@ -66,7 +66,7 @@ export function TidySheet({
             <ModelPicker id={field} value={model} onChange={setModel} emptyLabel="Main model" />
           )}
         </Field>
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           This sends the whole preset to your AI service, up to three times. It can cost money.
           Check the copy before you use it, since the AI may have moved or renamed switches.
         </p>

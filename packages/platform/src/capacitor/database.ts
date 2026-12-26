@@ -58,7 +58,9 @@ export function createCapacitorDbFiles(
             values: [...params],
             readonly: false,
           });
-          return (result.values ?? []) as SqlRow[];
+          const rows = (result.values ?? []) as SqlRow[];
+          // On an iPhone the plugin puts a row with only the column names first.
+          return rows[0] && "ios_columns" in rows[0] ? rows.slice(1) : rows;
         },
         async run(statement, params) {
           await sqlite.run({

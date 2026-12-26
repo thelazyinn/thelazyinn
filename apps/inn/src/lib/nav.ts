@@ -38,7 +38,7 @@ export function swap(...path: string[]): void {
 }
 
 /**
- * Handles the Android native back gesture: closes open dialogs/drawers first, then steps back
+ * Handles Android's back gesture and the swipe from an iPhone's left edge: closes open dialogs/drawers first, then steps back
  * through hash history or up one level, returning `false` only at the root Stories tab.
  */
 export function handleNativeBack(): boolean {

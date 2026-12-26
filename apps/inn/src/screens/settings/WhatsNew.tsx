@@ -49,14 +49,14 @@ function Notes({ list }: { list: readonly Release[] }) {
             ))}
           </ul>
           {release.small.length > 0 && (
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted">
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-label text-muted">
               {release.small.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           )}
           {release.heads && (
-            <p className="border-t border-hairline pt-3 text-[13px] text-muted">{release.heads}</p>
+            <p className="border-t border-hairline pt-3 text-label text-muted">{release.heads}</p>
           )}
         </article>
       ))}

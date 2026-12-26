@@ -117,7 +117,7 @@ export function HoldMenu({
         animate={{ opacity: 1, scale: 1 }}
         transition={settle}
         className={cx(
-          "absolute max-h-[55dvh] w-64 overflow-y-auto rounded-2xl border border-hairline bg-card p-1 font-sans shadow-[var(--shadow-float)]",
+          "absolute max-h-[55dvh] w-[16rem] overflow-y-auto rounded-2xl border border-hairline bg-card p-1 font-sans shadow-[var(--shadow-float)]",
           held.alignEnd ? "origin-top-right" : "origin-top-left",
         )}
         style={{ top: place.top + place.height + GAP, ...side }}

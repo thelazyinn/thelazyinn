@@ -113,10 +113,10 @@ export function Glance({ className }: { className?: string }) {
             collisionPadding={8}
             className="z-50"
           >
-            <Popover.Popup className="inn-popover inn-glance max-h-[min(var(--available-height),20rem)] w-56 max-w-(--available-width) divide-y divide-hairline overflow-y-auto rounded-2xl border border-hairline bg-card px-2.5 font-sans text-xs shadow-[var(--shadow-float)] outline-none">
+            <Popover.Popup className="inn-popover inn-glance max-h-[min(var(--available-height),20rem)] w-[14rem] max-w-(--available-width) divide-y divide-hairline overflow-y-auto rounded-2xl border border-hairline bg-card px-2.5 font-sans text-xs shadow-[var(--shadow-float)] outline-none">
               {shown.map((one) => (
                 <section key={one.key} className="py-2">
-                  <h3 className="mb-1 text-[11px] font-medium text-muted" title={one.addonName}>
+                  <h3 className="mb-1 text-tiny font-medium text-muted" title={one.addonName}>
                     {only ? one.addonName : `${one.title} · ${one.addonName}`}
                   </h3>
                   {"problem" in one ? (

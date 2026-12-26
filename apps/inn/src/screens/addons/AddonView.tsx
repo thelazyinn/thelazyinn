@@ -217,7 +217,7 @@ function Input({ input, ctx }: { input: InputView; ctx: Context }) {
                 <input
                   id={id}
                   type="file"
-                  className="text-[13px] file:mr-3 file:min-h-8 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:text-text"
+                  className="text-label file:mr-3 file:min-h-8 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:text-text"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return set(null);

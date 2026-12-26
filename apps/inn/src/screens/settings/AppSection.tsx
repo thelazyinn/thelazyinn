@@ -111,7 +111,7 @@ function InstallHint() {
   if (window.matchMedia("(display-mode: standalone)").matches) return null;
   return (
     <Section title="Install as an app">
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         Installing gives the inn its own window and lets it open without a connection to the
         internet. Your stories stay on this device either way.
       </p>

@@ -174,7 +174,7 @@ export function MessageList({
                 )}
               >
                 {sending.text && <p className="whitespace-pre-wrap break-words">{sending.text}</p>}
-                <p className="mt-1 font-sans text-[11px] text-muted">Sending…</p>
+                <p className="mt-1 font-sans text-tiny text-muted">Sending…</p>
               </div>
             </article>
           )}

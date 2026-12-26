@@ -97,7 +97,7 @@ export function PromptInspector({
       </ol>
       {presetNotices.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-2 text-[13px] font-semibold text-text">
+          <h3 className="mb-2 text-label font-semibold text-text">
             Preset changes skipped or moved
           </h3>
           <ul className="flex flex-col gap-2">

@@ -39,7 +39,7 @@ export function MemoryGauge({
       title={label}
       aria-label={label}
       className={cx(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent/80 md:size-8",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent/80 pointer-fine:size-8",
         tone,
       )}
     >

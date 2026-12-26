@@ -265,12 +265,12 @@ function ExternalImage({ src, alt }: { src: string; alt?: string }) {
       <span className="my-2 flex max-w-sm flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5 font-sans not-italic">
         <ImageIcon className="size-4 shrink-0 text-muted" aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-medium text-text">External image</span>
+          <span className="block text-label font-medium text-text">External image</span>
           <span className="block truncate text-xs text-muted">{host}</span>
           <button
             type="button"
             onClick={() => go("settings", "app")}
-            className="mt-0.5 block text-left text-[11px] text-muted underline decoration-line underline-offset-2 transition-colors hover:text-text"
+            className="mt-0.5 block text-left text-tiny text-muted underline decoration-line underline-offset-2 transition-colors hover:text-text"
           >
             Auto-load in Settings → This app
           </button>

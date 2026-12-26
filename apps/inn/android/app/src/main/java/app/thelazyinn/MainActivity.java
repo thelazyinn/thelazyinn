@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(InnUpdaterPlugin.class);
         registerPlugin(InnRequestPlugin.class);
+        registerPlugin(InnDisplayPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

@@ -148,7 +148,7 @@ export function ActivityLine({ activity }: { activity?: Activity }) {
   const { text, value } = activityWords(activity);
   return (
     <div className="flex flex-col gap-1.5">
-      <p role="status" className="text-[13px] leading-snug text-muted">
+      <p role="status" className="text-label leading-snug text-muted">
         {text}
         {note && <span className="block">{note}</span>}
       </p>
@@ -179,7 +179,7 @@ export function Actions({ children }: { children: ReactNode }) {
 export function Problem({ error }: { error?: string }) {
   return (
     error && (
-      <p role="alert" className="text-[13px] leading-snug text-danger">
+      <p role="alert" className="text-label leading-snug text-danger">
         {error}
       </p>
     )

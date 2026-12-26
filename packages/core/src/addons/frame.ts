@@ -4,13 +4,29 @@ import type { JsonValue, Screen } from "@thelazyinn/sdk";
 import { frameStretch } from "./frame-size.js";
 
 /**
+ * Runs in a frame, and in every worker started below it, before any addon code. In Safari's engine
+ * a worker can open `caches`, and all addons would share them, so it is removed. A worker's scope
+ * starts fresh, so `Worker` is replaced by one that puts this same script first. It keeps its own
+ * copy of everything it uses, because addon code may change the built-in ones later.
+ */
+export const WORKER_LOCK = `(function lock(){const g=globalThis,def=Object.defineProperty,up=Object.getPrototypeOf,it=Symbol.iterator,quote=JSON.stringify,construct=Reflect.construct;
+for(const k of ["caches","SharedWorker"]){for(let o=g;o;o=up(o))delete o[k];if(k in g)def(g,k,{value:undefined,configurable:false,writable:false})}
+const Real=g.Worker;if(!Real)return;const U=g.URL,B=g.Blob,Bad=g.DOMException,make=U.createObjectURL.bind(U),drop=U.revokeObjectURL.bind(U),known=new Map,text="("+lock+")();";
+const url=(part)=>make(new B({[it]:()=>{let done=false;return{next:()=>done?{done:true,value:undefined}:(done=true,{done:false,value:part})}}},{type:"text/javascript"}));
+U.createObjectURL=(b)=>{const u=make(b);if(b instanceof B)known.set(u,b);return u};U.revokeObjectURL=(u)=>{known.delete(u);drop(u)};
+function Worker(address,options){if(!new.target)throw new TypeError("Use new to start a Worker");const code=known.get(""+address);if(!code)throw new Bad("A worker starts from a blob: address made here","SecurityError");
+const isModule=""+options?.type==="module",own=quote(url(code));return construct(Real,[url(isModule?"import "+quote(url(text))+";import "+own:text+"importScripts("+own+")"),{type:isModule?"module":"classic",name:""+(options?.name??"")}],new.target)}
+def(Real.prototype,"constructor",{value:Worker,configurable:false,writable:false});def(Worker,"prototype",{value:Real.prototype,writable:false});def(g,"Worker",{value:Worker,configurable:false,writable:false})})();`;
+
+/**
  * The only script allowed inside an addon's frame.
  * - Wraps requestAnimationFrame so multiple visible frames share at most one callback per screen refresh.
- * - Removes peer connections and WebTransport before any addon code exists.
+ * - Removes peer connections and WebTransport before any addon code exists, and locks workers.
  * - Takes one private MessagePort and starts either the addon's worker or a `defineFrame` ES module.
  */
 export const FRAME_SCRIPT = `{const real=requestAnimationFrame.bind(window);let q=new Map,cur=null,id=0,last=-1,asked=false;const ask=()=>{if(!asked){asked=true;real(run)}};const run=(t)=>{asked=false;if(t===last){ask();return}last=t;cur=q;q=new Map;for(const [k,f] of cur){if(!cur.has(k))continue;try{f(t)}catch(e){reportError(e)}}cur=null};window.requestAnimationFrame=(f)=>{q.set(++id,f);ask();return id};window.cancelAnimationFrame=(n)=>{q.delete(n);cur?.delete(n)}}
 for(const k of Object.getOwnPropertyNames(window))if(/RTC|WebTransport/i.test(k)){delete window[k];if(k in window)Object.defineProperty(window,k,{value:undefined,configurable:false,writable:false})}
+${WORKER_LOCK}
 addEventListener("message",function boot(e){
 if(e.source!==parent||!e.ports[0])return;removeEventListener("message",boot);
 const port=e.ports[0],d=e.data,blob=(t)=>URL.createObjectURL(new Blob([t],{type:"text/javascript"}));

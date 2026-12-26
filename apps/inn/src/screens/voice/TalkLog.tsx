@@ -112,7 +112,7 @@ function Lines({ meta, messages }: { meta: StoryMeta; messages: readonly StoredM
         return isMe ? (
           <p
             key={id}
-            className="ml-10 self-end rounded-[1.15rem] rounded-br-md bg-white/12 px-3.5 py-2 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"
+            className="ml-10 self-end rounded-[1.15rem] rounded-br-md bg-white/12 px-3.5 py-2 text-lead leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"
           >
             <span className="sr-only">You: </span>
             {text}
@@ -127,8 +127,8 @@ function Lines({ meta, messages }: { meta: StoryMeta; messages: readonly StoredM
               />
             )}
             <div className="min-w-0">
-              {who && <p className="text-[13px] font-medium text-muted">{who.name}</p>}
-              <p className="font-reading text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+              {who && <p className="text-label font-medium text-muted">{who.name}</p>}
+              <p className="font-reading text-lead leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
                 {text}
               </p>
             </div>

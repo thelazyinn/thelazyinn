@@ -20,6 +20,8 @@ import {
   type ConvertFileSrc,
   createCapacitorFileStore,
   createCapacitorPrivateFiles,
+  DATA,
+  IOS_DATA,
   writeInPieces,
 } from "./files.js";
 import {
@@ -37,6 +39,10 @@ type Tap = { type: "TICK" | "CLICK"; scale: number; delay: number };
 
 export type HapticsPlugin = {
   playAndroidComposition(options: { primitives: Tap[] }): Promise<void>;
+  /** The iPhone's way. `time` is in milliseconds from the start. */
+  playPattern?(options: {
+    events: { type: "TRANSIENT"; time: number; intensity: number; sharpness: number }[];
+  }): Promise<void>;
 };
 
 /** How long a pulse would run the motor picks how strong its tap is. */
@@ -49,6 +55,28 @@ function tapsFor(pattern: readonly number[]): Tap[] {
       : [{ type: "TICK", scale: Math.min(1, 0.25 + on * 0.08), delay }];
   });
 }
+
+function eventsFor(pattern: readonly number[]) {
+  let time = 0;
+  return tapsFor(pattern).map(({ type, scale }, index) => {
+    const event = {
+      type: "TRANSIENT" as const,
+      time,
+      intensity: scale,
+      sharpness: type === "TICK" ? 0.7 : 0.4,
+    };
+    time += (pattern[index * 2] ?? 0) + (pattern[index * 2 + 1] ?? 0);
+    return event;
+  });
+}
+
+/** Keeps the iPhone app going for a while after the person leaves it during a reply. */
+export type InnReplyPlugin = { begin(): Promise<void>; end(): Promise<void> };
+
+export type InnDisplayPlugin = {
+  /** 0 leaves it to Android again. */
+  setFrameRate(options: { rate: number }): Promise<void>;
+};
 
 export type InnUpdaterPlugin = {
   installApk(options: {
@@ -73,6 +101,8 @@ export type CapacitorPlugins = {
   updater?: InnUpdaterPlugin;
   request?: InnRequestPlugin;
   haptics?: HapticsPlugin;
+  display?: InnDisplayPlugin;
+  reply?: InnReplyPlugin;
   convertFileSrc: ConvertFileSrc;
 };
 
@@ -83,17 +113,24 @@ const REPLIES = { id: "replies", name: "Finished replies", importance: 3 as cons
 /** Android's FOREGROUND_SERVICE_TYPE_DATA_SYNC, which the plugin's own list leaves out. */
 const DATA_SYNC = 1 as ServiceType;
 
-/** The Android bridge: the shared rules from this package over ready-made Capacitor plugins. */
-export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBridge {
+/** The phone bridge: the shared rules from this package over ready-made Capacitor plugins. */
+export function createCapacitorPlatform(
+  plugins: CapacitorPlugins,
+  phone: "android" | "ios" = "android",
+): PlatformBridge {
+  const isIos = phone === "ios";
+  const data = isIos ? IOS_DATA : DATA;
   const { filesystem, foreground, notifications, convertFileSrc } = plugins;
   const host = new DbHostCore(createCapacitorDbFiles(plugins.sqlite, filesystem));
-  const vault = createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc));
+  const vault = createFileVault(createCapacitorPrivateFiles(filesystem, convertFileSrc, data));
   const storageSend = createStorageSend(plugins.request);
   // The page's own events don't come while a VPN is on.
   for (const name of ["online", "offline"] as const) {
     void plugins.request?.addListener?.(name, () => window.dispatchEvent(new Event(name)));
   }
   let keeping = 0;
+  // A page that crashed during a reply never said it was done.
+  if (isIos) void plugins.reply?.end();
   let lastNote = 1;
 
   async function permission(ask: boolean): Promise<PermissionAnswer> {
@@ -105,6 +142,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
 
   return {
     target: "capacitor",
+    phone,
     db: {
       async open() {
         await host.open();
@@ -121,10 +159,11 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
       restoreSafetyCopy: (id) => host.restoreSafetyCopy(id),
       deleteSafetyCopy: (id) => host.deleteSafetyCopy(id),
     },
-    files: createCapacitorFileStore(filesystem, convertFileSrc),
+    files: createCapacitorFileStore(filesystem, convertFileSrc, data),
     ...createPageBridge(vault, {
       stream: createStreamSend(plugins.stream),
-      addon: createAddonSend(plugins.http),
+      // Capacitor's own requests on iOS keep a copy on disk and turn error texts into base64.
+      addon: isIos ? storageSend : createAddonSend(plugins.http),
       bytes: createBytesSend(plugins.request, createAddonSend(plugins.http)),
       storage: storageSend,
     }),
@@ -212,7 +251,8 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
     },
     async keepRunning() {
       keeping += 1;
-      if (keeping === 1) {
+      if (keeping === 1 && isIos) await plugins.reply?.begin();
+      else if (keeping === 1) {
         await foreground.createNotificationChannel(WORKING);
         await foreground.startForegroundService({
           id: 1,
@@ -229,7 +269,8 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
         if (!held) return;
         held = false;
         keeping -= 1;
-        if (keeping === 0) await foreground.stopForegroundService();
+        if (keeping === 0)
+          await (isIos ? plugins.reply?.end() : foreground.stopForegroundService());
       };
     },
     onNotificationOpened(listener) {
@@ -241,7 +282,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
     },
     async notify({ title, body, chatId }) {
       if ((await permission(false)) !== "granted") return;
-      await notifications.createChannel(REPLIES);
+      if (!isIos) await notifications.createChannel(REPLIES);
       lastNote += 1;
       await notifications.schedule({
         notifications: [
@@ -249,8 +290,7 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
             id: lastNote,
             title,
             body: body ?? "",
-            smallIcon: ICON,
-            channelId: REPLIES.id,
+            ...(!isIos && { smallIcon: ICON, channelId: REPLIES.id }),
             extra: chatId ? { chatId } : undefined,
           },
         ],
@@ -258,19 +298,27 @@ export function createCapacitorPlatform(plugins: CapacitorPlugins): PlatformBrid
     },
     notifications: (options) => permission(options?.ask ?? false),
     pickFiles: (options) => pickFilesWithInput(options),
-    /** Android lets an app add files to Documents without asking. */
+    /**
+     * Android lets an app add files to Documents without asking. An iPhone app has a Documents
+     * folder of its own, which the Files app shows under the app's name.
+     */
     async saveFile({ name, content }) {
       const bytes = new Uint8Array(await content.arrayBuffer());
-      await writeInPieces(filesystem, `The Lazy Inn/${name}`, "DOCUMENTS" as Directory, bytes);
+      const path = isIos ? name : `The Lazy Inn/${name}`;
+      await writeInPieces(filesystem, path, "DOCUMENTS" as Directory, bytes);
       return "saved";
     },
     freeSpace: async () => undefined,
     ...(plugins.haptics && {
       haptics: {
-        play: (pattern) =>
-          plugins.haptics?.playAndroidComposition({ primitives: tapsFor(pattern) }) ??
-          Promise.resolve(),
+        async play(pattern) {
+          if (isIos) await plugins.haptics?.playPattern?.({ events: eventsFor(pattern) });
+          else await plugins.haptics?.playAndroidComposition({ primitives: tapsFor(pattern) });
+        },
       },
+    }),
+    ...(plugins.display && {
+      limitFrameRate: async (rate) => plugins.display?.setFrameRate({ rate: rate ?? 0 }),
     }),
     ...(plugins.updater && {
       android: {

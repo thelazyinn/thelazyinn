@@ -682,7 +682,7 @@ function StoryColumn({
                       name={member.name}
                       hash={member.avatarHash}
                       className="w-6 rounded-lg ring-2 ring-bg"
-                      letterClassName="text-[11px]"
+                      letterClassName="text-tiny"
                     />
                   </button>
                 ))}

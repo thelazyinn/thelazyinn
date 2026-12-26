@@ -142,8 +142,8 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
           )}
         </Field>
       </Section>
-      <h2 className="mb-1 px-1 text-[13px] font-semibold text-text">Text blocks</h2>
-      <p className="mb-2 px-1 text-[13px] leading-snug text-muted">
+      <h2 className="mb-1 px-1 text-label font-semibold text-text">Text blocks</h2>
+      <p className="mb-2 px-1 text-label leading-snug text-muted">
         Sent to the AI from top to bottom. Use {"{{char}}"} and {"{{user}}"} for the names.
       </p>
       <ul className="mb-4 flex flex-col gap-3">
@@ -197,7 +197,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
           Everything else (JSON)
         </summary>
         <div className="flex flex-col gap-3 px-4 pb-4">
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             Settings, conditions and the order of everything. For people who know the format.
           </p>
           <TextArea
@@ -263,12 +263,12 @@ function BlockCard({
           <Trash2 />
         </IconButton>
       </div>
-      <p className="text-[13px] leading-snug text-muted">{when}</p>
+      <p className="text-label leading-snug text-muted">{when}</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <div className="min-w-48 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <Toggle label="On" checked={isOn} onChange={(on) => onChange({ enabled: on })} />
         </div>
-        <div className="min-w-48 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <Choice
             label="Who says it"
             value={block.role ?? "system"}

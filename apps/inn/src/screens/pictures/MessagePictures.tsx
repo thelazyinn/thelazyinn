@@ -184,7 +184,7 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
   const left = Math.max(0, job.paintAt - now);
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
-      <p className="line-clamp-4 text-[13px] leading-snug text-text">{job.draft?.request.prompt}</p>
+      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="h-0.5 overflow-hidden rounded-full bg-accent">
         <div
           className="h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-linear"
@@ -213,7 +213,7 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
 function Paused({ job, onEdit }: { job: Job; onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
-      <p className="line-clamp-4 text-[13px] leading-snug text-text">{job.draft?.request.prompt}</p>
+      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">Paused</span>
         <div className="flex gap-1.5">
@@ -311,7 +311,7 @@ function EditSheet({ job, isOpen, onClose }: { job: Job; isOpen: boolean; onClos
             />
           )}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text">Shape</span>
+            <span className="text-label font-medium text-text">Shape</span>
             <Segments
               label="Shape"
               value={draft.request.size}
@@ -353,7 +353,7 @@ function Description({ request }: { request: StoredPicture["request"] }) {
   return (
     <section
       aria-label="Description"
-      className="mb-4 flex flex-col gap-2 rounded-2xl border border-hairline bg-surface px-3.5 py-3 font-sans text-[13px] leading-snug"
+      className="mb-4 flex flex-col gap-2 rounded-2xl border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-snug"
     >
       <p className="whitespace-pre-wrap break-words select-text">{request.prompt}</p>
       {request.leaveOut && (

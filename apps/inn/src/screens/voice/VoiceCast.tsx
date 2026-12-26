@@ -97,7 +97,7 @@ export function VoiceCast({
           )}
         </Field>
       ))}
-      {!isTalk && <p className="text-[13px] leading-snug text-muted">{explain(cast)}</p>}
+      {!isTalk && <p className="text-label leading-snug text-muted">{explain(cast)}</p>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function VoicesNote({
       aria-label="The voices of this story"
       className="mx-auto mt-3 w-full max-w-md rounded-2xl border border-hairline bg-card p-4 font-sans shadow-[var(--shadow-card)]"
     >
-      <h3 className="text-[13px] font-semibold">Voices picked for this story</h3>
+      <h3 className="text-label font-semibold">Voices picked for this story</h3>
       <dl className="mt-2 flex flex-wrap gap-1.5">
         {shown.map(
           ({ key, name, voice }) =>

@@ -35,14 +35,14 @@ export function ChipInput({
           {value.map((word) => (
             <li
               key={word}
-              className="flex items-center gap-1 rounded-full bg-accent py-0.5 pr-0.5 pl-3 text-[13px]"
+              className="flex items-center gap-1 rounded-full bg-accent py-0.5 pr-0.5 pl-3 text-label"
             >
               <span className="break-all">{word}</span>
               <button
                 type="button"
                 aria-label={`Remove ${word}`}
                 onClick={() => onChange(value.filter((other) => other !== word))}
-                className="flex size-8 items-center justify-center rounded-full text-muted hover:text-text md:size-6"
+                className="flex size-8 items-center justify-center rounded-full text-muted hover:text-text pointer-fine:size-6"
               >
                 <X className="size-4" aria-hidden />
               </button>

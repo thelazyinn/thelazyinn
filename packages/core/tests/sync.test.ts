@@ -26,6 +26,8 @@ describe("device names", () => {
       name: "A B",
       kind: { app: "web", os: "linux" },
     });
+    const iphone = { app: "ios", os: "ios" } as const;
+    expect(unpackDevice(packDevice("Phone", iphone))).toEqual({ name: "Phone", kind: iphone });
   });
 });
 

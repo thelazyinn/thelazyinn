@@ -48,7 +48,11 @@ Eight looks come with the app, each light and dark. Use a theme’s menu to make
 
 ## Text
 
-The app’s own text and your story’s text are set apart. For stories you can change the typeface, size, line spacing and the gap between paragraphs, each with a way back to the usual.
+The app’s own text and your story’s text are set apart.
+
+**Interface density** changes menus, lists and buttons. **Default** is the middle one, **Compact** fits more on the screen, and **Relaxed** has larger text and much more space. Each is tuned for phones, tablets and computers.
+
+For stories you can change the typeface, size, line spacing and the gap between paragraphs, each with a way back to the usual. The usual depends on the device: 17 on phones, 18 on tablets and 15 on computers.
 
 ## Voice
 
@@ -63,6 +67,6 @@ You can also choose whether the reading controls sit in the message or above the
 
 ## Vibration
 
-**Off**, **Subtle** (a tick when a reply starts and a tap when it’s done) or **Organic** (light taps that follow the words). It works in the Android app, and in browsers that support it.
+**Off**, **Subtle** (a tick when a reply starts and a tap when it’s done) or **Organic** (light taps that follow the words). It works in the Android and iPhone apps, and in browsers that support it.
 
 Most of these choices stay on this device, so your phone and computer can look different.

@@ -159,9 +159,9 @@ describe("a turn", () => {
   it("persists typography, stream reveal, and conversation width settings", async () => {
     const { engine } = await setup();
     expect(await engine.request("settings.get")).toMatchObject({
-      textSize: 15,
-      lineHeight: 1.7,
-      paragraphGap: 0.75,
+      textSize: null,
+      lineHeight: null,
+      paragraphGap: null,
       conversationWidth: "default",
       streamReveal: "smooth",
     });
@@ -176,6 +176,11 @@ describe("a turn", () => {
       paragraphGap: 0.5,
       conversationWidth: "wide",
       streamReveal: "paragraph",
+    });
+    await engine.request("settings.set", { lineHeight: null });
+    expect(await engine.request("settings.get")).toMatchObject({
+      lineHeight: null,
+      paragraphGap: 0.5,
     });
   });
 

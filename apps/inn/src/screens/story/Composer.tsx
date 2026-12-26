@@ -443,7 +443,7 @@ export function Composer({
             </fieldset>
           )}
           {files.length > 0 && seesPictures === false && (
-            <p role="alert" className="mb-2 px-1 text-[13px] text-danger">
+            <p role="alert" className="mb-2 px-1 text-label text-danger">
               The AI model in this story can't see pictures. Choose another model, or remove them.
             </p>
           )}
@@ -504,8 +504,8 @@ export function Composer({
             <div
               hidden={isDictating}
               className={cx(
-                "grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-0.5 p-1.5",
-                isExpanded && "gap-y-1",
+                "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5 p-1.5",
+                isExpanded ? "items-end gap-y-1" : "items-center",
               )}
             >
               <div
@@ -555,12 +555,12 @@ export function Composer({
                     type="button"
                     aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
                     title={`Writing as ${me?.name ?? "you"}`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 md:size-8"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 pointer-fine:size-8"
                   >
                     <Avatar
                       name={me?.name ?? "You"}
                       hash={me?.avatarHash}
-                      className="size-6.5 text-[11px] md:size-6"
+                      className="size-6.5 text-tiny pointer-fine:size-6"
                     />
                   </button>
                 </Menu>
@@ -568,8 +568,8 @@ export function Composer({
               <div
                 ref={scroller}
                 className={cx(
-                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain md:min-h-8",
-                  isExpanded && "col-span-3 row-start-1 px-1.5 pt-1",
+                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain pointer-fine:min-h-8",
+                  isExpanded ? "col-span-3 row-start-1 px-1.5 pt-1" : "grid content-center",
                 )}
               >
                 <div className="inn-grow" data-value={text}>
@@ -632,7 +632,7 @@ export function Composer({
                     isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
                   }
                   className={cx(
-                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 md:size-8",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8",
                     isBusy
                       ? "bg-accent text-text hover:brightness-110"
                       : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
@@ -684,7 +684,7 @@ function SpeakerButton({
         name={member.name}
         hash={member.avatarHash}
         className="w-4.5 rounded-full aspect-square"
-        letterClassName="text-[11px]"
+        letterClassName="text-tiny"
       />
       <span className="max-w-24 truncate">{member.name}</span>
     </button>

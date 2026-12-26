@@ -10,12 +10,15 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 
 ## Platforms
 
-- **One web app on every device.** React, Vite and Tailwind. Desktop wraps it in Electron, Android wraps it in Capacitor, and the web build is an installable PWA. Why: one codebase, one set of screens.
+- **One web app on every device.** React, Vite and Tailwind. Desktop wraps it in Electron, Android and iPhone wrap it in Capacitor, and the web build is an installable PWA. Why: one codebase, one set of screens.
 - **The engine runs in the app's page on every device.** Addon frames need a page, and the same code then runs everywhere. If the page goes away, the device layer cancels its requests.
 - **A device layer called `PlatformBridge`.** It is the only part that differs between devices: database, files, keys and network.
 - **Electron for desktop.** It lets the engine be plain TypeScript on every device.
-- **Capacitor with ready-made plugins on Android.** We avoid writing our own Java. Plugins handle the database, files, streaming and notifications.
-- **First releases:** Android, web and desktop (macOS and Windows). Other platforms come later.
+- **Capacitor with ready-made plugins on phones.** We avoid writing our own Java and Swift. Plugins handle the database, files, streaming and notifications.
+- **First releases:** Android, web and desktop (macOS and Windows). iPhone and iPad followed. Linux comes later.
+- **The iPhone app is released unsigned, for AltStore and SideStore.** They sign it with the person's own Apple ID and read new versions from `thelazyinn.app/altstore.json`, which leads to a file in the newest release. Why: no paid Apple account is needed, and no release has to change the website. What the file says must match the app, so `build-ipa.mjs` writes it from the finished app.
+- **Text sizes and spaces depend on the device.** `src/lib/sizes.ts` in the app tells phones, tablets and computers apart by touch and the shorter side of the screen, and says what each density does there. Words and the spaces around them grow separately, so Relaxed gets roomy without huge letters. A story text setting the person never touched is saved as null and follows the device. Why: people hold a phone closer, and its lines are short, about 40 letters, so one size can't suit every screen.
+- **Swift Package Manager, not CocoaPods,** for the iPhone project. Two plugins are patched to build with Capacitor 9.
 
 ## Data
 
@@ -55,7 +58,7 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Memory syncs apart from its story, and the newest version of a row wins.** Why: it is written in the background, and that must never lead to a question about messages. An app that doesn't know memory yet still gets the story.
 - **What the person decides about a memory has its own row, which only they change.** Why: chapters are written again in the background, on any device, and the newest version of a row wins in sync. In one shared row, that undid what they had changed.
 - **The story's own model writes memory only after a yes.** Why: it can be a costly one, and it spends the user's credit. A yes is for the model and price that were shown.
-- **Closing mid-reply.** The reply stops and what had arrived is kept. On desktop the app can keep running in the tray so a reply can finish. On Android a foreground service keeps a reply running while the app is in the background, and swiping the app away stops it.
+- **Closing mid-reply.** The reply stops and what had arrived is kept. On desktop the app can keep running in the tray so a reply can finish. On Android a foreground service keeps a reply running while the app is in the background, and swiping the app away stops it. An iPhone gives about half a minute, and from iOS 26 we ask for longer. Nothing may depend on it.
 
 ## AI services, pictures and voice
 
@@ -67,7 +70,9 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Dictation goes to the service the user chose**, in pieces cut at pauses, and never sends a message by itself. Voice mode can, when the person turns that on.
 - **Voice mode keeps the story's own model in charge.** One model listens to the story, another writes down speech, another speaks. No all-in-one voice model. Why: the preset, the lorebooks and the memory all go on working.
 - **A backdrop is an ordinary story picture marked `isBackdrop`**, tied to the person's last message. It is left out wherever a message's pictures are listed or counted, and `talk.backdrop` finds the newest on the open branch. Why: it follows branches, sync, backups and deletion without a table of its own, and chat backgrounds can use the same pictures later.
-- **The light of voice mode runs at the full frame rate and is drawn in steps.** What is soft is drawn small and stretched, the waves are worked out once for each column, and only boxes around waves and bubbles get full detail. Why: working everything out for every point took about ten times the work for the same picture, which cost battery.
+- **The light of voice mode is drawn in steps.** What is soft is drawn small and stretched, the waves are worked out once for each column, and only boxes around waves and bubbles get full detail. Why: working everything out for every point took about ten times the work for the same picture, which cost battery.
+- **Voice mode moves at 60 frames a second, also on faster displays.** `pace.ts` picks the frames to draw on and moves the style sheet's animations along with them, and on Android `limitFrameRate` asks for a slower screen while voice mode is open. Why: it is open for long, each frame means combining the whole screen again, and phones got hot at 120.
+- **The app keeps turns in a group fair, not the model.** Whoever answered the person first twice in a row isn't offered for the next first answer. The model can only say that none of the others is there. Why: asked who speaks next, a model names whoever was just talked to, so one character did nearly all the talking, whatever the question said about varying.
 - **Presets know when it is voice mode** through the `isVoiceMode` condition, and leave out what is only about written prose. Why: asked for on top of prose rules, spoken replies were still narrated.
 - **The writer asks for sound effects with a tag in the text**, `<sfx: heavy door slams | far>`, the one exception to the rule against tags. Why: a tool call has no place in a sentence, and a sound belongs to one. The tag stays in the saved text, so the writer sees its own earlier tags, and `searchTextOf` and `withoutCues` hide it everywhere else. The edit box shows it.
 - **The decision model picks sounds from the whole list, and nothing else does.** It reads one plain line for each. Without a decision model there are no sounds, and nothing fitting means silence. A service takes at most 255 choices to a question, so a longer list is asked in parts and the surest answer wins. Weather has a list of its own, or a rainy street gets the same rain three times. Why: a model that writes its answer is too slow and costly for hundreds of choices after every reply.

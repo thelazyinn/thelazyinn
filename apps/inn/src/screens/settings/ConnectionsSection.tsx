@@ -191,7 +191,7 @@ function ConnectionRow({
       {test && (
         <p
           role="status"
-          className={`flex items-start gap-1.5 text-[13px] ${"models" in test.result ? "text-primary" : "text-danger"}`}
+          className={`flex items-start gap-1.5 text-label ${"models" in test.result ? "text-primary" : "text-danger"}`}
         >
           {"models" in test.result ? (
             <Check className="mt-0.5 size-4 shrink-0" aria-hidden />

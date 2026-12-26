@@ -5,8 +5,11 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@capacitor-community/sqlite@8.1.1':
+    hash: af3da5cefa587e2ba0cd642da71ca0605b57b78c9c7f66e5d82689f0d38ccd34
+    path: patches/@capacitor-community__sqlite@8.1.1.patch
   capacitor-stream-http@0.2.2:
-    hash: ad128d8b046f42e00bfacc962a4b1ba1b65f705cc26bed06c248a0714e207fec
+    hash: c92d4e567ce759d6a1227c59e17b83e6eafcc6dd37975ec3f43dc65e20b29dfe
     path: patches/capacitor-stream-http@0.2.2.patch
 
 importers:
@@ -39,7 +42,7 @@ importers:
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@capacitor-community/sqlite':
         specifier: 8.1.1
-        version: 8.1.1(@capacitor/core@9.2.0)
+        version: 8.1.1(patch_hash=af3da5cefa587e2ba0cd642da71ca0605b57b78c9c7f66e5d82689f0d38ccd34)(@capacitor/core@9.2.0)
       '@capacitor/android':
         specifier: 9.2.0
         version: 9.2.0(@capacitor/core@9.2.0)
@@ -52,6 +55,9 @@ importers:
       '@capacitor/filesystem':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.0)
+      '@capacitor/ios':
+        specifier: 9.2.0
+        version: 9.2.0(@capacitor/core@9.2.0)
       '@capacitor/local-notifications':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.0)
@@ -111,7 +117,7 @@ importers:
         version: 4.7.0(vite@6.4.6(@types/node@24.19.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1))
       capacitor-stream-http:
         specifier: 0.2.2
-        version: 0.2.2(patch_hash=ad128d8b046f42e00bfacc962a4b1ba1b65f705cc26bed06c248a0714e207fec)(@capacitor/core@9.2.0)
+        version: 0.2.2(patch_hash=c92d4e567ce759d6a1227c59e17b83e6eafcc6dd37975ec3f43dc65e20b29dfe)(@capacitor/core@9.2.0)
       electron:
         specifier: 45.7.0
         version: 45.7.0
@@ -239,7 +245,7 @@ importers:
     dependencies:
       '@capacitor-community/sqlite':
         specifier: 8.1.1
-        version: 8.1.1(@capacitor/core@9.2.0)
+        version: 8.1.1(patch_hash=af3da5cefa587e2ba0cd642da71ca0605b57b78c9c7f66e5d82689f0d38ccd34)(@capacitor/core@9.2.0)
       '@capacitor/core':
         specifier: 9.2.0
         version: 9.2.0
@@ -257,7 +263,7 @@ importers:
         version: 3.55.0-build1
       capacitor-stream-http:
         specifier: 0.2.2
-        version: 0.2.2(patch_hash=ad128d8b046f42e00bfacc962a4b1ba1b65f705cc26bed06c248a0714e207fec)(@capacitor/core@9.2.0)
+        version: 0.2.2(patch_hash=c92d4e567ce759d6a1227c59e17b83e6eafcc6dd37975ec3f43dc65e20b29dfe)(@capacitor/core@9.2.0)
       knapsync:
         specifier: workspace:*
         version: link:../knapsync
@@ -1223,6 +1229,11 @@ packages:
     resolution: {integrity: sha512-+vyUuzuWFpBAhzOUF1AbfX4BqnUhRZBRrIDyYsBMjwoW9Y9PgJ/4RXDVQTm8pADasdvpGV6qF9jMJgSV+/GXCg==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
+
+  '@capacitor/ios@9.2.0':
+    resolution: {integrity: sha512-sX3RhBCYgggdPcHUkj/hmR23u47spBHZBOCUWDVKtJiFtLMvFye4aOBqx9rraeRcobfzn35Sr98QobsHA1aHqw==}
+    peerDependencies:
+      '@capacitor/core': ^9.2.0
 
   '@capacitor/local-notifications@9.0.0':
     resolution: {integrity: sha512-yWewzHPjC/RK6Uw/plFL94p5mUCS9is3SdEhBXnqBnq7VPyzzTq+IhUR28iFeEWNpQFMuvuN0rQF4WKBuMTeNw==}
@@ -6837,7 +6848,7 @@ snapshots:
   '@bruits/satteri-win32-x64-msvc@0.11.7':
     optional: true
 
-  '@capacitor-community/sqlite@8.1.1(@capacitor/core@9.2.0)':
+  '@capacitor-community/sqlite@8.1.1(patch_hash=af3da5cefa587e2ba0cd642da71ca0605b57b78c9c7f66e5d82689f0d38ccd34)(@capacitor/core@9.2.0)':
     dependencies:
       '@capacitor/core': 9.2.0
       jeep-sqlite: 2.8.0
@@ -6878,6 +6889,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 9.2.0
       '@capacitor/synapse': 1.0.4
+
+  '@capacitor/ios@9.2.0(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@capacitor/local-notifications@9.0.0(@capacitor/core@9.2.0)':
     dependencies:
@@ -8479,7 +8494,7 @@ snapshots:
 
   caniuse-lite@1.0.30001832: {}
 
-  capacitor-stream-http@0.2.2(patch_hash=ad128d8b046f42e00bfacc962a4b1ba1b65f705cc26bed06c248a0714e207fec)(@capacitor/core@9.2.0):
+  capacitor-stream-http@0.2.2(patch_hash=c92d4e567ce759d6a1227c59e17b83e6eafcc6dd37975ec3f43dc65e20b29dfe)(@capacitor/core@9.2.0):
     dependencies:
       '@capacitor/core': 9.2.0
 

@@ -116,18 +116,18 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
           <button
             type="button"
             onClick={card.onOpen}
-            className="line-clamp-1 text-left text-[15px] leading-snug font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
+            className="line-clamp-1 text-left text-lead leading-snug font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
           >
             {card.name}
           </button>
         ) : (
-          <h3 className="line-clamp-1 text-[15px] leading-snug font-semibold text-text">
+          <h3 className="line-clamp-1 text-lead leading-snug font-semibold text-text">
             {card.name}
           </h3>
         )}
         {byline && <p className="mt-0.5 truncate text-xs text-muted">{byline}</p>}
         {card.summary && (
-          <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-text/85">
+          <p className="mt-2 line-clamp-3 text-label leading-relaxed text-text/85">
             {card.summary}
           </p>
         )}

@@ -26,7 +26,7 @@ export function WindowHeader({
         className,
       )}
     >
-      <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+      <h2 className="min-w-0 flex-1 truncate text-label font-semibold">
         {win.title}
         {win.title !== win.addonName && (
           <span className="ml-1.5 text-xs font-normal text-muted">{win.addonName}</span>

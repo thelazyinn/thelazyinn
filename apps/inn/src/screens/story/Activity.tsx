@@ -102,7 +102,7 @@ export function Activity({
   const draw = ({ key, part }: (typeof steps)[number]) =>
     part.type === "thinking" ? (
       <PartSlot key={key} part="reply.thinking" when={whenTarget} messageId={message.id}>
-        <div className="text-[13px] text-muted">
+        <div className="text-label text-muted">
           <RichMarkdown text={part.text} mode="notes" isStreaming={isThinking} />
         </div>
       </PartSlot>

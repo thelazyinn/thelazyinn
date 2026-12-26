@@ -112,7 +112,7 @@ export function MemorySheet({
               </p>
             )}
             {!memory.knowsSize && (
-              <p className="mt-2 text-[13px] leading-snug text-muted">
+              <p className="mt-2 text-label leading-snug text-muted">
                 This model's size isn't known, so these numbers are a rough guess.
               </p>
             )}
@@ -127,13 +127,13 @@ export function MemorySheet({
                 ))}
             </ul>
             {memory.costUsd !== null && (
-              <p className="mt-3 text-[13px] leading-snug text-muted">
+              <p className="mt-3 text-label leading-snug text-muted">
                 The next message costs about{" "}
                 {memory.costUsd < 0.01 ? "less than 1 cent" : `$${memory.costUsd.toFixed(2)}`}.
               </p>
             )}
             {memory.seesPictures === false && (
-              <p className="mt-2 text-[13px] leading-snug text-muted">
+              <p className="mt-2 text-label leading-snug text-muted">
                 This model can't see pictures.
               </p>
             )}
@@ -174,7 +174,7 @@ export function MemorySheet({
               void attempt(() => ask("chats.update", { id: chatId, autoMoveStart: on }))
             }
           />
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             You can also pick where the AI starts reading: open a message's menu and choose "Start
             the AI's memory here". Nothing before it is read or remembered.
           </p>

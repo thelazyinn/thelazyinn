@@ -155,7 +155,7 @@ function Editor({
         </Button>
       }
     >
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
         Write {"{{char}}"} for this character’s name and {"{{user}}"} for the player’s name. The app
         fills them in.
       </p>
@@ -312,7 +312,7 @@ function Editor({
         help="Notes about the world that join the story when they come up. They apply to every story with this character."
       >
         {books.length === 0 ? (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             You have no lorebooks yet. Make one in the Library.
           </p>
         ) : (
@@ -378,7 +378,7 @@ function PendingPictures({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] font-medium text-text">Use one of your pictures</p>
+      <p className="text-label font-medium text-text">Use one of your pictures</p>
       <div className="flex flex-wrap items-center gap-2">
         {pictures.map((hash) => (
           <PendingThumb key={hash} hash={hash} onClick={() => void pick(hash)} />

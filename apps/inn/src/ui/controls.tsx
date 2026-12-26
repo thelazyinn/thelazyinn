@@ -21,9 +21,9 @@ const LOOKS: Record<Look, string> = {
 
 type ButtonSize = "xs" | "sm" | "md" | "lg";
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  xs: "min-h-8 gap-1.5 rounded-lg px-2.5 text-xs md:min-h-7 [&_svg]:size-3.5",
-  sm: "min-h-10 gap-1.5 rounded-lg px-3 text-[13px] md:min-h-8 [&_svg]:size-4",
-  md: "min-h-11 gap-2 rounded-xl px-4 text-sm md:min-h-9 [&_svg]:size-4",
+  xs: "min-h-8 gap-1.5 rounded-lg px-2.5 text-xs pointer-fine:min-h-7 [&_svg]:size-3.5",
+  sm: "min-h-10 gap-1.5 rounded-lg px-3 text-label pointer-fine:min-h-8 [&_svg]:size-4",
+  md: "min-h-11 gap-2 rounded-xl px-4 text-sm pointer-fine:min-h-9 [&_svg]:size-4",
   lg: "min-h-12 gap-2 rounded-xl px-6 text-sm md:min-h-10.5 [&_svg]:size-4.5",
 };
 
@@ -57,8 +57,8 @@ export function Button({
 type IconSize = "xs" | "sm" | "md";
 const ICON_SIZES: Record<IconSize, string> = {
   xs: "relative size-7 rounded-lg after:absolute after:-inset-1.5 md:after:inset-0 [&_svg]:size-3.5",
-  sm: "size-9 rounded-lg md:size-8 [&_svg]:size-4",
-  md: "size-10 rounded-xl md:size-9 [&_svg]:size-[18px]",
+  sm: "size-9 rounded-lg pointer-fine:size-8 [&_svg]:size-4",
+  md: "size-10 rounded-xl pointer-fine:size-9 [&_svg]:size-[18px]",
 };
 
 /** A button with only an icon. `label` is its accessible name and its tooltip. */
@@ -86,7 +86,7 @@ export function IconButton({
       />
       <BTooltip.Portal>
         <BTooltip.Positioner sideOffset={6} collisionPadding={8} className="z-[60]">
-          <BTooltip.Popup className="inn-popover pointer-events-none max-w-64 rounded-lg border border-hairline bg-card px-2 py-1 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)]">
+          <BTooltip.Popup className="inn-popover pointer-events-none max-w-[16rem] rounded-lg border border-hairline bg-card px-2 py-1 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)]">
             {label}
           </BTooltip.Popup>
         </BTooltip.Positioner>
@@ -105,7 +105,7 @@ export const TAB_BAR = "flex gap-1 rounded-xl border border-hairline bg-surface 
 
 const tabClass = (isCurrent: boolean) =>
   cx(
-    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-[color] duration-150 md:min-h-8",
+    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 text-label font-medium transition-[color] duration-150 pointer-fine:min-h-8",
     isCurrent ? "text-text" : "text-muted hover:text-text",
   );
 
@@ -152,7 +152,7 @@ export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boole
 }
 
 const FIELD =
-  "w-full rounded-xl border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] duration-150 focus:border-primary disabled:opacity-40 md:text-[13px]";
+  "w-full rounded-xl border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] duration-150 focus:border-primary disabled:opacity-40 pointer-fine:text-label";
 
 export function Field({
   label,
@@ -169,23 +169,23 @@ export function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium text-text">
+      <label htmlFor={id} className="text-label font-medium text-text">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p role="alert" className="text-[13px] text-danger">
+        <p role="alert" className="text-label text-danger">
           {error}
         </p>
       ) : (
-        help && <p className="text-[13px] leading-snug text-muted">{help}</p>
+        help && <p className="text-label leading-snug text-muted">{help}</p>
       )}
     </div>
   );
 }
 
 export const TextInput = ({ className, ...rest }: ComponentProps<"input">) => (
-  <input type="text" {...rest} className={cx(FIELD, "h-11 md:h-8", className)} />
+  <input type="text" {...rest} className={cx(FIELD, "h-11 pointer-fine:h-8", className)} />
 );
 
 export const TextArea = ({ className, ...rest }: ComponentProps<"textarea">) => (
@@ -211,8 +211,8 @@ export function Toggle({
   return (
     <div className="flex min-h-10 items-center justify-between gap-4">
       <label htmlFor={id} className={isLabelHidden ? "sr-only" : "min-w-0 flex-1 cursor-pointer"}>
-        <span className="text-[13px] font-medium text-text">{label}</span>
-        {help && <span className="mt-0.5 block text-[13px] leading-snug text-muted">{help}</span>}
+        <span className="text-label font-medium text-text">{label}</span>
+        {help && <span className="mt-0.5 block text-label leading-snug text-muted">{help}</span>}
       </label>
       <BSwitch.Root
         id={id}
@@ -260,7 +260,10 @@ export function Choice({
       <BSelect.Trigger
         id={id}
         aria-label={label}
-        className={cx(FIELD, "flex h-11 items-center justify-between gap-2 text-left md:h-8")}
+        className={cx(
+          FIELD,
+          "flex h-11 items-center justify-between gap-2 text-left pointer-fine:h-8",
+        )}
       >
         <span className="min-w-0 flex-1 truncate">
           <BSelect.Value placeholder={placeholder} />
@@ -277,7 +280,7 @@ export function Choice({
                 <BSelect.Item
                   key={option.value}
                   value={option.value}
-                  className="relative flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none md:min-h-8 md:text-[13px]"
+                  className="relative flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none pointer-fine:min-h-8 pointer-fine:text-label"
                   render={(props, state) => (
                     <div {...props}>
                       {state.highlighted && (
@@ -339,7 +342,7 @@ export function Range({
       step={step}
       className="relative flex w-full touch-none items-center"
     >
-      <BSlider.Control className="flex h-10 w-full cursor-pointer items-center md:h-7">
+      <BSlider.Control className="flex h-10 w-full cursor-pointer items-center pointer-fine:h-7">
         <BSlider.Track className="relative h-1.5 w-full rounded-full bg-line-soft">
           <BSlider.Indicator className="rounded-full bg-primary" />
           <BSlider.Thumb
@@ -366,7 +369,7 @@ export function Segments({
 }) {
   const layoutId = useId();
   return (
-    <fieldset className={TAB_BAR}>
+    <fieldset className={cx(TAB_BAR, "min-w-0 flex-wrap pointer-coarse:[&>button]:px-1.5")}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <Tab

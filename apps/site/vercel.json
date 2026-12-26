@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/altstore.json",
+      "destination": "https://github.com/thelazyinn/thelazyinn/releases/latest/download/altstore.json",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",

@@ -224,12 +224,12 @@ function LoadedForm({
         ? advanced
         : existing && (
             <details className="rounded-xl border border-hairline p-3">
-              <summary className="cursor-pointer text-[13px] text-muted">Advanced</summary>
+              <summary className="cursor-pointer text-label text-muted">Advanced</summary>
               <div className="mt-3 flex flex-col gap-4">{advanced}</div>
             </details>
           )}
       {serviceId === VERTEX && !hasKey && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           This key takes a few more steps than most.{" "}
           <button
             type="button"
@@ -306,7 +306,7 @@ function LoadedForm({
       )}
       {isLocal && <LocalNotes serviceId={serviceId} />}
       {service?.isUntried && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           This one was built from {service.name}'s documentation and hasn't been tried with the real
           one yet. If something doesn't work, please tell us.
         </p>

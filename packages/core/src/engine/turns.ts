@@ -233,6 +233,24 @@ type Plan = {
 /** So two characters can't talk to each other forever, at the person's cost. */
 export const MOST_IN_A_ROW = 6;
 
+/** What the model answers when none of the others could speak now. */
+const NOBODY_ELSE = "Nobody else";
+
+/** Who answered the person first both of the last two times, if it was the same one. */
+function alwaysFirst(messages: Story["messages"]): string | undefined {
+  const first: string[] = [];
+  let isOpen = false;
+  for (const { role, participantId } of messages) {
+    if (role === "user") isOpen = true;
+    else if (role === "assistant" && isOpen && participantId) {
+      first.push(participantId);
+      isOpen = false;
+    }
+  }
+  const [before, last] = first.slice(-2);
+  return before === last ? last : undefined;
+}
+
 export type Fit = {
   limit: number;
   reserve: number;
@@ -760,11 +778,18 @@ export class Turns {
     const next = able[(able.findIndex((m) => m.id === lastId) + 1) % able.length] ?? first;
     if (latest.length === 0) return first;
     const byName = new Map<string, CastRow>();
+    // The one who was just talked to always seems the natural choice, so the others would never
+    // get a word in.
+    const usual = able.find(({ id }) => id === alwaysFirst(story.messages));
     for (const member of able) {
+      if (member === usual) continue;
       let name = member.name;
       for (let n = 2; byName.has(name); n += 1) name = `${member.name} (${n})`;
       byName.set(name, member);
     }
+    const system = await hiddenPrompt(this.store, "chooseSpeaker", {
+      names: [...byName.keys()].join(", "),
+    });
     const { answers } = await decide(
       { store: this.store, ai: this.ai, turns: this },
       {
@@ -774,22 +799,26 @@ export class Turns {
         fallback: modelFor(story, undefined, settings),
         state: latest.join("\n\n"),
         keep: "end",
-        system: await hiddenPrompt(this.store, "chooseSpeaker", {
-          names: [...byName.keys()].join(", "),
-        }),
+        system: usual
+          ? `${system}\n\nIf all of them are somewhere else or can't speak now, answer "${NOBODY_ELSE}".`
+          : system,
         questions: {
           speaker: {
             question:
               "Who would most naturally speak or act next in this scene? Vary who speaks when several fit.",
-            options: Object.fromEntries(
-              [...byName.keys()].map((name) => [name, `${name} is next.`]),
-            ),
+            options: {
+              ...Object.fromEntries([...byName.keys()].map((name) => [name, `${name} is next.`])),
+              ...(usual && {
+                [NOBODY_ELSE]: "All of them are somewhere else or can't speak now.",
+              }),
+            },
           },
         },
         signal: turn.stop.signal,
       },
     );
-    const chosen = byName.get(answers.speaker?.choice ?? "");
+    const choice = answers.speaker?.choice ?? "";
+    const chosen = byName.get(choice) ?? (choice === NOBODY_ELSE ? usual : undefined);
     if (chosen) return chosen;
     this.events.emit("notice", {
       chatId: turn.chatId,

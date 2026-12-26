@@ -43,7 +43,7 @@ export function StoriesScreen({
       <SidePanel isOpen={isListOpen || !storyId} side="left">
         <aside
           aria-label="Your stories"
-          className="h-full w-74 shrink-0 border-r border-hairline bg-sidebar"
+          className="h-full w-[18.5rem] shrink-0 border-r border-hairline bg-sidebar"
         >
           <StoryList activeId={storyId} />
         </aside>

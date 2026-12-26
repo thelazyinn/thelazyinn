@@ -120,6 +120,64 @@ describe("choosing who speaks", () => {
     expect(await speakerOf(engine, chatId)).toBe("Tobin");
     expect(events.map((one) => (one.data as { code?: string }).code)).toContain("SPEAKER_FALLBACK");
   });
+
+  describe("when the same person answered first twice in a row", () => {
+    const offered = (ai: Awaited<ReturnType<typeof connected>>["ai"]) =>
+      Object.keys(ai.requests.at(-2)?.body.questions?.speaker?.criteria ?? {});
+    const pick = (choice: string) => ({
+      speaker: { type: "choice" as const, choice, confidence: 0.9 },
+    });
+    async function afterTwo() {
+      const s = await withDecisions();
+      await s.engine.request("settings.set", { groupReplies: "one" });
+      const chatId = await tale(s.engine, "Mara", "Tobin", "Wren");
+      for (const text of ["Hello?", "And then?"]) {
+        s.ai.decide(pick("Mara"));
+        await say(s.engine, chatId, text);
+        expect(offered(s.ai)).toEqual(["Mara", "Tobin", "Wren"]);
+      }
+      return { ...s, chatId };
+    }
+
+    it("lets one of the others go first, and then anyone again", async () => {
+      const { engine, ai, chatId } = await afterTwo();
+      ai.decide(pick("Tobin"));
+      await say(engine, chatId, "Go on.");
+      expect(offered(ai)).toEqual(["Tobin", "Wren", "Nobody else"]);
+      expect(await speakerOf(engine, chatId)).toBe("Tobin");
+      ai.decide(pick("Mara"));
+      await say(engine, chatId, "I see.");
+      expect(offered(ai)).toEqual(["Mara", "Tobin", "Wren"]);
+      expect(await speakerOf(engine, chatId)).toBe("Mara");
+    });
+
+    it("stays with them while the others are somewhere else", async () => {
+      const { engine, ai, chatId } = await afterTwo();
+      ai.decide(pick("Nobody else"));
+      await say(engine, chatId, "Just us two.");
+      expect(await speakerOf(engine, chatId)).toBe("Mara");
+    });
+
+    it("tells a model that writes its answer about the way out", async () => {
+      const { engine, ai, chatId } = await afterTwo();
+      ai.decide({}, 500);
+      ai.next(["Nobody else"], ["Hello."]);
+      await say(engine, chatId, "Just us two.");
+      expect(JSON.stringify(ai.requests.at(-2)?.body.messages)).toContain("Nobody else");
+      expect(await speakerOf(engine, chatId)).toBe("Mara");
+    });
+
+    it("still listens to @name", async () => {
+      const { engine, chatId } = await afterTwo();
+      await say(engine, chatId, "@Mara go on.");
+      expect(await speakerOf(engine, chatId)).toBe("Mara");
+    });
+  });
+
+  it("lets others answer in a normal story without being told to", async () => {
+    const { engine } = await connected();
+    expect((await engine.request("settings.get")).groupReplies).toBe("several");
+  });
 });
 
 describe("the default preset", () => {

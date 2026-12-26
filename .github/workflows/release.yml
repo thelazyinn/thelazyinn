@@ -162,8 +162,12 @@ jobs:
           path: apps/inn/release/TheLazyInn-*-android.apk
           if-no-files-found: error
 
+  ios:
+    needs: prepare
+    uses: ./.github/workflows/ios.yml
+
   release:
-    needs: [prepare, desktop, android]
+    needs: [prepare, desktop, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write

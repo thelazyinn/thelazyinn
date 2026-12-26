@@ -52,7 +52,7 @@ export function VoicePicker({
         id={id}
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base md:min-h-8 md:text-[13px]"
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label"
       >
         <span className={cx("min-w-0 flex-1 truncate", !name && "text-muted")}>
           {name || emptyLabel}
@@ -183,9 +183,7 @@ function VoiceSheet({
               )}
             </div>
           )}
-          <p className="text-[13px] leading-snug text-muted">
-            Listening to a voice costs a little.
-          </p>
+          <p className="text-label leading-snug text-muted">Listening to a voice costs a little.</p>
           <ul className="flex flex-col gap-1">
             {shown.map((voice) => (
               <VoiceRow
@@ -199,7 +197,7 @@ function VoiceSheet({
               />
             ))}
             {shown.length === 0 && !typed && (
-              <li className="px-2 py-3 text-[13px] text-muted">No voice fits. Show more above.</li>
+              <li className="px-2 py-3 text-label text-muted">No voice fits. Show more above.</li>
             )}
             {typed && !shown.some(({ id }) => id === typed) && (
               <VoiceRow

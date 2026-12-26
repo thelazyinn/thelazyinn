@@ -111,7 +111,7 @@ export function LooksPanel({ person }: { person: LooksOf }) {
     </div>
   ) : (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-[13px] text-muted">Not written yet. Pictures use this to draw them.</p>
+      <p className="text-label text-muted">Not written yet. Pictures use this to draw them.</p>
       <Button size="sm" onClick={() => setText("")}>
         <Pencil aria-hidden />
         Add looks
@@ -171,7 +171,7 @@ export function MissingLooksSheet({
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Pictures come out closer when each person's looks are written down. These have none yet.
         </p>
         {people?.map((person) => {

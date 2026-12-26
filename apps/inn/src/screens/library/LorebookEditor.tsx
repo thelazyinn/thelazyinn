@@ -138,7 +138,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </>
       }
     >
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
         The AI gets an entry when the story mentions one of its words. You can turn lorebooks off
         for all stories under your list of lorebooks, or for one story in its details.
       </p>
@@ -199,7 +199,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </Field>
       </Section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="flex-1 px-1 text-[13px] font-semibold text-text">
+        <h2 className="flex-1 px-1 text-label font-semibold text-text">
           Entries ({form.entries.length})
         </h2>
         <Button onClick={add}>
@@ -292,7 +292,7 @@ function NumberInput({
       inputMode="numeric"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-11 w-32 rounded-xl border border-line bg-bg px-3 text-base md:h-8 md:text-[13px]"
+      className="h-11 w-32 rounded-xl border border-line bg-bg px-3 text-base pointer-fine:h-8 pointer-fine:text-label"
     />
   );
 }
@@ -367,7 +367,7 @@ function Picker({
         ) : !items ? (
           <Loading />
         ) : items.length === 0 ? (
-          <p className="py-2 text-[13px] leading-snug text-muted">{empty}</p>
+          <p className="py-2 text-label leading-snug text-muted">{empty}</p>
         ) : (
           items.map((item) => (
             <Toggle

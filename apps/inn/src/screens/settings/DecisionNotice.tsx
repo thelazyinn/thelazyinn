@@ -6,7 +6,7 @@ export function DecisionNotice({ children }: { children: string }) {
   const settings = useSettings();
   if (!settings || settings.decisionModel) return null;
   return (
-    <p className="rounded-xl border border-hairline bg-surface px-3 py-2 text-[13px] leading-snug text-muted">
+    <p className="rounded-xl border border-hairline bg-surface px-3 py-2 text-label leading-snug text-muted">
       {children}{" "}
       <a className="text-primary underline" href={href("settings", "models")}>
         Choose a decision model

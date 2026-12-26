@@ -1,3 +1,4 @@
+import { setSoundSession } from "../../lib/soundSession";
 import type { Microphone } from "./dictationStore";
 import { createDownsampler } from "./stretches";
 
@@ -35,18 +36,21 @@ export async function openMicrophone(
 ): Promise<Microphone> {
   // Browsers offer it only to pages with a secure address.
   if (!navigator.mediaDevices) throw new MicrophoneError("unsupported");
+  setSoundSession("play-and-record");
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
   } catch (error) {
+    setSoundSession("playback");
     throw new MicrophoneError(WHY[(error as Error).name] ?? "busy");
   }
   const context = new AudioContext();
   const close = () => {
     for (const track of stream.getTracks()) track.stop();
     void context.close();
+    setSoundSession("playback");
   };
   try {
     const address = URL.createObjectURL(new Blob([COLLECTOR], { type: "text/javascript" }));

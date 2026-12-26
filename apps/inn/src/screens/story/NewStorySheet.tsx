@@ -91,7 +91,7 @@ export function NewStorySheet({
             <a
               href={href("library")}
               onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary md:min-h-9"
+              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary pointer-fine:min-h-9"
             >
               Go to the library
             </a>
@@ -101,7 +101,7 @@ export function NewStorySheet({
       {characters.data && characters.data.length > 0 && (
         <div className="flex flex-col gap-5">
           <section aria-label="Characters">
-            <h3 className="mb-2 text-[13px] font-medium">
+            <h3 className="mb-2 text-label font-medium">
               Who is in the story? Choose one or more.
             </h3>
             <div className="relative mb-2">
@@ -158,7 +158,7 @@ export function NewStorySheet({
           </section>
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-[13px] font-medium">Who are you?</h3>
+              <h3 className="text-label font-medium">Who are you?</h3>
               <Button
                 look="quiet"
                 size="xs"
@@ -183,7 +183,7 @@ export function NewStorySheet({
             />
           </section>
           <section>
-            <h3 className="mb-2 text-[13px] font-medium">How does it begin?</h3>
+            <h3 className="mb-2 text-label font-medium">How does it begin?</h3>
             <Segments
               label="How the story begins"
               value={start}

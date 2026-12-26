@@ -225,7 +225,7 @@ export function AddonStrip({
                 <AddonIcon icon={icon} />
                 <span
                   className={cx(
-                    "text-[13px] font-semibold text-text",
+                    "text-label font-semibold text-text",
                     chips.length > 0 && !isOpen ? "max-w-[45%] shrink-0 truncate" : "truncate",
                   )}
                 >

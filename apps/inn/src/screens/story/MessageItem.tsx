@@ -395,9 +395,7 @@ export const MessageItem = memo(function MessageItem({
   const boxWidthClass = look.width ? WIDTH_BUBBLE[look.width] : "";
 
   const stoppedTag = message.status === "stopped" && (
-    <span className="rounded bg-accent px-1.5 py-0.5 font-sans text-[11px] text-muted">
-      Stopped
-    </span>
+    <span className="rounded bg-accent px-1.5 py-0.5 font-sans text-tiny text-muted">Stopped</span>
   );
   // On a page and in a script the name is part of the story's text, and opens the character.
   const nameTag = (className: string) => (
@@ -448,7 +446,7 @@ export const MessageItem = memo(function MessageItem({
                     </PartSlot>
                   )}
                   {message.status === "stopped" && (
-                    <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
+                    <span className="rounded bg-accent px-1.5 py-0.5 text-tiny text-muted">
                       Stopped
                     </span>
                   )}
@@ -503,7 +501,7 @@ export const MessageItem = memo(function MessageItem({
                     "w-6 rounded-md max-md:aspect-square md:w-9 md:rounded-lg",
                     isStreaming && "inn-breathing",
                   )}
-                  letterClassName="text-xs md:text-sm"
+                  letterClassName="text-xs pointer-fine:text-sm"
                 />
               </Peekable>
             </PartSlot>
@@ -520,7 +518,7 @@ export const MessageItem = memo(function MessageItem({
               <div
                 className={cx(
                   "mb-0.5 flex items-center gap-2 px-0.5 font-sans",
-                  look.showPortrait && "max-md:mb-1 max-md:min-h-6 max-md:pl-8",
+                  look.showPortrait && "max-md:mb-1 max-pointer-fine:min-h-6 max-md:pl-8",
                 )}
               >
                 {look.showName && (
@@ -529,7 +527,7 @@ export const MessageItem = memo(function MessageItem({
                   </PartSlot>
                 )}
                 {message.status === "stopped" && (
-                  <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] text-muted">
+                  <span className="rounded bg-accent px-1.5 py-0.5 text-tiny text-muted">
                     Stopped
                   </span>
                 )}
@@ -945,7 +943,7 @@ function Editor({
         value={text}
         rows={5}
         autoFocus
-        className="font-reading text-base leading-[var(--inn-line-height)] md:text-[length:var(--inn-text-size)]"
+        className="font-reading text-[length:var(--inn-input-size)] leading-[var(--inn-line-height)]"
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && onClose()}
       />

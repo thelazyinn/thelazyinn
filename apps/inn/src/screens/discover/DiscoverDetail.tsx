@@ -351,7 +351,7 @@ export function DiscoverDetail({
 
       {preview?.kind === "addon" && (
         <Section title="Permissions & compatibility">
-          <dl className="flex flex-col gap-1.5 text-[13px]">
+          <dl className="flex flex-col gap-1.5 text-label">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">SDK version</dt>
               <dd className="font-mono text-text">{preview.info.manifest.sdkVersion}</dd>
@@ -377,7 +377,7 @@ export function DiscoverDetail({
       )}
 
       <Section title="Details">
-        <dl className="flex flex-col gap-1.5 text-[13px]">
+        <dl className="flex flex-col gap-1.5 text-label">
           <div className="flex justify-between gap-4">
             <dt className="text-muted">Type</dt>
             <dd className="text-text">{KIND_WORD[item.kind] ?? item.kind}</dd>

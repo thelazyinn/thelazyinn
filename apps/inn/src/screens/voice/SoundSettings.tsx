@@ -45,7 +45,7 @@ function SectionChips({
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-[13px] font-medium text-text">Kinds of sounds</legend>
+      <legend className="mb-1.5 text-label font-medium text-text">Kinds of sounds</legend>
       <div className="flex flex-wrap gap-1.5">
         {offered.map((id) => {
           const isOn = chosen.includes(id);
@@ -100,7 +100,7 @@ export function SoundSettings() {
             chosen={settings.soundSections}
             onChange={(soundSections) => void save({ soundSections })}
           />
-          <p className="-mt-1 text-[13px] leading-snug text-muted">
+          <p className="-mt-1 text-label leading-snug text-muted">
             Each story gets the kinds that fit it, and you can change them there. Basic sounds such
             as weather, steps and doors are always there.
           </p>
@@ -221,7 +221,7 @@ function KeptSounds({ settings }: { settings: Settings }) {
   const share = progress && progress.total > 0 ? progress.done / progress.total : 0;
   return (
     <div className="flex flex-col gap-2">
-      <p role="status" className="text-[13px] leading-snug text-muted tabular-nums">
+      <p role="status" className="text-label leading-snug text-muted tabular-nums">
         {isDownloading
           ? `Downloading, ${Math.round(share * 100)}%`
           : isWhole

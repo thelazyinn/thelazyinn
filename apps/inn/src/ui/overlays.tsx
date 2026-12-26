@@ -125,7 +125,7 @@ export function Sheet({
             "fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
             side ? "inn-dialog-side" : "inn-dialog",
             side
-              ? "inset-y-0 right-0 w-96 rounded-none border-y-0 border-r-0"
+              ? "inset-y-0 right-0 w-[24rem] rounded-none border-y-0 border-r-0"
               : cx(
                   "top-1/2 left-1/2 max-h-[85dvh] w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl",
                   wideModal ? "max-w-3xl" : "max-w-lg",
@@ -212,7 +212,7 @@ export function Menu({
                   disabled={item.isDisabled}
                   onClick={item.onSelect}
                   className={cx(
-                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 md:min-h-8 md:text-[13px] [&_svg]:size-4 [&_svg]:shrink-0",
+                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 pointer-fine:min-h-8 pointer-fine:text-label [&_svg]:size-4 [&_svg]:shrink-0",
                     item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
                   )}
                   render={(props, state) => (
@@ -290,7 +290,7 @@ function ToastList() {
               <BToast.Content className="min-w-0 flex-1 py-1">
                 {toast.title && <BToast.Title className="font-medium text-text" />}
                 {toast.description && (
-                  <BToast.Description className="mt-0.5 break-words text-[13px] text-muted" />
+                  <BToast.Description className="mt-0.5 break-words text-label text-muted" />
                 )}
               </BToast.Content>
               {toast.actionProps?.children && (

@@ -106,7 +106,7 @@ function JoinPage({ isResuming, onCancel }: { isResuming: boolean; onCancel: () 
       <div className="my-auto flex w-full max-w-md flex-col gap-6">
         <header className="flex flex-col items-center gap-3 text-center">
           <BrandLockup iconSize={34} wordmarkClass="h-5" />
-          <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">
+          <h1 className="text-display/[1.15] font-semibold tracking-tight">
             Sync with your other device
           </h1>
         </header>
@@ -132,7 +132,7 @@ function Connect({ onSkip }: { onSkip: () => void }) {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">Connect an AI</h1>
+        <h1 className="text-display/[1.15] font-semibold tracking-tight">Connect an AI</h1>
         <p className="mt-2 text-sm text-muted text-pretty">
           Pick an AI service you use, paste your key, and we'll test it locally.
         </p>
@@ -228,7 +228,7 @@ function Starter() {
   return (
     <>
       <div className="text-center">
-        <h1 className="text-[28px]/[1.15] font-semibold tracking-tight">Meet someone</h1>
+        <h1 className="text-display/[1.15] font-semibold tracking-tight">Meet someone</h1>
         <p className="mt-2 text-sm text-muted text-pretty">
           Pick a companion to start with. You can edit them or bring your own cards anytime.
         </p>

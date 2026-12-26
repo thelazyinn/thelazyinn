@@ -54,6 +54,9 @@ async function checkLatestRelease(): Promise<UpdateInfo | null> {
   return { version: latest, url, mode: "external" };
 }
 
+/** iPhones install through AltStore or SideStore, which this page explains. */
+const IPHONE_PAGE = "https://thelazyinn.app/download";
+
 export function UpdateCheck() {
   const { attempt, toast } = useFeedback();
   const [isChecking, setIsChecking] = useState(false);
@@ -113,7 +116,7 @@ export function UpdateCheck() {
       return;
     }
 
-    openPage(found.url);
+    openPage(platform.phone === "ios" ? IPHONE_PAGE : found.url);
   };
 
   const restart = async () => {
@@ -222,6 +225,11 @@ export function UpdateCheck() {
           >
             Release notes
           </button>
+          {platform.phone === "ios" && (
+            <span className="mt-1 block text-muted">
+              If you added our source to AltStore or SideStore, update it there.
+            </span>
+          )}
         </p>
       )}
     </div>

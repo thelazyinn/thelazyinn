@@ -33,13 +33,6 @@ export type StreamReveal = (typeof STREAM_REVEALS)[number];
 export const REVEAL_LOOKS = ["focus", "rise", "ink", "ember"] as const;
 export type RevealLook = (typeof REVEAL_LOOKS)[number];
 
-export const STORY_TYPOGRAPHY_DEFAULTS = {
-  textSize: 15,
-  lineHeight: 1.7,
-  paragraphGap: 0.75,
-  conversationWidth: "default" as ConversationWidth,
-} as const;
-
 export const STORY_TYPOGRAPHY_BOUNDS = {
   textSize: { min: 13, max: 24, step: 1 },
   lineHeight: { min: 0.5, max: 2, step: 0.05 },
@@ -143,9 +136,10 @@ export type SharedSettings = {
 /** Choices that belong to this device. */
 export type DeviceSettings = {
   uiScale: UiScale;
-  textSize: number;
-  lineHeight: number;
-  paragraphGap: number;
+  /** Null for these three means what is usual on this kind of device. */
+  textSize: number | null;
+  lineHeight: number | null;
+  paragraphGap: number | null;
   conversationWidth: ConversationWidth;
   streamReveal: StreamReveal;
   /** How new words or paragraphs come in, when they don't just appear. */
@@ -230,7 +224,7 @@ const SHARED: SharedSettings = {
   dictationModel: null,
   wordsModel: null,
   dictationWords: true,
-  groupReplies: "voice",
+  groupReplies: "several",
   readReplies: false,
   talkModel: null,
   talkSpeechModel: null,
@@ -247,10 +241,10 @@ const SHARED: SharedSettings = {
 };
 const DEVICE: DeviceSettings = {
   uiScale: "default",
-  textSize: STORY_TYPOGRAPHY_DEFAULTS.textSize,
-  lineHeight: STORY_TYPOGRAPHY_DEFAULTS.lineHeight,
-  paragraphGap: STORY_TYPOGRAPHY_DEFAULTS.paragraphGap,
-  conversationWidth: STORY_TYPOGRAPHY_DEFAULTS.conversationWidth,
+  textSize: null,
+  lineHeight: null,
+  paragraphGap: null,
+  conversationWidth: "default",
   streamReveal: "smooth",
   revealLook: "focus",
   vibration: "organic",

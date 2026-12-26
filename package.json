@@ -36,7 +36,8 @@
       "esbuild"
     ],
     "patchedDependencies": {
-      "capacitor-stream-http@0.2.2": "patches/capacitor-stream-http@0.2.2.patch"
+      "capacitor-stream-http@0.2.2": "patches/capacitor-stream-http@0.2.2.patch",
+      "@capacitor-community/sqlite@8.1.1": "patches/@capacitor-community__sqlite@8.1.1.patch"
     }
   }
 }

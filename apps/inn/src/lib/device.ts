@@ -13,7 +13,8 @@ function systemOf(): DeviceKind["os"] {
   const text = `${hints()?.platform ?? ""} ${navigator.userAgent}`;
   if (/android/i.test(text)) return "android";
   if (/iphone|ipad|ipod/i.test(text)) return "ios";
-  if (/mac/i.test(text)) return "mac";
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  if (/mac/i.test(text)) return navigator.maxTouchPoints > 1 ? "ios" : "mac";
   if (/win/i.test(text)) return "windows";
   if (/linux|cros/i.test(text)) return "linux";
   return "other";
@@ -22,7 +23,7 @@ function systemOf(): DeviceKind["os"] {
 /** What kind of device and app this is, for the icon the other devices show. */
 export function deviceKind(): DeviceKind {
   const os = systemOf();
-  if (platform.target === "capacitor") return { app: "android", os: "android" };
+  if (platform.phone) return { app: platform.phone, os: platform.phone };
   return { app: platform.target === "electron" ? "desktop" : "web", os };
 }
 
@@ -47,6 +48,7 @@ function browserName(): string {
 /** A name to start from, before the phone's model is known. */
 export function guessDeviceName(): string {
   const { app, os } = deviceKind();
+  if (app === "ios") return /iphone/i.test(navigator.userAgent) ? "My iPhone" : "My iPad";
   if (app === "web") return `${browserName()} on ${SYSTEM_NAMES[os]}`;
   return `My ${SYSTEM_NAMES[os]}`;
 }

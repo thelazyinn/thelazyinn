@@ -9,7 +9,7 @@ Because The Lazy Inn has no cloud account, **backups are plain `.zip` files** (`
 
 1. Open **Settings → Backup**.
 2. Click **Save backup**.
-3. Save the `.zip` file wherever you like. On Android, files save directly into `Documents/The Lazy Inn/`.
+3. Save the `.zip` file wherever you like. On Android, files save directly into `Documents/The Lazy Inn/`. On iPhone and iPad, look in the **Files** app under **On My iPhone → The LazyInn**.
 
 ### What is included in a backup
 

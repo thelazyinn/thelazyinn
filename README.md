@@ -6,7 +6,7 @@
 
 **One app. Any kind of story.**
 
-A free, open-source, local-first app for roleplay and storytelling with AI — running on **Desktop** (macOS & Windows), **Android**, and the **Web**.  
+A free, open-source, local-first app for roleplay and storytelling with AI — running on **Desktop** (macOS & Windows), **Android**, **iPhone & iPad**, and the **Web**.  
 Keep it as calm as a book, or build it up into a full tabletop game with sandboxed addons. No account needed.
 
 [![CI](https://github.com/thelazyinn/thelazyinn/actions/workflows/ci.yml/badge.svg)](https://github.com/thelazyinn/thelazyinn/actions/workflows/ci.yml)
@@ -74,15 +74,17 @@ Most roleplay frontends make you pick between *simple but rigid* and *powerful b
 | **macOS** (`arm64` & `x64`) | Download `.dmg` from [thelazyinn.app/download](https://thelazyinn.app/download) | In-app SHA-256 verified `.dmg` download & open |
 | **Windows** (`x64`) | Download installer from [thelazyinn.app/download](https://thelazyinn.app/download) | In-app download with **Restart to install** |
 | **Android** (`.apk`) | Download signed `.apk` from [thelazyinn.app/download](https://thelazyinn.app/download) | In-app SHA-256 verified APK download & native update prompt |
+| **iPhone & iPad** (`.ipa`) | Add `https://thelazyinn.app/altstore.json` to AltStore or SideStore ([guide](https://thelazyinn.app/docs/guide/iphone)) | Through AltStore or SideStore |
 
 Every GitHub Release ships with `SHA256SUMS.txt` on the [Releases page](https://github.com/thelazyinn/thelazyinn/releases/latest).
 
 <details>
-<summary>First-launch notes for macOS, Windows, and Android</summary>
+<summary>First-launch notes for macOS, Windows, Android, and iPhone</summary>
 
 - **macOS:** Builds are currently ad-hoc signed rather than notarized. If Gatekeeper blocks first launch, open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine "/Applications/The LazyInn.app"`.
 - **Windows:** Installers are not yet Authenticode-signed. If SmartScreen appears, click **More info → Run anyway**.
 - **Android:** APKs are release-signed. If Google Play Protect warns about direct sideloading, tap **More details → Install anyway**. On first in-app update, Android will ask you to allow *Install unknown apps* for The LazyInn.
+- **iPhone & iPad:** The app is unsigned, and AltStore or SideStore signs it with your own Apple ID. With a free one it has to be renewed every 7 days, which both tools do for you.
 
 See the [Troubleshooting guide](https://thelazyinn.app/docs/guide/troubleshooting) for more details.
 </details>
@@ -208,7 +210,7 @@ pnpm exec electron-builder --mac dmg zip --arm64 --x64   # macOS
 pnpm exec electron-builder --win nsis --x64              # Windows (run on Windows)
 ```
 
-Android Gradle build instructions live in [apps/inn/README.md](./apps/inn/README.md).
+Android and iPhone build instructions live in [apps/inn/README.md](./apps/inn/README.md).
 </details>
 
 ### Workspace layout
@@ -223,7 +225,7 @@ thelazyinn/
 │   ├── sdk/                  # @thelazyinn/sdk (MIT, zero deps, published to npm)
 │   ├── knapsync/             # encrypted sync engine (git submodule, MIT, its own repository)
 │   ├── core/                 # @thelazyinn/core (engine, SQLite storage, presets, addon host)
-│   ├── platform/             # @thelazyinn/platform (web, Electron & Android bridges)
+│   ├── platform/             # @thelazyinn/platform (web, Electron & phone bridges)
 │   ├── node-host/            # @thelazyinn/node-host (desktop main process & test host)
 │   └── addons/               # bundled addon (mood-tracker)
 ├── docs/                     # architecture, decisions, content policy, README screenshots
@@ -285,7 +287,7 @@ Core features ship natively out of the box, AI services are added to the app its
 - [ ] Multiplayer rooms (WebRTC / LAN)
 - [ ] Community Addons Hub
 - [ ] Homebrew tap
-- [ ] Linux & iOS builds
+- [ ] Linux builds
 - [ ] App signing & notarization
 
 </details>

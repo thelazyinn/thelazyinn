@@ -31,7 +31,7 @@ Press the button at the top right to open it. It holds everything that belongs t
 - The box stays compact until you focus it or type. Then it opens to the full width above the buttons.
 - **Take back** puts what you wrote back in the box, so you never lose typed text.
 - **Write as me** asks the AI to suggest your next line. If it fails, the app shows you the error.
-- In a group, one character answers each message. To let them answer each other too, open the story’s side panel and set **After each message** to **Whoever has something to say**. After each reply, your decision model looks at the last messages and says whose turn it is, theirs or yours. After six replies it’s always yours. Send something or press **Stop** to step in. Each reply costs as much as any other.
+- In a group, whoever has something to say answers, and characters can answer each other. After each reply, your decision model looks at the last messages and says whose turn it is, theirs or yours. After six replies it’s always yours. Send something or press **Stop** to step in. When the same character has answered you first twice in a row, someone else goes first next time, unless nobody else is there. Each reply costs as much as any other. If you want one answer to each message, open the story’s side panel and set **After each message** to **One person answers**.
 - Type `/` for commands such as `/continue`, `/note` or `/me`, `#` for a text saved in **Library → Saved texts**, and `@` for a name in a group.
 - The small ring shows how full [the AI’s memory](/docs/guide/memory) is.
 - **Latest** takes you back to the end of the story.
@@ -62,7 +62,7 @@ Create a new persona without leaving the story. **New persona** is in the menu o
 Open **Settings → Appearance** and choose **Off**, **Subtle** or **Organic**.
 
 - Taps follow the words as they appear, scaled to word length. Short words are skipped, and the taps stop when the reply ends.
-- On the Android app they play as native taps. On the web, the app uses the browser’s vibration support, which only some devices have.
+- In the Android and iPhone apps they play as native taps. On the web, the app uses the browser’s vibration support, which only some devices have.
 
 ## Desktop and Library touches
 

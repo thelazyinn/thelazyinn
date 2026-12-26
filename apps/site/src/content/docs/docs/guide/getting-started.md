@@ -13,6 +13,7 @@ The Lazy Inn runs entirely on your device with no account, no cloud login, and n
 | **macOS** | Download the Apple Silicon (`arm64`) or Intel (`x64`) `.dmg` from [/download](/download) | Drag **The LazyInn** into Applications. Currently unsigned—see [Troubleshooting](/docs/guide/troubleshooting#macos-says-the-app-is-damaged-or-unidentified) for first launch. |
 | **Windows** | Download the `x64` installer from [/download](/download) | Standard installer. Supports in-app updates with restart-to-install from `v0.1.2` onward. |
 | **Android** | Download the signed `.apk` from [/download](/download) | Install directly on Android. Supports in-app APK updates from `v0.1.2` onward. |
+| **iPhone & iPad** | Add our source to AltStore or SideStore, from [/download](/download) | Needs a free Apple ID and a renewal every 7 days. See [The iPhone and iPad app](/docs/guide/iphone). |
 
 ## First launch
 
@@ -46,3 +47,4 @@ The small **ⓘ** beside a section opens its page in this guide.
   - On **Windows**, the update downloads inside the app and installs when you click **Restart to install**.
   - On **macOS**, the matching `.dmg` downloads inside the app, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and opens ready to drag into Applications.
   - On **Android**, the signed `.apk` downloads inside the app, verifies its SHA-256 checksum, and opens Android’s native **Update app?** prompt.
+- **iPhone & iPad:** update in AltStore or SideStore.

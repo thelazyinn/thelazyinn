@@ -1,6 +1,6 @@
 ---
 title: Syncing between devices
-description: Keep stories, characters, and settings in step across desktop, Android, and web using your own encrypted storage.
+description: Keep stories, characters, and settings in step across desktop, Android, iPhone, and web using your own encrypted storage.
 ---
 
 The Lazy Inn can sync your stories across devices with **no account with us**. Everything is compressed and encrypted on your device before it leaves. Add a sync password if you want to be the only one who can read the copy in your storage.
@@ -13,7 +13,7 @@ Sync works differently from version 0.3. Update all your devices before you set 
 
 You pick where the encrypted files live. The app supports three built-in options, plus any storage service added by an installed addon.
 
-| Service | Best for | Desktop & Android | Browser app | Request limit |
+| Service | Best for | Desktop & phone apps | Browser app | Request limit |
 | --- | --- | --- | --- | --- |
 | **Google Drive** | Most people (easiest setup) | Yes | Yes | Shared by all app users |
 | **WebDAV** | Nextcloud, Synology, Koofr, InfiniCLOUD | Yes | No | Your own account |

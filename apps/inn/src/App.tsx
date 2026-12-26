@@ -225,11 +225,11 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
   const showRailMark = platform.desktop?.titleBar !== "mac";
   return (
-    <div className="flex h-dvh flex-col-reverse bg-bg md:flex-row">
+    <div className="flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row">
       <nav
         aria-label="Main"
         className={cx(
-          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[86px] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:pt-[max(0.75rem,var(--inn-mac-controls-top))] md:pb-3",
+          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[calc(86px+var(--inn-safe-left))] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
           place.tab === "story" && "hidden md:flex",
         )}
       >
@@ -251,7 +251,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               href={href(tab)}
               aria-current={isActive ? "page" : undefined}
               className={cx(
-                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-tiny font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
                 isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}

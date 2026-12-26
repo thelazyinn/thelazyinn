@@ -159,13 +159,13 @@ function Status() {
         </p>
       )}
       {saved?.kind === "drive" && saved.account && (
-        <p className="text-[13px] leading-snug break-words text-muted">
+        <p className="text-label leading-snug break-words text-muted">
           Google Drive, {saved.account}
         </p>
       )}
       <ActivityLine activity={status.activity} />
       {status.relay === "old" && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Your relay is out of date, so changes go through storage only.
         </p>
       )}
@@ -228,7 +228,7 @@ function JoinAgain({ isMoved }: { isMoved: boolean }) {
         <EnterPassword value={password} onChange={setPassword} />
       ) : (
         isMoved && (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             The password was taken off, so anyone who gets into your storage could read your
             stories. Carry on only if that was you.
           </p>
@@ -253,7 +253,7 @@ function Questions() {
     <Section title="Changed on two devices">
       {stories.map((story) => (
         <Button key={story.item} className="self-start" onClick={() => go("story", story.id)}>
-          <span className="max-w-64 truncate">{story.title || "Untitled"}</span>
+          <span className="max-w-[16rem] truncate">{story.title || "Untitled"}</span>
         </Button>
       ))}
       {rest.length > 0 && (
@@ -262,7 +262,7 @@ function Questions() {
         </Button>
       )}
       {elsewhere > 0 && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           {elsewhere === 1 ? "1 thing waits" : `${elsewhere} things wait`} for a choice on another
           device.
         </p>
@@ -320,7 +320,7 @@ function Devices() {
         ))}
       </ul>
       {shown.length === 0 && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           No other device yet. On the other device, choose Set up sync and sign in to the same
           storage. It shows up here.
         </p>

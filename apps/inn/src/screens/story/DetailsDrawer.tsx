@@ -105,7 +105,7 @@ function saveFolds(next: FoldState): void {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-hairline py-4 first:pt-1 last:border-b-0">
-      <h3 className="mb-2.5 text-[13px] font-semibold tracking-tight text-text">{title}</h3>
+      <h3 className="mb-2.5 text-label font-semibold tracking-tight text-text">{title}</h3>
       {children}
     </section>
   );
@@ -143,7 +143,7 @@ function FoldableBlock({
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold tracking-tight text-text">{title}</span>
+          <span className="block text-label font-semibold tracking-tight text-text">{title}</span>
           {!isOpen && <span className="block truncate text-xs text-muted">{summary}</span>}
         </span>
       </button>
@@ -485,7 +485,7 @@ export function DetailsDrawer({
         <SidePanel isOpen={isOpen} side="right">
           <aside
             aria-label="About this story"
-            className="flex h-full w-84 shrink-0 flex-col border-l border-hairline bg-sidebar"
+            className="flex h-full w-[21rem] shrink-0 flex-col border-l border-hairline bg-sidebar"
           >
             <header className="inn-drag flex min-h-13 shrink-0 items-center gap-2 border-b border-hairline pr-[calc(0.5rem+var(--inn-win-controls-right))] pl-4">
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
@@ -577,7 +577,7 @@ function StoryAddonsSection({
         </section>
       )}
       {list.length === 0 ? (
-        <p className="text-[13px] leading-snug text-muted">No story addons are turned on.</p>
+        <p className="text-label leading-snug text-muted">No story addons are turned on.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {list.map((addon) => (
@@ -658,7 +658,7 @@ function StoryAddonCard({
   return (
     <li className="rounded-xl border border-hairline bg-card/70 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[13px] font-semibold">{addon.name}</span>
+        <span className="min-w-0 truncate text-label font-semibold">{addon.name}</span>
         <Toggle
           label="Use in this story"
           checked={addon.isEnabledInStory}
@@ -835,7 +835,7 @@ function UtilityRow({
       type="button"
       onClick={onClick}
       className={cx(
-        "flex min-h-10 w-full items-center gap-2.5 px-3 text-left text-[13px] font-medium transition-colors hover:bg-accent/70 md:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0",
+        "flex min-h-10 w-full items-center gap-2.5 px-3 text-left text-label font-medium transition-colors hover:bg-accent/70 pointer-fine:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0",
         isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
       )}
     >

@@ -89,6 +89,7 @@ More: [Backups](/docs/guide/backups-and-devices) · [Syncing between devices](/d
 ### Stories
 
 - [Getting started](/docs/guide/getting-started) — download or open the web app, and look around.
+- [The iPhone and iPad app](/docs/guide/iphone) — install it with AltStore or SideStore, and keep it running.
 - [Writing a story](/docs/guide/writing-a-story) — openings, the message box and message menus.
 - [The story side panel](/docs/guide/story-panel) — everything you can set for one story.
 - [The AI’s memory](/docs/guide/memory) — what to do when a story gets long.

@@ -445,7 +445,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
               <TextInput
                 type="search"
                 aria-label="Search"
-                placeholder="Search by name, tag or author…"
+                placeholder="Name, tag or author…"
                 className="pl-9"
                 value={typed}
                 onChange={(e) => {

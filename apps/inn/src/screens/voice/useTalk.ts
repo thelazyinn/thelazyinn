@@ -1,12 +1,13 @@
 import type { StoredMessage, TalkCue } from "@thelazyinn/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ask, useEngineEvent } from "../../lib/engine";
+import { ask, platform, useEngineEvent } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { useFeedback } from "../../ui/overlays";
 import { useBuzz } from "../story/haptics";
 import { createDictation } from "./dictationStore";
 import { createHeldScene } from "./heldScene";
 import { openMicrophone } from "./microphone";
+import { FRAME_RATE } from "./pace";
 import { player as reader } from "./player";
 import { createPlayer } from "./playerStore";
 import { createScape } from "./scapePlayer";
@@ -160,5 +161,17 @@ export function useStayAwake() {
       document.removeEventListener("visibilitychange", hold);
       void lock?.release();
     };
+  }, []);
+}
+
+/** A slower screen for a long talk. On a phone every frame of the whole screen costs battery. */
+export function useCalmScreen() {
+  useEffect(() => {
+    const limit = (rate: number | null) =>
+      platform.limitFrameRate?.(rate).catch((error: unknown) => {
+        console.warn("The screen's frame rate can't be changed", error);
+      });
+    void limit(FRAME_RATE);
+    return () => void limit(null);
   }, []);
 }

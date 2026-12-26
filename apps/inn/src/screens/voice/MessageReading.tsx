@@ -194,7 +194,7 @@ export function ReadingPill({
                 name={name}
                 hash={member?.avatarHash}
                 className="aspect-square! w-7 rounded-full!"
-                letterClassName="text-[11px]"
+                letterClassName="text-tiny"
               />
               {isBar && <span className="max-w-24 truncate pl-1 text-xs font-medium">{name}</span>}
               <Wave

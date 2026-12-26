@@ -1,10 +1,10 @@
 /** What kind of device it is, carried in the device's name so no sync format changes. */
 export type DeviceKind = {
-  app: "web" | "desktop" | "android";
+  app: "web" | "desktop" | "android" | "ios";
   os: "mac" | "windows" | "linux" | "android" | "ios" | "other";
 };
 
-const APPS = new Set<string>(["web", "desktop", "android"]);
+const APPS = new Set<string>(["web", "desktop", "android", "ios"]);
 const SYSTEMS = new Set<string>(["mac", "windows", "linux", "android", "ios", "other"]);
 const SEPARATOR = "\u001f";
 

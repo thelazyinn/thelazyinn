@@ -60,7 +60,7 @@ export function CharacterPeek({
           <ErrorState error={error} onRetry={() => void reload()} />
         ) : (
           description && (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text/90">
+            <p className="whitespace-pre-wrap text-label leading-relaxed text-text/90">
               {description}
             </p>
           )

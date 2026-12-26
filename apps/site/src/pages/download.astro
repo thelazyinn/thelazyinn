@@ -3,7 +3,7 @@ import Icon from "../components/Icon.astro";
 import Ornament from "../components/Ornament.astro";
 import PlatformIcon from "../components/PlatformIcon.astro";
 import Base from "../layouts/Base.astro";
-import { RELEASE_TAG, RELEASE_URL, releaseAsset, SITE } from "../site";
+import { HAS_IPHONE_APP, RELEASE_TAG, RELEASE_URL, releaseAsset, SITE } from "../site";
 
 const v = SITE.version;
 const FILES = {
@@ -13,13 +13,15 @@ const FILES = {
   macIntelZip: releaseAsset(`TheLazyInn-${v}-mac-x64.zip`),
   winExe: releaseAsset(`TheLazyInn-${v}-win-x64.exe`),
   androidApk: releaseAsset(`TheLazyInn-${v}-android.apk`),
+  iosIpa: releaseAsset(`TheLazyInn-${v}-ios-unsigned.ipa`),
   checksums: releaseAsset("SHA256SUMS.txt"),
 } as const;
+const SIDESTORE = `sidestore://source?url=${encodeURIComponent(SITE.iphoneSource)}`;
 ---
 
 <Base
   title="Download — The Lazy Inn"
-  description="Download The Lazy Inn for macOS, Windows, Android, or open it straight in your browser. Free, open source, and local-first."
+  description="Download The Lazy Inn for macOS, Windows, Android, iPhone and iPad, or open it straight in your browser. Free, open source, and local-first."
   path="/download"
 >
   <section class="section bloom dl-hero">
@@ -122,15 +124,37 @@ const FILES = {
             <span class="rec-badge"><PlatformIcon name="apple" size={22} /></span>
             <div>
               <h2 class="rec-title">Recommended for iPhone &amp; iPad</h2>
-              <p class="small muted">
-                Use the browser app directly — tap Share → Add to Home Screen for a full-screen app icon, and keep regular backups.
-              </p>
+              {HAS_IPHONE_APP ? (
+                <p class="small muted">
+                  Install it with SideStore or AltStore, which also bring you new versions. With a free Apple ID, Apple makes you renew the app every 7 days, and both tools do that for you. New to this? <a class="text-link" href="/docs/guide/iphone">Read the steps</a>.
+                </p>
+              ) : (
+                <p class="small muted">
+                  Use the browser app directly — tap Share → Add to Home Screen for a full-screen app icon, and keep regular backups.
+                </p>
+              )}
             </div>
           </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href={SITE.web}>Open in the browser</a>
-            <a class="btn" href="#all-downloads">Other platforms</a>
-          </div>
+          {HAS_IPHONE_APP ? (
+            <Fragment>
+              <div class="btn-row">
+                <a class="btn btn-primary" href={SIDESTORE}>
+                  <Icon name="download" />
+                  Add to SideStore
+                </a>
+                <a class="btn" href={FILES.iosIpa}>Download the .ipa</a>
+                <a class="btn" href={SITE.web}>Open in the browser</a>
+              </div>
+              <p class="small muted source">
+                For AltStore, or by hand, add this source: <code>{SITE.iphoneSource}</code>
+              </p>
+            </Fragment>
+          ) : (
+            <div class="btn-row">
+              <a class="btn btn-primary" href={SITE.web}>Open in the browser</a>
+              <a class="btn" href="#all-downloads">Other platforms</a>
+            </div>
+          )}
         </div>
 
         <div class="rec-panel" data-rec-panel="linux" hidden>
@@ -241,11 +265,36 @@ const FILES = {
           </div>
         </li>
 
+        {HAS_IPHONE_APP && (
+          <li data-platform="ios">
+            <div class="plat-name">
+              <span class="plat-icon"><PlatformIcon name="apple" size={22} /></span>
+              <div>
+                <strong>iPhone &amp; iPad</strong>
+                <span class="pill" data-here hidden>This device</span>
+                <p class="small muted">iOS 16 and newer · with AltStore or SideStore</p>
+              </div>
+            </div>
+            <div class="plat-links">
+              <div class="link-group">
+                <span class="small muted">Source: <code class="source-address">{SITE.iphoneSource}</code></span>
+                <div class="dl-actions">
+                  <a class="btn btn-sm btn-primary" href={SIDESTORE}>Add to SideStore</a>
+                  <a class="btn btn-sm" href={FILES.iosIpa}>
+                    <Icon name="download" />
+                    .ipa
+                  </a>
+                </div>
+              </div>
+            </div>
+          </li>
+        )}
+
         <li data-platform="web">
           <div class="plat-name">
             <span class="plat-icon"><PlatformIcon name="globe" size={22} /></span>
             <div>
-              <strong>Browser (Web, iPhone, iPad &amp; Linux)</strong>
+              <strong>{HAS_IPHONE_APP ? "Browser (Web & Linux)" : "Browser (Web, iPhone, iPad & Linux)"}</strong>
               <span class="pill" data-here hidden>This device</span>
               <p class="small muted">Installable PWA · runs locally in your browser with no account</p>
             </div>
@@ -332,7 +381,7 @@ const FILES = {
           </summary>
           <div class="faq-body">
             <p>
-              Open <a href={SITE.web} class="text-link">web.thelazyinn.app</a> in Safari (or any modern browser). On iPhone and iPad, tap <strong>Share → Add to Home Screen</strong> so it opens full-screen like a native app.
+              {HAS_IPHONE_APP && <Fragment>There is an <a href="/docs/guide/iphone" class="text-link">iPhone and iPad app</a>. Without it, open</Fragment>}{!HAS_IPHONE_APP && "Open"} <a href={SITE.web} class="text-link">web.thelazyinn.app</a> in Safari (or any modern browser). On iPhone and iPad, tap <strong>Share → Add to Home Screen</strong> so it opens full-screen like a native app.
             </p>
             <p class="small muted">
               Safari can clear website storage if a site isn't opened for seven days, so export a backup file occasionally from <strong>Settings → Backup</strong>.
@@ -380,8 +429,9 @@ const FILES = {
       }
     }
 
-    const rowKey = detected === "ios" || detected === "linux" ? "web" : detected;
-    const matchRow = document.querySelector<HTMLElement>(`[data-platform="${rowKey}"]`);
+    const matchRow =
+      document.querySelector<HTMLElement>(`[data-platform="${detected}"]`) ??
+      document.querySelector<HTMLElement>('[data-platform="web"]');
     if (matchRow) {
       matchRow.classList.add("is-current");
       matchRow.querySelector<HTMLElement>("[data-here]")?.removeAttribute("hidden");
@@ -472,6 +522,17 @@ const FILES = {
     margin: 0 0 0.25rem;
     font: 500 clamp(1.25rem, 2.5vw, 1.6rem) / 1.25 var(--font-display);
     font-style: normal;
+  }
+
+  .source code,
+  .source-address {
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--inn-text) 9%, var(--inn-card));
+    color: var(--inn-text);
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
   }
 
   .platforms {
