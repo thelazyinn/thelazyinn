@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { checkBoundaries } from "../check-boundaries.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../check-boundaries.mjs", import.meta.url));
 const SDK_PKG = { name: "@thelazyinn/sdk", license: "MIT" };
@@ -21,6 +22,15 @@ function write(path: string, content: string | object) {
 }
 
 function check() {
+  const errors: string[] = checkBoundaries(root);
+  if (errors.length === 0) return { status: 0, output: "" };
+  return {
+    status: 1,
+    output: `Boundary check failed:\n${errors.map((err) => `  - ${err}`).join("\n")}\n`,
+  };
+}
+
+function runCli() {
   const result = spawnSync(process.execPath, [SCRIPT], { cwd: root, encoding: "utf8" });
   return { status: result.status, output: result.stdout + result.stderr };
 }
@@ -53,6 +63,15 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 describe("check-boundaries", () => {
   it("accepts a compliant workspace", () => {
     expect(check()).toMatchObject({ status: 0 });
+  });
+
+  it("exits 0 from the CLI on a compliant workspace and 1 on violations", () => {
+    expect(runCli()).toMatchObject({ status: 0 });
+    write("packages/sdk/src/bad.ts", 'import fs from "node:fs";\n');
+    const failed = runCli();
+    expect(failed.status).toBe(1);
+    expect(failed.output).toContain("Boundary check failed:");
+    expect(failed.output).toContain('"node:fs"');
   });
 
   it("ignores import-like text in comments and strings", () => {
