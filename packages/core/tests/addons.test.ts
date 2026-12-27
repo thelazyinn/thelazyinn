@@ -592,7 +592,7 @@ describe("addons in a story", () => {
 
   it("gives up on an addon that never answers", async () => {
     const sandbox = testSandbox();
-    const { engine, events } = await connected(undefined, { sandbox });
+    const { engine, events } = await connected(undefined, { sandbox, addonInjectTimeoutMs: 80 });
     const silent = sandbox.addRaw((port) => {
       port.onmessage = (event) => {
         const { id, m } = JSON.parse(event.data as string);
@@ -1337,7 +1337,7 @@ describe("what an independent review found", () => {
 
   it("keeps time limits after an addon stops in the middle of a question", async () => {
     const sandbox = testSandbox();
-    const { engine } = await connected(undefined, { sandbox });
+    const { engine } = await connected(undefined, { sandbox, addonInjectTimeoutMs: 80 });
     let speak: ((message: unknown) => void) | undefined;
     const code = sandbox.addRaw((port) => {
       speak = (message) => port.postMessage(JSON.stringify(message));

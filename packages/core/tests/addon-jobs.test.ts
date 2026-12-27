@@ -15,8 +15,15 @@ type Register = (inn: Inn) => void;
 type More = Record<string, unknown>;
 
 async function withAddons(...addons: [Register, More?][]) {
+  return withAddonsOptions({}, ...addons);
+}
+
+async function withAddonsOptions(
+  engineOptions: { addonInjectTimeoutMs?: number },
+  ...addons: [Register, More?][]
+) {
   const sandbox = testSandbox();
-  const s = await connected(undefined, { sandbox });
+  const s = await connected(undefined, { sandbox, ...engineOptions });
   for (const [register, more] of addons) {
     const definition: AddonDefinition = defineAddon({ register });
     const manifest = {
@@ -517,19 +524,22 @@ describe("presses that overlap", () => {
 
 describe("limits", () => {
   it("still count for a reply while a window is open", async () => {
-    const { engine, ai, chatId, command, windows } = await withAddons([
-      (inn) => {
-        inn.ui.panel({ id: "map", title: "Map", render: () => text("Map") });
-        inn.commands.add({
-          name: "map",
-          description: "Opens the map",
-          execute: () => {
-            void inn.ui.open("map", null, { as: "floating" });
-          },
-        });
-        inn.prompt.inject(() => new Promise(() => {}));
-      },
-    ]);
+    const { engine, ai, chatId, command, windows } = await withAddonsOptions(
+      { addonInjectTimeoutMs: 80 },
+      [
+        (inn) => {
+          inn.ui.panel({ id: "map", title: "Map", render: () => text("Map") });
+          inn.commands.add({
+            name: "map",
+            description: "Opens the map",
+            execute: () => {
+              void inn.ui.open("map", null, { as: "floating" });
+            },
+          });
+          inn.prompt.inject(() => new Promise(() => {}));
+        },
+      ],
+    );
     await command("map");
     await expect.poll(async () => (await windows()).length).toBe(1);
     ai.next({ text: ["Hi."] });

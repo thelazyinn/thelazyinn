@@ -519,6 +519,7 @@ export class Addons implements AddonPort {
     private readonly bundled: readonly BundledAddon[],
     /** Missing where the attack tests haven't passed yet. Addons stay off there. */
     private readonly sandbox: Sandbox | undefined,
+    private readonly injectTimeoutMs = LIMIT.inject,
   ) {}
 
   get isSupported(): boolean {
@@ -2152,7 +2153,7 @@ export class Addons implements AddonPort {
                     }),
                     values: fillValues,
                   },
-                  LIMIT.inject,
+                  this.injectTimeoutMs,
                   signal,
                 );
                 if (isPlainRecord(answer.r)) {
@@ -2208,7 +2209,7 @@ export class Addons implements AddonPort {
                   }),
                   isPreview,
                 },
-                LIMIT.inject,
+                this.injectTimeoutMs,
                 signal,
               );
               const used = usedPresetTokens?.get(run.id) ?? 0;
@@ -2253,7 +2254,7 @@ export class Addons implements AddonPort {
                 { kind: "inject", chatId, turnId },
                 "enabledTools",
                 { story: await wire(false) },
-                LIMIT.inject,
+                this.injectTimeoutMs,
                 signal,
               );
               on = Array.isArray(answer.r) ? answer.r.map(String) : [];
