@@ -27,7 +27,7 @@ Useful smaller commands:
 
 ## Before you open a pull request
 
-- Run `pnpm verify`. CI runs the same command.
+- Run `pnpm verify`. CI runs the same steps, side by side.
 - Keep the change to one thing. Every changed line should trace to what the pull request says it does.
 - Add or update a test. For a bug, write the test first and see it fail.
 - Tests must not use the internet or a paid AI service. Use the fake providers.
