@@ -44,9 +44,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # One job per Mac architecture: they package side by side.
           - os: macos-latest
-            flags: --mac dmg zip --arm64 --x64
-            artifact: installers-macos
+            flags: --mac dmg zip --arm64
+            artifact: installers-macos-arm64
+          - os: macos-latest
+            flags: --mac dmg zip --x64
+            artifact: installers-macos-x64
           - os: windows-latest
             flags: --win nsis --x64
             artifact: installers-windows
