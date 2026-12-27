@@ -73,22 +73,22 @@ const SHARED_COMPONENTS: Components = {
   li: ({ children }) => <li>{children}</li>,
   hr: () => <hr className="my-4 border-line-soft" />,
   blockquote: ({ children }) => (
-    <blockquote className="mb-[0.75em] rounded-r-lg border-l-2 border-dialogue/50 bg-surface/60 px-3.5 py-1.5 text-muted last:mb-0">
+    <blockquote className="mb-[0.75em] rounded-r-part border-l-2 border-dialogue/50 bg-surface/60 px-3.5 py-1.5 text-muted last:mb-0">
       {children}
     </blockquote>
   ),
   code: ({ children }) => (
-    <code className="rounded-md bg-accent/80 px-1.5 py-0.5 font-mono text-[0.86em] text-text">
+    <code className="rounded-tail bg-accent/80 px-1.5 py-0.5 font-mono text-[0.86em] text-text">
       {children}
     </code>
   ),
   pre: ({ children }) => (
-    <pre className="mb-[0.75em] overflow-x-auto rounded-xl border border-hairline bg-surface p-3 font-mono text-[0.84em] leading-relaxed last:mb-0">
+    <pre className="mb-[0.75em] overflow-x-auto rounded-control border border-hairline bg-surface p-3 font-mono text-[0.84em] leading-relaxed last:mb-0 touch:p-4">
       {children}
     </pre>
   ),
   table: ({ children }) => (
-    <div className="mb-[0.75em] overflow-x-auto rounded-xl border border-hairline last:mb-0">
+    <div className="mb-[0.75em] overflow-x-auto rounded-control border border-hairline last:mb-0">
       <table className="w-full border-collapse text-left text-[0.9em] tabular-nums">
         {children}
       </table>
@@ -166,7 +166,7 @@ export function resolvePreviewMacros(
 }
 
 const MARK_TONE: Record<Tone, string> = {
-  accent: "rounded bg-accent/70 px-0.5 text-text",
+  accent: "rounded-tail bg-accent/70 px-0.5 text-text",
   good: "text-primary",
   warning: "text-dialogue",
   danger: "text-danger",
@@ -192,7 +192,7 @@ function MarkSpan({
     mark.style?.bold && "font-semibold",
     mark.style?.italic && "italic",
     mark.style?.blur && "transition-[filter] duration-150",
-    isBlurred && "cursor-pointer rounded bg-accent/50 px-1 blur-[5px] select-none",
+    isBlurred && "cursor-pointer rounded-tail bg-accent/50 px-1 blur-[5px] select-none",
     mark.onPress && "cursor-pointer underline decoration-dotted underline-offset-2",
   );
   const onPress = mark.onPress;
@@ -262,7 +262,7 @@ function ExternalImage({ src, alt }: { src: string; alt?: string }) {
 
   if (!autoLoad && !loaded) {
     return (
-      <span className="my-2 flex max-w-sm flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5 font-sans not-italic">
+      <span className="my-2 flex max-w-sm flex-wrap items-center gap-3 rounded-control border border-hairline bg-surface px-3 py-2.5 font-sans not-italic touch:px-4 touch:py-3">
         <ImageIcon className="size-4 shrink-0 text-muted" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-label font-medium text-text">External image</span>
@@ -284,7 +284,7 @@ function ExternalImage({ src, alt }: { src: string; alt?: string }) {
 
   if (failed) {
     return (
-      <span className="my-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-3 py-2 font-sans text-xs not-italic text-muted">
+      <span className="my-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-control border border-hairline bg-surface px-3 py-2 font-sans text-xs not-italic text-muted touch:px-4 touch:py-3">
         <ImageOff className="size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0">Couldn't load image from {host}.</span>
         <button
@@ -310,7 +310,7 @@ function ExternalImage({ src, alt }: { src: string; alt?: string }) {
       type="button"
       onClick={() => setBig((was) => !was)}
       aria-label={isBig ? "Make the picture smaller" : "Show the picture larger"}
-      className="my-2 block max-w-full overflow-hidden rounded-xl border border-hairline bg-surface"
+      className="my-2 block max-w-full overflow-hidden rounded-control border border-hairline bg-surface"
     >
       <img
         src={src}

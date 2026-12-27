@@ -9,7 +9,7 @@ export function AboutSection() {
       <Section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BrandLockup iconSize={28} wordmarkClass="h-4.5" />
-          <span className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 font-mono text-xs text-muted tabular-nums">
+          <span className="rounded-part border border-hairline bg-surface px-2.5 py-0.5 font-mono text-xs text-muted tabular-nums">
             v{__APP_VERSION__}
           </span>
         </div>

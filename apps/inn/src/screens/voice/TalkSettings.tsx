@@ -174,7 +174,7 @@ export function TalkSheet({
         <BackdropChoice />
         <TalkHabits />
         {cast && <VoiceCast chatId={chatId} cast={cast} language={meta.own.voiceLanguage} isTalk />}
-        <a className="text-sm text-primary underline" href={href("settings", "models")}>
+        <a className="text-sm text-primary underline" href={href("settings", "models", "voice")}>
           Models for voice mode
         </a>
       </div>

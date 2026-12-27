@@ -7,6 +7,8 @@ import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { GROUP_REPLIES } from "../story/OwnChoices";
 import { DecisionNotice } from "./DecisionNotice";
+import { PageTabs } from "./PageTabs";
+import { SavedTexts } from "./SavedTexts";
 
 const WHAT: Record<HiddenPromptKey, string> = {
   chooseSpeaker: "Asks the helper model who should speak next when a story has several characters.",
@@ -26,14 +28,26 @@ const WHAT: Record<HiddenPromptKey, string> = {
   nextReply: "Used when you ask for a reply without writing a message first.",
 };
 
-export function WritingSection() {
+const PARTS = [
+  { value: "stories", label: "Stories" },
+  { value: "texts", label: "Saved texts" },
+  { value: "instructions", label: "Instructions" },
+] as const;
+
+export function WritingSection({ part }: { part: string | undefined }) {
+  return (
+    <PageTabs section="writing" label="Writing" parts={PARTS} part={part}>
+      {(shown) => {
+        if (shown === "texts") return <SavedTexts />;
+        return shown === "instructions" ? <HiddenInstructions /> : <StoryWriting />;
+      }}
+    </PageTabs>
+  );
+}
+
+function StoryWriting() {
   const settings = useSettings();
   const { attempt } = useFeedback();
-  const {
-    data: prompts,
-    error,
-    reload,
-  } = useQuery("prompt.overrides.list", undefined, ["settings"]);
   return (
     <>
       <Section title="Titles">
@@ -66,19 +80,29 @@ export function WritingSection() {
           it.
         </DecisionNotice>
       </Section>
-      <Section
-        title="Hidden instructions"
-        help="Small notes the inn sends to the AI behind the scenes. Words in double braces, like {{user}}, are filled in by the inn. You can always go back to the original."
-      >
-        {error ? (
-          <ErrorState error={error} onRetry={() => void reload()} />
-        ) : !prompts ? (
-          <Loading />
-        ) : (
-          prompts.map((prompt) => <PromptEditor key={prompt.key} prompt={prompt} />)
-        )}
-      </Section>
     </>
+  );
+}
+
+function HiddenInstructions() {
+  const {
+    data: prompts,
+    error,
+    reload,
+  } = useQuery("prompt.overrides.list", undefined, ["settings"]);
+  return (
+    <Section
+      title="Hidden instructions"
+      help="Small notes the inn sends to the AI behind the scenes. Words in double braces, like {{user}}, are filled in by the inn. You can always go back to the original."
+    >
+      {error ? (
+        <ErrorState error={error} onRetry={() => void reload()} />
+      ) : !prompts ? (
+        <Loading />
+      ) : (
+        prompts.map((prompt) => <PromptEditor key={prompt.key} prompt={prompt} />)
+      )}
+    </Section>
   );
 }
 

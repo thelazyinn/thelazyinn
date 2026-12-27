@@ -16,6 +16,9 @@ export const screenKind = (): ScreenKind =>
     height: window.screen.height,
   });
 
+/** A phone or a tablet, which get their own look. */
+export const isHandheld = (): boolean => screenKind() !== "computer";
+
 /**
  * How interface density changes words and the spaces around them. The sizes that 1 stands for are
  * in index.css, for each kind of screen.

@@ -28,8 +28,7 @@ import {
   cx,
   Field,
   IconButton,
-  TAB_BAR,
-  Tab,
+  Segments,
   TextArea,
   TextInput,
   Toggle,
@@ -301,28 +300,16 @@ export function DetailsDrawer({
   const guide = tab === "preset" ? "presets" : "story-panel";
   const about = tab === "preset" ? "Presets" : "About this story";
   const tabBar = (
-    <div role="tablist" aria-label="Drawer sections" className={TAB_BAR}>
-      {(
-        [
-          { id: "story", label: "Story" },
-          { id: "preset", label: "Preset" },
-        ] as const
-      ).map((item) => {
-        const selected = tab === item.id;
-        return (
-          <Tab
-            key={item.id}
-            layoutId="drawer-tab-underline"
-            isCurrent={selected}
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onTabChange(item.id)}
-          >
-            {item.label}
-          </Tab>
-        );
-      })}
-    </div>
+    <Segments
+      kind="tabs"
+      label="Drawer sections"
+      value={tab}
+      onChange={(value) => onTabChange(value as typeof tab)}
+      options={[
+        { value: "story", label: "Story" },
+        { value: "preset", label: "Preset" },
+      ]}
+    />
   );
 
   const storyTab = (
@@ -438,7 +425,7 @@ export function DetailsDrawer({
         isOpen={folds.tools}
         onToggle={(open) => setFold("tools", open)}
       >
-        <div className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-card/70">
+        <div className="flex flex-col divide-y divide-hairline overflow-hidden rounded-control border border-hairline bg-card/70">
           <UtilityRow
             icon={<Eye />}
             label="Inspect prompt"
@@ -459,7 +446,7 @@ export function DetailsDrawer({
       </FoldableBlock>
       {deleteAction && (
         <div className="pt-4 pb-2">
-          <div className="overflow-hidden rounded-xl border border-hairline bg-card/70">
+          <div className="overflow-hidden rounded-control border border-hairline bg-card/70">
             <UtilityRow
               icon={<Trash2 />}
               label="Delete story…"
@@ -656,7 +643,7 @@ function StoryAddonCard({
   };
 
   return (
-    <li className="rounded-xl border border-hairline bg-card/70 p-3">
+    <li className="rounded-control border border-hairline bg-card/70 p-3 touch:p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 truncate text-label font-semibold">{addon.name}</span>
         <Toggle
@@ -807,7 +794,7 @@ function QuickAction({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "flex flex-col items-center justify-center gap-1 rounded-xl border border-hairline py-2 text-xs font-medium transition-colors [&_svg]:size-4",
+        "flex flex-col items-center justify-center gap-1 rounded-control border border-hairline py-2 text-xs font-medium transition-colors [&_svg]:size-4",
         active
           ? "border-primary/40 bg-primary/12 text-primary"
           : "bg-card/70 text-muted hover:bg-accent hover:text-text",

@@ -137,7 +137,7 @@ export function ToolPill({
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
         className={cx(
-          "inline-flex min-h-7.5 max-w-full items-center gap-1.5 rounded-lg border border-hairline bg-surface/80 px-2.5 py-1 text-muted transition-colors hover:bg-accent/70 hover:text-text",
+          "inline-flex min-h-7.5 max-w-full items-center gap-1.5 rounded-button border border-hairline bg-surface/80 px-2.5 py-1 text-muted transition-colors hover:bg-accent/70 hover:text-text",
           isFailed && "border-danger/40 text-danger",
         )}
       >
@@ -179,7 +179,7 @@ export function ToolPill({
         </div>
       )}
       {isOpen && (
-        <div className="mt-1.5 rounded-xl border border-hairline bg-surface/70 p-3 text-label text-text/90">
+        <div className="mt-1.5 rounded-control border border-hairline bg-surface/70 p-3 text-label text-text/90 touch:p-4">
           <RichMarkdown text={text || "No result yet."} mode="notes" />
         </div>
       )}

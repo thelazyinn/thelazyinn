@@ -11,7 +11,7 @@ Open **Settings → Appearance** and choose:
 2. A **color theme**, and light, dark, or the same as your device.
 3. A **story typeface** and **text size** that are easy to read.
 
-Everything changes at once, so you can try things out.
+They are under **Theme** and **Chat**. **Voice** has the moving lines you see while the app speaks or listens. Everything changes at once, so you can try things out.
 
 ## Chat layout
 

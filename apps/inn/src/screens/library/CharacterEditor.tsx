@@ -333,11 +333,11 @@ function Editor({
           ))
         )}
       </Section>
-      <details className="mb-6 rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+      <details className="mb-6 rounded-panel border border-line bg-card shadow-[var(--shadow-card)]">
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">
           Advanced
         </summary>
-        <div className="flex flex-col gap-4 px-4 pb-4">
+        <div className="flex flex-col gap-4 px-3.5 pb-3.5">
           <TextField
             label="Instructions for the AI"
             help="Added to the story's instructions whenever this character speaks."
@@ -395,7 +395,7 @@ function PendingThumb({ hash, onClick }: { hash: string; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label="Use this picture"
-      className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
+      className="size-16 shrink-0 overflow-hidden rounded-control border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
     >
       {url && <img src={url} alt="" className="size-full object-cover object-top" />}
     </button>

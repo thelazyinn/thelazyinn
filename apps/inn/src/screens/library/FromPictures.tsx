@@ -186,7 +186,7 @@ function Thumbnail({
 }) {
   const url = usePicture(hash);
   return (
-    <div className="relative size-24 shrink-0 overflow-hidden rounded-xl border border-line bg-accent">
+    <div className="relative size-24 shrink-0 overflow-hidden rounded-control border border-line bg-accent">
       {url && <img src={url} alt="" className="size-full object-cover object-top" />}
       <div className="absolute top-1 right-1">
         <IconButton
@@ -194,7 +194,7 @@ function Thumbnail({
           size="xs"
           disabled={disabled}
           onClick={onRemove}
-          className="rounded-full bg-bg/85 text-text hover:bg-bg"
+          className="bg-bg/85 text-text hover:bg-bg"
         >
           <X />
         </IconButton>

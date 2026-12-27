@@ -113,7 +113,7 @@ export function StorageForm({
       />
       <p className="text-label leading-snug text-muted">{ABOUT[kind]}</p>
       {isBlocked ? (
-        <p className="rounded-xl bg-bg p-3 text-label leading-snug text-muted">
+        <p className="rounded-control bg-bg p-3 text-label leading-snug text-muted touch:p-4">
           WebDAV services refuse requests from web pages, so the browser app can't use them. Use the
           desktop or phone app, or choose Google Drive or S3.
         </p>

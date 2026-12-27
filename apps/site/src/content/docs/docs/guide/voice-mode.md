@@ -7,7 +7,7 @@ In voice mode you speak, and the characters answer in their own voices. It opens
 
 ## Quick start
 
-1. Choose a model that speaks and one that writes down what you say, in **Settings → Models**. The ones you use for **Reading aloud** and **Dictation** work here too.
+1. Choose a model that speaks and one that writes down what you say, in **Settings → Models → Voice**. The ones you use for **Reading aloud** and **Dictation** work here too.
 2. Open a story and press **Voice mode**, the wave button in the message box.
 3. Tap the microphone, say something, and tap again to send.
 
@@ -25,7 +25,7 @@ A character sounds the same as when your stories are read aloud, as long as both
 
 ## A quicker answer
 
-You wait for three things: your words being written down, the answer, and the voice. Under **Settings → Models → Voice mode** you can choose another model for each.
+You wait for three things: your words being written down, the answer, and the voice. Under **Voice mode** in **Settings → Models → Voice** you can choose another model for each.
 
 - **Who thinks of the answers**: a small, fast model helps most. Models don’t think first in voice mode, unless they can’t do without it.
 - **Who speaks**: some models send their sound while they are still making it, so the first words come sooner.

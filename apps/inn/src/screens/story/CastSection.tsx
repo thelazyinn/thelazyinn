@@ -68,7 +68,10 @@ export function CastSection({
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-2">
         {people.map((member, index) => (
-          <li key={member.id} className="rounded-2xl border border-hairline bg-card/70 p-2">
+          <li
+            key={member.id}
+            className="rounded-card border border-hairline bg-card/70 p-2 touch:p-3"
+          >
             <div className="flex items-center gap-2.5">
               <Portrait
                 name={member.name}
@@ -96,7 +99,7 @@ export function CastSection({
                   aria-expanded={coloring === member.id}
                   data-tint={colors.get(member.id)}
                   onClick={() => setColoring(coloring === member.id ? undefined : member.id)}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent/55 max-md:size-11"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-button transition-colors hover:bg-accent/55 max-md:size-11"
                 >
                   <Dot isPlain={!colors.has(member.id)} />
                 </button>

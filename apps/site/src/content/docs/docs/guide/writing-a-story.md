@@ -32,7 +32,7 @@ Press the button at the top right to open it. It holds everything that belongs t
 - **Take back** puts what you wrote back in the box, so you never lose typed text.
 - **Write as me** asks the AI to suggest your next line. If it fails, the app shows you the error.
 - In a group, whoever has something to say answers, and characters can answer each other. After each reply, your decision model looks at the last messages and says whose turn it is, theirs or yours. After six replies it’s always yours. Send something or press **Stop** to step in. When the same character has answered you first twice in a row, someone else goes first next time, unless nobody else is there. Each reply costs as much as any other. If you want one answer to each message, open the story’s side panel and set **After each message** to **One person answers**.
-- Type `/` for commands such as `/continue`, `/note` or `/me`, `#` for a text saved in **Library → Saved texts**, and `@` for a name in a group.
+- Type `/` for commands such as `/continue`, `/note` or `/me`, `#` for a text saved in **Settings → Writing → Saved texts**, and `@` for a name in a group.
 - The small ring shows how full [the AI’s memory](/docs/guide/memory) is.
 - **Latest** takes you back to the end of the story.
 - Addons that have a quick look share **one button above Send**, so the box does not fill up with one button per addon.

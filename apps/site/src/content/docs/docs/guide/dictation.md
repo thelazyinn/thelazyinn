@@ -8,7 +8,7 @@ Speak, and the app writes. It is off until you choose a model for it. Your voice
 ## Quick start
 
 1. Connect a service that understands speech: **OpenRouter**, **NanoGPT**, **Google Gemini**, **ElevenLabs**, or a server of your own.
-2. Open **Settings → Models → Dictation** and choose a model. One marked **Learns names** spells unusual names better.
+2. Open **Settings → Models → Voice** and choose a model under **Dictation**. One marked **Learns names** spells unusual names better.
 3. Press the microphone in the message box. The first time, your browser or device asks whether the app may use it.
 4. Speak. Your words appear at each pause.
 

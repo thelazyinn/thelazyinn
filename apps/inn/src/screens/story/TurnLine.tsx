@@ -77,7 +77,7 @@ export function TurnLine({
           <Portrait
             name={member.name}
             hash={member.avatarHash}
-            className="inn-breathing w-6 rounded-md max-md:absolute max-md:top-1 max-md:left-0 max-md:aspect-square md:mt-4.5 md:w-9 md:rounded-lg"
+            className="inn-breathing w-6 rounded-tail max-md:absolute max-md:top-1 max-md:left-0 max-md:aspect-square md:mt-4.5 md:w-9 md:rounded-part"
             letterClassName="text-xs"
           />
         )}
@@ -85,7 +85,7 @@ export function TurnLine({
           <span className="inn-shimmer mb-0.5 block tabular-nums px-0.5 text-xs font-medium max-md:mb-1 max-md:pl-8 max-md:leading-6">
             {words(turn, speaker, progress)}
           </span>
-          <div className="inline-flex min-h-11 items-center rounded-2xl rounded-tl-sm border border-bubble-who-line bg-bubble-who px-4 shadow-[var(--shadow-card)]">
+          <div className="inline-flex min-h-11 items-center rounded-card rounded-tl-tail border border-bubble-who-line bg-bubble-who px-4 shadow-[var(--shadow-card)]">
             <InkDots />
           </div>
         </div>

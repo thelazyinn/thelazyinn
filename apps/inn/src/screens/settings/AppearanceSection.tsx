@@ -33,6 +33,7 @@ import { canVibrate } from "../story/haptics";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
 import { pretendVoice, VoiceGlow, VoiceWave } from "../voice/VoiceWave";
+import { PageTabs } from "./PageTabs";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
 
 const WAVES: { id: WaveLook; name: string; hint: string }[] = [
@@ -95,7 +96,21 @@ const REVEAL_CHUNKS = [
   "for a cup.",
 ] as const;
 
-export function AppearanceSection() {
+const PARTS = [
+  { value: "theme", label: "Theme" },
+  { value: "chat", label: "Chat" },
+  { value: "voice", label: canVibrate() ? "Voice & touch" : "Voice" },
+] as const;
+
+export function AppearanceSection({ part }: { part: string | undefined }) {
+  return (
+    <PageTabs section="appearance" label="Appearance" parts={PARTS} part={part}>
+      {(shown) => <AppearancePart part={shown} />}
+    </PageTabs>
+  );
+}
+
+function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   const settings = useSettings();
   const { attempt, confirm, toast } = useFeedback();
   const { data: themes, error, reload } = useQuery("themes.list", undefined, ["themes"]);
@@ -186,159 +201,275 @@ export function AppearanceSection() {
     });
   };
 
-  return (
-    <>
-      <Section
-        title="Chat layout"
-        help="Pick how conversations look on screen. Works with every color theme."
-      >
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {CHAT_STYLE_CARDS.map((option) => {
-            const isChosen = settings.chatStyle === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={isChosen}
-                onClick={() => set({ chatStyle: option.id })}
-                className={cx(
-                  "flex flex-col rounded-2xl border p-2 text-left transition-[border-color,background-color] duration-150",
-                  isChosen
-                    ? "border-primary bg-primary/8 ring-1 ring-primary"
-                    : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
-                )}
-              >
-                <ChatStyleSketch style={option.id} />
-                <div className="mt-2.5 flex items-center gap-1.5">
-                  {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                  <span className="text-sm font-semibold text-text">{option.name}</span>
-                </div>
-                <span className="mt-0.5 text-xs leading-snug text-muted">{option.hint}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="hidden flex-col gap-1.5 border-t border-hairline pt-4 md:flex">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <span className="text-label font-medium text-text">Conversation width</span>
-            <span className="text-xs text-muted">How wide the reading column stretches</span>
+  if (part === "chat")
+    return (
+      <>
+        <Section
+          title="Chat layout"
+          variant="plain"
+          help="Pick how conversations look on screen. Works with every color theme."
+        >
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {CHAT_STYLE_CARDS.map((option) => {
+              const isChosen = settings.chatStyle === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isChosen}
+                  onClick={() => set({ chatStyle: option.id })}
+                  className={cx(
+                    "flex flex-col rounded-card border p-2 text-left transition-[border-color,background-color] duration-150 touch:p-3 touch:pb-4",
+                    isChosen
+                      ? "border-primary bg-primary/8 ring-1 ring-primary"
+                      : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
+                  )}
+                >
+                  <ChatStyleSketch style={option.id} />
+                  <div className="mt-2.5 flex items-center gap-1.5 touch:px-1.5">
+                    {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
+                    <span className="text-sm font-semibold text-text">{option.name}</span>
+                  </div>
+                  <span className="mt-0.5 text-xs leading-snug text-muted touch:px-1.5">
+                    {option.hint}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <Segments
-            label="Conversation width"
-            value={settings.conversationWidth}
-            onChange={(value) => void set({ conversationWidth: value as ConversationWidth })}
-            options={[
-              { value: "narrow", label: "Narrow" },
-              { value: "default", label: "Default" },
-              { value: "wide", label: "Wide" },
-            ]}
+          <div className="hidden flex-col gap-1.5 border-t border-hairline pt-4 md:flex">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="text-label font-medium text-text">Conversation width</span>
+              <span className="text-xs text-muted">How wide the reading column stretches</span>
+            </div>
+            <Segments
+              label="Conversation width"
+              value={settings.conversationWidth}
+              onChange={(value) => void set({ conversationWidth: value as ConversationWidth })}
+              options={[
+                { value: "narrow", label: "Narrow" },
+                { value: "default", label: "Default" },
+                { value: "wide", label: "Wide" },
+              ]}
+            />
+          </div>
+        </Section>
+        <Section
+          title="Text generation"
+          variant="plain"
+          help="Choose how new AI replies appear on screen while streaming."
+        >
+          <div className="flex flex-col gap-2">
+            <Segments
+              label="Text generation"
+              value={settings.streamReveal}
+              onChange={(value) => void set({ streamReveal: value as StreamReveal })}
+              options={[
+                { value: "instant", label: "Instant" },
+                { value: "smooth", label: "By word" },
+                { value: "paragraph", label: "By paragraph" },
+              ]}
+            />
+            <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
+          </div>
+          {settings.streamReveal !== "instant" && (
+            <div className="grid grid-cols-2 gap-2.5">
+              {REVEAL_CARDS.map((option) => (
+                <LookCard
+                  key={option.id}
+                  name={option.name}
+                  hint={option.hint}
+                  isChosen={settings.revealLook === option.id}
+                  onChoose={() => void set({ revealLook: option.id })}
+                />
+              ))}
+            </div>
+          )}
+          <StreamRevealPreview
+            mode={settings.streamReveal}
+            look={settings.revealLook}
+            chatStyle={settings.chatStyle}
           />
-        </div>
-      </Section>
+        </Section>
+        <Section
+          title="Story typography"
+          variant="plain"
+          help="Customize the typeface, size, line spacing, and paragraph gap inside your stories."
+        >
+          <div>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
+              <span className="font-medium">Preview</span>
+              <span className="tabular-nums">
+                {activeFont.name} · {shownSize}px · {shownLineHeight.toFixed(2)}× ·{" "}
+                {shownParagraphGap.toFixed(2)}em
+              </span>
+            </div>
+            <div
+              className={cx(
+                settings.chatStyle === "bubbles" &&
+                  "rounded-card rounded-tl-tail bg-card px-4 py-3",
+                settings.chatStyle === "novel" && "inn-novel py-0.5",
+                settings.chatStyle === "script" && "py-0.5",
+              )}
+              style={
+                {
+                  "--inn-reading": activeFont.css,
+                  "--inn-text-size": `${shownSize}px`,
+                  "--inn-line-height": String(shownLineHeight),
+                  "--inn-paragraph-gap": `${shownParagraphGap}em`,
+                } as CSSProperties
+              }
+            >
+              <RichMarkdown text={STORY_SAMPLE} mode="prose" />
+            </div>
+          </div>
 
-      <Section
-        title="Text generation"
-        help="Choose how new AI replies appear on screen while streaming."
-      >
-        <div className="flex flex-col gap-2">
-          <Segments
-            label="Text generation"
-            value={settings.streamReveal}
-            onChange={(value) => void set({ streamReveal: value as StreamReveal })}
-            options={[
-              { value: "instant", label: "Instant" },
-              { value: "smooth", label: "By word" },
-              { value: "paragraph", label: "By paragraph" },
-            ]}
-          />
-          <p className="text-xs text-muted">{REVEAL_HINTS[settings.streamReveal]}</p>
-        </div>
-        {settings.streamReveal !== "instant" && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label font-medium text-text">Story typeface</span>
+            <Choice
+              label="Story typeface"
+              value={settings.readingFont}
+              onChange={(value) => void set({ readingFont: value as ReadingFont })}
+              options={READING_FONTS.map((key) => ({
+                value: key,
+                label: FONTS[key].name,
+                hint: FONTS[key].kind,
+              }))}
+            />
+          </div>
+
+          <div className="flex flex-col gap-4 border-t border-hairline pt-4">
+            <TypographySlider
+              label="Story text size"
+              valueText={`${shownSize}px`}
+              value={shownSize}
+              min={STORY_TYPOGRAPHY_BOUNDS.textSize.min}
+              max={STORY_TYPOGRAPHY_BOUNDS.textSize.max}
+              step={STORY_TYPOGRAPHY_BOUNDS.textSize.step}
+              isDefault={shownSize === usual.textSize}
+              onChange={(value) => setDraft((prev) => ({ ...prev, textSize: value }))}
+              onDone={(value) => commitTypography("textSize", value)}
+              onReset={() => backToUsual("textSize")}
+            />
+            <TypographySlider
+              label="Line spacing"
+              help="Vertical breathing room between lines of prose."
+              valueText={`${shownLineHeight.toFixed(2)}×`}
+              value={shownLineHeight}
+              min={STORY_TYPOGRAPHY_BOUNDS.lineHeight.min}
+              max={STORY_TYPOGRAPHY_BOUNDS.lineHeight.max}
+              step={STORY_TYPOGRAPHY_BOUNDS.lineHeight.step}
+              isDefault={Math.abs(shownLineHeight - usual.lineHeight) < 0.001}
+              onChange={(value) => setDraft((prev) => ({ ...prev, lineHeight: value }))}
+              onDone={(value) => commitTypography("lineHeight", value)}
+              onReset={() => backToUsual("lineHeight")}
+            />
+            <TypographySlider
+              label="Paragraph spacing"
+              help="Gap between paragraphs inside each message."
+              valueText={`${shownParagraphGap.toFixed(2)}em`}
+              value={shownParagraphGap}
+              min={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.min}
+              max={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.max}
+              step={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.step}
+              isDefault={Math.abs(shownParagraphGap - usual.paragraphGap) < 0.001}
+              onChange={(value) => setDraft((prev) => ({ ...prev, paragraphGap: value }))}
+              onDone={(value) => commitTypography("paragraphGap", value)}
+              onReset={() => backToUsual("paragraphGap")}
+            />
+          </div>
+        </Section>
+      </>
+    );
+  if (part === "voice")
+    return (
+      <>
+        {" "}
+        <Section
+          title="Voice waves"
+          variant="plain"
+          help="What moves while the app reads to you or writes down what you say."
+        >
           <div className="grid grid-cols-2 gap-2.5">
-            {REVEAL_CARDS.map((option) => (
+            {WAVES.map((option) => (
               <LookCard
                 key={option.id}
                 name={option.name}
                 hint={option.hint}
-                isChosen={settings.revealLook === option.id}
-                onChoose={() => void set({ revealLook: option.id })}
-              />
+                isChosen={chosenWave === option.id}
+                onChoose={() => void set({ waveLook: option.id })}
+              >
+                {option.id === "glow" ? (
+                  <span className="relative isolate block h-10 w-full rounded-part border border-hairline bg-card">
+                    <VoiceGlow look="glow" mode="live" read={pretendVoice} />
+                  </span>
+                ) : (
+                  <VoiceWave
+                    look={option.id}
+                    mode="live"
+                    read={pretendVoice}
+                    className="h-10 w-full"
+                  />
+                )}
+              </LookCard>
             ))}
           </div>
+          <Field
+            label="Controls while it reads"
+            help={
+              settings.readingControls === "message"
+                ? "Along the bottom of the message. Small ones float above the text box when you scroll away."
+                : "Always in one place, floating above the text box."
+            }
+          >
+            {() => (
+              <Segments
+                label="Controls while it reads"
+                value={settings.readingControls}
+                onChange={(place) => void set({ readingControls: place as "message" | "box" })}
+                options={[
+                  { value: "message", label: "In the message" },
+                  { value: "box", label: "Above the text box" },
+                ]}
+              />
+            )}
+          </Field>
+        </Section>
+        {canVibrate() && (
+          <Section title="Vibration" variant="plain">
+            <div className="flex flex-col gap-2">
+              <Segments
+                label="Vibration"
+                value={settings.vibration}
+                onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "subtle", label: "Subtle" },
+                  { value: "organic", label: "Organic" },
+                ]}
+              />
+              <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
+            </div>
+          </Section>
         )}
-        <StreamRevealPreview
-          mode={settings.streamReveal}
-          look={settings.revealLook}
-          chatStyle={settings.chatStyle}
+      </>
+    );
+  return (
+    <>
+      {" "}
+      <Section title="Light or dark" variant="plain">
+        <Segments
+          label="Light or dark"
+          value={settings.mode}
+          onChange={(value) => set({ mode: value as "light" | "dark" | "system" })}
+          options={[
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+            { value: "system", label: "Device" },
+          ]}
         />
       </Section>
-
-      {canVibrate() && (
-        <Section title="Vibration">
-          <div className="flex flex-col gap-2">
-            <Segments
-              label="Vibration"
-              value={settings.vibration}
-              onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
-              options={[
-                { value: "off", label: "Off" },
-                { value: "subtle", label: "Subtle" },
-                { value: "organic", label: "Organic" },
-              ]}
-            />
-            <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
-          </div>
-        </Section>
-      )}
-
-      <Section title="Voice" help="While the app reads to you or writes down what you say.">
-        <div className="grid grid-cols-2 gap-2.5">
-          {WAVES.map((option) => (
-            <LookCard
-              key={option.id}
-              name={option.name}
-              hint={option.hint}
-              isChosen={chosenWave === option.id}
-              onChoose={() => void set({ waveLook: option.id })}
-            >
-              {option.id === "glow" ? (
-                <span className="relative isolate block h-10 w-full rounded-xl border border-hairline bg-card">
-                  <VoiceGlow look="glow" mode="live" read={pretendVoice} />
-                </span>
-              ) : (
-                <VoiceWave
-                  look={option.id}
-                  mode="live"
-                  read={pretendVoice}
-                  className="h-10 w-full"
-                />
-              )}
-            </LookCard>
-          ))}
-        </div>
-        <Field
-          label="Controls while it reads"
-          help={
-            settings.readingControls === "message"
-              ? "Along the bottom of the message. Small ones float above the text box when you scroll away."
-              : "Always in one place, floating above the text box."
-          }
-        >
-          {() => (
-            <Segments
-              label="Controls while it reads"
-              value={settings.readingControls}
-              onChange={(place) => void set({ readingControls: place as "message" | "box" })}
-              options={[
-                { value: "message", label: "In the message" },
-                { value: "box", label: "Above the text box" },
-              ]}
-            />
-          )}
-        </Field>
-      </Section>
-
-      <Section title="Color theme">
+      <Section title="Color theme" variant="plain">
         {error ? (
           <ErrorState error={error} onRetry={() => void reload()} />
         ) : !themes ? (
@@ -353,7 +484,7 @@ export function AppearanceSection() {
                 <li
                   key={row.id}
                   className={cx(
-                    "flex flex-col rounded-2xl border p-2 transition-[border-color,background-color] duration-150",
+                    "flex flex-col rounded-card border p-2 transition-[border-color,background-color] duration-150 touch:p-3",
                     isChosen
                       ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/40 hover:border-line",
@@ -367,7 +498,7 @@ export function AppearanceSection() {
                   >
                     <ThemePreview palette={palette} compact />
                   </button>
-                  <div className="mt-2 flex items-center justify-between gap-1 pl-0.5">
+                  <div className="mt-2 flex items-center justify-between gap-1 pl-0.5 touch:pl-1.5">
                     <button
                       type="button"
                       onClick={() => set({ themeId: row.id })}
@@ -433,22 +564,9 @@ export function AppearanceSection() {
           </Button>
         </div>
       </Section>
-
-      <Section title="Light or dark" variant="plain">
-        <Segments
-          label="Light or dark"
-          value={settings.mode}
-          onChange={(value) => set({ mode: value as "light" | "dark" | "system" })}
-          options={[
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
-            { value: "system", label: "Device" },
-          ]}
-        />
-      </Section>
-
       <Section
         title="Interface typography"
+        variant="plain"
         help="Controls menus, sidebars, and buttons independently from your story prose."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -476,94 +594,6 @@ export function AppearanceSection() {
           </div>
         </div>
       </Section>
-
-      <Section
-        title="Story typography"
-        help="Customize the typeface, size, line spacing, and paragraph gap inside your stories."
-      >
-        <div className="rounded-xl bg-bg p-4">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
-            <span className="font-medium">Preview</span>
-            <span className="tabular-nums">
-              {activeFont.name} · {shownSize}px · {shownLineHeight.toFixed(2)}× ·{" "}
-              {shownParagraphGap.toFixed(2)}em
-            </span>
-          </div>
-          <div
-            className={cx(
-              settings.chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
-              settings.chatStyle === "novel" && "inn-novel py-0.5",
-              settings.chatStyle === "script" && "py-0.5",
-            )}
-            style={
-              {
-                "--inn-reading": activeFont.css,
-                "--inn-text-size": `${shownSize}px`,
-                "--inn-line-height": String(shownLineHeight),
-                "--inn-paragraph-gap": `${shownParagraphGap}em`,
-              } as CSSProperties
-            }
-          >
-            <RichMarkdown text={STORY_SAMPLE} mode="prose" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-label font-medium text-text">Story typeface</span>
-          <Choice
-            label="Story typeface"
-            value={settings.readingFont}
-            onChange={(value) => void set({ readingFont: value as ReadingFont })}
-            options={READING_FONTS.map((key) => ({
-              value: key,
-              label: FONTS[key].name,
-              hint: FONTS[key].kind,
-            }))}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4 border-t border-hairline pt-4">
-          <TypographySlider
-            label="Story text size"
-            valueText={`${shownSize}px`}
-            value={shownSize}
-            min={STORY_TYPOGRAPHY_BOUNDS.textSize.min}
-            max={STORY_TYPOGRAPHY_BOUNDS.textSize.max}
-            step={STORY_TYPOGRAPHY_BOUNDS.textSize.step}
-            isDefault={shownSize === usual.textSize}
-            onChange={(value) => setDraft((prev) => ({ ...prev, textSize: value }))}
-            onDone={(value) => commitTypography("textSize", value)}
-            onReset={() => backToUsual("textSize")}
-          />
-          <TypographySlider
-            label="Line spacing"
-            help="Vertical breathing room between lines of prose."
-            valueText={`${shownLineHeight.toFixed(2)}×`}
-            value={shownLineHeight}
-            min={STORY_TYPOGRAPHY_BOUNDS.lineHeight.min}
-            max={STORY_TYPOGRAPHY_BOUNDS.lineHeight.max}
-            step={STORY_TYPOGRAPHY_BOUNDS.lineHeight.step}
-            isDefault={Math.abs(shownLineHeight - usual.lineHeight) < 0.001}
-            onChange={(value) => setDraft((prev) => ({ ...prev, lineHeight: value }))}
-            onDone={(value) => commitTypography("lineHeight", value)}
-            onReset={() => backToUsual("lineHeight")}
-          />
-          <TypographySlider
-            label="Paragraph spacing"
-            help="Gap between paragraphs inside each message."
-            valueText={`${shownParagraphGap.toFixed(2)}em`}
-            value={shownParagraphGap}
-            min={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.min}
-            max={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.max}
-            step={STORY_TYPOGRAPHY_BOUNDS.paragraphGap.step}
-            isDefault={Math.abs(shownParagraphGap - usual.paragraphGap) < 0.001}
-            onChange={(value) => setDraft((prev) => ({ ...prev, paragraphGap: value }))}
-            onDone={(value) => commitTypography("paragraphGap", value)}
-            onReset={() => backToUsual("paragraphGap")}
-          />
-        </div>
-      </Section>
-
       {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
     </>
   );
@@ -594,18 +624,28 @@ function LookCard({
       aria-pressed={isChosen}
       onClick={onChoose}
       className={cx(
-        "flex min-w-0 flex-col rounded-2xl border p-2.5 text-left transition-[border-color,background-color] duration-150",
+        "flex min-w-0 flex-col rounded-card border p-2.5 text-left transition-[border-color,background-color] duration-150",
+        children === undefined ? "touch:px-4.5 touch:py-4" : "touch:p-3.5 touch:pb-4",
         isChosen
           ? "border-primary bg-primary/8 ring-1 ring-primary"
           : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
       )}
     >
       {children}
-      <span className={cx("flex items-center gap-1.5", children !== undefined && "mt-1.5")}>
+      <span
+        className={cx("flex items-center gap-1.5", children !== undefined && "mt-1.5 touch:px-1.5")}
+      >
         {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
         <span className="text-sm font-semibold text-text">{name}</span>
       </span>
-      <span className="mt-0.5 text-xs leading-snug text-muted">{hint}</span>
+      <span
+        className={cx(
+          "mt-0.5 text-xs leading-snug text-muted",
+          children !== undefined && "touch:px-1.5",
+        )}
+      >
+        {hint}
+      </span>
     </button>
   );
 }
@@ -655,7 +695,7 @@ function StreamRevealPreview({
   }, [run]);
 
   return (
-    <div className="rounded-xl bg-bg p-4">
+    <div>
       <div className="mb-2.5 flex items-center justify-between gap-2 text-xs text-muted">
         <span className="font-medium">Preview</span>
         <Button look="quiet" size="xs" onClick={() => setRun((count) => count + 1)}>
@@ -666,7 +706,7 @@ function StreamRevealPreview({
       <div
         className={cx(
           "min-h-24",
-          chatStyle === "bubbles" && "rounded-2xl rounded-tl-sm bg-card px-4 py-3",
+          chatStyle === "bubbles" && "rounded-card rounded-tl-tail bg-card px-4 py-3",
           chatStyle === "novel" && "inn-novel py-0.5",
           chatStyle === "script" && "py-0.5",
         )}
@@ -722,7 +762,7 @@ function TypographySlider({
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
           {isDefault ? (
-            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
+            <span className="rounded-part border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
               Default
             </span>
           ) : (
@@ -750,15 +790,15 @@ function TypographySlider({
 function ChatStyleSketch({ style }: { style: ChatStyle }) {
   if (style === "bubbles") {
     return (
-      <div className="flex h-16 flex-col justify-center gap-1.5 rounded-lg border border-hairline bg-bg p-2">
+      <div className="flex h-16 flex-col justify-center gap-1.5 rounded-part border border-hairline bg-bg p-2">
         <div className="flex items-start gap-1.5">
-          <span className="mt-0.5 h-4 w-3 shrink-0 rounded-[3px] bg-accent" />
-          <div className="w-3/4 rounded-lg rounded-tl-xs border border-hairline bg-card px-2 py-1.5">
+          <span className="mt-0.5 h-4 w-3 shrink-0 rounded-tail bg-accent" />
+          <div className="w-3/4 rounded-part rounded-tl-tail border border-hairline bg-card px-2 py-1.5">
             <span className="block h-1.5 w-5/6 rounded-full bg-dialogue/70" />
             <span className="mt-1 block h-1.5 w-3/5 rounded-full bg-muted/45" />
           </div>
         </div>
-        <div className="ml-auto w-3/5 rounded-lg rounded-br-xs border border-bubble-user-line bg-bubble-user px-2 py-1.5">
+        <div className="ml-auto w-3/5 rounded-part rounded-br-tail border border-bubble-user-line bg-bubble-user px-2 py-1.5">
           <span className="block h-1.5 w-4/5 rounded-full bg-text/65" />
         </div>
       </div>
@@ -766,7 +806,7 @@ function ChatStyleSketch({ style }: { style: ChatStyle }) {
   }
   if (style === "novel") {
     return (
-      <div className="flex h-16 flex-col justify-center gap-1 rounded-lg border border-hairline bg-bg px-4 py-2">
+      <div className="flex h-16 flex-col justify-center gap-1 rounded-part border border-hairline bg-bg px-4 py-2">
         <span className="ml-2.5 block h-1 rounded-full bg-muted/50" />
         <span className="block h-1 w-4/5 rounded-full bg-muted/50" />
         <span className="ml-2.5 block h-1 rounded-full bg-dialogue/70" />
@@ -777,7 +817,7 @@ function ChatStyleSketch({ style }: { style: ChatStyle }) {
     );
   }
   return (
-    <div className="grid h-16 grid-cols-[2.25rem_1fr] content-center items-center gap-x-2 gap-y-1.5 rounded-lg border border-hairline bg-bg p-2">
+    <div className="grid h-16 grid-cols-[2.25rem_1fr] content-center items-center gap-x-2 gap-y-1.5 rounded-part border border-hairline bg-bg p-2">
       <span data-tint="teal" className="ml-auto h-1.5 w-6 rounded-full bg-who" />
       <span className="h-1.5 rounded-full bg-dialogue/65" />
       <span className="ml-auto h-1.5 w-7 rounded-full bg-primary/80" />

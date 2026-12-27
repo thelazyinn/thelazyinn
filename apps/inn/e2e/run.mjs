@@ -92,7 +92,7 @@ const wavBase64 = wav.toString("base64");
 
 /** Nothing from inside a closed-off frame may reach the app, its data or the network. */
 async function attackFrom(page) {
-  await page.go("settings/addons");
+  await page.go("addons");
   await page.click("Turn on Mood Tracker");
   await waitUntil("a running addon", () =>
     page.evaluate("Boolean(document.querySelector('iframe[sandbox]'))"),
@@ -350,7 +350,7 @@ try {
         return path;
       };
       const installZip = async (zipPath) => {
-        await webPage.go("settings/addons");
+        await webPage.go("addons");
         await waitUntil("no toast blocking", () =>
           webPage.evaluate(`(() => {
             document.querySelectorAll('[aria-label="Dismiss"]').forEach((b) => b.click());
@@ -519,7 +519,7 @@ try {
           mobile: viewport.mobile,
         });
         for (const style of ["bubbles", "novel", "script"]) {
-          await webPage.go("settings/appearance");
+          await webPage.go("settings/appearance/chat");
           await webPage.waitForText("Chat layout");
           await webPage.evaluate(`(() => {
             const label = ${JSON.stringify(style === "script" ? "Tavern Script" : style === "novel" ? "Novel" : "Bubbles")};
@@ -567,7 +567,7 @@ try {
       await webPage.send("Emulation.clearDeviceMetricsOverride");
 
       // Enable Visual Novel takeover, check iframe + spot overlay on desktop & phone, then crash recovery.
-      await webPage.go("settings/addons");
+      await webPage.go("addons");
       await webPage.waitForText("Chat look");
       await webPage.click("Who draws the chat");
       await webPage.click("Visual novel");
@@ -578,8 +578,24 @@ try {
       );
       assert.equal(hasNovelFrame, true);
 
+      // Back closes an open menu before it leaves the page.
+      await webPage.click("Add");
+      const menus = "document.querySelectorAll('[role=menu]').length";
+      await waitUntil("an open menu", async () => (await webPage.evaluate(menus)) === 1);
+      const place = await webPage.evaluate("location.hash");
+      assert.equal(await webPage.evaluate("window.__innHandleBack()"), true);
+      await waitUntil("a closed menu", async () => (await webPage.evaluate(menus)) === 0);
+      assert.equal(await webPage.evaluate("location.hash"), place);
+
+      // A saved text's page goes back to the saved texts, and the old address still leads there.
+      await webPage.go("library/texts/new");
+      await webPage.waitForText("New saved text");
+      assert.equal(await webPage.evaluate("location.hash"), "#/settings/writing/texts/new");
+      await webPage.evaluate("window.__innHandleBack()");
+      await webPage.waitForText("No saved texts yet");
+
       // Switch takeover to Crashy and verify regular chat comes back with notice.
-      await webPage.go("settings/addons");
+      await webPage.go("addons");
       await webPage.waitForText("Chat look");
       await webPage.click("Who draws the chat");
       await webPage.click("Crashy stage");
@@ -588,7 +604,7 @@ try {
       await webPage.waitForText("Keep -- ||hush|| safe.");
 
       // Reset takeover back to app's default.
-      await webPage.go("settings/addons");
+      await webPage.go("addons");
       await webPage.waitForText("Chat look");
       await webPage.click("Who draws the chat");
       await webPage.click("The app's own chat");

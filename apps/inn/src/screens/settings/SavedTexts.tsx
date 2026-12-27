@@ -5,25 +5,20 @@ import { go, href } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
-import { SearchBox } from "./common";
-import { useDraft } from "./draft";
-import { Frame, type Route } from "./Frame";
-import { copyName, matchesQuery } from "./logic";
+import { SearchBox } from "../library/common";
+import { useDraft } from "../library/draft";
+import { copyName, matchesQuery } from "../library/logic";
 
-const back = () => go("library", "texts");
+const back = () => go("settings", "writing", "texts");
 
-export function TextsSection({ id }: Route) {
-  if (id) return <TextPage id={id} />;
-  return <TextList />;
-}
-
-function TextList() {
+/** The texts a person keeps to add to a story with `#`. */
+export function SavedTexts() {
   const { data, error, isLoading, reload } = useQuery("savedTexts.list", undefined, ["savedTexts"]);
   const [query, setQuery] = useState("");
   const create = (
-    <Button look="primary" onClick={() => go("library", "texts", "new")}>
+    <Button look="primary" size="sm" onClick={() => go("settings", "writing", "texts", "new")}>
       <Plus className="size-4" aria-hidden />
-      New
+      New text
     </Button>
   );
   let body = null;
@@ -34,7 +29,7 @@ function TextList() {
       <EmptyState
         icon={<NotebookPen />}
         title="No saved texts yet"
-        text="Keep a line you use often. In a story, type # and its name to add it."
+        text="Keep a greeting, a scene or a rule you type again and again."
         action={create}
       />
     );
@@ -42,8 +37,9 @@ function TextList() {
     const shown = data.filter((one) => matchesQuery(query, one.name, one.text));
     body = (
       <>
-        <div className="mb-3 flex">
+        <div className="flex items-center gap-2">
           <SearchBox value={query} onChange={setQuery} label="Search saved texts" />
+          {create}
         </div>
         {shown.length === 0 ? (
           <EmptyState title="No saved texts match" text="Try another word." />
@@ -52,8 +48,8 @@ function TextList() {
             {shown.map((one) => (
               <li key={one.id}>
                 <a
-                  href={href("library", "texts", one.id)}
-                  className="flex min-h-16 flex-col justify-center rounded-2xl border border-line bg-card px-4 py-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+                  href={href("settings", "writing", "texts", one.id)}
+                  className="flex min-h-16 flex-col justify-center rounded-card border border-line bg-card px-4 py-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
                 >
                   <span className="truncate text-sm font-medium">#{one.name}</span>
                   <span className="line-clamp-2 text-xs text-muted">{one.text}</span>
@@ -66,13 +62,17 @@ function TextList() {
     );
   }
   return (
-    <Frame section="texts" actions={data && data.length > 0 ? create : undefined}>
+    <Section
+      title="Saved texts"
+      help="Lines you use often. In a story, type # and a name to add one."
+      variant="plain"
+    >
       {body}
-    </Frame>
+    </Section>
   );
 }
 
-function TextPage({ id }: { id: string }) {
+export function SavedTextPage({ id }: { id: string }) {
   const isNew = id === "new";
   const { data, error, isLoading, reload } = useQuery("savedTexts.list", isNew ? null : undefined, [
     "savedTexts",
@@ -130,7 +130,7 @@ function TextEditor({ saved }: { saved?: { id: string; name: string; text: strin
       const made = await ask("savedTexts.save", { name: copyName(form.name), text: form.text });
       finish();
       toast("Made a copy");
-      go("library", "texts", made.id);
+      go("settings", "writing", "texts", made.id);
     });
 
   const remove = async () => {

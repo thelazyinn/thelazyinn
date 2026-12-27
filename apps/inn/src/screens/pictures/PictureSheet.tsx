@@ -288,7 +288,7 @@ function Working({ text }: { text: string }) {
   return (
     <p
       role="status"
-      className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-label text-muted"
+      className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
     >
       <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
       {text}
@@ -301,7 +301,7 @@ export function Problem({ error, children }: { error: unknown; children?: React.
   return (
     <div
       role="alert"
-      className="flex flex-col gap-2 rounded-xl border border-danger/45 px-3 py-2.5"
+      className="flex flex-col gap-2 rounded-control border border-danger/45 px-3 py-2.5 touch:px-4 touch:py-3"
     >
       <p className="text-sm font-medium">{title}</p>
       {help && <p className="text-label leading-snug text-muted">{help}</p>}
@@ -364,7 +364,7 @@ function Reference({
       onClick={onToggle}
       aria-label={`${reference.name}, ${isOn ? "used" : "left out"}`}
       className={cx(
-        "flex min-h-12 items-center gap-2 rounded-xl border py-1 pr-3 pl-1 text-xs font-medium transition-[background-color,color,border-color] duration-150 disabled:opacity-40",
+        "flex min-h-12 items-center gap-2 rounded-control border py-1 pr-3 pl-1 text-xs font-medium transition-[background-color,color,border-color] duration-150 disabled:opacity-40",
         isOn
           ? "border-primary/50 bg-primary/12 text-text"
           : "border-hairline text-muted hover:bg-accent/45 hover:text-text",
@@ -372,7 +372,7 @@ function Reference({
     >
       <span
         className={cx(
-          "size-10 shrink-0 overflow-hidden rounded-lg bg-accent transition-opacity duration-150",
+          "size-10 shrink-0 overflow-hidden rounded-part bg-accent transition-opacity duration-150",
           !isOn && "opacity-40",
         )}
       >
@@ -389,9 +389,12 @@ function Result({ hash }: { hash: string }) {
     <img
       src={url}
       alt="The finished painting"
-      className="mx-auto max-h-[60dvh] max-w-full rounded-2xl"
+      className="mx-auto max-h-[60dvh] max-w-full rounded-card"
     />
   ) : (
-    <div className="mx-auto aspect-2/3 w-[12rem] animate-pulse rounded-2xl bg-accent" aria-hidden />
+    <div
+      className="mx-auto aspect-2/3 w-[12rem] animate-pulse rounded-card bg-accent"
+      aria-hidden
+    />
   );
 }

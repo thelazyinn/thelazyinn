@@ -14,7 +14,7 @@ The app is free. The AI services you connect may charge you, and **Settings → 
 ## Where the numbers come from
 
 - The app uses the cost the service reports, or works it out from the model’s price. The service’s own bill is what counts.
-- If a model’s price isn’t known, the app says so. Add it under **Settings for one model** in **Settings → Models**.
+- If a model’s price isn’t known, the app says so. Add it in **Settings → Models → Tuning**.
 - Requests that failed are counted when they may have been paid for.
 - Everything is counted on your device and sent nowhere.
 

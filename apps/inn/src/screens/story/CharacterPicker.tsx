@@ -4,7 +4,7 @@ import { useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { TextInput } from "../../ui/controls";
-import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { Sheet } from "../../ui/overlays";
 import { matchQuery } from "./triggers";
 
@@ -58,13 +58,13 @@ export function CharacterPicker({
         <>
           <div className="relative mb-2">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
               aria-hidden
             />
             <TextInput
               aria-label="Search characters"
               placeholder="Search characters"
-              className="pl-9"
+              className="pl-9 touch:pl-11"
               value={find}
               onChange={(event) => setFind(event.target.value)}
             />
@@ -75,9 +75,11 @@ export function CharacterPicker({
                 <button
                   type="button"
                   onClick={() => onPick(character.id)}
-                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-accent"
+                  className="flex min-h-12 w-full items-center gap-3 rounded-control px-2 text-left hover:bg-accent"
                 >
-                  <Avatar
+                  <Portrait
+                    className="w-7.5"
+                    letterClassName="text-xs"
                     name={character.name}
                     hash={character.avatarHash}
                     isBlurred={character.isNsfw && !showMature}

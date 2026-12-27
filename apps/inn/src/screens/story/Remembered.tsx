@@ -70,7 +70,7 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
   const choose = (
     <a
       href={href("settings", "models")}
-      className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium hover:bg-accent pointer-fine:min-h-9"
+      className="inline-flex min-h-11 items-center rounded-button px-4 text-sm font-medium hover:bg-accent pointer-fine:min-h-9"
     >
       Choose another model
     </a>
@@ -82,7 +82,7 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
         ? "The app doesn't know what this model costs."
         : `This time it costs ${state.costUsd < 0.01 ? "less than 1 cent" : `about $${state.costUsd.toFixed(2)}`}.`;
     return (
-      <section aria-label="Memory needs a model" className="rounded-xl bg-surface p-4 text-sm">
+      <section aria-label="Memory needs a model" className="rounded-control bg-surface p-4 text-sm">
         <p className="font-medium">May {state.modelId} write down the oldest part?</p>
         <p className="mt-1 text-muted">
           The AI needs that to know what happened there. {cost}{" "}
@@ -106,7 +106,10 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
   }
   const { title, help, service } = describeError(state.error);
   return (
-    <section role="alert" className="rounded-xl border border-danger/40 bg-danger/5 p-4 text-sm">
+    <section
+      role="alert"
+      className="rounded-control border border-danger/40 bg-danger/5 p-4 text-sm"
+    >
       <p className="font-medium">The oldest part couldn't be remembered</p>
       <p className="mt-1 text-muted">
         {title}. {help}

@@ -65,7 +65,7 @@ export function TalkLog({
           transition={{ type: "spring", duration: 0.55, bounce: 0.18 }}
           // It grows out of its button, to the right of the microphone.
           style={{ transformOrigin: "calc(50% + 6.4rem) 100%" }}
-          className="inn-log absolute bottom-full left-1/2 z-20 mb-4 short:mb-2 -ml-[min(14rem,50vw-1.25rem)] w-[min(28rem,100vw-2.5rem)] overflow-hidden rounded-[1.75rem]"
+          className="inn-log absolute bottom-full left-1/2 z-20 mb-4 short:mb-2 -ml-[min(14rem,50vw-1.25rem)] w-[min(28rem,100vw-2.5rem)] overflow-hidden rounded-panel"
         >
           <Lines meta={meta} messages={messages} />
         </m.section>
@@ -112,7 +112,7 @@ function Lines({ meta, messages }: { meta: StoryMeta; messages: readonly StoredM
         return isMe ? (
           <p
             key={id}
-            className="ml-10 self-end rounded-[1.15rem] rounded-br-md bg-white/12 px-3.5 py-2 text-lead leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"
+            className="ml-10 self-end rounded-card rounded-br-tail bg-white/12 px-3.5 py-2 text-lead leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] touch:px-4 touch:py-3"
           >
             <span className="sr-only">You: </span>
             {text}

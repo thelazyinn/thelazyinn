@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ask, useEngineEvent } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, cx } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { AddonStrip } from "./AddonStrip";
 import { reloadAddons, useAddonList } from "./addonStore";
@@ -262,7 +263,7 @@ export function AddonPanelHost() {
 
       {/* Where there is no message box to stand on, such as on an addon's own page. */}
       {isPhone && !strip && floating.length > 0 && (
-        <div className="fixed inset-x-3 bottom-[calc(var(--inn-safe-bottom)+4.5rem)] z-40">
+        <div className="fixed inset-x-3 bottom-[calc(var(--inn-safe-bottom)+5.25rem)] z-40">
           <AddonStrip />
         </div>
       )}
@@ -272,10 +273,12 @@ export function AddonPanelHost() {
         const asNotice = win.pendingNotice || deferredPopups.has(win.key);
         if (asNotice) {
           return (
-            <div
+            <Glass
               key={win.key}
               role="status"
-              className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-[var(--shadow-float)]"
+              isPanel
+              plain="border border-line bg-card shadow-[var(--shadow-float)]"
+              className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-card px-4 py-3"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
@@ -301,7 +304,7 @@ export function AddonPanelHost() {
               <Button size="sm" look="quiet" onClick={close}>
                 Dismiss
               </Button>
-            </div>
+            </Glass>
           );
         }
 
@@ -350,7 +353,9 @@ export function AddonPanelHost() {
                 onClick={close}
                 className="fixed inset-0 bg-scrim"
               />
-              <div
+              <Glass
+                isPanel
+                plain="border border-line bg-card shadow-[var(--shadow-float)]"
                 role="dialog"
                 aria-modal="true"
                 aria-label={`${win.title}, from ${win.addonName}`}
@@ -360,11 +365,13 @@ export function AddonPanelHost() {
                   maxWidth: "92vw",
                   maxHeight: "85dvh",
                 }}
-                className="relative z-10 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
+                className="relative z-10 flex flex-col rounded-card"
               >
-                <WindowHeader win={win} onClose={close} />
-                <WindowBody win={win} className="px-3.5 py-3" />
-              </div>
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card">
+                  <WindowHeader win={win} onClose={close} />
+                  <WindowBody win={win} className="px-3.5 py-3" />
+                </div>
+              </Glass>
             </div>
           );
         }

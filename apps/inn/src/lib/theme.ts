@@ -86,6 +86,7 @@ export function useTheme(): void {
     const { textSize, lineHeight, paragraphGap } = storyType(settings, kind);
     const density = DENSITY[kind][settings.uiScale] ?? DENSITY[kind].default;
     document.documentElement.dataset.screen = kind;
+    document.documentElement.toggleAttribute("data-touch", kind !== "computer");
     style.setProperty(
       "--inn-ui-font",
       FONTS[settings.uiFont]?.css ?? FONTS["plus-jakarta-sans"].css,

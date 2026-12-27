@@ -91,7 +91,7 @@ export function AddonTray({ chatId, onPick }: { chatId: string; onPick?: () => v
                   onPick?.();
                   void button.press(chatId);
                 }}
-                className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-hairline bg-surface/60 px-3.5 py-2.5 text-left transition-colors hover:bg-accent [&_svg]:size-4.5 [&_svg]:shrink-0 [&_svg]:text-muted"
+                className="flex min-h-12 w-full items-center gap-3 rounded-control border border-hairline bg-surface/60 px-3.5 py-2.5 text-left transition-colors hover:bg-accent [&_svg]:size-4.5 [&_svg]:shrink-0 [&_svg]:text-muted touch:px-4 touch:py-3"
               >
                 <AddonIcon icon={button.icon} />
                 <span className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function AddonTray({ chatId, onPick }: { chatId: string; onPick?: () => v
                   <span className="block truncate text-xs text-muted">{button.addonName}</span>
                 </span>
                 {button.badge && (
-                  <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-text tabular-nums">
+                  <span className="shrink-0 rounded-part bg-accent px-2 py-0.5 text-xs font-medium text-text tabular-nums">
                     {button.badge}
                   </span>
                 )}

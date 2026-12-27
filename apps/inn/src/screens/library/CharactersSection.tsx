@@ -183,13 +183,13 @@ function CharacterCard({
   return (
     <a
       href={isCovered ? href("settings", "app") : href("library", "characters", id)}
-      className="group flex flex-col gap-2 rounded-2xl outline-offset-4"
+      className="group flex flex-col gap-2 rounded-card outline-offset-4"
     >
       <Portrait
         name={name}
         hash={avatarHash}
         isBlurred={isCovered}
-        className="w-full rounded-2xl transition-[border-color,transform] duration-150 group-hover:border-primary/60 group-hover:-translate-y-0.5"
+        className="w-full rounded-card transition-[border-color,transform] duration-150 group-hover:border-primary/60 group-hover:-translate-y-0.5"
         letterClassName="text-4xl"
       />
       <span className="min-w-0 px-0.5">

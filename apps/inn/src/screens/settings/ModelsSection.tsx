@@ -11,6 +11,7 @@ import { TalkSettings } from "../voice/TalkSettings";
 import { DictationSettings } from "./DictationSettings";
 import { ModelPicker } from "./ModelPicker";
 import { formatCount } from "./models";
+import { PageTabs } from "./PageTabs";
 import { PainterSettings } from "./PainterSettings";
 import { PictureLook } from "./PictureLook";
 import { ReaderSettings } from "./ReaderSettings";
@@ -18,12 +19,87 @@ import { ReaderSettings } from "./ReaderSettings";
 const DEFAULT_TEMP = 1;
 const DEFAULT_TOKENS = 1000;
 
-export function ModelsSection() {
+const PARTS = [
+  { value: "stories", label: "Stories" },
+  { value: "pictures", label: "Pictures" },
+  { value: "voice", label: "Voice" },
+  { value: "tuning", label: "Tuning" },
+] as const;
+
+export function ModelsSection({ part }: { part: string | undefined }) {
+  return (
+    <PageTabs section="models" label="Models" parts={PARTS} part={part}>
+      {(shown) => <ModelsPart part={shown} />}
+    </PageTabs>
+  );
+}
+
+function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   const settings = useSettings();
   const { attempt } = useFeedback();
   const [other, setOther] = useState<ModelRef | null>();
   if (!settings) return <Loading />;
-  const target = other === undefined ? settings.mainModel : other;
+  if (part === "pictures")
+    return (
+      <Section
+        title="Pictures"
+        guide="pictures"
+        help="A story can have its own style, in its side panel."
+      >
+        <PainterSettings />
+        {settings.picturePainter && <PictureLook />}
+      </Section>
+    );
+  if (part === "voice")
+    return (
+      <>
+        <Section
+          title="Voice"
+          guide="reading-aloud"
+          help="A story can have its own way, in its side panel."
+        >
+          {(settings.speechModel || settings.dictationModel) && <LanguageField />}
+          <ReaderSettings />
+        </Section>
+        <Section title="Dictation" guide="dictation">
+          <DictationSettings />
+        </Section>
+        <Section
+          title="Voice mode"
+          guide="voice-mode"
+          help="Talk with the people of a story out loud. Open it with the wave button in the message box."
+        >
+          <TalkSettings />
+        </Section>
+      </>
+    );
+  if (part === "tuning") {
+    const target = other === undefined ? settings.mainModel : other;
+    return (
+      <Section
+        title="Settings for one model"
+        help="Each model keeps its own settings. Adjust any control directly, or reset it back to the provider default."
+      >
+        <Field label="Model">
+          {(id) => (
+            <ModelPicker
+              id={id}
+              value={target}
+              emptyLabel="Choose a model"
+              onChange={(value) => setOther(value)}
+            />
+          )}
+        </Field>
+        {target ? (
+          <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
+        ) : (
+          <p className="text-label leading-snug text-muted">
+            Choose a model to change its settings.
+          </p>
+        )}
+      </Section>
+    );
+  }
   return (
     <>
       <Section title="Stories">
@@ -80,32 +156,6 @@ export function ModelsSection() {
           />
         )}
       </Section>
-      <Section
-        title="Pictures"
-        guide="pictures"
-        help="A story can have its own style, in its side panel."
-      >
-        <PainterSettings />
-        {settings.picturePainter && <PictureLook />}
-      </Section>
-      <Section
-        title="Voice"
-        guide="reading-aloud"
-        help="A story can have its own way, in its side panel."
-      >
-        {(settings.speechModel || settings.dictationModel) && <LanguageField />}
-        <ReaderSettings />
-      </Section>
-      <Section title="Dictation" guide="dictation">
-        <DictationSettings />
-      </Section>
-      <Section
-        title="Voice mode"
-        guide="voice-mode"
-        help="Talk with the people of a story out loud. Open it with the wave button in the message box."
-      >
-        <TalkSettings />
-      </Section>
       <Section title="New characters">
         <Toggle
           label="Check cards for NSFW and age"
@@ -121,28 +171,6 @@ export function ModelsSection() {
           checked={settings.setUpStories}
           onChange={(setUpStories) => void attempt(() => saveSettings({ setUpStories }))}
         />
-      </Section>
-      <Section
-        title="Settings for one model"
-        help="Each model keeps its own settings. Adjust any control directly, or reset it back to the provider default."
-      >
-        <Field label="Model">
-          {(id) => (
-            <ModelPicker
-              id={id}
-              value={target}
-              emptyLabel="Choose a model"
-              onChange={(value) => setOther(value)}
-            />
-          )}
-        </Field>
-        {target ? (
-          <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
-        ) : (
-          <p className="text-label leading-snug text-muted">
-            Choose a model to change its settings.
-          </p>
-        )}
       </Section>
     </>
   );
@@ -240,7 +268,7 @@ function Setting({
             <span className="text-xs font-medium text-muted tabular-nums">{valueText}</span>
           )}
           {isDefault ? (
-            <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
+            <span className="rounded-part border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
               Default
             </span>
           ) : (

@@ -65,7 +65,7 @@ export function EntryEditor({
         checked={entry.isAlways}
         onChange={(isAlways) => onChange({ isAlways })}
       />
-      <details className="rounded-xl border border-line">
+      <details className="rounded-control border border-line">
         <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-sm font-medium">
           Advanced
         </summary>
@@ -103,7 +103,7 @@ export function EntryEditor({
                 onChange={(event) =>
                   onChange({ priority: Number.parseInt(event.target.value, 10) || 0 })
                 }
-                className="h-11 w-28 rounded-xl border border-line bg-bg px-3 text-base pointer-fine:h-8 pointer-fine:text-label"
+                className="h-11 w-28 rounded-control border border-line bg-bg px-3 text-base pointer-fine:h-8 pointer-fine:text-label touch:h-12 touch:border-transparent touch:bg-fill"
               />
             )}
           </Field>

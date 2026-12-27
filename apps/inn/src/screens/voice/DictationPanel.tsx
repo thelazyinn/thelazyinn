@@ -67,12 +67,7 @@ export function DictationPanel(props: Props) {
         </p>
       )}
       <div className="flex items-center gap-2 font-sans">
-        <IconButton
-          label="Discard what you said"
-          size="sm"
-          className="rounded-full!"
-          onClick={onDiscard}
-        >
+        <IconButton label="Discard what you said" size="sm" onClick={onDiscard}>
           <X />
         </IconButton>
         <Status phase={phase} />
@@ -87,10 +82,10 @@ export function DictationPanel(props: Props) {
         )}
         {problem ? (
           <>
-            <Button size="sm" className="rounded-full!" onClick={onKeep}>
+            <Button size="sm" onClick={onKeep}>
               Keep the words
             </Button>
-            <Button look="primary" size="sm" className="rounded-full!" onClick={onRetry}>
+            <Button look="primary" size="sm" onClick={onRetry}>
               <RotateCcw aria-hidden />
               Try again
             </Button>
@@ -101,7 +96,6 @@ export function DictationPanel(props: Props) {
               ref={stop}
               look="tint"
               size="sm"
-              className="rounded-full!"
               disabled={!isListening}
               title="Put the words in the message box"
               onClick={onStop}
@@ -112,7 +106,6 @@ export function DictationPanel(props: Props) {
             <Button
               look="primary"
               size="sm"
-              className="rounded-full!"
               disabled={!isListening || !canSend}
               title="Send the words straight away"
               onClick={onSend}

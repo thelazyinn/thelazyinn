@@ -20,7 +20,7 @@ export function noticeText(code: string, name: string, message?: string): string
     case "ADDON_FAILED":
       return `${name} had a problem. Your story is fine.`;
     case "ADDON_TURNED_OFF":
-      return `${name} was turned off after failing three times. You can turn it on again in Settings, Addons.`;
+      return `${name} was turned off after failing three times. You can turn it on again in Addons.`;
     case "ADDON_SKIPPED":
       return `${name} was left out of this reply${message ? `: ${message}` : "."}`;
     case "ADDON_TEXT_LEFT_OUT":

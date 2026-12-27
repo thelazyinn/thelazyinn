@@ -223,7 +223,7 @@ function LoadedForm({
       {serviceId === CUSTOM || (existing && !service)
         ? advanced
         : existing && (
-            <details className="rounded-xl border border-hairline p-3">
+            <details className="rounded-control border border-hairline p-3 touch:p-4">
               <summary className="cursor-pointer text-label text-muted">Advanced</summary>
               <div className="mt-3 flex flex-col gap-4">{advanced}</div>
             </details>
@@ -312,7 +312,7 @@ function LoadedForm({
         </p>
       )}
       {problem && (
-        <div role="alert" className="rounded-xl border border-danger/50 p-3 text-sm">
+        <div role="alert" className="rounded-control border border-danger/50 p-3 text-sm touch:p-4">
           <p className="font-medium text-danger">{problem.title}</p>
           {problem.help && <p className="mt-0.5">{problem.help}</p>}
           {problem.service && (
@@ -351,7 +351,7 @@ function ServiceList({
     <div className="flex flex-col gap-3">
       <div className="relative">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
           aria-hidden
         />
         <TextInput
@@ -360,7 +360,7 @@ function ServiceList({
           placeholder="Search services"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="pl-9"
+          className="pl-9 touch:pl-11"
         />
       </div>
       <fieldset className="flex flex-wrap gap-2">
@@ -410,7 +410,7 @@ function ServiceRow({ name, hint, onPick }: { name: string; hint: string; onPick
     <button
       type="button"
       onClick={onPick}
-      className="flex min-h-11 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent"
+      className="flex min-h-11 w-full flex-col justify-center rounded-control px-3 py-2 text-left transition-colors hover:bg-accent"
     >
       <span className="text-sm font-medium text-text">{name}</span>
       <span className="text-xs text-muted">{hint}</span>
@@ -421,7 +421,7 @@ function ServiceRow({ name, hint, onPick }: { name: string; hint: string; onPick
 function LocalNotes({ serviceId }: { serviceId: string | null }) {
   const isWeb = platform.target === "web";
   return (
-    <div className="rounded-xl bg-bg p-3 text-sm text-muted">
+    <div className="rounded-control bg-bg p-3 text-sm text-muted touch:p-4">
       <p>Plain http addresses work only for this device and your home network.</p>
       {isWeb && (
         <p className="mt-1">

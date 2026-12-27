@@ -72,7 +72,7 @@ function FirstLook() {
   }, [isLooking]);
   if (!isLooking || !isLong) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-xl border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
+    <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-card border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
       <Spinner label="Getting your stories" />
       <span>Getting your stories…</span>
     </div>

@@ -52,7 +52,7 @@ export function VoicePicker({
         id={id}
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label"
+        className="flex min-h-11 w-full items-center gap-2 rounded-control border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:border-transparent touch:bg-fill"
       >
         <span className={cx("min-w-0 flex-1 truncate", !name && "text-muted")}>
           {name || emptyLabel}
@@ -145,7 +145,7 @@ function VoiceSheet({
           </Button>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
               aria-hidden
             />
             <TextInput
@@ -154,7 +154,7 @@ function VoiceSheet({
               placeholder={voices?.length ? "Search voices" : "Type the name of a voice"}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="pl-9"
+              className="pl-9 touch:pl-11"
             />
           </div>
           {(languages.length > 1 || hasGenders) && (
@@ -235,7 +235,7 @@ function VoiceRow({
   return (
     <li
       className={cx(
-        "flex items-center gap-2 rounded-xl pl-2 hover:bg-accent",
+        "flex items-center gap-2 rounded-control pl-2 hover:bg-accent",
         isChosen && "bg-primary/12",
       )}
     >
@@ -243,7 +243,7 @@ function VoiceRow({
         label={isPlaying ? "Stop" : `Listen to ${voice.name}`}
         size="sm"
         className={cx(
-          "rounded-full! bg-primary/14 text-primary hover:bg-primary/22 hover:text-primary",
+          "bg-primary/14 text-primary hover:bg-primary/22 hover:text-primary",
           isLoading && "motion-safe:animate-pulse",
         )}
         onClick={() => (isPlaying ? player.stop() : onTry())}

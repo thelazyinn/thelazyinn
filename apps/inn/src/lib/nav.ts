@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Where the user is, kept in the address after `#`, so Back works everywhere, including Android.
- * `#/` stories, `#/story/<id>`, `#/story/<id>/voice`, `#/library/<section>/<id>`, `#/discover/<section>/<id>`, `#/addons/<id>`, `#/settings/<section>`.
+ * `#/` stories, `#/story/<id>`, `#/story/<id>/voice`, `#/library/<section>/<id>`, `#/discover/<section>/<id>`, `#/addons/<id>`, `#/settings/<section>/<part>`.
  */
 export type Place = {
   tab: "stories" | "story" | "library" | "discover" | "addons" | "settings";
@@ -38,16 +38,24 @@ export function swap(...path: string[]): void {
 }
 
 /**
- * Handles Android's back gesture and the swipe from an iPhone's left edge: closes open dialogs/drawers first, then steps back
+ * Handles Android's back gesture and the swipe from an iPhone's left edge: closes the menu, dialog or drawer on top first, then steps back
  * through hash history or up one level, returning `false` only at the root Stories tab.
  */
 export function handleNativeBack(): boolean {
-  const openDialog = document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
-  if (openDialog) {
-    const target =
-      document.activeElement instanceof HTMLElement && openDialog.contains(document.activeElement)
-        ? document.activeElement
-        : openDialog;
+  // What opened last stands last in the page. One that is still fading out is already closed.
+  const onTop = [
+    ...document.querySelectorAll<HTMLElement>(
+      ["dialog", "alertdialog", "menu", "listbox"]
+        .map((role) => `[role="${role}"]:not([data-closed], [data-closed] *)`)
+        .join(),
+    ),
+  ].at(-1);
+  if (onTop) {
+    const focused = document.activeElement;
+    const isInside =
+      focused instanceof HTMLElement &&
+      (onTop.contains(focused) || focused.getAttribute("aria-controls") === onTop.id);
+    const target = isInside ? focused : onTop;
     target.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Escape",
@@ -68,12 +76,13 @@ export function handleNativeBack(): boolean {
     swap("stories");
     return true;
   }
-  if (place.rest.length > 1) {
-    swap(place.tab, ...place.rest.slice(0, -1));
+  // The parts of a settings page are tabs, not pages of their own. What a part opens is a page.
+  if (place.tab === "settings" && (place.rest.length === 1 || place.rest.length === 2)) {
+    swap("settings");
     return true;
   }
-  if (place.rest.length === 1 && place.tab === "settings") {
-    swap("settings");
+  if (place.rest.length > 1) {
+    swap(place.tab, ...place.rest.slice(0, -1));
     return true;
   }
   if (place.rest.length === 1 && place.tab === "addons") {

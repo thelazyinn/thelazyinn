@@ -22,7 +22,7 @@ function LorebookList() {
   const { data, error, isLoading, reload } = useQuery("lorebooks.list", undefined, ["lorebooks"]);
   const [query, setQuery] = useState("");
   const create = (
-    <Button look="primary" onClick={() => go("library", "lorebooks", "new")}>
+    <Button look="primary" size="sm" onClick={() => go("library", "lorebooks", "new")}>
       <Plus className="size-4" aria-hidden />
       New
     </Button>
@@ -59,7 +59,7 @@ function LorebookList() {
               <li key={book.id}>
                 <a
                   href={href("library", "lorebooks", book.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent touch:p-4"
                 >
                   <BookText className="size-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
@@ -70,12 +70,12 @@ function LorebookList() {
                     </span>
                   </span>
                   {book.isGlobal && (
-                    <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs">
+                    <span className="shrink-0 rounded-part bg-accent px-2.5 py-0.5 text-xs">
                       Used everywhere
                     </span>
                   )}
                   {!book.isEnabled && (
-                    <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+                    <span className="shrink-0 rounded-part border border-line px-2.5 py-0.5 text-xs text-muted">
                       Off
                     </span>
                   )}
@@ -111,7 +111,7 @@ function LoreSettings() {
   return (
     <section
       aria-label="How lorebooks are used"
-      className="mt-6 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4"
+      className="mt-6 flex flex-col gap-3 rounded-panel border border-line bg-card p-3.5"
     >
       <Toggle
         label="Use lorebooks in stories"

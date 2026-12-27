@@ -1,9 +1,10 @@
 import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ask, engine, platform, toError, useQuery } from "./lib/engine";
+import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
 import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
+import { isHandheld } from "./lib/sizes";
 import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
@@ -23,6 +24,7 @@ import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { LazyInnIcon } from "./ui/brand";
 import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
+import { FloatingTabs } from "./ui/glass";
 import { EmptyState, Loading } from "./ui/layout";
 import { MotionRoot, SlidingPill } from "./ui/motion";
 import { FeedbackProvider } from "./ui/overlays";
@@ -224,13 +226,38 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const current = place.tab === "story" ? "stories" : place.tab;
   const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
   const showRailMark = platform.desktop?.titleBar !== "mac";
+  const isTouch = isHandheld();
+  const isWide = useIsWide();
+  const hasBar = isTouch && !isWide && place.tab !== "story";
   return (
-    <div className="flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row">
+    <div
+      data-bar={hasBar || undefined}
+      className="relative flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row"
+    >
+      {hasBar && <div aria-hidden className="inn-bar-fade" />}
+      {hasBar && (
+        <nav
+          aria-label="Main"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[var(--inn-float-bottom)]"
+        >
+          <div className="pointer-events-auto w-full max-w-md">
+            <FloatingTabs
+              tabs={allTabs.map(({ tab, label, icon: Icon }) => ({
+                value: tab,
+                label,
+                icon: <Icon aria-hidden />,
+                href: href(tab),
+              }))}
+              current={current}
+            />
+          </div>
+        </nav>
+      )}
       <nav
         aria-label="Main"
         className={cx(
           "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[calc(86px+var(--inn-safe-left))] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
-          place.tab === "story" && "hidden md:flex",
+          (place.tab === "story" || isTouch) && "hidden md:flex",
         )}
       >
         {showRailMark && (
@@ -238,7 +265,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
             href={href("stories")}
             title="The LazyInn"
             aria-label="The LazyInn home"
-            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
           >
             <LazyInnIcon size={30} />
           </a>
@@ -251,16 +278,13 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               href={href(tab)}
               aria-current={isActive ? "page" : undefined}
               className={cx(
-                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-tiny font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-tiny font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
                 isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}
             >
               {isActive && (
-                <SlidingPill
-                  layoutId="inn-rail"
-                  className="-z-10 rounded-xl bg-primary/12 max-md:hidden"
-                />
+                <SlidingPill layoutId="inn-rail" className="-z-10 bg-primary/12 max-md:hidden" />
               )}
               <Icon className="size-5" aria-hidden />
               <span>{label}</span>

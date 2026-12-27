@@ -157,7 +157,7 @@ export function CharacterView({ id }: { id: string }) {
           <Portrait
             name={character.name}
             hash={character.avatarHash}
-            className="w-[11rem] rounded-2xl lg:w-full"
+            className="w-[11rem] rounded-card lg:w-full"
             letterClassName="text-5xl"
           />
           <div className="min-w-0 w-full">
@@ -183,7 +183,7 @@ export function CharacterView({ id }: { id: string }) {
               {character.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-muted"
+                  className="rounded-part border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-muted"
                 >
                   {tag}
                 </li>
@@ -211,7 +211,7 @@ export function CharacterView({ id }: { id: string }) {
         {/* Right Reading Column (~65ch comfortable measure) */}
         <div className="flex min-w-0 max-w-2xl flex-col gap-5">
           {character.creatorNotes.trim() && (
-            <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
+            <div className="rounded-card border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
               <p className="mb-1.5 text-xs font-semibold text-muted">Creator notes</p>
               <RichMarkdown
                 text={format(character.creatorNotes)}
@@ -225,7 +225,7 @@ export function CharacterView({ id }: { id: string }) {
             <GreetingsCarousel greetings={character.greetings.map(format)} allowImages={!showRaw} />
           )}
 
-          <div className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-card)]">
+          <div className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-card shadow-[var(--shadow-card)]">
             {character.description.trim() && (
               <Accordion
                 title="Description"
@@ -388,7 +388,7 @@ function GreetingsCarousel({
 
   const count = greetings.length;
   return (
-    <section className="rounded-2xl border border-hairline bg-card p-2 shadow-[var(--shadow-card)]">
+    <section className="rounded-card border border-hairline bg-card p-2 touch:p-3 shadow-[var(--shadow-card)]">
       <div className="mb-2 flex items-center justify-between gap-2 px-2 pt-1">
         <div>
           <h3 className="text-label font-semibold tracking-tight text-text">
@@ -426,7 +426,7 @@ function GreetingsCarousel({
           {greetings.map((text, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: greetings can repeat
             <div key={index} className="min-w-0 shrink-0 basis-full">
-              <div className="rounded-lg border border-hairline bg-surface/65 px-4 py-3">
+              <div className="px-2 pt-1 pb-2">
                 <RichMarkdown text={text} mode="prose" allowImages={allowImages} />
               </div>
             </div>

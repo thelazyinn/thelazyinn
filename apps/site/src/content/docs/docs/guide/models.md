@@ -3,7 +3,7 @@ title: Choosing models
 description: Pick a model for each job the app does, from writing replies to painting and reading aloud.
 ---
 
-Every AI the app uses is chosen in one place: **Settings → Models**. Only the first one is needed.
+Every AI the app uses is chosen in one place: **Settings → Models**. It has four parts: **Stories**, **Pictures**, **Voice** and **Tuning**. Only the first one is needed.
 
 ## Quick start
 

@@ -7,7 +7,6 @@ import {
   Palette,
   PenLine,
   Plug,
-  Puzzle,
   RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
@@ -20,7 +19,6 @@ import { cx } from "../../ui/controls";
 import { Guide } from "../../ui/Guide";
 import { Page } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
-import { AddonsSection } from "../addons/AddonsSection";
 import { SyncSection } from "../sync/SyncSection";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
@@ -28,6 +26,7 @@ import { AppSection } from "./AppSection";
 import { BackupSection } from "./BackupSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
+import { SavedTextPage } from "./SavedTexts";
 import { UsageSection } from "./UsageSection";
 import { WritingSection } from "./WritingSection";
 
@@ -36,7 +35,6 @@ type SectionId =
   | "models"
   | "appearance"
   | "writing"
-  | "addons"
   | "usage"
   | "sync"
   | "backup"
@@ -50,7 +48,6 @@ const GUIDES: Record<SectionId, GuidePage> = {
   writing: "presets",
   usage: "usage",
   appearance: "appearance",
-  addons: "using-addons",
   sync: "sync",
   backup: "backups-and-devices",
   app: "troubleshooting",
@@ -70,25 +67,19 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
     items: [
       { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
       { id: "models", label: "Models", hint: "Every AI the app uses, in one place", icon: Brain },
-      { id: "writing", label: "Writing", hint: "Titles and hidden instructions", icon: PenLine },
+      { id: "writing", label: "Writing", hint: "Titles, saved texts, instructions", icon: PenLine },
       { id: "usage", label: "Usage", hint: "What the AI costs", icon: Coins },
     ],
   },
   {
-    title: "Sanctuary",
+    title: "The app",
     items: [
       {
         id: "appearance",
         label: "Appearance",
-        hint: "Chat style, themes & fonts",
+        hint: "Themes, fonts and chat style",
         icon: Palette,
       },
-      { id: "addons", label: "Addons", hint: "Extras for your stories", icon: Puzzle },
-    ],
-  },
-  {
-    title: "Data & app",
-    items: [
       ...(SHOW_SYNC
         ? [
             {
@@ -125,6 +116,9 @@ export function SettingsScreen({ path, onReplaced }: Props) {
   const current = ALL_SECTIONS.find((section) => section.id === name);
   const shown = current ?? (isWide ? ALL_SECTIONS[0] : undefined);
 
+  const [part, id] = rest;
+  if (name === "writing" && part === "texts" && id) return <SavedTextPage key={id} id={id} />;
+
   const list = (
     <nav aria-label="Settings" className="isolate flex flex-col gap-6">
       {GROUPS.map((group) => (
@@ -135,18 +129,15 @@ export function SettingsScreen({ path, onReplaced }: Props) {
             return (
               <a
                 key={id}
-                href={id === "addons" ? href("addons") : href("settings", id)}
+                href={href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
-                  "relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color] duration-150 md:min-h-11",
+                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] duration-150 md:min-h-11",
                   !isSelected && "hover:bg-accent/65 active:bg-accent",
                 )}
               >
                 {isSelected && (
-                  <SlidingPill
-                    layoutId="inn-settings-list"
-                    className="-z-10 rounded-xl bg-primary/12"
-                  />
+                  <SlidingPill layoutId="inn-settings-list" className="-z-10 bg-primary/12" />
                 )}
                 <Icon
                   className={cx("size-[18px] shrink-0", isSelected ? "text-primary" : "text-muted")}
@@ -216,13 +207,11 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
     case "connections":
       return <ConnectionsSection />;
     case "models":
-      return <ModelsSection />;
+      return <ModelsSection part={rest[0]} />;
     case "appearance":
-      return <AppearanceSection />;
+      return <AppearanceSection part={rest[0]} />;
     case "writing":
-      return <WritingSection />;
-    case "addons":
-      return <AddonsSection path={rest} />;
+      return <WritingSection part={rest[0]} />;
     case "usage":
       return <UsageSection />;
     case "sync":

@@ -59,7 +59,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
               {shownTemp.toFixed(2)}
             </span>
             {isTempDefault ? (
-              <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
+              <span className="rounded-part border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
                 Default
               </span>
             ) : (

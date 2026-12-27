@@ -28,7 +28,7 @@ function PersonaList() {
   const settings = useSettings();
   const { data, error, isLoading, reload } = useQuery("personas.list", undefined, ["personas"]);
   const create = (
-    <Button look="primary" onClick={() => go("library", "personas", "new")}>
+    <Button look="primary" size="sm" onClick={() => go("library", "personas", "new")}>
       <Plus className="size-4" aria-hidden />
       New
     </Button>
@@ -57,7 +57,7 @@ function PersonaList() {
           <li key={persona.id}>
             <a
               href={href("library", "personas", persona.id)}
-              className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+              className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent touch:p-4"
             >
               <Avatar name={persona.name} hash={persona.avatarHash} className="size-12" />
               <span className="min-w-0 flex-1">
@@ -67,7 +67,7 @@ function PersonaList() {
                 )}
               </span>
               {settings?.defaultPersonaId === persona.id && (
-                <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs">Default</span>
+                <span className="rounded-part bg-accent px-2.5 py-0.5 text-xs">Default</span>
               )}
             </a>
           </li>

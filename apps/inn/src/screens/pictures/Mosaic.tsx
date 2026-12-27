@@ -107,7 +107,7 @@ export function Mosaic({ faces, size, reveal, onRevealed, children }: Props) {
         aria-hidden
         className="absolute -inset-3 size-[calc(100%+1.5rem)] opacity-60 blur-2xl"
       />
-      <div className="relative size-full overflow-hidden rounded-2xl border border-hairline bg-surface">
+      <div className="relative size-full overflow-hidden rounded-card border border-hairline bg-surface">
         {revealUrl && (
           <img src={revealUrl} alt="" className="absolute inset-0 size-full object-cover" />
         )}

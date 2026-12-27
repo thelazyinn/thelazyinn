@@ -12,15 +12,13 @@ const GUIDES: Record<SectionId, GuidePage> = {
   personas: "characters-and-personas",
   presets: "presets",
   lorebooks: "lorebooks",
-  texts: "writing-a-story",
 };
 
 export const SECTIONS = [
-  { id: "characters", label: "Characters" },
-  { id: "personas", label: "Personas" },
-  { id: "presets", label: "Presets" },
-  { id: "lorebooks", label: "Lorebooks" },
-  { id: "texts", label: "Saved texts" },
+  { id: "characters", label: "Characters", short: "Characters" },
+  { id: "personas", label: "Personas", short: "Personas" },
+  { id: "presets", label: "Presets", short: "Presets" },
+  { id: "lorebooks", label: "Lorebooks", short: "Lore" },
 ] as const;
 const SECTION_IDS = SECTIONS.map((s) => s.id);
 export type Route = { id: string | undefined; sub: string | undefined };
@@ -74,7 +72,7 @@ export function Frame({
           aria-label="Library shelves"
           className={cx(TAB_BAR, "mb-6 overflow-x-auto [scrollbar-width:none]")}
         >
-          {SECTIONS.map(({ id, label }) => {
+          {SECTIONS.map(({ id, label, short }) => {
             const isCurrent = id === section;
             return (
               <Tab
@@ -85,7 +83,8 @@ export function Frame({
                 data-tab={id}
                 aria-current={isCurrent ? "page" : undefined}
               >
-                {label}
+                <span className="max-md:hidden">{label}</span>
+                <span className="md:hidden">{short}</span>
               </Tab>
             );
           })}

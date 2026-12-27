@@ -63,7 +63,7 @@ function MakeBackup() {
           : `Last backup: ${dateText(settings.lastBackupAt)}.`}
       </p>
       {isDue && (
-        <p role="status" className="rounded-xl bg-bg p-3 text-sm text-muted">
+        <p role="status" className="text-sm text-muted">
           {days === null
             ? "A backup protects your stories if this device is lost or cleared."
             : `It has been ${days} days since your last backup. A fresh one takes a moment.`}
@@ -102,6 +102,7 @@ function RestoreBackup({ onReplaced }: { onReplaced: (result: StartResult) => vo
   return (
     <Section
       title="Restore"
+      variant="plain"
       help="Choose a backup file. You see what is inside before anything changes."
     >
       <Button className="self-start" onClick={() => void pick()}>
@@ -179,6 +180,7 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
     <Section
       title="Safety copies"
       help="The inn keeps a copy before it restores a backup, updates how stories are saved, or first syncs with another device."
+      variant={copies.length === 0 ? "plain" : "card"}
     >
       {copies.length === 0 ? (
         <p className="text-label leading-snug text-muted">There are none right now.</p>

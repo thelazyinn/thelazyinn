@@ -62,7 +62,7 @@ function About({
   const { data: about } = useQuery("pictures.painter", undefined, ["settings", "models"]);
   if (!about) return null;
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-hairline p-3">
+    <div className="flex flex-col gap-4">
       {about.isWorkflow && (
         <Workflow
           chosen={chosen}
@@ -229,7 +229,9 @@ function TryIt() {
         Paint a test picture
       </Button>
       <p className="text-label leading-snug text-muted">This may cost a little.</p>
-      {url && <img src={url} alt="The test painting" className="max-h-80 max-w-full rounded-2xl" />}
+      {url && (
+        <img src={url} alt="The test painting" className="max-h-80 max-w-full rounded-card" />
+      )}
     </div>
   );
 }

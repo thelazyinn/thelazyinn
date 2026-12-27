@@ -4,6 +4,7 @@ import { LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, type RequestResult, toError, useEngineEvent } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
+import { Glass } from "../../ui/glass";
 import { useStoryDraw } from "./AddonDraw";
 import { AddonView } from "./AddonView";
 import { AddonIcon } from "./addonIcon";
@@ -101,7 +102,7 @@ export function Glance({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Popover.Root open={isOpen} onOpenChange={setOpen}>
-        <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-full border border-hairline bg-card px-2.5 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[background-color,transform] duration-150 hover:bg-accent active:scale-95 data-[popup-open]:bg-accent [&_svg]:size-3.5">
+        <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-button border border-hairline bg-card px-2.5 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[background-color,transform] duration-150 hover:bg-accent active:scale-95 data-[popup-open]:bg-accent [&_svg]:size-3.5">
           {only ? only.icon && <AddonIcon icon={only.icon} /> : <LayoutGrid aria-hidden />}
           {only ? only.title : "Glance"}
         </Popover.Trigger>
@@ -113,33 +114,43 @@ export function Glance({ className }: { className?: string }) {
             collisionPadding={8}
             className="z-50"
           >
-            <Popover.Popup className="inn-popover inn-glance max-h-[min(var(--available-height),20rem)] w-[14rem] max-w-(--available-width) divide-y divide-hairline overflow-y-auto rounded-2xl border border-hairline bg-card px-2.5 font-sans text-xs shadow-[var(--shadow-float)] outline-none">
-              {shown.map((one) => (
-                <section key={one.key} className="py-2">
-                  <h3 className="mb-1 text-tiny font-medium text-muted" title={one.addonName}>
-                    {only ? one.addonName : `${one.title} · ${one.addonName}`}
-                  </h3>
-                  {"problem" in one ? (
-                    <p className="text-muted">{one.problem}</p>
-                  ) : (
-                    <AddonView
-                      addonId={one.addonId}
-                      messageId={null}
-                      view={one.view}
-                      onAction={async (action: Action) => {
-                        setOpen(false);
-                        await ask("addons.partAction", {
-                          addonId: one.addonId,
-                          partId: one.partId,
-                          chatId,
-                          action,
-                        });
-                        reload();
-                      }}
-                    />
-                  )}
-                </section>
-              ))}
+            <Popover.Popup
+              render={
+                <Glass
+                  isPanel
+                  plain="border border-hairline bg-card shadow-[var(--shadow-float)]"
+                />
+              }
+              className="inn-popover inn-glance-popup w-[14rem] max-w-(--available-width) rounded-card font-sans text-xs outline-none"
+            >
+              <div className="inn-glance max-h-[min(var(--available-height),20rem)] divide-y divide-hairline overflow-y-auto rounded-card px-2.5 touch:px-4 touch:py-1">
+                {shown.map((one) => (
+                  <section key={one.key} className="py-2">
+                    <h3 className="mb-1 text-tiny font-medium text-muted" title={one.addonName}>
+                      {only ? one.addonName : `${one.title} · ${one.addonName}`}
+                    </h3>
+                    {"problem" in one ? (
+                      <p className="text-muted">{one.problem}</p>
+                    ) : (
+                      <AddonView
+                        addonId={one.addonId}
+                        messageId={null}
+                        view={one.view}
+                        onAction={async (action: Action) => {
+                          setOpen(false);
+                          await ask("addons.partAction", {
+                            addonId: one.addonId,
+                            partId: one.partId,
+                            chatId,
+                            action,
+                          });
+                          reload();
+                        }}
+                      />
+                    )}
+                  </section>
+                ))}
+              </div>
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>

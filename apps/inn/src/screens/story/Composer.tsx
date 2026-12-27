@@ -15,7 +15,9 @@ import {
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
+import { isHandheld } from "../../lib/sizes";
 import { cx, IconButton } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
@@ -28,6 +30,8 @@ import { player } from "../voice/player";
 import { AddonButtons, useCommandsFromAddons } from "./AddonBits";
 import { type CommandContext, listCommands } from "./commands";
 import { InkDots } from "./MessageParts";
+import { takeOff } from "./sendFlight";
+import { useSmoothBox } from "./smoothBox";
 import { applyDraftPiece } from "./streaming";
 import { TriggerMenu, type TriggerOption } from "./TriggerMenu";
 import { applyTrigger, findTrigger, matchQuery, parseCommand } from "./triggers";
@@ -185,6 +189,10 @@ export function Composer({
   });
 
   const submit = async (words: string, attached: DraftFile[], speakerId?: string) => {
+    // The keyboard goes only after the message is in its place, so they don't move at once.
+    takeOff(box.current, () => {
+      if (isHandheld() && !box.current?.value) box.current?.blur();
+    });
     setSending(true);
     setText("");
     setFiles([]);
@@ -393,11 +401,12 @@ export function Composer({
 
   const canSend = (text.trim().length > 0 || files.length > 0) && !isSending;
   const isExpanded = text.length > 0 || (isFocused && !isDrafting);
+  useSmoothBox(composer);
   return (
     <PartSlot part="chat.box" className="pointer-events-none">
       <section
         aria-label="Write a message"
-        className="pointer-events-none px-3 pt-10 pb-[max(0.75rem,var(--inn-safe-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
+        className="inn-chat-box pointer-events-none px-3 pt-10 pb-[max(0.75rem,var(--inn-safe-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
         onDrop={onDrop}
         onDragOver={(event) => event.preventDefault()}
       >
@@ -447,11 +456,12 @@ export function Composer({
               The AI model in this story can't see pictures. Choose another model, or remove them.
             </p>
           )}
-          <div
+          <Glass
+            plain="border border-line-soft bg-card shadow-[var(--shadow-composer)]"
             ref={composer}
             data-busy={isBusy || undefined}
             data-expanded={isExpanded || undefined}
-            className="inn-composer rounded-3xl border border-line-soft bg-card shadow-[var(--shadow-composer)]"
+            className="inn-composer inn-round rounded-box"
           >
             {isDrafting && (
               <div
@@ -463,7 +473,7 @@ export function Composer({
               </div>
             )}
             {(files.length > 0 || uploading > 0) && (
-              <div className="flex flex-wrap gap-2 px-3 pt-3">
+              <div className="flex flex-wrap gap-2 px-3.5 pt-3.5">
                 {files.map((file) => (
                   <Thumb
                     key={file.hash}
@@ -473,7 +483,7 @@ export function Composer({
                 ))}
                 {uploading > 0 && (
                   <div
-                    className="size-14 animate-pulse rounded-xl bg-accent"
+                    className="size-14 animate-pulse rounded-control bg-accent"
                     role="status"
                     aria-label="Adding picture"
                   />
@@ -504,11 +514,12 @@ export function Composer({
             <div
               hidden={isDictating}
               className={cx(
-                "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5 p-1.5",
-                isExpanded ? "items-end gap-y-1" : "items-center",
+                "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5",
+                isExpanded ? "items-end gap-y-1 p-3 touch:p-3.5" : "items-center p-2",
               )}
             >
               <div
+                data-slides
                 className={cx("flex items-end gap-0.5", isExpanded && "col-start-1 row-start-2")}
               >
                 <Menu
@@ -524,7 +535,7 @@ export function Composer({
                     },
                   ]}
                 >
-                  <IconButton label="Add" size="sm" className="rounded-full">
+                  <IconButton label="Add" size="sm">
                     <Plus />
                   </IconButton>
                 </Menu>
@@ -555,7 +566,7 @@ export function Composer({
                     type="button"
                     aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
                     title={`Writing as ${me?.name ?? "you"}`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 pointer-fine:size-8"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
                   >
                     <Avatar
                       name={me?.name ?? "You"}
@@ -567,8 +578,9 @@ export function Composer({
               </div>
               <div
                 ref={scroller}
+                data-slides
                 className={cx(
-                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain pointer-fine:min-h-8",
+                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain pointer-fine:min-h-8 touch:min-h-10",
                   isExpanded ? "col-span-3 row-start-1 px-1.5 pt-1" : "grid content-center",
                 )}
               >
@@ -598,6 +610,7 @@ export function Composer({
                 </div>
               </div>
               <div
+                data-slides
                 className={cx("flex items-end gap-0.5", isExpanded && "col-start-3 row-start-2")}
               >
                 {gauge}
@@ -605,7 +618,6 @@ export function Composer({
                   <IconButton
                     label="Dictate"
                     size="sm"
-                    className="rounded-full"
                     disabled={isDrafting || isSending}
                     onClick={() => void dictate()}
                   >
@@ -616,7 +628,6 @@ export function Composer({
                   <IconButton
                     label="Voice mode"
                     size="sm"
-                    className="rounded-full"
                     disabled={isBusy || isDrafting || isSending}
                     onClick={() => go("story", chatId, "voice")}
                   >
@@ -628,11 +639,12 @@ export function Composer({
                   aria-label={isBusy ? "Stop" : "Send"}
                   title={isBusy ? "Stop" : "Send"}
                   disabled={!isBusy && !canSend}
+                  onMouseDown={(event) => isHandheld() && event.preventDefault()}
                   onClick={() =>
                     isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
                   }
                   className={cx(
-                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
                     isBusy
                       ? "bg-accent text-text hover:brightness-110"
                       : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
@@ -655,7 +667,7 @@ export function Composer({
                 </button>
               </div>
             </div>
-          </div>
+          </Glass>
         </div>
       </section>
     </PartSlot>
@@ -678,12 +690,12 @@ function SpeakerButton({
       onClick={onPick}
       title={`Let ${member.name} speak now`}
       aria-label={`Let ${member.name} speak now`}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card/80 pr-2.5 pl-1 text-xs font-medium text-text/90 transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-40"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-button border border-hairline bg-card/80 pr-2.5 pl-1 text-xs font-medium text-text/90 transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-40"
     >
       <Portrait
         name={member.name}
         hash={member.avatarHash}
-        className="w-4.5 rounded-full aspect-square"
+        className="w-4.5 rounded-tail touch:rounded-full aspect-square"
         letterClassName="text-tiny"
       />
       <span className="max-w-24 truncate">{member.name}</span>
@@ -694,13 +706,13 @@ function SpeakerButton({
 function Thumb({ hash, onRemove }: { hash: string; onRemove: () => void }) {
   const url = usePicture(hash);
   return (
-    <div className="relative size-14 overflow-hidden rounded-xl border border-hairline bg-accent">
+    <div className="relative size-14 overflow-hidden rounded-control border border-hairline bg-accent">
       {url && <img src={url} alt="Attachment" className="size-full object-cover" />}
       <button
         type="button"
         aria-label="Remove picture"
         onClick={onRemove}
-        className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-full bg-bg/85 text-text before:absolute before:-inset-2 before:content-['']"
+        className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-button bg-bg/85 text-text before:absolute before:-inset-2 before:content-['']"
       >
         <X className="size-3" />
       </button>

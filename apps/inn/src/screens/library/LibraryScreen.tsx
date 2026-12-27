@@ -6,7 +6,6 @@ import { DropZone, ImporterContext, useImporter } from "./Importer";
 import { LorebooksSection } from "./LorebooksSection";
 import { PersonasSection } from "./PersonasSection";
 import { PresetsSection } from "./PresetsSection";
-import { TextsSection } from "./TextsSection";
 
 /** `#/library/<shelf>/<id>/<sub>`: a shelf, one thing on it (`new` to make one), and its editor. */
 export function LibraryScreen({ path }: { path: string[] }) {
@@ -14,8 +13,10 @@ export function LibraryScreen({ path }: { path: string[] }) {
   const importer = useImporter();
   const known = SECTIONS.some(({ id: name }) => name === shelf);
   useEffect(() => {
-    if (shelf && !known) swap("library");
-  }, [shelf, known]);
+    // Saved texts used to be a shelf.
+    if (shelf === "texts") swap("settings", "writing", "texts", ...(id ? [id] : []));
+    else if (shelf && !known) swap("library");
+  }, [shelf, known, id]);
   const route: Route = { id, sub };
 
   const body = () => {
@@ -26,8 +27,6 @@ export function LibraryScreen({ path }: { path: string[] }) {
         return <PresetsSection {...route} />;
       case "lorebooks":
         return <LorebooksSection {...route} />;
-      case "texts":
-        return <TextsSection {...route} />;
       default:
         return <CharactersSection {...route} />;
     }

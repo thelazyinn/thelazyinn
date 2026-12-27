@@ -140,7 +140,7 @@ export function Activity({
         type="button"
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
-        className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-lg px-1.5 text-muted transition-colors hover:bg-accent/55 hover:text-text"
+        className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-button px-2 text-muted transition-colors hover:bg-accent/55 hover:text-text"
       >
         <Icon
           className={cx("size-3.5 shrink-0", isLive && "inn-shimmer-icon text-primary")}

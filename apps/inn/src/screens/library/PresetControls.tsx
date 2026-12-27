@@ -71,7 +71,7 @@ export function PresetControls({
           <details
             key={section.id}
             open={!section.collapsedByDefault}
-            className="group rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
+            className="group rounded-panel border border-line bg-card shadow-[var(--shadow-card)]"
           >
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
               <ChevronRight
@@ -82,7 +82,7 @@ export function PresetControls({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold">{section.title}</span>
                   {owner && (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-tiny font-medium text-muted">
+                    <span className="rounded-part bg-accent px-2 py-0.5 text-tiny font-medium text-muted">
                       {owner.name}
                     </span>
                   )}
@@ -122,12 +122,12 @@ export function PresetControls({
                       {(controlOwner && !owner) || hiddenBy?.length ? (
                         <div className="flex flex-wrap items-center gap-1.5 text-tiny text-muted">
                           {controlOwner && !owner && (
-                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                            <span className="rounded-part bg-accent px-2 py-0.5 font-medium">
                               From {controlOwner.name}
                             </span>
                           )}
                           {hiddenBy?.length ? (
-                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                            <span className="rounded-part bg-accent px-2 py-0.5 font-medium">
                               Hidden from prompt by {hiddenBy.map((a) => a.name).join(", ")}
                             </span>
                           ) : null}
@@ -157,7 +157,7 @@ export function PresetControls({
                             return (
                               <li
                                 key={`${edit.addonId}-${edit.target}-${edit.how}-${edit.text ?? ""}`}
-                                className="rounded-lg bg-surface/60 px-2.5 py-1.5"
+                                className="rounded-part bg-surface/60 px-2.5 py-1.5"
                               >
                                 <span className="font-medium text-text">
                                   {verb}
@@ -193,7 +193,7 @@ export function PresetControls({
           {extraSwitches.map((sw) => (
             <div
               key={sw.addonId}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2 shadow-[var(--shadow-card)]"
+              className="flex items-center justify-between gap-3 rounded-card border border-line bg-card px-4 py-2 shadow-[var(--shadow-card)] touch:py-3"
             >
               <div className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{sw.addonName}</span>
@@ -333,7 +333,7 @@ function ControlView({
                     onChange(Math.min(control.max, Math.max(control.min, next)));
                   }
                 }}
-                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base pointer-fine:h-8 pointer-fine:text-label"
+                className="h-11 w-24 rounded-control border border-line bg-bg px-2 text-right text-base pointer-fine:h-8 pointer-fine:text-label touch:h-12 touch:border-transparent touch:bg-fill"
               />
               {control.unit && <span className="text-sm text-muted">{control.unit}</span>}
             </span>
@@ -410,7 +410,7 @@ function OptionRow({
   return (
     <label
       className={cx(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-3 py-2 touch:px-4 touch:py-3",
         checked ? "border-primary bg-primary/12" : "border-line",
       )}
     >

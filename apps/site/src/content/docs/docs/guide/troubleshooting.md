@@ -67,7 +67,7 @@ In **Settings → Connections → Your keys are locked**, click **I forgot it**.
 
 ## Reading aloud or dictation doesn’t work
 
-- **No microphone in the message box:** choose a model in **Settings → Models → Dictation** first.
+- **No microphone in the message box:** choose a model in **Settings → Models → Voice** first.
 - **The microphone is blocked:** allow it for The Lazy Inn in your browser’s or device’s settings, then try again.
 - **Nothing was heard:** check that the right microphone is chosen in your system’s settings.
 - **A performed reading fails:** press **Read it simply**, or choose a stronger model under **Writing the script** in **Settings → Models → Voice**.

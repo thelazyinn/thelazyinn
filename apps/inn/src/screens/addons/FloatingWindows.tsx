@@ -229,7 +229,7 @@ export function FloatingWindows({
             aria-label={`${win.title}, from ${win.addonName}`}
             style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
             className={cx(
-              "inn-addon-window fixed flex flex-col overflow-hidden rounded-2xl border border-line bg-card",
+              "inn-addon-window fixed flex flex-col overflow-hidden rounded-card border border-line bg-card",
               side && !isHeld
                 ? "z-30 shadow-[var(--shadow-card)]"
                 : "z-40 shadow-[var(--shadow-float)]",
@@ -294,7 +294,7 @@ function SnapHint({ stage, side, width }: { stage: Rect; side: Side; width: numb
         left: side === "left" ? stage.x + 16 : stage.x + stage.width - 16 - wide,
       }}
       className={cx(
-        "fixed z-30 rounded-2xl border border-dashed border-primary/60 bg-primary/8 transition-opacity duration-150",
+        "fixed z-30 rounded-card border border-dashed border-primary/60 bg-primary/8 transition-opacity duration-150",
         isShown ? "opacity-100" : "opacity-0",
       )}
     />

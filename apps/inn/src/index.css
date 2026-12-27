@@ -49,6 +49,16 @@
   --inn-ui-scale: 1;
   --inn-ui-space: 1;
   --inn-reading: "Lora Variable", Georgia, serif;
+  /* Every corner is one of these, or a full capsule. Nested corners run parallel: the inner one is
+     the outer one less the space between them. */
+  --inn-radius-tail: 4px;
+  --inn-radius-part: 6px;
+  --inn-radius-button: 8px;
+  --inn-radius-control: 10px;
+  --inn-radius-card: 14px;
+  --inn-radius-panel: 16px;
+  --inn-radius-sheet: 16px;
+  --inn-radius-box: 28px;
   /* The size of each step on a computer. Phones and tablets have their own below. */
   --inn-size-tiny: 11px;
   --inn-size-xs: 12px;
@@ -64,6 +74,18 @@
   --inn-chat-width: 46rem;
   --inn-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --inn-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  /* Under floating things. The thin line of a phone may be close, but Android's three buttons, which
+     are over 44px high, need all their room. */
+  --inn-float-bottom: max(
+    0.75rem,
+    var(--inn-safe-bottom) -
+    clamp(0px, (44px - var(--inn-safe-bottom)) * 9, 8px)
+  );
+  --inn-sheet-gap: max(
+    0.5rem,
+    var(--inn-safe-bottom) -
+    clamp(0px, (44px - var(--inn-safe-bottom)) * 9, 26px)
+  );
   --inn-safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
   --inn-safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --inn-mac-controls-top: 0px;
@@ -164,6 +186,14 @@
 /* Hands and longer reading distance: about what iPhone and Android use for the same things. */
 @media (pointer: coarse) {
   :root {
+    --inn-radius-tail: 6px;
+    --inn-radius-part: 12px;
+    --inn-radius-button: 999px;
+    --inn-radius-control: 20px;
+    --inn-radius-card: 26px;
+    --inn-radius-panel: 32px;
+    --inn-radius-sheet: 40px;
+    --inn-radius-box: 32px;
     --inn-size-tiny: 12px;
     --inn-size-xs: 13px;
     --inn-size-label: 15px;
@@ -190,7 +220,26 @@
 }
 
 @theme inline {
+  --radius-*: initial;
+  --radius-tail: var(--inn-radius-tail);
+  --radius-part: calc(var(--inn-radius-part) * var(--inn-ui-space));
+  --radius-button: calc(var(--inn-radius-button) * var(--inn-ui-space));
+  --radius-box: calc(var(--inn-radius-box) * var(--inn-ui-space));
+  --radius-control: calc(var(--inn-radius-control) * var(--inn-ui-space));
+  --radius-card: calc(var(--inn-radius-card) * var(--inn-ui-space));
+  --radius-panel: calc(var(--inn-radius-panel) * var(--inn-ui-space));
+  --radius-sheet: calc(var(--inn-radius-sheet) * var(--inn-ui-space));
   --color-bg: var(--inn-bg);
+  --color-fill: color-mix(in oklab, var(--inn-text) 7%, transparent);
+  --color-knob: #fff;
+  --color-raised: light-dark(
+    #fff,
+    color-mix(
+      in oklab,
+      var(--inn-primary) 10%,
+      color-mix(in oklab, var(--inn-text) 15%, var(--inn-card))
+    )
+  );
   --color-sidebar: var(--inn-sidebar);
   --color-surface: var(--inn-surface);
   --color-card: var(--inn-card);
@@ -435,14 +484,14 @@
   transition-duration: 0ms;
 }
 
-.inn-glance[data-starting-style],
-.inn-glance[data-ending-style] {
+.inn-glance-popup[data-starting-style],
+.inn-glance-popup[data-ending-style] {
   transform: scale(0.4);
 }
 .inn-glance button {
   min-height: 1.75rem;
   padding: 0 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: var(--inn-radius-part);
   font-size: var(--text-xs);
 }
 .inn-glance button svg {
@@ -490,7 +539,7 @@
 }
 .inn-drawer-popup[data-starting-style],
 .inn-drawer-popup[data-ending-style] {
-  transform: translateY(100%);
+  transform: translateY(calc(100% + var(--inn-sheet-gap)));
 }
 
 .inn-toast {
@@ -589,10 +638,109 @@
   }
 }
 
+/* Phones and tablets: bars and buttons float over the page as frosted glass. */
+[data-touch] .inn-glass {
+  border-color: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  background: color-mix(in oklab, var(--inn-card) 58%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12)),
+    0 8px 28px -6px light-dark(rgb(60 40 20 / 0.18), rgb(0 0 0 / 0.5));
+}
+[data-touch] .inn-glass[data-panel] {
+  background: color-mix(in oklab, var(--inn-card) 84%, transparent);
+}
+[data-touch] .inn-glass[data-danger] {
+  border-color: color-mix(in oklab, var(--inn-danger) 45%, transparent);
+}
+.inn-island button,
+.inn-island a {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+}
+[data-bar] {
+  --inn-bar-room: calc(4rem + var(--inn-float-bottom));
+}
+.inn-bar-fade {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 29;
+  height: calc(var(--inn-bar-room) + 1rem);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--inn-bg) 92%, transparent),
+    transparent
+  );
+}
+/* Text in a card starts further in than its fields, so its corner stays clear of the first line. */
+[data-touch] .inn-card > :is(p, ul) {
+  padding-inline: 0.375rem;
+}
+/* What scrolls ends above the floating bar. */
+.inn-over-bar {
+  padding-bottom: calc(var(--inn-bar-room, 0px) + var(--over-bar, 3rem));
+}
+[data-touch] .inn-head {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 20;
+  border-color: transparent;
+}
+[data-touch] :is(.inn-head, .inn-story-head)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1.25rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--inn-bg) var(--inn-safe-top),
+    color-mix(in oklab, var(--inn-bg) var(--head-fade, 90%), transparent) 65%,
+    transparent
+  );
+}
+[data-touch] .inn-under-head {
+  padding-top: calc(var(--spacing) * 15 + var(--inn-safe-top));
+  scroll-padding-top: calc(var(--spacing) * 15 + var(--inn-safe-top));
+  scroll-padding-bottom: var(--inn-bar-room, 0px);
+}
+[data-touch] .inn-story-head {
+  --head-fade: 55%;
+  position: relative;
+  z-index: 20;
+}
+[data-touch] .inn-story-head > *,
+[data-touch] .inn-story-head header {
+  border-color: transparent;
+}
+[data-touch] .inn-chat-box {
+  background: linear-gradient(
+    to top,
+    var(--inn-bg),
+    color-mix(in oklab, var(--inn-bg) 70%, transparent) 60%,
+    transparent
+  );
+}
+
+/* The message box and what floats above it stay round everywhere, and so do the buttons in them. */
+.inn-round {
+  --inn-radius-button: 999px;
+}
 .inn-composer {
   position: relative;
   isolation: isolate;
   transition: border-color 200ms var(--ease-out-quint);
+}
+/* While it changes height, its buttons stay at the bottom. */
+.inn-composer[data-growing] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: clip;
 }
 .inn-composer:focus-within {
   border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
@@ -736,7 +884,7 @@
   width: 1.125rem;
   height: 1.125rem;
   border: 1.5px solid var(--inn-line);
-  border-radius: 6px;
+  border-radius: var(--inn-radius-tail);
   cursor: pointer;
   transition:
     background-color 180ms var(--ease-out-quint),
@@ -865,6 +1013,8 @@
   }
 }
 
+/* The phone and tablet look, which sits beside the computer's in the same class list. */
+@custom-variant touch (&:where([data-touch], [data-touch] *));
 /* A phone on its side. */
 @custom-variant short (@media (max-height: 30rem));
 

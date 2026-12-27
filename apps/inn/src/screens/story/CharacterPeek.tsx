@@ -53,7 +53,7 @@ export function CharacterPeek({
           <img
             src={url}
             alt={name}
-            className="mx-auto max-h-[52dvh] w-auto max-w-full rounded-2xl border border-hairline object-contain shadow-[var(--shadow-float)]"
+            className="mx-auto max-h-[52dvh] w-auto max-w-full rounded-card border border-hairline object-contain shadow-[var(--shadow-float)]"
           />
         )}
         {error ? (

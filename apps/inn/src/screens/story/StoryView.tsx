@@ -5,8 +5,10 @@ import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
 import { go, swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
+import { isHandheld } from "../../lib/sizes";
 import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton } from "../../ui/controls";
+import { Island } from "../../ui/glass";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import {
@@ -35,6 +37,7 @@ import { Composer, type Restored } from "./Composer";
 import { castColors } from "./castColors";
 import { DetailsDrawer } from "./DetailsDrawer";
 import { useReplyHaptics } from "./haptics";
+import { useKeyboardGlide } from "./keyboardGlide";
 import { MemoryGauge } from "./MemoryGauge";
 import { MemorySheet } from "./MemorySheet";
 import { MessageList } from "./MessageList";
@@ -488,6 +491,21 @@ function StoryColumn({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const composerWrapRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const isTouch = isHandheld();
+  useEffect(() => {
+    const head = headRef.current;
+    const column = head?.parentElement;
+    if (!isTouch || !head || !column) return;
+    const sync = () => column.style.setProperty("--head-h", `${head.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(head);
+    return () => {
+      observer.disconnect();
+      column.style.removeProperty("--head-h");
+    };
+  }, [isTouch]);
   useEffect(() => {
     stageSlot(stageRef.current);
     return () => stageSlot(null);
@@ -547,10 +565,53 @@ function StoryColumn({
       onChange={(model) => void attempt(() => ask("chats.update", { id: chatId, model }))}
     />
   );
+  // The portraits already say who is in it, and both lines of names would be cut off.
+  const isPhone = isTouch && !isWide;
+  const about = (
+    <>
+      <div className="flex shrink-0 items-center -space-x-2 pl-0.5 touch:pl-0">
+        {people.slice(0, 3).map((member) => (
+          <button
+            key={member.id}
+            type="button"
+            aria-label={`Look at ${member.name}`}
+            disabled={!member.characterId}
+            onClick={() => actions.peek(member)}
+            className="rounded-tail transition-transform duration-200 enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+          >
+            <Portrait
+              name={member.name}
+              hash={member.avatarHash}
+              className={cx(
+                "ring-2 ring-bg",
+                isTouch ? "aspect-square w-9 rounded-full" : "w-6 rounded-tail",
+              )}
+              letterClassName="text-tiny"
+            />
+          </button>
+        ))}
+      </div>
+      <div className={cx("flex min-w-0 flex-col justify-center", !isTouch && "flex-1 px-1")}>
+        <h1 className="truncate text-sm font-semibold tracking-tight touch:text-label touch:leading-tight">
+          {meta.title}
+        </h1>
+        <div className="flex min-w-0 items-center gap-1 text-xs text-muted touch:leading-tight">
+          {castLine && !isPhone && <span className="min-w-0 truncate">{castLine}</span>}
+          {(!isWide || isTouch) && (
+            <>
+              {castLine && !isPhone && <span aria-hidden>·</span>}
+              {modelChip}
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
   const takeover = draw?.drawData?.takeover.active ?? null;
   const isTakeoverActive = takeover !== null && takeoverProblem === null;
   const [spots, setSpots] = useState<Partial<Record<SpotId, SpotRect | null>>>({});
 
+  useKeyboardGlide(stageRef, composerWrapRef);
   const takeoverKey = takeover ? `${chatId}:${takeover.addonId}:${takeover.frame}` : chatId;
   useEffect(() => {
     void takeoverKey;
@@ -609,133 +670,114 @@ function StoryColumn({
       style={{ contain: "strict" }}
     >
       <div data-addon-css className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        {headerHidden && (
-          <div
-            className={cx(
-              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
-              isDetails
-                ? "max-lg:pr-[var(--inn-win-controls-right)]"
-                : "pr-[var(--inn-win-controls-right)]",
-            )}
-          >
-            <div className="flex min-h-10 items-center gap-2 px-2.5">
-              {!isWide ? (
-                <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                  <ArrowLeft />
-                </IconButton>
-              ) : (
-                <IconButton
-                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
-                  size="sm"
-                  onClick={onToggleList}
-                >
-                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-                </IconButton>
+        <div ref={headRef} className="inn-story-head shrink-0">
+          {headerHidden && (
+            <div
+              className={cx(
+                "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+                isDetails
+                  ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                  : "pr-[var(--inn-win-controls-right)]",
               )}
-              <div className="flex-1" />
-              {tray}
-              <IconButton
-                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-                size="sm"
-                onClick={() => setDetails((open) => !open)}
-              >
-                <PanelRight />
-              </IconButton>
-            </div>
-          </div>
-        )}
-        <PartSlot part="chat.header">
-          <header
-            className={cx(
-              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
-              isDetails
-                ? "max-lg:pr-[var(--inn-win-controls-right)]"
-                : "pr-[var(--inn-win-controls-right)]",
-            )}
-          >
-            <div className="flex min-h-13 items-center gap-1.5 px-2.5 md:px-3.5">
-              {!isWide && (
-                <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                  <ArrowLeft />
-                </IconButton>
-              )}
-              {isWide && (
-                <IconButton
-                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
-                  size="sm"
-                  onClick={onToggleList}
-                >
-                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-                </IconButton>
-              )}
-              <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
-                {people.slice(0, 3).map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-label={`Look at ${member.name}`}
-                    disabled={!member.characterId}
-                    onClick={() => actions.peek(member)}
-                    className="rounded-lg transition-transform duration-200 enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+            >
+              <div className="flex min-h-10 items-center gap-2 px-2.5">
+                {!isWide ? (
+                  <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                    <ArrowLeft />
+                  </IconButton>
+                ) : (
+                  <IconButton
+                    label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                    size="sm"
+                    onClick={onToggleList}
                   >
-                    <Portrait
-                      name={member.name}
-                      hash={member.avatarHash}
-                      className="w-6 rounded-lg ring-2 ring-bg"
-                      letterClassName="text-tiny"
-                    />
-                  </button>
-                ))}
+                    {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                  </IconButton>
+                )}
+                <div className="flex-1" />
+                {tray}
+                <IconButton
+                  label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
+                  size="sm"
+                  onClick={() => setDetails((open) => !open)}
+                >
+                  <PanelRight />
+                </IconButton>
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-center px-1">
-                <h1 className="truncate text-sm font-semibold tracking-tight">{meta.title}</h1>
-                <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
-                  {castLine && <span className="min-w-0 truncate">{castLine}</span>}
-                  {!isWide && (
-                    <>
-                      {castLine && <span aria-hidden>·</span>}
-                      {modelChip}
-                    </>
-                  )}
-                </div>
-              </div>
-              {isWide && modelChip}
-              {tray}
-              <IconButton
-                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-                size="sm"
-                aria-pressed={isDetails}
-                className={cx(isDetails && "bg-primary/12 text-primary")}
-                onClick={() => setDetails((open) => !open)}
-              >
-                <PanelRight />
-              </IconButton>
             </div>
-          </header>
-        </PartSlot>
-        {SHOW_SYNC && <StoryConflict chatId={chatId} />}
+          )}
+          <PartSlot part="chat.header">
+            <header
+              className={cx(
+                "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+                isDetails
+                  ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                  : "pr-[var(--inn-win-controls-right)]",
+              )}
+            >
+              <div className="flex min-h-13 items-center gap-1.5 px-2.5 touch:min-h-15 touch:gap-2 touch:px-3 md:px-3.5">
+                <Island>
+                  {isWide ? (
+                    <IconButton
+                      label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                      size="sm"
+                      onClick={onToggleList}
+                    >
+                      {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                    </IconButton>
+                  ) : (
+                    <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                      <ArrowLeft />
+                    </IconButton>
+                  )}
+                </Island>
+                {isTouch ? (
+                  <div className="flex min-w-0 flex-1 justify-center">
+                    <Island isTitle>{about}</Island>
+                  </div>
+                ) : (
+                  about
+                )}
+                {isWide && !isTouch && modelChip}
+                <Island>
+                  {tray}
+                  <IconButton
+                    label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
+                    size="sm"
+                    aria-pressed={isDetails}
+                    className={cx(isDetails && "bg-primary/12 text-primary")}
+                    onClick={() => setDetails((open) => !open)}
+                  >
+                    <PanelRight />
+                  </IconButton>
+                </Island>
+              </div>
+            </header>
+          </PartSlot>
+          {SHOW_SYNC && <StoryConflict chatId={chatId} />}
 
-        {takeover && takeoverProblem !== null && (
-          <div
-            role="status"
-            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-2 font-sans text-xs md:px-6"
-          >
-            <span className="text-muted">
-              <strong className="font-medium text-text">{takeover.name}</strong> stopped working, so
-              the regular chat is back. ({takeoverProblem})
-            </span>
-            <Button size="xs" onClick={() => onTakeoverProblem(null)}>
-              Try again
-            </Button>
-          </div>
-        )}
+          {takeover && takeoverProblem !== null && (
+            <div
+              role="status"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-2 font-sans text-xs md:px-6"
+            >
+              <span className="text-muted">
+                <strong className="font-medium text-text">{takeover.name}</strong> stopped working,
+                so the regular chat is back. ({takeoverProblem})
+              </span>
+              <Button size="xs" onClick={() => onTakeoverProblem(null)}>
+                Try again
+              </Button>
+            </div>
+          )}
 
-        {(!isTakeoverActive || !spots.belowHeader) && (
-          <PartSlot
-            part="chat.belowHeader"
-            className="mx-auto w-full max-w-[min(100%,var(--inn-chat-width))] shrink-0 px-3 pt-2 empty:hidden md:px-6"
-          />
-        )}
+          {(!isTakeoverActive || !spots.belowHeader) && (
+            <PartSlot
+              part="chat.belowHeader"
+              className="mx-auto w-full max-w-[min(100%,var(--inn-chat-width))] shrink-0 px-3 pt-2 empty:hidden md:px-6"
+            />
+          )}
+        </div>
 
         <div ref={stageRef} className="relative flex min-h-0 flex-1 flex-col">
           {isTakeoverActive && takeover ? (

@@ -72,7 +72,7 @@ function AddonPageBody({ addonId, pageId }: { addonId: string; pageId: string })
   }
   if (page.frame) {
     return (
-      <div className="h-[calc(100dvh-7rem)] min-h-[360px] w-full">
+      <div className="h-[calc(100dvh-7rem)] touch:h-[calc(100dvh-6.5rem-var(--inn-safe-top)-var(--inn-bar-room,0px))] min-h-[360px] w-full">
         <OwnPanel addonId={addon.id} frameId={page.frame} fill />
       </div>
     );
@@ -122,13 +122,13 @@ export function AddonsScreen({ path }: { path: string[] }) {
     if (addonId) {
       return (
         <Page title={addon?.name ?? "Addon"} onBack={() => go("addons")}>
-          <AddonDetail addonId={addonId} base="addons" />
+          <AddonDetail addonId={addonId} />
         </Page>
       );
     }
     return (
       <Page title="Addons" guide="using-addons">
-        <AddonsList base="addons" />
+        <AddonsList />
       </Page>
     );
   }
@@ -146,7 +146,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          <AddonsList base="addons" selectedId={addonId} showGlobalChoosers={false} />
+          <AddonsList selectedId={addonId} showGlobalChoosers={false} />
         </div>
       </aside>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Addon details">
@@ -180,7 +180,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
             <div className="inn-drag h-9 shrink-0" aria-hidden />
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <div className="mx-auto w-full max-w-2xl px-6 pt-2 pb-12">
-                <AddonDetail addonId={addonId} base="addons" />
+                <AddonDetail addonId={addonId} />
               </div>
             </div>
           </>

@@ -59,11 +59,11 @@ export function ThemePreview({
 }) {
   return (
     <div
-      className="flex flex-col gap-1.5 rounded-lg p-2.5 text-xs"
+      className="flex flex-col gap-1.5 rounded-part p-2.5 text-xs"
       style={{ background: palette.bg, color: palette.text, border: `1px solid ${palette.border}` }}
     >
       <div
-        className="rounded-lg rounded-tl-xs px-2.5 py-2 leading-snug font-reading"
+        className="rounded-tail px-2.5 py-2 leading-snug font-reading"
         style={{ background: palette.card, border: `1px solid ${palette.border}` }}
       >
         <span style={{ color: palette.narration }} className="italic">
@@ -75,13 +75,13 @@ export function ThemePreview({
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex gap-1.5">
             <span
-              className="rounded-md px-2 py-0.5 text-tiny font-medium"
+              className="rounded-part px-2 py-0.5 text-tiny font-medium"
               style={{ background: palette.primary, color: palette.bg }}
             >
               Send
             </span>
             <span
-              className="rounded-md px-2 py-0.5 text-tiny"
+              className="rounded-part px-2 py-0.5 text-tiny"
               style={{ background: palette.accent }}
             >
               Menu
@@ -151,6 +151,7 @@ export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: (
           )}
         </Field>
         <Segments
+          kind="tabs"
           label="Colours for"
           value={mode}
           onChange={(value) => setMode(value as "light" | "dark")}
@@ -160,13 +161,13 @@ export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: (
           ]}
         />
         <ThemePreview palette={colors[mode]} />
-        <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface/50">
+        <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-control border border-hairline bg-surface/50">
           {ENTRIES.map(({ key, label, swatches }) => {
             const hex = toHex(colors[mode][key]) ?? "#000000";
             return (
               <li key={key} className="flex flex-col gap-2 px-3 py-2.5">
                 <div className="flex items-center gap-2.5">
-                  <label className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-hairline shadow-xs">
+                  <label className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-part border border-hairline shadow-xs">
                     <span className="block size-full" style={{ background: hex }} />
                     <input
                       type="color"
@@ -185,7 +186,7 @@ export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: (
                       const next = event.target.value.trim();
                       if (/^#[0-9a-f]{6}$/i.test(next)) updateColor(key, next);
                     }}
-                    className="w-20 rounded-lg border border-hairline bg-bg px-2 py-1 font-mono text-xs text-muted uppercase outline-none focus:border-primary"
+                    className="w-20 rounded-part border border-hairline bg-bg px-2 py-1 font-mono text-xs text-muted uppercase outline-none focus:border-primary"
                   />
                 </div>
                 <div className="flex items-center gap-1.5 pl-9.5">

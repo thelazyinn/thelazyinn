@@ -439,14 +439,14 @@ export function DiscoverScreen({ path }: { path: string[] }) {
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 max-w-md flex-1">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
                 aria-hidden
               />
               <TextInput
                 type="search"
                 aria-label="Search"
                 placeholder="Name, tag or author…"
-                className="pl-9"
+                className="pl-9 touch:pl-11"
                 value={typed}
                 onChange={(e) => {
                   setTyped(e.target.value);
@@ -456,7 +456,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
             </div>
             <fieldset
               aria-label="View layout"
-              className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1"
+              className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-control border border-hairline bg-surface p-0.5 touch:rounded-full touch:p-1"
             >
               <IconButton
                 label="Grid view"

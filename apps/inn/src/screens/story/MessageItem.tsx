@@ -197,7 +197,7 @@ export const MessageItem = memo(function MessageItem({
       lazy
       isStreaming={isStreaming}
     >
-      <div style={look.bodyStyle}>
+      <div data-words style={look.bodyStyle}>
         <Parts
           message={message}
           chatId={actions.chatId}
@@ -263,7 +263,7 @@ export const MessageItem = memo(function MessageItem({
           "absolute -top-2.5 right-2 flex items-center",
           !isBubbles &&
             message.versionCount > 1 &&
-            "rounded-lg border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
+            "rounded-button border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
         )}
       >
         {!isBubbles && message.versionCount > 1 && !isStreaming ? (
@@ -273,7 +273,7 @@ export const MessageItem = memo(function MessageItem({
           </>
         ) : (
           messageActions(
-            "rounded-lg border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
+            "rounded-button border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
           )
         )}
       </div>
@@ -395,7 +395,9 @@ export const MessageItem = memo(function MessageItem({
   const boxWidthClass = look.width ? WIDTH_BUBBLE[look.width] : "";
 
   const stoppedTag = message.status === "stopped" && (
-    <span className="rounded bg-accent px-1.5 py-0.5 font-sans text-tiny text-muted">Stopped</span>
+    <span className="rounded-part bg-accent px-2 py-0.5 font-sans text-tiny text-muted">
+      Stopped
+    </span>
   );
   // On a page and in a script the name is part of the story's text, and opens the character.
   const nameTag = (className: string) => (
@@ -446,7 +448,7 @@ export const MessageItem = memo(function MessageItem({
                     </PartSlot>
                   )}
                   {message.status === "stopped" && (
-                    <span className="rounded bg-accent px-1.5 py-0.5 text-tiny text-muted">
+                    <span className="rounded-part bg-accent px-2 py-0.5 text-tiny text-muted">
                       Stopped
                     </span>
                   )}
@@ -456,7 +458,7 @@ export const MessageItem = memo(function MessageItem({
                 data-hold
                 style={look.boxStyle}
                 className={cx(
-                  "relative isolate rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
+                  "relative isolate rounded-card rounded-br-tail border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)] touch:py-3",
                   isEditing && "w-[min(86vw,54ch)]",
                 )}
               >
@@ -498,7 +500,7 @@ export const MessageItem = memo(function MessageItem({
                   name={name}
                   hash={member?.avatarHash}
                   className={cx(
-                    "w-6 rounded-md max-md:aspect-square md:w-9 md:rounded-lg",
+                    "w-6 rounded-tail max-md:aspect-square md:w-9 md:rounded-part",
                     isStreaming && "inn-breathing",
                   )}
                   letterClassName="text-xs pointer-fine:text-sm"
@@ -527,7 +529,7 @@ export const MessageItem = memo(function MessageItem({
                   </PartSlot>
                 )}
                 {message.status === "stopped" && (
-                  <span className="rounded bg-accent px-1.5 py-0.5 text-tiny text-muted">
+                  <span className="rounded-part bg-accent px-2 py-0.5 text-tiny text-muted">
                     Stopped
                   </span>
                 )}
@@ -536,7 +538,7 @@ export const MessageItem = memo(function MessageItem({
             {reply ?? (
               <>
                 {activity}
-                <div data-hold style={look.boxStyle} className={cx(BUBBLE, "rounded-tl-sm")}>
+                <div data-hold style={look.boxStyle} className={cx(BUBBLE, "rounded-tl-tail")}>
                   {body}
                   {!isEditing && voice}
                 </div>
@@ -561,7 +563,7 @@ export const MessageItem = memo(function MessageItem({
         className={cx(
           "inn-holdable inn-novel group relative flow-root py-1",
           isUser && !look.boxStyle && "mx-6 md:mx-12",
-          look.boxStyle && "rounded-xl border border-transparent px-4 py-3",
+          look.boxStyle && "rounded-control border border-transparent px-4 py-3",
           opensWithLetter(message, plainText) && !isEditing && "inn-opening",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
@@ -597,7 +599,8 @@ export const MessageItem = memo(function MessageItem({
         style={touchStyle || look.boxStyle ? { ...touchStyle, ...look.boxStyle } : undefined}
         className={cx(
           "inn-holdable inn-script group relative py-1.5 md:grid md:grid-cols-[var(--script-names)_minmax(0,1fr)] md:gap-x-5",
-          look.boxStyle && "rounded-xl border border-transparent px-3 py-2",
+          look.boxStyle &&
+            "rounded-control border border-transparent px-3 py-2 touch:px-4 touch:py-3",
           look.align === "center" && "text-center",
           look.align === "right" && "ml-auto",
           boxWidthClass,
@@ -678,7 +681,7 @@ function Peekable({
       aria-label={`Look at ${name}`}
       onClick={onPeek}
       className={cx(
-        "flex shrink-0 rounded-lg transition-transform duration-200 hover:scale-105 active:scale-95",
+        "flex shrink-0 rounded-part transition-transform duration-200 hover:scale-105 active:scale-95",
         className,
       )}
     >
@@ -720,7 +723,7 @@ function opensWithLetter(message: StoredMessage, text: string): boolean {
 }
 
 const BUBBLE =
-  "relative isolate rounded-2xl border border-bubble-who-line bg-bubble-who px-4 py-3 shadow-[var(--shadow-card)]";
+  "relative isolate rounded-card border border-bubble-who-line bg-bubble-who px-4 py-3 shadow-[var(--shadow-card)]";
 
 /** A reply in the order it happened: words, what the AI did in between, and what addons drew. */
 function Reply({
@@ -752,7 +755,7 @@ function Reply({
         key={key}
         data-hold
         style={look.boxStyle}
-        className={cx(BUBBLE, isFirst && "rounded-tl-sm")}
+        className={cx(BUBBLE, isFirst && "rounded-tl-tail")}
       >
         <div data-part="message.body" style={look.bodyStyle}>
           {children}
@@ -769,7 +772,9 @@ function Reply({
     );
   const frame = cx(
     "w-fit max-w-full border border-hairline px-3.5 py-2.5",
-    isBubble ? "rounded-2xl bg-card shadow-[var(--shadow-card)]" : "my-1 rounded-xl bg-surface/70",
+    isBubble
+      ? "rounded-card bg-card shadow-[var(--shadow-card)]"
+      : "my-1 rounded-control bg-surface/70",
   );
   const firstBox = segments.findIndex((one) => one.kind !== "activity");
   const lastWords = segments.findLastIndex((one) => one.kind === "words");

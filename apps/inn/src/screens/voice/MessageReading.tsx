@@ -14,6 +14,7 @@ import { toError } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { useSettings } from "../../lib/settings";
 import { cx, IconButton } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { Portrait } from "../../ui/layout";
 import { settle, Unfold } from "../../ui/motion";
 import { useFeedback } from "../../ui/overlays";
@@ -105,7 +106,7 @@ function Controls({ phase }: { phase: Reading["phase"] }) {
       <PlayPause phase={phase} />
       <Wave phase={phase} className="h-8 w-0 flex-1" />
       <Elapsed />
-      <IconButton label="Stop reading" size="sm" className="rounded-full!" onClick={player.stop}>
+      <IconButton label="Stop reading" size="sm" onClick={player.stop}>
         <X />
       </IconButton>
     </section>
@@ -178,40 +179,42 @@ export function ReadingPill({
             transition={settle}
             // Floats, because a box that grows and shrinks would move the story behind it.
             className={cx(
-              "absolute bottom-full left-0 isolate mb-2 flex items-center gap-1 rounded-full border border-line-soft bg-card p-1 font-sans shadow-[var(--shadow-composer)]",
+              "absolute bottom-full left-0 isolate mb-2 rounded-full font-sans",
               isBar ? "right-0 origin-bottom" : "origin-bottom-left",
             )}
           >
             <Glow phase={reading.phase} />
-            <button
-              type="button"
-              onClick={show}
-              aria-label="Go to the message being read"
-              title="Go to the message being read"
-              className={cx("flex items-center gap-1 rounded-full", isBar && "min-w-0 flex-1")}
+            <Glass
+              plain="border border-line-soft bg-card shadow-[var(--shadow-composer)]"
+              className="inn-round flex items-center gap-1 rounded-full p-1"
             >
-              <Portrait
-                name={name}
-                hash={member?.avatarHash}
-                className="aspect-square! w-7 rounded-full!"
-                letterClassName="text-tiny"
-              />
-              {isBar && <span className="max-w-24 truncate pl-1 text-xs font-medium">{name}</span>}
-              <Wave
-                phase={reading.phase}
-                className={isBar ? "h-8 w-0 flex-1" : "h-7 w-11 md:w-20"}
-              />
-            </button>
-            {isBar && <Elapsed />}
-            <PlayPause phase={reading.phase} isSmall />
-            <IconButton
-              label="Stop reading"
-              size="xs"
-              className="rounded-full!"
-              onClick={player.stop}
-            >
-              <X />
-            </IconButton>
+              <button
+                type="button"
+                onClick={show}
+                aria-label="Go to the message being read"
+                title="Go to the message being read"
+                className={cx("flex items-center gap-1 rounded-full", isBar && "min-w-0 flex-1")}
+              >
+                <Portrait
+                  name={name}
+                  hash={member?.avatarHash}
+                  className="aspect-square! w-7 rounded-full!"
+                  letterClassName="text-tiny"
+                />
+                {isBar && (
+                  <span className="max-w-24 truncate pl-1 text-xs font-medium">{name}</span>
+                )}
+                <Wave
+                  phase={reading.phase}
+                  className={isBar ? "h-8 w-0 flex-1" : "h-7 w-11 md:w-20"}
+                />
+              </button>
+              {isBar && <Elapsed />}
+              <PlayPause phase={reading.phase} isSmall />
+              <IconButton label="Stop reading" size="xs" onClick={player.stop}>
+                <X />
+              </IconButton>
+            </Glass>
           </m.section>
         )}
       </AnimatePresence>
@@ -245,7 +248,7 @@ function PlayPause({ phase, isSmall }: { phase: Reading["phase"]; isSmall?: bool
     <IconButton
       label={isPaused ? "Go on reading" : "Pause"}
       size={isSmall ? "xs" : "sm"}
-      className="rounded-full! bg-primary/14 text-primary hover:bg-primary/22 hover:text-primary"
+      className="bg-primary/14 text-primary hover:bg-primary/22 hover:text-primary"
       onClick={isPaused ? player.resume : player.pause}
     >
       {isPaused ? <Play className="fill-current" /> : <Pause className="fill-current" />}

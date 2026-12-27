@@ -144,7 +144,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
               type="button"
               aria-label="Stop making this picture"
               onClick={() => pictureJobs.close(job.messageId)}
-              className="-my-1 -mr-1.5 rounded-full p-1 text-muted hover:text-text"
+              className="-my-1 -mr-1.5 rounded-button p-1 text-muted hover:text-text"
             >
               <X className="size-3.5" aria-hidden />
             </button>
@@ -167,7 +167,7 @@ function Label({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <p
       role="status"
-      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-bg/75 px-3 py-1.5 text-xs font-medium text-text shadow-sm backdrop-blur-md"
+      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-button bg-bg/75 px-3 py-1.5 text-xs font-medium text-text shadow-sm backdrop-blur-md"
     >
       <span className="motion-safe:animate-pulse">{text}</span>
       {children}
@@ -183,7 +183,7 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
   }, []);
   const left = Math.max(0, job.paintAt - now);
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
+    <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
       <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="h-0.5 overflow-hidden rounded-full bg-accent">
         <div
@@ -212,7 +212,7 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
 
 function Paused({ job, onEdit }: { job: Job; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
+    <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
       <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">Paused</span>
@@ -335,7 +335,7 @@ function Shot({ picture, onOpen }: { picture: StoredPicture; onOpen: () => void 
       onClick={onOpen}
       aria-label="Show the picture larger"
       style={pictureBox(ratio)}
-      className="block overflow-hidden rounded-2xl border border-hairline bg-accent"
+      className="block overflow-hidden rounded-card border border-hairline bg-accent"
     >
       {url && <img src={url} alt="" loading="lazy" className="size-full object-cover" />}
     </button>
@@ -353,7 +353,7 @@ function Description({ request }: { request: StoredPicture["request"] }) {
   return (
     <section
       aria-label="Description"
-      className="mb-4 flex flex-col gap-2 rounded-2xl border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-snug"
+      className="mb-4 flex flex-col gap-2 rounded-card border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-snug touch:px-4"
     >
       <p className="whitespace-pre-wrap break-words select-text">{request.prompt}</p>
       {request.leaveOut && (
@@ -460,7 +460,7 @@ function Viewer({
         <img
           src={url}
           alt="Painting made for this moment"
-          className="mx-auto max-h-[68dvh] max-w-full rounded-2xl"
+          className="mx-auto max-h-[68dvh] max-w-full rounded-card"
         />
       )}
     </Sheet>

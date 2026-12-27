@@ -67,7 +67,7 @@ export function PromptInspector({
       )}
       <ol className="flex flex-col gap-3">
         {numbered.map(({ part, id }) => (
-          <li key={id} className="rounded-xl border border-line p-3">
+          <li key={id} className="rounded-control border border-line p-3 touch:p-4">
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
               <span className="font-medium">{describePart(part)}</span>
               <span className="text-muted">
@@ -104,7 +104,7 @@ export function PromptInspector({
             {presetNotices.map((notice, index) => (
               <li
                 key={`${notice.addonId}-${notice.kind}-${notice.target ?? index}`}
-                className="rounded-xl border border-hairline bg-surface/50 px-3 py-2 text-xs text-muted"
+                className="rounded-control border border-hairline bg-surface/50 px-3 py-2 text-xs text-muted touch:px-4 touch:py-3"
               >
                 {notice.message}
               </li>

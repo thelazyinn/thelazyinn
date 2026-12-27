@@ -110,7 +110,7 @@ function JoinPage({ isResuming, onCancel }: { isResuming: boolean; onCancel: () 
             Sync with your other device
           </h1>
         </header>
-        <div className="rounded-2xl border border-hairline bg-card p-5 shadow-[var(--shadow-card)]">
+        <div className="rounded-panel border border-hairline bg-card p-3.5 shadow-[var(--shadow-card)]">
           <SyncSetup
             isJoining={isResuming}
             onDone={onCancel}
@@ -137,7 +137,7 @@ function Connect({ onSkip }: { onSkip: () => void }) {
           Pick an AI service you use, paste your key, and we'll test it locally.
         </p>
       </div>
-      <div className="rounded-2xl border border-hairline bg-card p-4 shadow-[var(--shadow-card)]">
+      <div className="rounded-panel border border-hairline bg-card p-3.5 shadow-[var(--shadow-card)]">
         {isAdding ? (
           <ConnectionForm
             onDone={() => setIsAdding(false)}
@@ -241,7 +241,7 @@ function Starter() {
             <label
               key={key}
               className={cx(
-                "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-2 pr-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
+                "flex cursor-pointer items-center gap-3 rounded-card border bg-card p-2 pr-3 transition-[border-color,background-color] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary",
                 isSelected
                   ? "border-primary bg-primary/8 ring-1 ring-primary"
                   : "border-hairline hover:border-line",
@@ -255,7 +255,7 @@ function Starter() {
                 onChange={() => setChosen(key)}
                 className="sr-only"
               />
-              <span className="relative flex aspect-2/3 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-hairline bg-accent shadow-[var(--shadow-card)]">
+              <span className="relative flex aspect-2/3 w-11 shrink-0 items-center justify-center overflow-hidden rounded-part border border-hairline bg-accent shadow-[var(--shadow-card)]">
                 <img src={avatarUrl} alt="" className="size-full object-cover object-top" />
               </span>
               <span className="min-w-0 flex-1">

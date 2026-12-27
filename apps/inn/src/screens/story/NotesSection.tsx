@@ -49,7 +49,7 @@ function NoteRow({ chatId, note }: { chatId: string; note: StoryMeta["notes"][nu
     if (yes) await attempt(() => ask("notes.delete", { chatId, id: note.id }));
   };
   return (
-    <li className="rounded-xl border border-line p-2">
+    <li className="rounded-control border border-line p-2 touch:p-3">
       <TextArea
         aria-label="Note"
         rows={2}

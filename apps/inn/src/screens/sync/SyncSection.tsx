@@ -54,6 +54,7 @@ export function SyncSection() {
       <>
         <Section
           title="Your stories on your other devices"
+          variant="plain"
           help="Your stories are kept in storage you choose. There is no account with us."
         >
           {status.reason === "removed" && (
@@ -250,7 +251,7 @@ function Questions() {
   const elsewhere = info.conflicts.length - mine.length;
   if (info.conflicts.length === 0) return null;
   return (
-    <Section title="Changed on two devices">
+    <Section title="Changed on two devices" variant="plain">
       {stories.map((story) => (
         <Button key={story.item} className="self-start" onClick={() => go("story", story.id)}>
           <span className="max-w-[16rem] truncate">{story.title || "Untitled"}</span>
@@ -449,6 +450,7 @@ function Password({
   return (
     <Section
       title="Sync password"
+      variant="plain"
       help={
         hasPassword
           ? "Only this password opens what is in your storage. You type it once on each new device."
@@ -635,6 +637,7 @@ function Relay() {
   return (
     <Section
       title="Relay"
+      variant={isEditing || data.active ? "card" : "plain"}
       help="Passes encrypted changes between open devices so replies arrive quickly. It is never needed: everything also goes through your storage. The address is saved inside new sync codes; without one, devices sync through storage alone."
     >
       {data.active && (
@@ -706,7 +709,7 @@ function TurnOff() {
     await refreshSync();
   };
   return (
-    <Section>
+    <Section variant="plain">
       <Button look="danger" className="self-start" onClick={() => setIsAsking(true)}>
         Turn off sync
       </Button>

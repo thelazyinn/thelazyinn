@@ -7,6 +7,7 @@ import { askable, useSync } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
 import { Button, Chip, cx, IconButton, TextInput } from "../../ui/controls";
 import { Guide } from "../../ui/Guide";
+import { Island } from "../../ui/glass";
 import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
 import { Menu } from "../../ui/overlays";
@@ -62,63 +63,73 @@ export function StoryList({ activeId }: { activeId?: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="inn-drag shrink-0 pt-[var(--inn-safe-top)] max-md:pr-[var(--inn-win-controls-right)] max-md:pl-[var(--inn-mac-controls-left)]">
-        <div className="flex min-h-13 items-center gap-1 px-3.5">
+        <div className="flex min-h-13 items-center gap-1 px-3.5 touch:min-h-15 touch:px-4">
           <h1 className="min-w-0 flex-1">
             <span className="sr-only">Stories</span>
             <BrandLockup iconSize={22} wordmarkClass="h-3.5" />
           </h1>
-          <Guide page="writing-a-story" about="Stories" className="size-9! pointer-fine:size-8!" />
-          <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
-            <FolderCog />
-          </IconButton>
-          <IconButton
-            label="New story"
-            size="sm"
-            className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
-            onClick={() => setNew(true)}
-          >
-            <SquarePen />
-          </IconButton>
+          <Island className="-mr-0.5">
+            <Guide
+              page="writing-a-story"
+              about="Stories"
+              className="size-9! pointer-fine:size-8!"
+            />
+            <IconButton label="Folders" size="sm" onClick={() => setFolders(true)}>
+              <FolderCog />
+            </IconButton>
+            <IconButton
+              label="New story"
+              size="sm"
+              className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
+              onClick={() => setNew(true)}
+            >
+              <SquarePen />
+            </IconButton>
+          </Island>
         </div>
       </header>
-      <div className="relative px-3 pb-2">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-[72%] text-muted"
-          aria-hidden
-        />
-        <TextInput
-          type="search"
-          aria-label="Search stories"
-          placeholder="Search stories…"
-          className="border-hairline bg-surface/80 pr-8 pl-8 pointer-fine:text-label"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {query && (
-          <IconButton
-            label="Clear search"
-            size="xs"
-            className="absolute top-1 right-4"
-            onClick={() => setQuery("")}
-          >
-            <X />
-          </IconButton>
-        )}
-      </div>
-      {!query && (
-        <div role="toolbar" aria-label="Show" className="inn-scroll-x flex gap-1 px-3 pb-2">
-          {chips.map((chip) => (
-            <Chip
-              key={chip.filter.kind === "folder" ? chip.filter.id : chip.filter.kind}
-              isOn={isSame(chip.filter, filter)}
-              onClick={() => choose(chip.filter)}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 inn-over-bar [--over-bar:1rem]">
+        <div className="relative px-1 pt-0.5 pb-2">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-[72%] text-muted touch:left-5 touch:size-4.5"
+            aria-hidden
+          />
+          <TextInput
+            type="search"
+            aria-label="Search stories"
+            placeholder="Search stories…"
+            className="border-hairline bg-surface/80 pr-8 pl-8 pointer-fine:text-label touch:rounded-full touch:border-transparent touch:bg-fill touch:pr-11 touch:pl-11"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {query && (
+            <IconButton
+              label="Clear search"
+              size="xs"
+              className="absolute top-1.5 right-2 touch:top-3 touch:right-3"
+              onClick={() => setQuery("")}
             >
-              {chip.label}
-            </Chip>
-          ))}
+              <X />
+            </IconButton>
+          )}
         </div>
-      )}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+        {!query && (
+          <div
+            role="toolbar"
+            aria-label="Show"
+            className="inn-scroll-x flex gap-1 px-1 pb-2 touch:gap-2"
+          >
+            {chips.map((chip) => (
+              <Chip
+                key={chip.filter.kind === "folder" ? chip.filter.id : chip.filter.kind}
+                isOn={isSame(chip.filter, filter)}
+                onClick={() => choose(chip.filter)}
+              >
+                {chip.label}
+              </Chip>
+            ))}
+          </div>
+        )}
         {query ? (
           <SearchResults found={found} isWaiting={query.trim() !== words} activeId={activeId} />
         ) : (
@@ -196,13 +207,11 @@ function StoryRow({
         href={storyHref(chat.id)}
         aria-current={isActive ? "page" : undefined}
         className={cx(
-          "flex min-h-14.5 items-center gap-2.5 rounded-xl py-2 pr-9 pl-2 transition-[background-color] duration-150",
+          "flex min-h-14.5 items-center gap-2.5 rounded-control py-2 pr-9 pl-2 transition-[background-color] duration-150",
           !isActive && "hover:bg-accent/55 active:bg-accent",
         )}
       >
-        {isActive && (
-          <SlidingPill layoutId="inn-story-list" className="-z-10 rounded-xl bg-primary/12" />
-        )}
+        {isActive && <SlidingPill layoutId="inn-story-list" className="-z-10 bg-primary/12" />}
         <AvatarStack avatars={chat.avatars} title={chat.title} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5">
@@ -291,7 +300,7 @@ function SearchResults({
             type="button"
             onClick={() => go("story", hit.chatId)}
             aria-current={hit.chatId === activeId ? "page" : undefined}
-            className="flex min-h-13 w-full flex-col justify-center rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/60 aria-[current=page]:bg-primary/12"
+            className="flex min-h-13 w-full flex-col justify-center rounded-control px-3 py-2 text-left transition-colors hover:bg-accent/60 aria-[current=page]:bg-primary/12"
           >
             <span className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{hit.title}</span>

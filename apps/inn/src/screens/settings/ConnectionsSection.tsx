@@ -166,7 +166,7 @@ function ConnectionRow({
   return (
     <div className="flex flex-col gap-2 border-b border-hairline pb-4 last:border-0 last:pb-0">
       <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 touch:pl-1.5">
           <p className="truncate text-sm font-medium text-text">{connection.name}</p>
           <p className="truncate text-xs text-muted">{connection.baseUrl}</p>
         </div>
@@ -174,7 +174,7 @@ function ConnectionRow({
           Edit
         </Button>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted touch:px-1.5">
         <li>
           {!connection.usesKey ? "No key needed" : connection.hasKey ? "Key saved" : "Key missing"}
           {connection.usesKey && !connection.hasKey && isSyncOn() && (

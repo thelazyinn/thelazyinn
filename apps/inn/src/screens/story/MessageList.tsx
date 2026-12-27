@@ -12,11 +12,13 @@ import {
 import { useStickToBottom } from "use-stick-to-bottom";
 import { useSettings } from "../../lib/settings";
 import { Button, cx } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { MessagePicturesProvider } from "../pictures/MessagePictures";
 import { castColors, isGroup } from "./castColors";
 import type { Other } from "./MessageActions";
 import { MessageItem } from "./MessageItem";
 import { scriptColumn } from "./scriptColumn";
+import { useSendFlight } from "./sendFlight";
 import type { SendingMessage } from "./useStory";
 
 const NO_OTHERS: Other[] = [];
@@ -111,17 +113,18 @@ export function MessageList({
   const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
   const lastId = messages.at(-1)?.id;
   const lastUserId = messages.findLast((message) => message.role === "user")?.id;
+  useSendFlight(contentRef, Boolean(sending), lastUserId);
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative mt-[calc(var(--head-h,0px)*-1)] min-h-0 flex-1">
       <div
         ref={scrollRef}
-        className="h-full overflow-y-auto overscroll-contain px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
+        className="h-full overflow-y-auto overscroll-contain scroll-pt-[var(--head-h,0px)] scroll-pb-[var(--composer-h,0px)] px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
       >
         <div
           ref={contentRef}
           role="log"
           aria-label="The story"
-          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-4"
+          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-[calc(1rem+var(--head-h,0px))]"
           style={{ "--script-names": names } as CSSProperties}
         >
           {hasOlder && (
@@ -166,9 +169,10 @@ export function MessageList({
               aria-label="Sending message"
             >
               <div
+                data-sending
                 className={cx(
                   chatStyle === "bubbles" &&
-                    "max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]",
+                    "max-w-[min(86%,54ch)] rounded-card rounded-br-tail border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)] touch:py-3",
                   chatStyle === "novel" && "mx-6 md:mx-12",
                   chatStyle === "script" && "pl-4 md:pl-[calc(var(--script-names)+1.25rem)]",
                 )}
@@ -194,22 +198,27 @@ export function MessageList({
         }}
       >
         <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-center">
-          <button
-            type="button"
-            aria-label="Latest"
-            title="Latest"
-            onClick={() => void scrollToBottom("smooth")}
-            aria-hidden={isAtBottom}
-            tabIndex={isAtBottom ? -1 : 0}
+          <Glass
+            plain="border border-hairline bg-card/95 shadow-[var(--shadow-float)]"
             className={cx(
-              "inline-flex size-8 items-center justify-center rounded-full border border-hairline bg-card/95 text-text shadow-[var(--shadow-float)] transition-[opacity,transform] duration-150 active:scale-95",
+              "rounded-full transition-[opacity,transform] duration-150 active:scale-95",
               !isAtBottom
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none translate-y-1 opacity-0",
             )}
           >
-            <ArrowDown className="size-4 text-primary" aria-hidden />
-          </button>
+            <button
+              type="button"
+              aria-label="Latest"
+              title="Latest"
+              onClick={() => void scrollToBottom("smooth")}
+              aria-hidden={isAtBottom}
+              tabIndex={isAtBottom ? -1 : 0}
+              className="flex size-8 items-center justify-center rounded-full pointer-coarse:size-10"
+            >
+              <ArrowDown className="size-4 text-primary" aria-hidden />
+            </button>
+          </Glass>
         </div>
       </div>
     </div>

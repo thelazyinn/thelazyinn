@@ -353,7 +353,7 @@ function AddonPartView({
   }
   if (!state.view) return null;
   return (
-    <div className="rounded-xl border border-line bg-card p-2.5 font-sans">
+    <div className="rounded-control border border-line bg-card p-2.5 font-sans touch:p-4">
       {label !== undefined ? (
         label && <p className="mb-1.5 text-tiny font-medium text-muted">{label}</p>
       ) : (

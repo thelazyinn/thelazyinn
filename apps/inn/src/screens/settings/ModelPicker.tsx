@@ -63,8 +63,8 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability 
         }}
         className={
           compact
-            ? "relative inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-lg max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text pointer-fine:h-8 md:px-2"
-            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label"
+            ? "relative inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-button max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text pointer-fine:h-8 md:px-2"
+            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:border-transparent touch:bg-fill touch:px-4"
         }
       >
         <span className={cx("truncate", !value && !compact && "text-muted")}>
@@ -169,7 +169,7 @@ function Picker({
             <a
               href={href("settings", "connections")}
               onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary"
+              className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-sm font-medium text-on-primary"
             >
               Add a connection
             </a>
@@ -206,7 +206,7 @@ function Picker({
           </div>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
               aria-hidden
             />
             <TextInput
@@ -215,7 +215,7 @@ function Picker({
               placeholder="Search or type a model name"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="pl-9"
+              className="pl-9 touch:pl-11"
             />
           </div>
           {modelsError ? (
@@ -291,7 +291,7 @@ function Row({
       onClick={onPick}
       aria-current={isChosen ? "true" : undefined}
       className={cx(
-        "flex min-h-11 w-full items-start gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent",
+        "flex min-h-11 w-full items-start gap-2 rounded-control px-3 py-2 text-left hover:bg-accent",
         isChosen && "bg-primary/12",
       )}
     >

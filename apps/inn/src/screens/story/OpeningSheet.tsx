@@ -150,7 +150,7 @@ function Open({
         {isDrafting && (
           <p
             role="status"
-            className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-label text-muted"
+            className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
           >
             <LoaderCircle
               className="size-4 shrink-0 animate-spin motion-reduce:animate-none"

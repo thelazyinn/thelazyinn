@@ -293,8 +293,8 @@ export function OwnPanel({
           fill
             ? "min-h-0 flex-1"
             : height !== undefined
-              ? "rounded-xl"
-              : "h-[60dvh] rounded-xl border border-line",
+              ? "rounded-control"
+              : "h-[60dvh] rounded-control border border-line",
         )}
         style={fill || height === undefined ? undefined : { height }}
       />

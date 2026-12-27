@@ -23,7 +23,7 @@ export function SlidingPill({ layoutId, className }: { layoutId: string; classNa
     <m.span
       layoutId={layoutId}
       transition={settle}
-      className={cx("pointer-events-none absolute inset-0 rounded-lg bg-accent", className)}
+      className={cx("pointer-events-none absolute inset-0 rounded-[inherit] bg-accent", className)}
       aria-hidden
     />
   );

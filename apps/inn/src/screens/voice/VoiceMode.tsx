@@ -52,7 +52,7 @@ export function VoiceMode(props: Props) {
 }
 
 const ROOM =
-  "inn-stage fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg font-sans text-text select-none";
+  "inn-stage inn-round fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg font-sans text-text select-none";
 const TOP =
   "inn-drag relative z-10 flex items-start justify-between gap-2 pt-[max(var(--inn-safe-top),var(--inn-mac-controls-top))] pr-[var(--inn-win-controls-right)]";
 
@@ -75,7 +75,7 @@ function NotReady({ canSpeak, onClose }: { canSpeak: boolean; onClose: () => voi
       onKeyDown={(event) => event.key === "Escape" && onClose()}
     >
       <div className={TOP}>
-        <IconButton label="Leave voice mode" className="m-3 rounded-full!" onClick={onClose}>
+        <IconButton label="Leave voice mode" className="m-3" onClick={onClose}>
           <X />
         </IconButton>
       </div>
@@ -90,7 +90,7 @@ function NotReady({ canSpeak, onClose }: { canSpeak: boolean; onClose: () => voi
           // biome-ignore lint/a11y/noAutofocus: the only thing to do here
           autoFocus
           className="rounded-full bg-text px-5 py-2.5 text-sm font-semibold text-bg"
-          href={href("settings", "models")}
+          href={href("settings", "models", "voice")}
         >
           Choose them in Settings
         </a>
@@ -181,7 +181,7 @@ function Room({ chatId, meta, messages, onClose }: Props) {
       />
 
       <div className={TOP}>
-        <IconButton label="Leave voice mode" className="m-3 rounded-full!" onClick={onClose}>
+        <IconButton label="Leave voice mode" className="m-3" onClick={onClose}>
           <X />
         </IconButton>
         <div
@@ -207,7 +207,7 @@ function Room({ chatId, meta, messages, onClose }: Props) {
         </div>
         <IconButton
           label="Voice mode settings"
-          className="m-3 rounded-full!"
+          className="m-3"
           onClick={() => {
             if (isMicOn) talk.drop();
             setSettings(true);
@@ -292,7 +292,7 @@ function Room({ chatId, meta, messages, onClose }: Props) {
               >
                 <IconButton
                   label={isMicOn || state.phase === "writing" ? "Discard what you said" : "Stop"}
-                  className="size-11! rounded-full! bg-black/30 text-text/85! ring-1 ring-white/12 backdrop-blur-md hover:bg-black/45"
+                  className="size-11! bg-black/30 text-text/85! ring-1 ring-white/12 backdrop-blur-md hover:bg-black/45"
                   onClick={() => talk.drop()}
                 >
                   {isMicOn || state.phase === "writing" ? (

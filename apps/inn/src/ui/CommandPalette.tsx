@@ -174,7 +174,7 @@ export function CommandPalette() {
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-50 bg-scrim" />
         <BDialog.Popup
           initialFocus={inputRef}
-          className="inn-dialog fixed top-[16vh] left-1/2 z-50 flex max-h-[68dvh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-float)] outline-none"
+          className="inn-dialog fixed top-[16vh] left-1/2 z-50 flex max-h-[68dvh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-card border border-hairline bg-card shadow-[var(--shadow-float)] outline-none"
         >
           <BDialog.Title className="sr-only">Quick switcher</BDialog.Title>
           <div className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-2.5">
@@ -192,7 +192,7 @@ export function CommandPalette() {
               aria-label="Quick switcher"
               className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-muted/65 outline-none"
             />
-            <kbd className="hidden rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted sm:inline">
+            <kbd className="hidden rounded-tail border border-hairline bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted sm:inline">
               Esc
             </kbd>
           </div>
@@ -214,7 +214,7 @@ export function CommandPalette() {
                     onMouseEnter={() => setActive(index)}
                     onClick={entry.run}
                     className={cx(
-                      "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                      "flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors",
                       index === current ? "bg-accent text-text" : "text-text/90 hover:bg-accent/60",
                     )}
                   >

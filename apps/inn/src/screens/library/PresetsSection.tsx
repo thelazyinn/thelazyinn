@@ -37,7 +37,7 @@ function PresetList() {
   const [query, setQuery] = useState("");
 
   const create = (
-    <Button look="primary" onClick={() => go("library", "presets", "new", "text")}>
+    <Button look="primary" size="sm" onClick={() => go("library", "presets", "new", "text")}>
       <Plus className="size-4" aria-hidden />
       New
     </Button>
@@ -61,7 +61,7 @@ function PresetList() {
               <li key={preset.id}>
                 <a
                   href={href("library", "presets", preset.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent touch:p-4"
                 >
                   <SlidersHorizontal className="size-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
@@ -88,7 +88,7 @@ function PresetList() {
 }
 
 const Badge = ({ children }: { children: string }) => (
-  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs">{children}</span>
+  <span className="shrink-0 rounded-part bg-accent px-2.5 py-0.5 text-xs">{children}</span>
 );
 
 function PresetPage({ id }: { id: string }) {
@@ -218,7 +218,7 @@ function PresetPage({ id }: { id: string }) {
         onChange={(next) => setValues({ id, values: { ...next } })}
       />
       {blockLineChanges.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-hairline bg-card/70 p-3.5">
+        <div className="mt-4 rounded-card border border-hairline bg-card/70 p-3.5 touch:p-4">
           <h3 className="mb-2 text-xs font-semibold text-muted">Prompt line changes from addons</h3>
           <ul className="flex flex-col gap-1.5 text-xs text-muted">
             {blockLineChanges.map((edit) => (

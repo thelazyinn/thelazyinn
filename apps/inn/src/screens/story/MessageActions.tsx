@@ -62,7 +62,7 @@ export function useMessageMenuItems({
               label: "Read aloud",
               icon: <Volume2 />,
               hint: "Choose a voice in Settings first",
-              onSelect: () => go("settings", "models"),
+              onSelect: () => go("settings", "models", "voice"),
             }),
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
     isLastUser && {
@@ -117,7 +117,7 @@ export function useMessageMenuItems({
             label: "Illustrate this moment",
             icon: <ImagePlus />,
             hint: "Choose a painter in Settings first",
-            onSelect: () => go("settings", "models"),
+            onSelect: () => go("settings", "models", "pictures"),
           }),
     ...addonItems,
     "line",
@@ -181,7 +181,7 @@ export function MessageActionSheet({
                 item.onSelect();
               }}
               className={cx(
-                "flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-45",
+                "flex min-h-10 items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-45",
                 item.isDanger && "text-danger",
               )}
             >

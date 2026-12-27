@@ -26,7 +26,7 @@ export function SetupNote({
   return (
     <section
       aria-label="How this story is set up"
-      className="mx-auto my-2 w-full max-w-md rounded-2xl border border-hairline bg-card p-4 font-sans shadow-[var(--shadow-card)]"
+      className="mx-auto my-2 w-full max-w-md rounded-panel border border-hairline bg-card p-3.5 font-sans shadow-[var(--shadow-card)]"
     >
       {setup.status === "failed" ? (
         <p className="text-label leading-snug text-muted">
@@ -39,7 +39,7 @@ export function SetupNote({
             {setup.choices.map((choice) => (
               <div
                 key={choice.id}
-                className="flex gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium"
+                className="flex gap-1.5 rounded-button bg-accent px-2.5 py-1 text-xs font-medium"
               >
                 <dt className="text-muted">{choice.label}</dt>
                 <dd>{choice.text}</dd>

@@ -165,7 +165,7 @@ export function MissingLooksSheet({
             disabled={!hasAny}
             onClick={() => void save()}
           >
-            Save and make the picture
+            Save and paint
           </Button>
         </>
       }
@@ -179,7 +179,11 @@ export function MissingLooksSheet({
           return (
             <div key={key} className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <Portrait name={person.name} hash={person.avatarHash} className="w-8 rounded-lg" />
+                <Portrait
+                  name={person.name}
+                  hash={person.avatarHash}
+                  className="w-8 rounded-part"
+                />
                 <span className="text-sm font-medium">{person.name}</span>
                 {person.personaId && <span className="text-xs text-muted">You</span>}
               </div>

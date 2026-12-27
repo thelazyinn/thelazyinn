@@ -122,7 +122,7 @@ export function VoicesNote({
   return (
     <section
       aria-label="The voices of this story"
-      className="mx-auto mt-3 w-full max-w-md rounded-2xl border border-hairline bg-card p-4 font-sans shadow-[var(--shadow-card)]"
+      className="mx-auto mt-3 w-full max-w-md rounded-panel border border-hairline bg-card p-3.5 font-sans shadow-[var(--shadow-card)]"
     >
       <h3 className="text-label font-semibold">Voices picked for this story</h3>
       <dl className="mt-2 flex flex-wrap gap-1.5">
@@ -131,7 +131,7 @@ export function VoicesNote({
             voice && (
               <div
                 key={key}
-                className="flex max-w-full gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium"
+                className="flex max-w-full gap-1.5 rounded-button bg-accent px-2.5 py-1 text-xs font-medium"
               >
                 <dt className="truncate text-muted">{name}</dt>
                 <dd className="truncate">{nameOf(voice)}</dd>
