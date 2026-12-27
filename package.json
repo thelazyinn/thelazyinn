@@ -15,8 +15,10 @@
   },
   "scripts": {
     "dev": "pnpm --filter @thelazyinn/inn dev",
-    "build": "pnpm -r --workspace-concurrency=1 build",
+    "build": "pnpm -r --workspace-concurrency=2 build",
+    "build:app": "pnpm --filter @thelazyinn/inn... build",
     "typecheck": "tsc -p tsconfig.typecheck.json",
+    "typecheck:clean": "node -e \"require('node:fs').rmSync('node_modules/.cache/tsc', { recursive: true, force: true })\" && pnpm typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",
