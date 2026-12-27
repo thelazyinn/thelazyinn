@@ -18,11 +18,12 @@ Rules for AI agents and contributors. `CLAUDE.md` and `.gemini/settings.json` po
 | Need | Run |
 | :--- | :--- |
 | Full check, same as CI | `pnpm verify` |
+| App-only build (skips Astro site) | `pnpm build:app` |
 | One test file | `pnpm vitest run <path>` |
 | Lint and format files you touched | `pnpm biome check --write <paths>` (`pnpm format` rewrites the whole repo) |
 | Web app | `pnpm dev` |
 
-- Tests and typecheck use each package's `src/`, so no build is needed first. Only `pnpm verify` checks the built `dist/`.
+- Tests and typecheck use each package's `src/`, so no build is needed first. Only `pnpm verify` checks the built `dist/`. Use `pnpm build:app` when iterating on the app or E2E without touching `apps/site`. `pnpm typecheck` caches incremental info in `node_modules/.cache/tsc` (`pnpm typecheck:clean` forces a cold pass).
 - For UI changes, also run the app and look at it at mobile and desktop widths, because passing checks don't show that a screen works.
 - Verify storage, streaming and build changes against the real thing (a clean build, rows read back, a real stream), not only mocks.
 - When you report done, show the output of the check that proves it.
