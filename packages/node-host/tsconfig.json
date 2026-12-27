@@ -3,6 +3,8 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
+    "incremental": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/node-host.tsbuildinfo",
     "types": ["node"]
   },
   "include": ["src"]
