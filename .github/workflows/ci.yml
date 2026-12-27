@@ -9,22 +9,48 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# The jobs below run `pnpm verify` in pieces; scripts/tests/ci-workflow.test.ts keeps them in step.
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - uses: ./.github/actions/setup
+      - run: pnpm check:boundaries
+      - run: pnpm lint
+      - run: pnpm typecheck
 
-      - uses: pnpm/action-setup@v4
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
-          version: 10.32.1
+          submodules: true
+      - uses: ./.github/actions/setup
+      - run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-      - uses: actions/setup-node@v4
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
-          node-version: 22
-          cache: pnpm
+          submodules: true
+      - uses: ./.github/actions/setup
+      - run: pnpm build
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
+  # Branch protection requires this one name. It must run even when a job above
+  # fails: a skipped required check counts as passed.
+  verify:
+    needs: [checks, test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
