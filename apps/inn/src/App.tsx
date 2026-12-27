@@ -1,31 +1,50 @@
 import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useQuery } from "./lib/engine";
 import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
-import { AddonsScreen } from "./screens/addons/AddonsScreen";
-import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
-import { LibraryScreen } from "./screens/library/LibraryScreen";
 import {
   useNetworkNotices,
   useReplyNotices,
   useStartupUpdateCheck,
 } from "./screens/settings/notices";
-import { SettingsScreen } from "./screens/settings/SettingsScreen";
-import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
-import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
-import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { LazyInnIcon } from "./ui/brand";
-import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
 import { EmptyState, Loading } from "./ui/layout";
 import { MotionRoot, SlidingPill } from "./ui/motion";
 import { FeedbackProvider } from "./ui/overlays";
+
+// Split secondary screens out of the startup bundle so opening a story does not parse and retain
+// unused settings, library, discover, addon, or onboarding code upfront.
+const AddonsScreen = lazy(() =>
+  import("./screens/addons/AddonsScreen").then((m) => ({ default: m.AddonsScreen })),
+);
+const DiscoverScreen = lazy(() =>
+  import("./screens/discover/DiscoverScreen").then((m) => ({ default: m.DiscoverScreen })),
+);
+const LibraryScreen = lazy(() =>
+  import("./screens/library/LibraryScreen").then((m) => ({ default: m.LibraryScreen })),
+);
+const SettingsScreen = lazy(() =>
+  import("./screens/settings/SettingsScreen").then((m) => ({ default: m.SettingsScreen })),
+);
+const WelcomeScreen = lazy(() =>
+  import("./screens/settings/WelcomeScreen").then((m) => ({ default: m.WelcomeScreen })),
+);
+const WhatsNewOnUpdate = lazy(() =>
+  import("./screens/settings/WhatsNew").then((m) => ({ default: m.WhatsNewOnUpdate })),
+);
+const SyncPrompts = lazy(() =>
+  import("./screens/sync/SyncPrompts").then((m) => ({ default: m.SyncPrompts })),
+);
+const CommandPalette = lazy(() =>
+  import("./ui/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
 
 type State = StartResult | { status: "opening" } | { status: "moved" } | { status: "closed" };
 
@@ -169,11 +188,19 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <FeedbackProvider>
         <Themed />
         <Background />
-        <WhatsNewOnUpdate />
-        {SHOW_SYNC && <SyncPrompts />}
+        <Suspense fallback={null}>
+          <WhatsNewOnUpdate />
+          {SHOW_SYNC && <SyncPrompts />}
+          {settings.finishedSetup && <CommandPalette />}
+        </Suspense>
         {settings.finishedSetup && <AddonPanelHost />}
-        {settings.finishedSetup && <CommandPalette />}
-        {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
+        {settings.finishedSetup ? (
+          <Shell onReplaced={onReplaced} />
+        ) : (
+          <Suspense fallback={<Loading />}>
+            <WelcomeScreen />
+          </Suspense>
+        )}
       </FeedbackProvider>
     </SettingsContext>
   );
@@ -269,7 +296,9 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
         })}
       </nav>
       <main className="min-h-0 min-w-0 flex-1">
-        <Screen place={place} onReplaced={onReplaced} />
+        <Suspense fallback={<Loading />}>
+          <Screen place={place} onReplaced={onReplaced} />
+        </Suspense>
       </main>
     </div>
   );
