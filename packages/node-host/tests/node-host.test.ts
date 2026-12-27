@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { classifyIp, DbHostCore, ParallelLimit, PlatformError } from "@thelazyinn/platform";
 import { createCapacitorDbFiles } from "@thelazyinn/platform/capacitor";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createNodeDbHost, createNodePlatform, nodeFileStore, nodeVault } from "../src/index.js";
+import {
+  createNodeDbHost,
+  createNodePlatform,
+  nodeDbFileSystem,
+  nodeFileStore,
+  nodeVault,
+} from "../src/index.js";
 import { fakeCapacitor } from "./fake-capacitor.js";
 
 const tempDir = () => mkdtempSync(join(tmpdir(), "lazyinn-node-host-"));
@@ -159,6 +165,35 @@ describe.each([
     await host.batch("main", [{ sql: "DELETE FROM m" }], { erase: true });
     for (const name of readdirSync(folder(dir))) {
       expect(readFileSync(join(folder(dir), name)).includes("SECRET-ZEPHYR-TEXT")).toBe(false);
+    }
+  });
+
+  it("sets synchronous = NORMAL only when WAL journal mode is active", async () => {
+    for (const journalMode of ["wal", "delete"] as const) {
+      const seen: string[] = [];
+      const base = nodeDbFileSystem(tempDir());
+      const host = new DbHostCore({
+        ...base,
+        journalMode,
+        open: async (name) => {
+          const conn = await base.open(name);
+          return {
+            all: (sql, params) => {
+              seen.push(sql);
+              return conn.all(sql, params);
+            },
+            run: (sql, params) => {
+              seen.push(sql);
+              return conn.run(sql, params);
+            },
+            close: () => conn.close(),
+          };
+        },
+      });
+      await host.open();
+      await host.close();
+      expect(seen.includes("PRAGMA journal_mode = WAL")).toBe(journalMode === "wal");
+      expect(seen.includes("PRAGMA synchronous = NORMAL")).toBe(journalMode === "wal");
     }
   });
 });

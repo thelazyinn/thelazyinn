@@ -141,7 +141,11 @@ export class DbHostCore {
     const conn = await this.fs.open(name);
     await conn.all("PRAGMA secure_delete = ON", []);
     await conn.run(`PRAGMA foreign_keys = ${isMain ? "ON" : "OFF"}`, []);
-    if (this.fs.journalMode === "wal") await conn.all("PRAGMA journal_mode = WAL", []);
+    if (this.fs.journalMode === "wal") {
+      await conn.all("PRAGMA journal_mode = WAL", []);
+      // WAL mode stays corruption-free and app-crash-safe with NORMAL without per-commit fsyncs.
+      await conn.run("PRAGMA synchronous = NORMAL", []);
+    }
     await conn.all("PRAGMA busy_timeout = 5000", []);
     return conn;
   }
