@@ -15,7 +15,7 @@ export function freePort() {
   });
 }
 
-export async function waitUntil(what, check, timeoutMs = 20_000) {
+export async function waitUntil(what, check, timeoutMs = 20_000, intervalMs = 25) {
   const until = Date.now() + timeoutMs;
   let last;
   while (Date.now() < until) {
@@ -25,7 +25,7 @@ export async function waitUntil(what, check, timeoutMs = 20_000) {
     } catch (error) {
       last = error;
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(
     `Timed out waiting for ${what} (last: ${last instanceof Error ? last.message : JSON.stringify(last)})`,
@@ -121,8 +121,10 @@ export async function connect(url) {
     /** Clicks like a person: a real mouse press in the middle of what shows this label. */
     async click(label, role = "button, a, [role=switch], [role=option], [role=menuitem]") {
       let before = "";
-      const at = await waitUntil(`"${label}" to click`, async () => {
-        const found = await page.evaluate(`(() => {
+      const at = await waitUntil(
+        `"${label}" to click`,
+        async () => {
+          const found = await page.evaluate(`(() => {
           const wanted = ${JSON.stringify(label)};
           const el = [...document.querySelectorAll(${JSON.stringify(role)})].findLast((e) =>
             [
@@ -140,11 +142,14 @@ export async function connect(url) {
           const hit = document.elementFromPoint(at.x, at.y);
           return el === hit || el.contains(hit) ? at : null;
         })()`);
-        // Something that is still opening or moving would be missed.
-        const isStill = JSON.stringify(found) === before;
-        before = JSON.stringify(found);
-        return isStill && found;
-      });
+          // Something that is still opening or moving would be missed.
+          const isStill = JSON.stringify(found) === before;
+          before = JSON.stringify(found);
+          return isStill && found;
+        },
+        20_000,
+        100,
+      );
       const mouse = (type) =>
         send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
       await mouse("mousePressed");
