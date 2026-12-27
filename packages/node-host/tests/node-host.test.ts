@@ -161,6 +161,33 @@ describe.each([
       expect(readFileSync(join(folder(dir), name)).includes("SECRET-ZEPHYR-TEXT")).toBe(false);
     }
   });
+
+  it("handles repeated statements, errors, schema changes, and cache eviction cleanly", async () => {
+    const host = createHost(tempDir());
+    await host.open();
+    await host.batch("main", [{ sql: "CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT)" }]);
+    const insert = "INSERT INTO items (id, label) VALUES (?, ?)";
+    await host.batch("main", [{ sql: insert, params: [1, "first"] }]);
+    // Trigger an error on a cached statement, then reuse it.
+    await expect(host.batch("main", [{ sql: insert, params: [1, "dup"] }])).rejects.toThrow(
+      PlatformError,
+    );
+    await host.batch("main", [{ sql: insert, params: [2, "second"] }]);
+    expect(await host.query("main", "SELECT label FROM items WHERE id = ?", [2])).toEqual([
+      { label: "second" },
+    ]);
+    // Exceed the statement cache capacity (256) with distinct SQL queries.
+    for (let i = 0; i < 270; i += 1) {
+      const rows = await host.query("main", `SELECT ${i} AS n`);
+      expect(rows).toEqual([{ n: i }]);
+    }
+    // Schema change followed by reusing an earlier query.
+    await host.batch("main", [{ sql: "ALTER TABLE items ADD COLUMN extra TEXT" }]);
+    expect(await host.query("main", "SELECT label FROM items WHERE id = ?", [1])).toEqual([
+      { label: "first" },
+    ]);
+    await host.close();
+  });
 });
 
 describe("file store", () => {

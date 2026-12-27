@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import {
   type DbFileSystem,
   DbHostCore,
@@ -9,6 +9,8 @@ import {
   type SqlRow,
   type SqlValue,
 } from "@thelazyinn/platform";
+
+const MAX_CACHED_STATEMENTS = 256;
 
 function toRow(row: Record<string, unknown>): SqlRow {
   const out: SqlRow = {};
@@ -20,16 +22,35 @@ function toRow(row: Record<string, unknown>): SqlRow {
 
 function connection(path: string): SqlConnection {
   const db = new DatabaseSync(path);
+  const statements = new Map<string, StatementSync>();
+  const prepare = (sql: string): StatementSync => {
+    const cached = statements.get(sql);
+    if (cached) {
+      // Refresh insertion order for simple LRU eviction.
+      statements.delete(sql);
+      statements.set(sql, cached);
+      return cached;
+    }
+    const stmt = db.prepare(sql);
+    if (statements.size >= MAX_CACHED_STATEMENTS) {
+      const oldest = statements.keys().next().value;
+      if (oldest !== undefined) statements.delete(oldest);
+    }
+    statements.set(sql, stmt);
+    return stmt;
+  };
   return {
     all: (sql, params) =>
-      db
-        .prepare(sql)
+      prepare(sql)
         .all(...(params as SQLInputValue[]))
         .map((r) => toRow(r as Record<string, unknown>)),
     run: (sql, params) => {
-      db.prepare(sql).run(...(params as SQLInputValue[]));
+      prepare(sql).run(...(params as SQLInputValue[]));
     },
-    close: () => db.close(),
+    close: () => {
+      statements.clear();
+      db.close();
+    },
   };
 }
 
