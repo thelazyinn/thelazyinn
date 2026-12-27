@@ -1,4 +1,8 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+
+// Cap worker threads so parallel test runs don't saturate all cores/RAM alongside editors or agents.
+const maxThreads = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)));
 
 export default defineConfig({
   resolve: {
@@ -10,6 +14,10 @@ export default defineConfig({
     },
   },
   test: {
+    pool: "threads",
+    poolOptions: {
+      threads: { maxThreads },
+    },
     include: [
       "packages/**/tests/**/*.test.ts",
       "apps/**/tests/**/*.test.{ts,tsx}",
