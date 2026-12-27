@@ -27,6 +27,7 @@ Rules for AI agents and contributors. `CLAUDE.md` and `.gemini/settings.json` po
 - For UI changes, also run the app and look at it at mobile and desktop widths, because passing checks don't show that a screen works.
 - Verify storage, streaming and build changes against the real thing (a clean build, rows read back, a real stream), not only mocks.
 - When you report done, show the output of the check that proves it.
+- Run anything that may take over a minute (e2e, `pnpm verify`, native builds, CI) in the background and wait for its completion notice. Don't `sleep` and check again: fixed sleeps either waste time or wake too early.
 
 ## How to work with the maintainer
 
