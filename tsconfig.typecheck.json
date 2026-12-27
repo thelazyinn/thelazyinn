@@ -3,6 +3,8 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/typecheck.tsbuildinfo",
     "customConditions": ["@thelazyinn/source", "knapsync-source"]
   },
   "include": [
