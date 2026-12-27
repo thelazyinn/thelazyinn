@@ -74,6 +74,10 @@ export type EngineOptions = {
   syncLocalConnections?: boolean;
   /** Optional overrides for Google Drive's sign-in helper and API base. */
   syncDrive?: { helperUrl?: string; apiBase?: string };
+  /** How long a reply waits for memory search before going on without it. Lowered in tests. */
+  memorySearchTimeoutMs?: number;
+  /** How long a reply waits for an addon's prompt hook before giving up. Lowered in tests. */
+  addonInjectTimeoutMs?: number;
 };
 
 export type StartResult =
@@ -214,6 +218,7 @@ export function createEngine(options: EngineOptions) {
         turns,
         options.bundledAddons ?? [],
         options.sandbox,
+        options.addonInjectTimeoutMs,
       );
       const lore = new Lore(
         store,
@@ -222,7 +227,7 @@ export function createEngine(options: EngineOptions) {
         options.patternWorker && new PatternRunner(options.patternWorker),
       );
       turns.addons = addons;
-      const memory = new Memory(store, ai, turns, events);
+      const memory = new Memory(store, ai, turns, events, options.memorySearchTimeoutMs);
       turns.lore = lore;
       turns.memory = memory;
       chats.memory = memory;

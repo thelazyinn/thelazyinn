@@ -132,6 +132,7 @@ export class Memory {
     private readonly ai: Ai,
     private readonly turns: Pick<Turns, "ask">,
     private readonly events: Events,
+    private readonly searchTimeoutMs = SEARCH_WITHIN,
   ) {}
 
   async close(): Promise<void> {
@@ -263,7 +264,7 @@ export class Memory {
       }
     }
     const lines = lastLines(story, 3);
-    const late = AbortSignal.any([signal, AbortSignal.timeout(SEARCH_WITHIN)]);
+    const late = AbortSignal.any([signal, AbortSignal.timeout(this.searchTimeoutMs)]);
     const asked = askFor(
       {
         store: this.store,
