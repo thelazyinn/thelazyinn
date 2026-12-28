@@ -192,6 +192,56 @@ export function fakeCapacitor(dir: string) {
     },
   };
 
+  const replies: ((event: Record<string, unknown>) => void)[] = [];
+  const request = {
+    async addListener(name: string, listener: (event: Record<string, unknown>) => void) {
+      if (name === "reply") replies.push(listener);
+      return { remove: async () => {} };
+    },
+    async stream(o: {
+      id: string;
+      url: string;
+      method: string;
+      headers: Record<string, string>;
+      body?: string;
+    }) {
+      const controller = new AbortController();
+      live.set(o.id, controller);
+      const tell = (event: Record<string, unknown>) => {
+        for (const listener of replies) listener({ id: o.id, ...event });
+      };
+      void (async () => {
+        try {
+          const response = await fetch(o.url, {
+            method: o.method,
+            headers: o.headers,
+            body: o.body === undefined ? undefined : Buffer.from(o.body, "base64"),
+            redirect: "manual",
+            signal: controller.signal,
+          });
+          tell({
+            type: "head",
+            status: response.status,
+            headers: Object.fromEntries(response.headers),
+          });
+          const reader = response.body?.getReader();
+          for (let next = await reader?.read(); next && !next.done; next = await reader?.read()) {
+            tell({ type: "chunk", bytes: Buffer.from(next.value).toString("base64") });
+          }
+          tell({ type: "end" });
+        } catch (error) {
+          tell({ type: "error", message: (error as Error).message });
+        } finally {
+          live.delete(o.id);
+        }
+      })();
+    },
+    async cancel({ id }: { id: string }) {
+      live.get(id)?.abort();
+      live.delete(id);
+    },
+  };
+
   const service: string[] = [];
   const foreground = {
     createNotificationChannel: async () => {},
@@ -229,6 +279,7 @@ export function fakeCapacitor(dir: string) {
     filesystem,
     stream,
     http,
+    request,
     foreground,
     notifications,
     convertFileSrc: (uri: string) =>

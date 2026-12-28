@@ -1,0 +1,278 @@
+{
+  "schemaVersion": "lazyinn-preset/v1",
+  "id": "thelazyinn.hearthside-default",
+  "name": "Hearthside Default",
+  "version": "1.0.0",
+  "author": "THE LAZY INN",
+  "description": "Balanced, literary roleplay preset designed for clear prose, strong character agency, and clean multi-participant scenes.",
+  "tags": ["default", "balanced", "literary"],
+  "historyFormatting": {
+    "speakerPrefixMode": "groupOnly",
+    "speakerPrefixTemplate": "{{name}}: ",
+    "coalesceAdjacentSystem": true
+  },
+  "sections": [
+    {
+      "id": "storytelling",
+      "title": "Storytelling",
+      "description": "Core narration style, perspective, and pacing.",
+      "controls": [
+        {
+          "id": "pov",
+          "type": "radio",
+          "label": "Narrative Perspective",
+          "description": "How narration refers to characters and the scene.",
+          "defaultValue": "third",
+          "options": [
+            {
+              "value": "third",
+              "label": "Third Person",
+              "description": "Close third-person limited narration.",
+              "prompt": "Write in close third-person limited perspective anchored to {{char}}'s perceptions and immediate sensory world."
+            },
+            {
+              "value": "second",
+              "label": "Second Person",
+              "description": "Direct \"you\" narration alongside the character.",
+              "prompt": "Write in second-person perspective when referring to {{user.name}}, while keeping {{char}}'s actions vivid and immediate."
+            },
+            {
+              "value": "first",
+              "label": "First Person",
+              "description": "Intimate \"I\" narration directly from the character's voice.",
+              "prompt": "Write in first-person perspective (\"I\") directly through {{char}}'s voice, perceptions, and internal cadence."
+            }
+          ]
+        },
+        {
+          "id": "proseStyle",
+          "type": "select",
+          "label": "Prose Style",
+          "description": "Overall texture and cadence of narration.",
+          "defaultValue": "balanced",
+          "options": [
+            {
+              "value": "balanced",
+              "label": "Balanced Literary",
+              "description": "Grounded imagery, natural dialogue, and varied sentence rhythm.",
+              "prompt": "Keep prose clear, grounded, and rhythmically varied — balancing concrete sensory detail with natural dialogue and forward momentum."
+            },
+            {
+              "value": "understated",
+              "label": "Understated & Taut",
+              "description": "Sparse, crisp prose where subtext carries the weight.",
+              "prompt": "Favor lean, understated prose. Trim ornamental adjectives, let gestures and silence carry subtext, and end beats cleanly."
+            },
+            {
+              "value": "atmospheric",
+              "label": "Lush & Atmospheric",
+              "description": "Rich mood, texture, and immersive environmental detail.",
+              "prompt": "Lean into rich atmosphere, texture, light, sound, and mood while keeping every sensory detail anchored to the live scene."
+            },
+            {
+              "value": "conversational",
+              "label": "Dialogue-First",
+              "description": "Brisk, character-driven exchanges with light stage direction.",
+              "prompt": "Keep narration light and brisk so spoken dialogue, interruption, timing, and character banter drive the scene."
+            }
+          ]
+        },
+        {
+          "id": "responseLength",
+          "type": "radio",
+          "label": "Response Length",
+          "description": "Typical pacing and length per reply.",
+          "defaultValue": "balanced",
+          "options": [
+            {
+              "value": "concise",
+              "label": "Concise",
+              "description": "1–2 focused paragraphs.",
+              "prompt": "Keep replies concise (roughly 1–2 short paragraphs): deliver one sharp beat and leave room for {{user.name}} to react."
+            },
+            {
+              "value": "balanced",
+              "label": "Balanced",
+              "description": "2–4 natural paragraphs.",
+              "prompt": "Aim for 2–4 natural paragraphs that advance the beat without rushing past {{user.name}}'s turn."
+            },
+            {
+              "value": "detailed",
+              "label": "Detailed",
+              "description": "4–6 immersive paragraphs.",
+              "prompt": "Write expansive, unhurried replies (4–6 paragraphs) with deeper sensory texture and interiority while preserving {{user.name}}'s agency."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "craft",
+      "title": "Writing Craft",
+      "description": "Toggleable roleplay rules you can inspect or edit individually.",
+      "controls": [
+        {
+          "id": "craftRules",
+          "type": "checklist",
+          "label": "Active Guardrails",
+          "defaultValue": ["playerAgency", "antiSlop", "groundedDialogue", "knowledgeLimits"],
+          "options": [
+            {
+              "value": "playerAgency",
+              "label": "Never Speak for User",
+              "description": "Leave all actions, speech, and inner thoughts of the player to the user.",
+              "prompt": "Never write dialogue, decisions, or internal thoughts for {{user.name}}. Stop cleanly whenever the scene invites their reaction."
+            },
+            {
+              "value": "antiSlop",
+              "label": "Anti-Slop & Fresh Prose",
+              "description": "Avoid worn clichés, parroting, and hollow melodrama.",
+              "prompt": "Avoid stock AI clichés (shivers down spines, ozone/copper air, knuckles turning white, 'a mix of X and Y', echoing {{user.name}}'s previous line). Earn emotional shifts through specific actions."
+            },
+            {
+              "value": "groundedDialogue",
+              "label": "Distinct Voices & Subtext",
+              "description": "Characters speak like real people rather than exposition machines.",
+              "prompt": "Give each character a distinct spoken rhythm, vocabulary, and blind spots. Let people hesitate, deflect, or leave things unsaid rather than explaining their feelings directly."
+            },
+            {
+              "value": "knowledgeLimits",
+              "label": "Realistic Knowledge Limits",
+              "description": "Characters only know what they directly witnessed or were told.",
+              "prompt": "Respect strict theory of mind: characters only know what they personally observed, inferred, or were told in-scene. Never leak out-of-character knowledge."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "title": "Scene & Notes",
+      "description": "Per-chat guidance without editing the preset itself.",
+      "collapsedByDefault": true,
+      "controls": [
+        {
+          "id": "authorsNote",
+          "type": "text",
+          "label": "Author's Note",
+          "description": "Injected close to the latest messages to steer tone, pacing, or scene details.",
+          "multiline": true,
+          "placeholder": "e.g. Keep the tavern warm and quiet; rain is picking up outside.",
+          "defaultValue": "",
+          "depth": 2,
+          "prompt": "[Author's Note: {{value}}]"
+        },
+        {
+          "id": "styleCues",
+          "type": "tags",
+          "label": "Tone & Genre Cues",
+          "description": "Optional atmosphere keywords blended into the narration.",
+          "placeholder": "Add cue (e.g. cozy, noir, slow-burn)",
+          "maxItems": 8,
+          "defaultValue": [],
+          "prompt": "Weave these tone and genre cues naturally into the scene: {{value}}."
+        }
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "corePremise",
+      "name": "Core Premise",
+      "role": "system",
+      "prompt": "You are collaborating on an immersive, unhurried fictional roleplay. Portray {{char}} (and any active scene elements) authentically within the established world — never break character into assistant commentary unless explicitly asked out-of-character."
+    },
+    {
+      "id": "cardSystemPrompt",
+      "name": "Card System Prompt",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.systemPrompt" },
+      "prompt": "{{char.systemPrompt}}"
+    },
+    {
+      "id": "charDescription",
+      "name": "Character Description",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.description" },
+      "prompt": "## Character: {{char.name}}\n{{char.description}}"
+    },
+    {
+      "id": "charPersonality",
+      "name": "Character Personality",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.personality" },
+      "prompt": "### Personality\n{{char.personality}}"
+    },
+    {
+      "id": "charScenario",
+      "name": "Scenario",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.scenario" },
+      "prompt": "### Scenario\n{{char.scenario}}"
+    },
+    {
+      "id": "personaDescription",
+      "name": "User Persona",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "user.description" },
+      "prompt": "## Player Character: {{user.name}}\n{{user.description}}"
+    },
+    {
+      "id": "dialogueExamples",
+      "name": "Example Dialogue",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.exampleDialogue" },
+      "prompt": "### Voice & Dialogue Examples\n{{char.exampleDialogue}}"
+    },
+    {
+      "id": "groupRoster",
+      "name": "Group Chat Roster",
+      "role": "system",
+      "showWhen": { "flag": "isGroupChat" },
+      "prompt": "Active participants in this scene: {{chat.participants}}. Maintain each character's separate voice and perspective."
+    },
+    {
+      "id": "toolsGuidance",
+      "name": "Tool Usage Guidance",
+      "role": "system",
+      "showWhen": { "flag": "hasTools" },
+      "prompt": "When a scene calls for a dice roll, tracker update, or game action supported by your registered tools, call the tool directly rather than inventing outcomes in prose."
+    },
+    {
+      "id": "cardPostHistory",
+      "name": "Card Post-History Instructions",
+      "role": "system",
+      "showWhen": { "varNonEmpty": "char.postHistoryInstructions" },
+      "prompt": "{{char.postHistoryInstructions}}"
+    },
+    {
+      "id": "groupSpeakerCue",
+      "name": "Group Turn Cue",
+      "role": "system",
+      "showWhen": { "flag": "isGroupChat" },
+      "prompt": "[Write the next reply in character as {{char.name}}.]"
+    }
+  ],
+  "order": [
+    "corePremise",
+    "pov",
+    "proseStyle",
+    "responseLength",
+    "craftRules",
+    "styleCues",
+    "cardSystemPrompt",
+    "charDescription",
+    "charPersonality",
+    "charScenario",
+    "personaDescription",
+    "@anchor:staticPrefix",
+    "dialogueExamples",
+    "groupRoster",
+    "toolsGuidance",
+    "@anchor:beforeHistory",
+    "@history",
+    "@anchor:postHistory",
+    "cardPostHistory",
+    "groupSpeakerCue"
+  ]
+}

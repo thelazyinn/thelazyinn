@@ -2,7 +2,7 @@
   "id": "com.example.mood-card",
   "name": "Mood Card",
   "version": "1.0.0",
-  "sdkVersion": "^0.4.1",
+  "sdkVersion": "^0.5.0",
   "worksIn": ["story"],
   "description": "Shows the mood of the scene above the message box, and lets you change it.",
   "icon": "lucide:smile"

@@ -1,9 +1,19 @@
 export type EngineErrorCode =
   | "NO_MODEL"
+  | "NOTHING_TO_READ"
+  | "SCRIPT_FAILED"
   | "KEY_MISSING"
   | "KEY_REFUSED"
+  /** The service knows the key, but its account may not do this. */
+  | "KEY_NOT_ALLOWED"
   | "NO_CREDIT"
+  /** There is credit, but requests still running hold too much of it. */
+  | "CREDIT_IN_USE"
+  /** The limit someone set for a key or a workspace, not the account's credit. */
+  | "SPENDING_LIMIT"
   | "RATE_LIMITED"
+  /** No more requests to this model today. Waiting a moment doesn't help. */
+  | "DAILY_LIMIT"
   | "PROVIDER_ERROR"
   | "MODEL_NOT_FOUND"
   | "OFFLINE_OR_BLOCKED"
@@ -16,8 +26,12 @@ export type EngineErrorCode =
   | "NOT_READY"
   | "NOT_SUPPORTED"
   | "PICTURE_WRITER_FAILED"
+  /** An AI answered, but not in a form the app can use. */
+  | "BAD_ANSWER"
   | "STORY_TOO_LARGE"
   | "FIXED_PARTS_TOO_LARGE"
+  /** The story's own model would write its memory. The person hasn't agreed to the cost yet. */
+  | "MEMORY_ASKS"
   | "BUSY"
   | "NOT_FOUND"
   | "CHARACTER_MISSING"

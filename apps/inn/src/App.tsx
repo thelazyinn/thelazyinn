@@ -1,11 +1,14 @@
 import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ask, engine, platform, toError, useQuery } from "./lib/engine";
-import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
+import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
+import { isHandheld } from "./lib/sizes";
+import { installBackGesture, installSwipeBack } from "./lib/swipeBack";
 import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
+import { isAndroidApp, isIosApp } from "./platform";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
@@ -16,13 +19,15 @@ import {
   useStartupUpdateCheck,
 } from "./screens/settings/notices";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
-import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
 import { SyncPrompts } from "./screens/sync/SyncPrompts";
+import { Invitation } from "./screens/tour/Invitation";
+import { Tour } from "./screens/tour/Tour";
 import { LazyInnIcon } from "./ui/brand";
 import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
+import { FloatingTabs } from "./ui/glass";
 import { EmptyState, Loading } from "./ui/layout";
 import { MotionRoot, SlidingPill } from "./ui/motion";
 import { FeedbackProvider } from "./ui/overlays";
@@ -171,9 +176,10 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
         <Background />
         <WhatsNewOnUpdate />
         {SHOW_SYNC && <SyncPrompts />}
-        {settings.finishedSetup && <AddonPanelHost />}
-        {settings.finishedSetup && <CommandPalette />}
-        {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
+        <AddonPanelHost />
+        <CommandPalette />
+        <Shell onReplaced={onReplaced} />
+        <Invitation />
       </FeedbackProvider>
     </SettingsContext>
   );
@@ -196,6 +202,12 @@ function Background() {
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
   useEffect(() => installNativeBackHandler(), []);
+  useEffect(() => {
+    if (isIosApp()) return installSwipeBack();
+    // After the plain handler above, whose place it takes.
+    if (isAndroidApp()) return installBackGesture();
+    return undefined;
+  }, []);
   useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -224,13 +236,47 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const current = place.tab === "story" ? "stories" : place.tab;
   const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
   const showRailMark = platform.desktop?.titleBar !== "mac";
+  const isTouch = isHandheld();
+  const isWide = useIsWide();
+  const { top, under } = useLayers();
+  const showsBar = (page: Place) => isTouch && !isWide && page.tab !== "story";
+  const hasBar = showsBar(place) || (under !== undefined && showsBar(under));
+  // A story has no bar, so while it is pulled aside, the bar comes along with the page below.
+  const goesUnder = hasBar && !showsBar(place);
   return (
-    <div className="flex h-dvh flex-col-reverse bg-bg md:flex-row">
+    <div className="relative flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row">
+      {hasBar && (
+        <div
+          aria-hidden
+          data-bar
+          data-goes-under={goesUnder || undefined}
+          className="inn-bar-fade"
+        />
+      )}
+      {hasBar && (
+        <nav
+          aria-label="Main"
+          data-goes-under={goesUnder || undefined}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[var(--inn-float-bottom)]"
+        >
+          <div className="pointer-events-auto w-full max-w-md">
+            <FloatingTabs
+              tabs={allTabs.map(({ tab, label, icon: Icon }) => ({
+                value: tab,
+                label,
+                icon: <Icon aria-hidden />,
+                href: href(tab),
+              }))}
+              current={current}
+            />
+          </div>
+        </nav>
+      )}
       <nav
         aria-label="Main"
         className={cx(
-          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[86px] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-1.5 md:pt-[max(0.75rem,var(--inn-mac-controls-top))] md:pb-3",
-          place.tab === "story" && "hidden md:flex",
+          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[calc(86px+var(--inn-safe-left))] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
+          (place.tab === "story" || isTouch) && "hidden md:flex",
         )}
       >
         {showRailMark && (
@@ -238,7 +284,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
             href={href("stories")}
             title="The LazyInn"
             aria-label="The LazyInn home"
-            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex"
           >
             <LazyInnIcon size={30} />
           </a>
@@ -251,16 +297,13 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               href={href(tab)}
               aria-current={isActive ? "page" : undefined}
               className={cx(
-                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-tiny font-medium transition-[background-color,color] md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
                 isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}
             >
               {isActive && (
-                <SlidingPill
-                  layoutId="inn-rail"
-                  className="-z-10 rounded-xl bg-primary/12 max-md:hidden"
-                />
+                <SlidingPill layoutId="inn-rail" className="-z-10 bg-primary/12 max-md:hidden" />
               )}
               <Icon className="size-5" aria-hidden />
               <span>{label}</span>
@@ -268,30 +311,58 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
           );
         })}
       </nav>
-      <main className="min-h-0 min-w-0 flex-1">
-        <Screen place={place} onReplaced={onReplaced} />
+      <main className="relative min-h-0 min-w-0 flex-1">
+        {[...(under ? [{ key: top + 1, page: under }] : []), { key: top, page: place }].map(
+          ({ key, page }) => {
+            const isUnder = key !== top;
+            return (
+              <div
+                key={key}
+                data-layer={isUnder ? "under" : "over"}
+                data-bar={showsBar(page) || undefined}
+                inert={isUnder}
+                className={cx(
+                  "h-full",
+                  isUnder && "absolute inset-0",
+                  under && !isUnder && "relative bg-bg shadow-float",
+                  under && !isUnder && (goesUnder ? "z-31" : "z-10"),
+                )}
+              >
+                <Screen place={page} onReplaced={onReplaced} />
+              </div>
+            );
+          },
+        )}
       </main>
+      <Tour hasBar={hasBar} />
     </div>
   );
 }
 
-function Screen({
-  place,
-  onReplaced,
-}: {
-  place: Place;
-  onReplaced: (result: StartResult) => void;
-}) {
-  switch (place.tab) {
-    case "library":
-      return <LibraryScreen path={place.rest} />;
-    case "discover":
-      return <DiscoverScreen path={place.rest} />;
-    case "addons":
-      return <AddonsScreen path={place.rest} />;
-    case "settings":
-      return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
-    default:
-      return <StoriesScreen storyId={place.tab === "story" ? place.rest[0] : undefined} />;
-  }
-}
+type ScreenProps = { place: Place; onReplaced: (result: StartResult) => void };
+
+/** Left alone while a finger pulls it aside, or the marks of its tabs would lag behind it. */
+const Screen = memo(
+  function Screen({ place, onReplaced }: ScreenProps) {
+    switch (place.tab) {
+      case "library":
+        return <LibraryScreen path={place.rest} />;
+      case "discover":
+        return <DiscoverScreen path={place.rest} />;
+      case "addons":
+        return <AddonsScreen path={place.rest} />;
+      case "settings":
+        return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
+      default:
+        return (
+          <StoriesScreen
+            storyId={place.tab === "story" ? place.rest[0] : undefined}
+            isTalking={place.tab === "story" && place.rest[1] === "voice"}
+          />
+        );
+    }
+  },
+  (before, after) =>
+    before.onReplaced === after.onReplaced &&
+    href(before.place.tab, ...before.place.rest) === href(after.place.tab, ...after.place.rest),
+);

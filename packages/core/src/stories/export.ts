@@ -1,4 +1,5 @@
 import type { Store } from "../db/store.js";
+import { withoutCues } from "../sounds/cues.js";
 import { readBranch, type StoredMessage } from "./tree.js";
 
 export type StoryExportFormat = "markdown" | "sillytavern";
@@ -7,7 +8,7 @@ type Speaker = { id: string; name: string; kind: "human" | "ai" };
 
 function textOf(message: { parts: StoredMessage["parts"] }): string {
   return message.parts
-    .flatMap((p) => (p.type === "text" ? [p.text] : []))
+    .flatMap((p) => (p.type === "text" ? [withoutCues(p.text)] : []))
     .join("\n")
     .trim();
 }

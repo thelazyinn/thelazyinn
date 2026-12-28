@@ -7,12 +7,14 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { Avatar, EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
+import { LooksFields } from "../pictures/LooksFields";
+import { MakePortrait } from "../pictures/PortraitTools";
+import { VoiceField } from "../voice/VoicePicker";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
 import { Frame, type Route } from "./Frame";
 import { useImport } from "./Importer";
-import { MAX_LOOKS, storiesUsing } from "./logic";
+import { storiesUsing } from "./logic";
 
 const back = () => go("library", "personas");
 
@@ -26,7 +28,7 @@ function PersonaList() {
   const settings = useSettings();
   const { data, error, isLoading, reload } = useQuery("personas.list", undefined, ["personas"]);
   const create = (
-    <Button look="primary" onClick={() => go("library", "personas", "new")}>
+    <Button look="primary" size="sm" onClick={() => go("library", "personas", "new")}>
       <Plus className="size-4" aria-hidden />
       New
     </Button>
@@ -55,7 +57,7 @@ function PersonaList() {
           <li key={persona.id}>
             <a
               href={href("library", "personas", persona.id)}
-              className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+              className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
             >
               <Avatar name={persona.name} hash={persona.avatarHash} className="size-12" />
               <span className="min-w-0 flex-1">
@@ -65,7 +67,7 @@ function PersonaList() {
                 )}
               </span>
               {settings?.defaultPersonaId === persona.id && (
-                <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs">Default</span>
+                <span className="rounded-part bg-accent px-2.5 py-0.5 text-xs">Default</span>
               )}
             </a>
           </li>
@@ -240,23 +242,20 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
             />
           )}
         </Field>
-        <Field label="Looks" help="How you look, for pictures. Optional.">
-          {(fieldId) => (
-            <>
-              <TextArea
-                id={fieldId}
-                value={form.looks}
-                maxLength={MAX_LOOKS}
-                onChange={(event) => change({ looks: event.target.value })}
-              />
-              <DraftLooks
-                name={form.name}
-                description={form.description}
-                onDrafted={(looks) => change({ looks })}
-              />
-            </>
-          )}
-        </Field>
+        <LooksFields
+          name={form.name}
+          description={form.description}
+          looks={form.looks}
+          onChange={(looks) => change({ looks })}
+        />
+        {persona && (
+          <VoiceField
+            owner={{ kind: "persona", id: persona.id }}
+            label="Voice"
+            help="Reads your messages aloud. Saved as soon as you choose it."
+            emptyLabel="Use the usual voice"
+          />
+        )}
         <Toggle
           label="Use for new stories"
           help="New stories start with this persona."

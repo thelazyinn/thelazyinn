@@ -118,6 +118,7 @@ describe("what syncs", () => {
       "lineHeight",
       "paragraphGap",
       "conversationWidth",
+      "revealLook",
       "streamReveal",
       "vibration",
       "acceptedNotice",
@@ -128,23 +129,62 @@ describe("what syncs", () => {
       "notifyReplies",
       "checkUpdates",
       "closeToTray",
+      "readingControls",
+      "waveLook",
+      "talkSounds",
+      "soundsKept",
     ];
     const shared = Object.keys(settings).filter((key) => !device.includes(key));
     // A new shared setting syncs. If it is about how the app looks, add it to the list instead.
     expect(shared.filter((k) => !(DEVICE_LOOK_SETTINGS as readonly string[]).includes(k))).toEqual([
       "mainModel",
       "helperModel",
+      "decisionModel",
+      "titleModel",
+      "tidyModel",
+      "checkCards",
+      "setUpStories",
       "defaultPresetId",
       "defaultPersonaId",
       "autoTitles",
       "addonOrder",
-      "addonSlots",
       "takeoverAddonId",
-      "pictureWriter",
+      "loreIsOn",
+      "loreDepth",
+      "loreWholeWords",
+      "rememberStories",
+      "memoryModel",
+      "memoryCostAccepted",
       "pictureWriterModel",
       "picturePainter",
       "pictureSize",
       "pictureStyle",
+      "aiPictureRate",
+      "speechModel",
+      "speechVoices",
+      "speechSpeed",
+      "voiceLanguage",
+      "oneVoice",
+      "readOnlyDialogue",
+      "readingStyle",
+      "scriptModel",
+      "dictationModel",
+      "wordsModel",
+      "dictationWords",
+      "groupReplies",
+      "readReplies",
+      "talkModel",
+      "talkSpeechModel",
+      "talkDictationModel",
+      "talkNarrator",
+      "talkShowsNarrator",
+      "talkBackdrop",
+      "talkPainter",
+      "talkSendsItself",
+      "talkSoundscape",
+      "backgroundLevel",
+      "effectLevel",
+      "soundSections",
     ]);
     for (const key of DEVICE_LOOK_SETTINGS) expect(shared).toContain(key);
   });
@@ -378,7 +418,7 @@ describe("moving to version 5", () => {
     expect(opened).toMatchObject({ status: "ready", migratedFrom: 4 });
     const tree = await StoryTree.load(new Store(next.db), "c");
     expect(tree.children.get(null)?.map((row) => row.id)).toEqual(["m3", "m2", "m1"]);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(10);
     await next.close();
   });
 });

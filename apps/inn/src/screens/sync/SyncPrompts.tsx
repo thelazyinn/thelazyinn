@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useEngineEvent } from "../../lib/engine";
 import { go } from "../../lib/nav";
-import { useSettings } from "../../lib/settings";
 import { askable, newDevices, useSync, watchSync } from "../../lib/sync";
 import { useFeedback } from "../../ui/overlays";
 import { ConflictList, laterKey } from "./ConflictSheets";
@@ -17,14 +16,11 @@ export function SyncPrompts() {
     if (code === "syncAddons") toast("Some addons couldn't start after syncing.");
     if (code === "syncReplaced") toast("Your other device's choice replaced a change made here.");
   });
-  const settings = useSettings();
-  // The welcome page shows its own progress while a device joins.
-  const isWelcome = settings !== undefined && !settings.finishedSetup;
   return (
     <>
       <NewDevice />
       <Waiting />
-      {!isWelcome && <FirstLook />}
+      <FirstLook />
     </>
   );
 }
@@ -72,7 +68,7 @@ function FirstLook() {
   }, [isLooking]);
   if (!isLooking || !isLong) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-xl border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
+    <div className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xs items-center gap-3 rounded-card border border-hairline bg-card px-4 text-sm shadow-[var(--shadow-float)] [&_[role=status]]:py-3">
       <Spinner label="Getting your stories" />
       <span>Getting your stories…</span>
     </div>

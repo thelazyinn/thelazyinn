@@ -3,23 +3,22 @@ import {
   ArchiveRestore,
   Brain,
   Coins,
-  Images,
   Info,
   Palette,
   PenLine,
   Plug,
-  Puzzle,
   RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useIsWide } from "../../lib/engine";
+import type { GuidePage } from "../../lib/guidePages";
 import { go, href } from "../../lib/nav";
 import { SHOW_SYNC } from "../../lib/sync";
 import { cx } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { Page } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
-import { AddonsSection } from "../addons/AddonsSection";
 import { SyncSection } from "../sync/SyncSection";
 import { AboutSection } from "./AboutSection";
 import { AppearanceSection } from "./AppearanceSection";
@@ -27,22 +26,33 @@ import { AppSection } from "./AppSection";
 import { BackupSection } from "./BackupSection";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
-import { PicturesSection } from "./PicturesSection";
+import { SavedTextPage } from "./SavedTexts";
 import { UsageSection } from "./UsageSection";
 import { WritingSection } from "./WritingSection";
 
 type SectionId =
   | "connections"
   | "models"
-  | "pictures"
   | "appearance"
   | "writing"
-  | "addons"
   | "usage"
   | "sync"
   | "backup"
   | "app"
   | "about";
+
+/** The page of the online guide about each section. */
+const GUIDES: Record<SectionId, GuidePage> = {
+  connections: "connecting-ai",
+  models: "models",
+  writing: "presets",
+  usage: "usage",
+  appearance: "appearance",
+  sync: "sync",
+  backup: "backups-and-devices",
+  app: "troubleshooting",
+  about: "getting-started",
+};
 
 type SectionEntry = {
   id: SectionId;
@@ -56,27 +66,20 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
     title: "AI & writing",
     items: [
       { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
-      { id: "models", label: "Models", hint: "Which AI writes, and how", icon: Brain },
-      { id: "pictures", label: "Pictures", hint: "Who describes and paints them", icon: Images },
-      { id: "writing", label: "Writing", hint: "Titles and hidden instructions", icon: PenLine },
+      { id: "models", label: "Models", hint: "Every AI the app uses, in one place", icon: Brain },
+      { id: "writing", label: "Writing", hint: "Titles, saved texts, instructions", icon: PenLine },
       { id: "usage", label: "Usage", hint: "What the AI costs", icon: Coins },
     ],
   },
   {
-    title: "Sanctuary",
+    title: "The app",
     items: [
       {
         id: "appearance",
         label: "Appearance",
-        hint: "Chat style, themes & fonts",
+        hint: "Themes, fonts and chat style",
         icon: Palette,
       },
-      { id: "addons", label: "Addons", hint: "Extras for your stories", icon: Puzzle },
-    ],
-  },
-  {
-    title: "Data & app",
-    items: [
       ...(SHOW_SYNC
         ? [
             {
@@ -113,6 +116,9 @@ export function SettingsScreen({ path, onReplaced }: Props) {
   const current = ALL_SECTIONS.find((section) => section.id === name);
   const shown = current ?? (isWide ? ALL_SECTIONS[0] : undefined);
 
+  const [part, id] = rest;
+  if (name === "writing" && part === "texts" && id) return <SavedTextPage key={id} id={id} />;
+
   const list = (
     <nav aria-label="Settings" className="isolate flex flex-col gap-6">
       {GROUPS.map((group) => (
@@ -123,18 +129,15 @@ export function SettingsScreen({ path, onReplaced }: Props) {
             return (
               <a
                 key={id}
-                href={id === "addons" ? href("addons") : href("settings", id)}
+                href={href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
-                  "relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-[background-color,color] duration-150 md:min-h-11",
+                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] md:min-h-11",
                   !isSelected && "hover:bg-accent/65 active:bg-accent",
                 )}
               >
                 {isSelected && (
-                  <SlidingPill
-                    layoutId="inn-settings-list"
-                    className="-z-10 rounded-xl bg-primary/12"
-                  />
+                  <SlidingPill layoutId="inn-settings-list" className="-z-10 bg-primary/12" />
                 )}
                 <Icon
                   className={cx("size-[18px] shrink-0", isSelected ? "text-primary" : "text-muted")}
@@ -154,7 +157,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
 
   if (!isWide) {
     return shown ? (
-      <Page title={shown.label} onBack={() => go("settings")}>
+      <Page title={shown.label} guide={GUIDES[shown.id]} onBack={() => go("settings")}>
         {body(shown.id, rest, onReplaced)}
       </Page>
     ) : (
@@ -165,7 +168,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
     <div className="flex h-full min-h-0 bg-bg">
       <aside
         aria-label="Settings navigation"
-        className="flex h-full w-64 shrink-0 flex-col border-r border-hairline bg-sidebar"
+        className="flex h-full w-[16rem] shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
           <div className="flex min-h-13 items-center px-4">
@@ -184,11 +187,12 @@ export function SettingsScreen({ path, onReplaced }: Props) {
               <h2 className="shrink-0 text-base font-semibold tracking-tight text-text">
                 {shown.label}
               </h2>
-              <p className="min-w-0 truncate text-[13px] text-muted">{shown.hint}</p>
+              <Guide page={GUIDES[shown.id]} about={shown.label} className="-ml-2" />
+              <p className="min-w-0 truncate text-label text-muted">{shown.hint}</p>
             </div>
           </header>
         )}
-        <div key={shown?.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div key={shown?.id} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-2xl px-6 pt-5 pb-12">
             {shown && body(shown.id, rest, onReplaced)}
           </div>
@@ -203,15 +207,11 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
     case "connections":
       return <ConnectionsSection />;
     case "models":
-      return <ModelsSection />;
-    case "pictures":
-      return <PicturesSection />;
+      return <ModelsSection part={rest[0]} />;
     case "appearance":
-      return <AppearanceSection />;
+      return <AppearanceSection part={rest[0]} />;
     case "writing":
-      return <WritingSection />;
-    case "addons":
-      return <AddonsSection path={rest} />;
+      return <WritingSection part={rest[0]} />;
     case "usage":
       return <UsageSection />;
     case "sync":

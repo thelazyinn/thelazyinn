@@ -1,0 +1,40 @@
+name: Build the iPhone and iPad app
+
+# Runs inside a release, or alone to get a test build that is published nowhere.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @thelazyinn/inn... build
+      - name: Build, check and pack (unsigned)
+        run: node apps/inn/ios/build-ipa.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-ios
+          path: |
+            apps/inn/release/TheLazyInn-*-ios-unsigned.ipa
+            apps/inn/release/altstore.json
+          if-no-files-found: error

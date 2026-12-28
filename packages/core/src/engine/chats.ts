@@ -2,8 +2,11 @@ import type { SqlStatement } from "@thelazyinn/platform";
 import type { By } from "@thelazyinn/sdk";
 import { fillNames } from "../cards/card.js";
 import type { Store } from "../db/store.js";
+import { chooseStart, isRemembered } from "../memory/chapters.js";
+import type { Memory } from "../memory/memory.js";
 import { createChat, deleteChat } from "../stories/chats.js";
 import { exportStory, type StoryExportFormat } from "../stories/export.js";
+import { forkChat } from "../stories/fork.js";
 import {
   addMessage,
   deleteMessage,
@@ -13,14 +16,14 @@ import {
   type StoredMessage,
   StoryTree,
   selectMessage,
-  setContextStart,
 } from "../stories/tree.js";
 import type { Generation, ModelRef } from "./ai.js";
 import { EngineError } from "./errors.js";
 import type { Events } from "./events.js";
 import type { Library, SharedFile } from "./library.js";
 import { type CastRow, castRef, readCast, readChat } from "./prompt.js";
-import { readSettings } from "./settings.js";
+import { readSettings, type StoryOwn, splitGeneration } from "./settings.js";
+import type { StorySetup } from "./setup.js";
 import type { AddonPort, Turns } from "./turns.js";
 
 export type ChatSummary = {
@@ -35,6 +38,19 @@ export type ChatSummary = {
   isReplying: boolean;
 };
 
+/** What tells the people of a group apart. The app decides how each one looks in a theme. */
+export const CAST_COLORS = [
+  "teal",
+  "rose",
+  "violet",
+  "amber",
+  "sky",
+  "sage",
+  "orchid",
+  "coral",
+] as const;
+export type CastColor = (typeof CAST_COLORS)[number];
+
 export type CastMember = {
   id: string;
   kind: "human" | "ai";
@@ -48,7 +64,13 @@ export type CastMember = {
   isMissing: boolean;
   model: ModelRef | null;
   generation: Generation;
+  /** Null leaves the choice to the app. */
+  color: CastColor | "none" | null;
 };
+
+/** A newer app can sync a color this one doesn't know. */
+const colorOf = (saved: string | null): CastMember["color"] =>
+  saved === "none" ? saved : (CAST_COLORS.find((color) => color === saved) ?? null);
 
 const member = (row: CastRow): CastMember => ({
   id: row.id,
@@ -62,6 +84,7 @@ const member = (row: CastRow): CastMember => ({
   isMissing: row.kind === "ai" && row.characterId === null && row.leftAt === null,
   model: castRef(row),
   generation: JSON.parse(row.generationJson) as Generation,
+  color: colorOf(row.color),
 });
 
 export type Note = { id: string; text: string; isEnabled: boolean };
@@ -70,6 +93,8 @@ export type Draft = { text: string; files: { hash: string; mimeType: string }[] 
 /** Stories: the list, one story, its people, notes and draft. */
 export class Chats {
   addons: AddonPort | undefined;
+  setup: Pick<StorySetup, "begin" | "stateOf"> | undefined;
+  memory: Pick<Memory, "forget"> | undefined;
 
   constructor(
     private readonly store: Store,
@@ -181,6 +206,7 @@ export class Chats {
       const chosen = roots[input.greeting];
       if (chosen) await selectMessage(this.store, id, chosen.id);
     }
+    await this.setup?.begin(id);
     this.events.changed("chats", id);
     return { id };
   }
@@ -249,7 +275,7 @@ export class Chats {
       presetId: chat.presetId,
       presetValues: JSON.parse(chat.presetValuesJson) as Record<string, never>,
       model: castRef(chat),
-      generation: JSON.parse(chat.generationJson) as Generation,
+      ...splitGeneration(chat.generationJson),
       memoryLimit: chat.memoryLimit,
       autoMoveStart: chat.autoMoveStart === 1,
       aiPictures: chat.aiPictures === 1,
@@ -258,16 +284,22 @@ export class Chats {
       notes: await this.notes(chatId),
       draft: await this.draft(chatId),
       turn: this.turns.activeIn(chatId),
+      setup: this.setup?.stateOf(chatId) ?? null,
       ...page,
     };
   }
 
-  page(input: { chatId: string; before?: string; limit?: number }): Promise<{
+  async page(input: { chatId: string; before?: string; limit?: number }): Promise<{
     messages: StoredMessage[];
     hasOlder: boolean;
     contextStartId: string | null;
   }> {
-    return readBranch(this.store, input.chatId, input);
+    const page = await readBranch(this.store, input.chatId, input);
+    if (page.contextStartId === null) return page;
+    const chat = await readChat(this.store, input.chatId);
+    // The app moved this start itself, and memory takes the place of that.
+    const isIgnored = chat.autoMoveStart === 1 && (await isRemembered(this.store, chat));
+    return isIgnored ? { ...page, contextStartId: null } : page;
   }
 
   async update(
@@ -281,6 +313,8 @@ export class Chats {
       presetValues?: Record<string, unknown>;
       model?: ModelRef | null;
       generation?: Generation;
+      /** Replaces all of the story's own choices. */
+      own?: StoryOwn;
       memoryLimit?: number | null;
       autoMoveStart?: boolean;
       aiPictures?: boolean;
@@ -308,20 +342,42 @@ export class Chats {
       sets.connectionId = input.model?.connectionId ?? null;
       sets.modelId = input.model?.modelId ?? null;
     }
-    if (input.generation) sets.generationJson = JSON.stringify(input.generation);
+    if (input.generation || input.own) {
+      const now = splitGeneration((await readChat(this.store, input.id)).generationJson);
+      const { generation } = input.generation
+        ? splitGeneration(JSON.stringify(input.generation))
+        : now;
+      const story = input.own ?? now.own;
+      sets.generationJson = JSON.stringify({
+        ...generation,
+        ...(Object.keys(story).length > 0 && { story }),
+      });
+    }
     if (input.memoryLimit !== undefined) sets.memoryLimit = input.memoryLimit;
     if (input.autoMoveStart !== undefined) sets.autoMoveStart = input.autoMoveStart ? 1 : 0;
     if (input.aiPictures !== undefined) sets.aiPictures = input.aiPictures ? 1 : 0;
     if (input.takeoverAddonId !== undefined) sets.takeoverAddonId = input.takeoverAddonId;
     await this.store.batch([updateStatement("chats", input.id, sets, now)]);
+    if (input.own?.rememberStories === false) await this.memory?.forget(input.id);
     this.events.changed("chats", input.id);
     if (input.takeoverAddonId !== undefined) this.events.changed("addons", input.id);
     this.addons?.emitFeed("options.changed", { chatId: input.id }, by);
   }
 
+  /** A new story with everything up to a message. Refused while a reply is arriving. */
+  async fork(input: { chatId: string; messageId: string }): Promise<{ id: string }> {
+    const id = await this.turns.hold(input.chatId, () =>
+      forkChat(this.store, input.chatId, input.messageId),
+    );
+    this.addons?.storyCopied(input.chatId, id);
+    this.events.changed("chats", id);
+    return { id };
+  }
+
   async delete(ids: string[]): Promise<void> {
     for (const id of ids) {
       await this.turns.stop(id);
+      await this.memory?.forget(id);
       await deleteChat(this.store, id);
     }
     this.events.changed("chats", ...ids);
@@ -426,6 +482,7 @@ export class Chats {
     if (turn && turn.stage !== "addons") {
       throw new EngineError("BUSY", "Stop the reply first");
     }
+    this.turns.letGo(chatId);
   }
 
   /** Changes the words and keeps the message's pictures and everything else. */
@@ -519,7 +576,7 @@ export class Chats {
 
   async setStart(input: { chatId: string; messageId: string | null }): Promise<void> {
     this.idle(input.chatId);
-    await setContextStart(this.store, input.chatId, input.messageId);
+    await chooseStart(this.store, input.chatId, input.messageId);
     this.events.changed("messages", input.chatId);
   }
 
@@ -568,6 +625,7 @@ export class Chats {
       isMuted?: boolean;
       model?: ModelRef | null;
       generation?: Generation;
+      color?: CastMember["color"];
     },
     by: By = { kind: "user" },
   ): Promise<void> {
@@ -578,6 +636,7 @@ export class Chats {
       sets.modelId = input.model?.modelId ?? null;
     }
     if (input.generation) sets.generationJson = JSON.stringify(input.generation);
+    if (input.color !== undefined) sets.color = input.color;
     await this.store.batch([
       updateStatement("chat_participants", input.id, sets, this.store.now()),
     ]);

@@ -3,7 +3,8 @@ import * as m from "motion/react-m";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../../ui/controls";
-import { settle } from "../../ui/motion";
+import { Glass } from "../../ui/glass";
+import { fade, settle } from "../../ui/motion";
 import type { MenuItem } from "../../ui/overlays";
 
 export type Held = { element: HTMLElement; rect: DOMRect; alignEnd: boolean };
@@ -92,7 +93,7 @@ export function HoldMenu({
         aria-label="Close"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.18 }}
+        transition={fade}
         className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
         // The finger that opened this is still down; its release must not close it.
         onClick={() => performance.now() - openedAt.current > 450 && onClose()}
@@ -103,7 +104,7 @@ export function HoldMenu({
         initial={{ scale: 1, y: 0 }}
         animate={{ scale: 1.02, y: place.top - held.rect.top }}
         transition={settle}
-        className="pointer-events-none absolute overflow-hidden rounded-2xl shadow-[var(--shadow-float)]"
+        className="pointer-events-none absolute overflow-hidden rounded-card shadow-[var(--shadow-float)]"
         style={{
           top: held.rect.top,
           left: held.rect.left,
@@ -117,34 +118,41 @@ export function HoldMenu({
         animate={{ opacity: 1, scale: 1 }}
         transition={settle}
         className={cx(
-          "absolute max-h-[55dvh] w-64 overflow-y-auto rounded-2xl border border-hairline bg-card p-1 font-sans shadow-[var(--shadow-float)]",
+          "absolute w-[16rem] font-sans",
           held.alignEnd ? "origin-top-right" : "origin-top-left",
         )}
         style={{ top: place.top + place.height + GAP, ...side }}
       >
-        {choices.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            disabled={item.isDisabled}
-            onClick={() => {
-              onClose();
-              item.onSelect();
-            }}
-            className={cx(
-              "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors active:bg-accent disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
-              item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
-            )}
-          >
-            {item.icon}
-            <span className="min-w-0 flex-1">
-              {item.label}
-              {item.hint && (
-                <span className="block text-xs leading-snug text-muted">{item.hint}</span>
-              )}
-            </span>
-          </button>
-        ))}
+        <Glass
+          isPanel
+          plain="rounded-card border border-hairline bg-card shadow-[var(--shadow-float)]"
+        >
+          <div className="max-h-[55dvh] overflow-y-auto rounded-card p-1">
+            {choices.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={item.isDisabled}
+                onClick={() => {
+                  onClose();
+                  item.onSelect();
+                }}
+                className={cx(
+                  "flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm transition-colors active:bg-accent disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+                  item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+                )}
+              >
+                {item.icon}
+                <span className="min-w-0 flex-1">
+                  {item.label}
+                  {item.hint && (
+                    <span className="block text-xs leading-snug text-muted">{item.hint}</span>
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Glass>
       </m.div>
     </div>,
     document.body,

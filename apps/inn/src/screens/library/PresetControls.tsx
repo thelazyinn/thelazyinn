@@ -19,6 +19,7 @@ export function PresetControls({
   layered,
   switches,
   onToggleAddon,
+  mature,
   onChange,
 }: {
   preset: PresetV1;
@@ -27,11 +28,21 @@ export function PresetControls({
   layered?: LayeredPresetResult;
   switches?: readonly { addonId: string; addonName: string; isEnabled: boolean }[];
   onToggleAddon?: (addonId: string, enabled: boolean) => void;
+  /** Whether mature content is on, and who in the story keeps sexual scenes off. */
+  mature?: {
+    isOn: boolean;
+    under18: readonly string[];
+    unchecked: readonly string[];
+  };
   onChange: (values: PresetControlValues) => void;
 }) {
   const merged = defaults ? { ...defaults, ...values } : values;
   const resolved = resolveValues(preset, merged);
-  const hidden = hiddenParts(preset, merged);
+  const under18 = mature?.isOn ? mature.under18 : [];
+  const isAllowed = mature?.isOn === true && under18.length === 0;
+  const hidden = hiddenParts(preset, merged, isAllowed);
+  const hidesMature = hidden.sections.size > hiddenParts(preset, merged).sections.size;
+  const isKeptOff = under18.length > 0 && hidesMature;
   const set = (id: string, value: PresetControlValue) => onChange({ ...values, [id]: value });
   const sections = preset.sections.filter(
     (section) =>
@@ -48,7 +59,7 @@ export function PresetControls({
 
   if (sections.length === 0 && extraSwitches.length === 0) {
     return (
-      <p className="text-[13px] leading-snug text-muted">This preset has no settings of its own.</p>
+      <p className="text-label leading-snug text-muted">This preset has no settings of its own.</p>
     );
   }
   return (
@@ -60,7 +71,7 @@ export function PresetControls({
           <details
             key={section.id}
             open={!section.collapsedByDefault}
-            className="group rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
+            className="group rounded-panel border border-line bg-card shadow-[var(--shadow-card)]"
           >
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
               <ChevronRight
@@ -71,13 +82,13 @@ export function PresetControls({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold">{section.title}</span>
                   {owner && (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-muted">
+                    <span className="rounded-part bg-accent px-2 py-0.5 text-tiny font-medium text-muted">
                       {owner.name}
                     </span>
                   )}
                 </span>
                 {section.description && (
-                  <span className="block text-[13px] leading-snug text-muted">
+                  <span className="block text-label leading-snug text-muted">
                     {section.description}
                   </span>
                 )}
@@ -109,14 +120,14 @@ export function PresetControls({
                   return (
                     <div key={control.id} className="flex flex-col gap-1.5">
                       {(controlOwner && !owner) || hiddenBy?.length ? (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                        <div className="flex flex-wrap items-center gap-1.5 text-tiny text-muted">
                           {controlOwner && !owner && (
-                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                            <span className="rounded-part bg-accent px-2 py-0.5 font-medium">
                               From {controlOwner.name}
                             </span>
                           )}
                           {hiddenBy?.length ? (
-                            <span className="rounded-full bg-accent px-2 py-0.5 font-medium">
+                            <span className="rounded-part bg-accent px-2 py-0.5 font-medium">
                               Hidden from prompt by {hiddenBy.map((a) => a.name).join(", ")}
                             </span>
                           ) : null}
@@ -146,7 +157,7 @@ export function PresetControls({
                             return (
                               <li
                                 key={`${edit.addonId}-${edit.target}-${edit.how}-${edit.text ?? ""}`}
-                                className="rounded-lg bg-surface/60 px-2.5 py-1.5"
+                                className="rounded-part bg-surface/60 px-2.5 py-1.5"
                               >
                                 <span className="font-medium text-text">
                                   {verb}
@@ -165,12 +176,24 @@ export function PresetControls({
           </details>
         );
       })}
+      {isKeptOff && (
+        <p className="px-1 text-label leading-snug text-muted">
+          Sexual scenes are off in this story, because the card or persona of {under18.join(", ")}{" "}
+          reads as if someone is under 18.
+        </p>
+      )}
+      {isAllowed && merged.nsfw === true && mature.unchecked.length > 0 && (
+        <p className="px-1 text-label leading-snug text-muted">
+          Sexual scenes stay off until the app has checked {mature.unchecked.join(", ")} for age.
+          That needs card checks to be on in Settings, Models, and a model that answers.
+        </p>
+      )}
       {extraSwitches.length > 0 && onToggleAddon && (
         <div className="flex flex-col gap-2">
           {extraSwitches.map((sw) => (
             <div
               key={sw.addonId}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2 shadow-[var(--shadow-card)]"
+              className="flex items-center justify-between gap-3 rounded-card border border-line bg-card px-4 py-2 shadow-[var(--shadow-card)] touch:py-3"
             >
               <div className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{sw.addonName}</span>
@@ -223,12 +246,12 @@ function ControlView({
     );
   }
   const label = (
-    <label htmlFor={id} className="text-[13px] font-medium">
+    <label htmlFor={id} className="text-label font-medium">
       {control.label}
     </label>
   );
   const help = control.description && (
-    <p className="text-[13px] leading-snug text-muted">{control.description}</p>
+    <p className="text-label leading-snug text-muted">{control.description}</p>
   );
   switch (control.type) {
     case "select":
@@ -251,7 +274,7 @@ function ControlView({
     case "radio":
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[13px] font-medium">{control.label}</legend>
+          <legend className="text-label font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -270,7 +293,7 @@ function ControlView({
       const chosen = texts(value);
       return (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[13px] font-medium">{control.label}</legend>
+          <legend className="text-label font-medium">{control.label}</legend>
           {help}
           {control.options.map((option) => (
             <OptionRow
@@ -310,7 +333,7 @@ function ControlView({
                     onChange(Math.min(control.max, Math.max(control.min, next)));
                   }
                 }}
-                className="h-11 w-24 rounded-xl border border-line bg-bg px-2 text-right text-base md:h-8 md:text-[13px]"
+                className="h-11 w-24 rounded-control border border-line bg-bg px-2 text-right text-base pointer-fine:h-8 pointer-fine:text-label touch:h-12 touch:border-transparent touch:bg-fill"
               />
               {control.unit && <span className="text-sm text-muted">{control.unit}</span>}
             </span>
@@ -387,7 +410,7 @@ function OptionRow({
   return (
     <label
       className={cx(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-3 py-2 touch:px-4 touch:py-3",
         checked ? "border-primary bg-primary/12" : "border-line",
       )}
     >
@@ -399,7 +422,7 @@ function OptionRow({
         className="inn-check mt-0.5"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium">{label}</span>
+        <span className="block text-label font-medium">{label}</span>
         {hint && <span className="block text-xs leading-snug text-muted">{hint}</span>}
       </span>
     </label>

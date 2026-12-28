@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ask, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { DraftLooks, MakePortrait } from "../pictures/PortraitTools";
+import { LooksFields } from "../pictures/LooksFields";
+import { MakePortrait } from "../pictures/PortraitTools";
+import { VoiceField } from "../voice/VoicePicker";
 import { ChipInput } from "./ChipInput";
 import { PictureField } from "./common";
 import { useDraft } from "./draft";
@@ -14,7 +16,6 @@ import {
   characterToForm,
   emptyCharacter,
   formToCharacter,
-  MAX_LOOKS,
   move,
 } from "./logic";
 import { type PendingCharacter, takePending } from "./pendingCharacter";
@@ -154,7 +155,7 @@ function Editor({
         </Button>
       }
     >
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
         Write {"{{char}}"} for this character’s name and {"{{user}}"} for the player’s name. The app
         fills them in.
       </p>
@@ -228,20 +229,20 @@ function Editor({
           onChange={(description) => change({ description })}
           rows={6}
         />
-        <TextField
-          label="Looks"
-          help="How they look, for pictures: hair, eyes, build, clothes. Optional."
-          value={form.looks}
+        <LooksFields
+          name={form.name}
+          description={form.description}
+          looks={form.looks}
           onChange={(looks) => change({ looks })}
-          maxLength={MAX_LOOKS}
-          action={
-            <DraftLooks
-              name={form.name}
-              description={form.description}
-              onDrafted={(looks) => change({ looks })}
-            />
-          }
         />
+        {id && (
+          <VoiceField
+            owner={{ kind: "character", id }}
+            label="Voice"
+            help="Reads what they write aloud. Saved as soon as you choose it."
+            emptyLabel="Use the usual voice"
+          />
+        )}
         <TextField
           label="Personality"
           value={form.personality}
@@ -311,7 +312,7 @@ function Editor({
         help="Notes about the world that join the story when they come up. They apply to every story with this character."
       >
         {books.length === 0 ? (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             You have no lorebooks yet. Make one in the Library.
           </p>
         ) : (
@@ -332,11 +333,11 @@ function Editor({
           ))
         )}
       </Section>
-      <details className="mb-6 rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+      <details className="mb-6 rounded-panel border border-line bg-card shadow-[var(--shadow-card)]">
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">
           Advanced
         </summary>
-        <div className="flex flex-col gap-4 px-4 pb-4">
+        <div className="flex flex-col gap-4 px-3.5 pb-3.5">
           <TextField
             label="Instructions for the AI"
             help="Added to the story's instructions whenever this character speaks."
@@ -377,7 +378,7 @@ function PendingPictures({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] font-medium text-text">Use one of your pictures</p>
+      <p className="text-label font-medium text-text">Use one of your pictures</p>
       <div className="flex flex-wrap items-center gap-2">
         {pictures.map((hash) => (
           <PendingThumb key={hash} hash={hash} onClick={() => void pick(hash)} />
@@ -394,7 +395,7 @@ function PendingThumb({ hash, onClick }: { hash: string; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label="Use this picture"
-      className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
+      className="size-16 shrink-0 overflow-hidden rounded-control border border-line bg-accent transition-[border-color,opacity] hover:border-primary"
     >
       {url && <img src={url} alt="" className="size-full object-cover object-top" />}
     </button>
@@ -407,16 +408,12 @@ function TextField({
   value,
   onChange,
   rows = 4,
-  maxLength,
-  action,
 }: {
   label: string;
   help?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
-  maxLength?: number;
-  action?: ReactNode;
 }) {
   return (
     <Field label={label} help={help}>
@@ -426,10 +423,8 @@ function TextField({
             id={fieldId}
             value={value}
             rows={rows}
-            maxLength={maxLength}
             onChange={(event) => onChange(event.target.value)}
           />
-          {action}
         </>
       )}
     </Field>

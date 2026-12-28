@@ -108,7 +108,7 @@ export function AddonSettings({ addonId }: { addonId: string }) {
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.reload()} />;
   if (!data) return <Loading />;
   if (data.fields.length === 0)
-    return <p className="text-[13px] leading-snug text-muted">It has no settings.</p>;
+    return <p className="text-label leading-snug text-muted">It has no settings.</p>;
 
   const save = async () => {
     setIsBusy(true);

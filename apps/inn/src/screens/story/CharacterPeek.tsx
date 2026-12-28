@@ -53,14 +53,14 @@ export function CharacterPeek({
           <img
             src={url}
             alt={name}
-            className="mx-auto max-h-[52dvh] w-auto max-w-full rounded-2xl border border-hairline object-contain shadow-[var(--shadow-float)]"
+            className="mx-auto max-h-[52dvh] w-auto max-w-full rounded-card border border-hairline object-contain shadow-[var(--shadow-float)]"
           />
         )}
         {error ? (
           <ErrorState error={error} onRetry={() => void reload()} />
         ) : (
           description && (
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-text/90">
+            <p className="whitespace-pre-wrap text-label leading-relaxed text-text/90">
               {description}
             </p>
           )

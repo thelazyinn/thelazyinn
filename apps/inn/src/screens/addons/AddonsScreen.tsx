@@ -5,6 +5,7 @@ import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { go } from "../../lib/nav";
 import { Button, IconButton } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { AddonDetail } from "./AddonDetail";
 import { AddonsGlobalChoosers, AddonsList } from "./AddonsSection";
@@ -71,7 +72,7 @@ function AddonPageBody({ addonId, pageId }: { addonId: string; pageId: string })
   }
   if (page.frame) {
     return (
-      <div className="h-[calc(100dvh-7rem)] min-h-[360px] w-full">
+      <div className="h-[calc(100dvh-7rem)] touch:h-[calc(100dvh-6.5rem-var(--inn-safe-top)-var(--inn-bar-room,0px))] min-h-[360px] w-full">
         <OwnPanel addonId={addon.id} frameId={page.frame} fill />
       </div>
     );
@@ -121,13 +122,13 @@ export function AddonsScreen({ path }: { path: string[] }) {
     if (addonId) {
       return (
         <Page title={addon?.name ?? "Addon"} onBack={() => go("addons")}>
-          <AddonDetail addonId={addonId} base="addons" />
+          <AddonDetail addonId={addonId} />
         </Page>
       );
     }
     return (
-      <Page title="Addons">
-        <AddonsList base="addons" />
+      <Page title="Addons" guide="using-addons">
+        <AddonsList />
       </Page>
     );
   }
@@ -136,15 +137,16 @@ export function AddonsScreen({ path }: { path: string[] }) {
     <div className="flex h-full min-h-0 bg-bg">
       <aside
         aria-label="Installed addons"
-        className="flex h-full w-80 shrink-0 flex-col border-r border-hairline bg-sidebar"
+        className="flex h-full w-[20rem] shrink-0 flex-col border-r border-hairline bg-sidebar"
       >
         <header className="inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)]">
-          <div className="flex min-h-13 items-center px-4">
+          <div className="flex min-h-13 items-center gap-1 px-4">
             <h1 className="text-xl font-semibold tracking-tight">Addons</h1>
+            <Guide page="using-addons" about="Addons" />
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          <AddonsList base="addons" selectedId={addonId} showGlobalChoosers={false} />
+          <AddonsList selectedId={addonId} showGlobalChoosers={false} />
         </div>
       </aside>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Addon details">
@@ -178,7 +180,7 @@ export function AddonsScreen({ path }: { path: string[] }) {
             <div className="inn-drag h-9 shrink-0" aria-hidden />
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <div className="mx-auto w-full max-w-2xl px-6 pt-2 pb-12">
-                <AddonDetail addonId={addonId} base="addons" />
+                <AddonDetail addonId={addonId} />
               </div>
             </div>
           </>

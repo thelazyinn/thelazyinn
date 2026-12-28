@@ -13,9 +13,10 @@ const groups = [
   ["story", "Your story"],
   ["characters", "Characters"],
   ["pictures", "Pictures"],
+  ["voice", "Voice and dictation"],
   ["long-stories", "Long stories"],
   ["sync", "Sync"],
-  ["dice", "Dice and trackers"],
+  ["moods", "Moods"],
   ["looks", "Looks"],
   ["writing", "How the AI writes"],
   ["ai", "Your own AI"],
@@ -27,15 +28,14 @@ const groups = [
 const spend = [30, 45, 20, 60, 35, 80, 50];
 const days = ["M", "T", "W", "T", "F", "S", "S"];
 const notYet = [
-  "Automatic memory for very long stories",
-  "Voices and dictation",
-  "The Android app. It’s built, but still needs testing on real phones.",
+  "Short recaps when you come back to a story",
+  "Bookmarks, and a map of a story’s branches",
 ];
 ---
 
 <Base
   title="Features: everything The Lazy Inn can do"
-  description="Everything The Lazy Inn can do: branching stories, group chats, pictures, character tools, dice and trackers, presets, themes, addons, your own AI key, and stories that stay on your device."
+  description="Everything The Lazy Inn can do: branching stories, group chats, pictures, character tools, moods, presets, themes, addons, your own AI key, and stories that stay on your device."
   path="/features"
 >
   <div class="field">
@@ -117,10 +117,10 @@ const notYet = [
           <li><strong>Illustrate this moment.</strong> From any message. The AI describes the scene first, so you can pause and change the description before it is painted.</li>
           <li><strong>Faces for everyone.</strong> Give characters and personas a Looks note, then paint a portrait from it and use it as their picture.</li>
           <li><strong>Start from pictures.</strong> Give a character up to four pictures and a few words. A model that can see them fills in the card, and you check it before you save.</li>
-          <li><strong>Your painter.</strong> Use any OpenAI-style image service or a Gemini image model. Pictures of the people in the scene go along as a guide.</li>
+          <li><strong>Your painter.</strong> Use a big service, a small one, or ComfyUI on your own computer. The app writes each description the way that model likes it.</li>
+          <li><strong>Faces stay the same.</strong> Portraits go along with models that take them, and clothes follow the story.</li>
           <li><strong>Let the story add one.</strong> A switch on each story, off by default. The picture is made after the reply, so replies are never slowed down.</li>
           <li><strong>Kept small and kept with you.</strong> Pictures are stored compactly and travel in your backup.</li>
-          <li><strong>Addons can add painters.</strong> They join your list. They never replace the built-in ones.</li>
           <div slot="visual" class="sheet mock">
             <p class="reading"><em>She presses the ticket into your hand.</em> <q>Take it, or run.</q></p>
             <div class="plate" role="presentation">
@@ -132,7 +132,17 @@ const notYet = [
           </div>
         </Group>
 
-        <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once. The app shows you what it still sees.">
+        <Group id="voice" title="Listen, and speak." intro="Off until you choose a voice. You pay the service you picked, never us.">
+          <li><strong>Read aloud.</strong> One voice reads a reply, and can start while it is still being written.</li>
+          <li><strong>Performed.</strong> The narrator and the characters get voices of their own, with feeling in how they speak.</li>
+          <li><strong>Everyone sounds like themselves.</strong> Give characters a voice, and listen to it before you choose.</li>
+          <li><strong>Speak your part.</strong> Your words appear while you talk. Change them first, or send them straight away.</li>
+          <li><strong>Names spelled right.</strong> Characters and places from your story go along, where the service can use them.</li>
+          <li><strong>No recordings kept.</strong> And addons can’t use the microphone.</li>
+        </Group>
+
+        <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once, so the app remembers the oldest part for it.">
+          <li><strong>It remembers.</strong> When a story grows too long, its oldest part becomes chapters and memories. The ones that fit the moment go along with your message. You can read, change, pin or forget them.</li>
           <li><strong>A memory gauge.</strong> See how full the AI’s memory is, and what is filling it.</li>
           <li><strong>A line in the story.</strong> It marks where the AI starts reading. You decide when it moves.</li>
           <li><strong>A warning before the limit.</strong> Nothing is left out without telling you.</li>
@@ -156,7 +166,7 @@ const notYet = [
         </Group>
 
         <Group id="sync" title="On every device you use." intro="Your stories follow you, locked on the way, with no account with us.">
-          <li><strong>Desktop, Android and the web.</strong> Stories, characters, settings and pictures stay in step.</li>
+          <li><strong>Desktop, Android, iPhone and the web.</strong> Stories, characters, settings and pictures stay in step.</li>
           <li><strong>Your own storage.</strong> Google Drive, a WebDAV server or an S3 bucket. Sign in to the same one on each device and they find each other.</li>
           <li><strong>A password if you want one.</strong> Then only you can read the copy in your storage. Without one, anyone who gets into that storage, including the company that runs it, could read your stories.</li>
           <li><strong>Every device in one list.</strong> The others tell you when a new one joins, and you can remove any of them.</li>
@@ -164,22 +174,28 @@ const notYet = [
           <li><strong>Keys are your call.</strong> Sending AI keys between devices is off until you turn it on, and needs a password.</li>
         </Group>
 
-        <Group id="dice" title="Let chance decide." intro="For when a story needs rules, not only words.">
-          <li><strong>Real dice.</strong> The app rolls them, so the AI can’t cheat.</li>
-          <li><strong>Health, items and notes.</strong> Tracked for each character, and changed by the AI or by you.</li>
-          <li><strong>It all goes back with you.</strong> Undo a turn, and the wound and the missing coin are undone too.</li>
+        <Group id="moods" title="See how they feel." intro="The Mood Tracker comes with the app. Turn it on when you want it.">
+          <li><strong>Six stats for each character.</strong> Trust, affection, tension and more, or six of your own, updated after each reply.</li>
+          <li><strong>A map of their mood.</strong> From calm to intense and from bad to good, with a trail of how they got there.</li>
+          <li><strong>It shapes the story.</strong> The AI knows how they feel. Or turn that off and only watch.</li>
+          <li><strong>It all goes back with you.</strong> Undo a turn, and the hurt is undone too.</li>
           <div slot="visual" class="sheet mock">
-            <p class="roll"><Icon name="dice" /><span><strong>d20</strong> · 4 · The stairs win.</span><span class="addon-name">RPG Dice &amp; Trackers</span></p>
-            <div class="meter" data-low style="--value: 0.4">
-              <div class="meter-head"><span>You · HP</span><span>4 / 10</span></div>
+            <p class="addon-name">Ines · wary</p>
+            <div class="meter" data-low style="--value: 0.32">
+              <div class="meter-head"><span>Trust</span><span>32</span></div>
+              <div class="meter-track"><div class="meter-fill"></div></div>
+            </div>
+            <div class="meter" style="--value: 0.74">
+              <div class="meter-head"><span>Curiosity</span><span>74</span></div>
               <div class="meter-track"><div class="meter-fill"></div></div>
             </div>
           </div>
         </Group>
 
         <Group id="looks" title="A chat, a novel or a script." intro="The same story, set the way you like to read." decorative={false}>
-          <li><strong>Three ways to read.</strong> Chat bubbles, novel pages or a script.</li>
+          <li><strong>Three ways to read.</strong> Chat bubbles, a page of a book or a play script.</li>
           <li><strong>Eight looks.</strong> Light and dark.</li>
+          <li><strong>Everyone has a color.</strong> In a group, each character has a soft color of their own.</li>
           <li><strong>Fonts for reading.</strong> Choose the font, size, spacing and width.</li>
           <li><strong>Dialogue stands out.</strong> Speech, actions and narration each get their own style.</li>
           <li><strong>Replies appear smoothly.</strong> Words fade in as they arrive, in order, with thinking and tool results as their own pieces.</li>
@@ -254,8 +270,8 @@ const notYet = [
           <li><strong>Trouble stays small.</strong> If an addon breaks, it’s switched off and your chat carries on.</li>
           <li><strong>Install from anywhere.</strong> Add one from a file or a link.</li>
           <li><strong>They work together.</strong> Addons can share things like health, so one can build on another.</li>
-          <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, so the message box stays clear.</li>
-          <li><strong>They can paint.</strong> An addon can add its own picture painter or scene writer, and you choose between them and the built-in ones.</li>
+          <li><strong>One quick look.</strong> Every addon that has a summary shares a single button above Send, or one strip to swipe on a phone, so the message box stays clear.</li>
+          <li><strong>They can ask the app.</strong> For a picture, a reading or a quick choice, made with the models you picked and within your limits.</li>
           <div slot="after" class="btn-row">
             <a class="btn btn-primary" href={SITE.sdk}>Build your own</a>
           </div>
@@ -286,7 +302,7 @@ const notYet = [
           <li><strong>Shortcuts.</strong> <code>/</code> for commands, <code>#</code> for text you use often, <code>@</code> to choose who speaks.</li>
           <li><strong>Press and hold.</strong> On a touch screen, hold a message to open its menu.</li>
           <li><strong>A message box that gets out of the way.</strong> It stays small, and opens to full width when you start to type. Take back keeps what you wrote.</li>
-          <li><strong>A gentle buzz.</strong> Off, Subtle or Organic. The taps follow the words as they appear, and Android plays them as real taps.</li>
+          <li><strong>A gentle buzz.</strong> Off, Subtle or Organic. The taps follow the words as they appear, and the phone apps play them as real taps.</li>
           <li><strong>Less to hunt for.</strong> New personas, characters and pictures are one tap from where you are, and icon buttons say what they do.</li>
           <li><strong>A cleaner desktop window.</strong> The title bar blends into the app.</li>
           <li><strong>Updates when you say so.</strong> Nothing installs by itself.</li>

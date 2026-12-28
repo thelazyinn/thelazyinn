@@ -54,7 +54,7 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
       <li className="group relative flex flex-col gap-2">
         <div
           className={cx(
-            "relative flex aspect-2/3 w-full items-center justify-center overflow-hidden rounded-2xl border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-4xl font-semibold text-primary shadow-[var(--shadow-card)] transition-[border-color,transform] duration-150",
+            "relative flex aspect-2/3 w-full items-center justify-center overflow-hidden rounded-card border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-4xl font-semibold text-primary shadow-[var(--shadow-card)] transition-[border-color,transform]",
             card.onOpen && "group-hover:-translate-y-0.5 group-hover:border-primary/60",
           )}
         >
@@ -70,7 +70,7 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
             aria-label={`${label} ${card.name}`}
             title={label}
             className={cx(
-              "absolute right-2 bottom-2 z-10 inline-flex size-8 items-center justify-center rounded-lg border shadow-[var(--shadow-float)] backdrop-blur-md transition-[background-color,color,border-color,transform] duration-150 active:scale-90 disabled:active:scale-100",
+              "absolute right-2 bottom-2 z-10 inline-flex size-8 items-center justify-center rounded-button border shadow-[var(--shadow-float)] backdrop-blur-md transition-[background-color,color,border-color,transform] active:scale-90 disabled:active:scale-100",
               card.mark === "installed"
                 ? "border-primary/30 bg-card/90 text-primary"
                 : "border-hairline bg-card/90 text-text hover:border-primary/50 hover:bg-card hover:text-primary",
@@ -100,11 +100,11 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
   return (
     <li
       className={cx(
-        "group relative flex gap-3.5 rounded-2xl border border-line bg-card p-2 shadow-[var(--shadow-card)] transition-[border-color] duration-150",
+        "group relative flex gap-3.5 rounded-card border border-line bg-card p-2 shadow-[var(--shadow-card)] transition-[border-color] touch:p-3",
         card.onOpen && "hover:border-primary/50",
       )}
     >
-      <div className="flex aspect-2/3 w-28 shrink-0 self-start items-center justify-center overflow-hidden rounded-lg border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-3xl font-semibold text-primary sm:w-32">
+      <div className="flex aspect-2/3 w-28 shrink-0 self-start items-center justify-center overflow-hidden rounded-part border border-hairline bg-gradient-to-b from-accent to-surface font-reading text-3xl font-semibold text-primary sm:w-32">
         {picture ? (
           <img src={picture} alt="" className="size-full object-cover object-top" />
         ) : (
@@ -116,18 +116,18 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
           <button
             type="button"
             onClick={card.onOpen}
-            className="line-clamp-1 text-left text-[15px] leading-snug font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
+            className="line-clamp-1 text-left text-lead leading-snug font-semibold text-text outline-offset-4 transition-colors after:absolute after:inset-0 group-hover:text-primary"
           >
             {card.name}
           </button>
         ) : (
-          <h3 className="line-clamp-1 text-[15px] leading-snug font-semibold text-text">
+          <h3 className="line-clamp-1 text-lead leading-snug font-semibold text-text">
             {card.name}
           </h3>
         )}
         {byline && <p className="mt-0.5 truncate text-xs text-muted">{byline}</p>}
         {card.summary && (
-          <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-text/85">
+          <p className="mt-2 line-clamp-3 text-label leading-relaxed text-text/85">
             {card.summary}
           </p>
         )}

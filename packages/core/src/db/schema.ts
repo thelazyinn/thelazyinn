@@ -485,3 +485,114 @@ export const MIGRATION_V5_TO_V6: readonly string[] = [
 ];
 
 export const SCHEMA_V6: readonly string[] = [...SCHEMA_V5, ...MIGRATION_V5_TO_V6];
+
+/**
+ * Version 7 names the service behind each connection, and counts what isn't measured in tokens.
+ * The purposes are no longer listed here: a device on an older version would refuse a new one,
+ * while an unknown column makes sync keep the row until that device is updated.
+ */
+export const MIGRATION_V6_TO_V7: readonly string[] = [
+  `ALTER TABLE connections ADD COLUMN service TEXT NOT NULL DEFAULT ''`,
+  `CREATE TABLE usage_log_new (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL,
+  chatId TEXT,
+  messageId TEXT,
+  addonId TEXT,
+  connectionName TEXT NOT NULL,
+  modelId TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('complete', 'stopped', 'failed')),
+  inputTokens INTEGER,
+  outputTokens INTEGER,
+  cacheReadTokens INTEGER,
+  cacheWriteTokens INTEGER,
+  amount REAL,
+  unit TEXT CHECK (unit IS NULL OR unit IN ('characters', 'seconds')),
+  costUsd REAL,
+  costSource TEXT NOT NULL CHECK (costSource IN ('provider', 'estimate', 'unknown')),
+  createdAt INTEGER NOT NULL
+) STRICT`,
+  `INSERT INTO usage_log_new (id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt)
+   SELECT id, purpose, chatId, messageId, addonId, connectionName, modelId, outcome, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costSource, createdAt FROM usage_log`,
+  `DROP TABLE usage_log`,
+  `ALTER TABLE usage_log_new RENAME TO usage_log`,
+  `CREATE INDEX usage_log_time ON usage_log(createdAt)`,
+  `CREATE INDEX usage_log_chat ON usage_log(chatId)`,
+  `CREATE INDEX usage_log_message ON usage_log(messageId)`,
+  // Voices belong to a model, so each owner can have one for every model that was used.
+  `CREATE TABLE voices (
+  ownerKind TEXT NOT NULL CHECK (ownerKind IN ('story', 'character', 'persona')),
+  ownerId TEXT NOT NULL,
+  voiceSet TEXT NOT NULL,
+  voice TEXT NOT NULL,
+  -- Picked by the app for a performed reading, so nobody has to choose one first.
+  isGuess INTEGER NOT NULL DEFAULT 0 CHECK (isGuess IN (0, 1)),
+  updatedAt INTEGER NOT NULL,
+  PRIMARY KEY (ownerKind, ownerId, voiceSet)
+) STRICT`,
+];
+
+export const SCHEMA_V7: readonly string[] = [...SCHEMA_V6, ...MIGRATION_V6_TO_V7];
+
+/** Version 8 keeps what a small model said about each card and persona. It never syncs. */
+export const MIGRATION_V7_TO_V8: readonly string[] = [
+  `CREATE TABLE card_checks (
+  ownerId TEXT PRIMARY KEY,
+  textHash TEXT NOT NULL,
+  isNsfw INTEGER NOT NULL CHECK (isNsfw IN (0, 1)),
+  ages TEXT NOT NULL CHECK (ages IN ('adults', 'unclear', 'under18')),
+  checkedAt INTEGER NOT NULL
+) STRICT`,
+];
+
+export const SCHEMA_V8: readonly string[] = [...SCHEMA_V7, ...MIGRATION_V7_TO_V8];
+
+/** Version 9 keeps the color someone gave a character in a group. Empty means the app chooses. */
+export const MIGRATION_V8_TO_V9: readonly string[] = [
+  "ALTER TABLE chat_participants ADD COLUMN color TEXT",
+];
+
+export const SCHEMA_V9: readonly string[] = [...SCHEMA_V8, ...MIGRATION_V8_TO_V9];
+
+/** Version 10 keeps what the AI remembers of a story: chapters of it, and facts from them. */
+export const MIGRATION_V9_TO_V10: readonly string[] = [
+  `CREATE TABLE story_chapters (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  firstMessageId TEXT NOT NULL,
+  lastMessageId TEXT NOT NULL,
+  line TEXT NOT NULL,
+  recap TEXT NOT NULL,
+  scenesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(scenesJson)),
+  sourceHash TEXT NOT NULL,
+  modelId TEXT,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  "CREATE INDEX story_chapters_chat ON story_chapters(chatId)",
+  `CREATE TABLE story_facts (
+  id TEXT PRIMARY KEY,
+  chatId TEXT NOT NULL REFERENCES chats(id),
+  chapterId TEXT,
+  messageId TEXT,
+  sortOrder INTEGER NOT NULL DEFAULT 0,
+  about TEXT NOT NULL DEFAULT '',
+  fact TEXT NOT NULL,
+  quote TEXT NOT NULL DEFAULT '',
+  passage TEXT NOT NULL DEFAULT '',
+  was TEXT NOT NULL DEFAULT '',
+  findJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(findJson)),
+  replacesJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(replacesJson)),
+  grade INTEGER NOT NULL DEFAULT 2 CHECK (grade IN (1, 2, 3)),
+  isPinned INTEGER NOT NULL DEFAULT 0 CHECK (isPinned IN (0, 1)),
+  isEdited INTEGER NOT NULL DEFAULT 0 CHECK (isEdited IN (0, 1)),
+  isDeleted INTEGER NOT NULL DEFAULT 0 CHECK (isDeleted IN (0, 1)),
+  fromChatId TEXT,
+  fromFactId TEXT,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
+) STRICT`,
+  "CREATE INDEX story_facts_chat ON story_facts(chatId)",
+];
+
+export const SCHEMA_V10: readonly string[] = [...SCHEMA_V9, ...MIGRATION_V9_TO_V10];

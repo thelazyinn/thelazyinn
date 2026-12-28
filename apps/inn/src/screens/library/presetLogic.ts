@@ -48,11 +48,18 @@ export function holds(
   condition: PresetCondition,
   resolved: Resolved,
   hidden: ReadonlySet<string>,
+  isMatureOn = true,
+  isVoiceMode = false,
 ): boolean {
-  if ("all" in condition) return condition.all.every((child) => holds(child, resolved, hidden));
-  if ("any" in condition) return condition.any.some((child) => holds(child, resolved, hidden));
-  if ("not" in condition) return !holds(condition.not, resolved, hidden);
-  if ("flag" in condition) return true;
+  const inside = (child: PresetCondition) =>
+    holds(child, resolved, hidden, isMatureOn, isVoiceMode);
+  if ("all" in condition) return condition.all.every(inside);
+  if ("any" in condition) return condition.any.some(inside);
+  if ("not" in condition) return !inside(condition.not);
+  if ("flag" in condition) {
+    if (condition.flag === "isVoiceMode") return isVoiceMode;
+    return condition.flag !== "matureContent" || isMatureOn;
+  }
   if ("varNonEmpty" in condition) {
     const target = condition.varNonEmpty;
     if (!target.startsWith("control.")) return true;
@@ -87,19 +94,27 @@ export function holds(
 export type Hidden = { sections: ReadonlySet<string>; controls: ReadonlySet<string> };
 
 /** Which sections and controls are hidden for these values. A control in a hidden section is hidden. */
-export function hiddenParts(preset: PresetV1, values: PresetControlValues): Hidden {
+export function hiddenParts(
+  preset: PresetV1,
+  values: PresetControlValues,
+  isMatureOn = true,
+): Hidden {
   const resolved = resolveValues(preset, values);
   let sections = new Set<string>();
   let controls = new Set<string>();
+  // A story is both written and spoken, so what counts in either is shown.
+  const isShown = (condition: PresetCondition | undefined) =>
+    !condition ||
+    [false, true].some((isTalk) => holds(condition, resolved, controls, isMatureOn, isTalk));
   const passes = preset.sections.length + allControls(preset).length + 1;
   for (let pass = 0; pass < passes; pass += 1) {
     const nextSections = new Set<string>();
     const nextControls = new Set<string>();
     for (const section of preset.sections) {
-      const isHidden = section.showWhen && !holds(section.showWhen, resolved, controls);
+      const isHidden = !isShown(section.showWhen);
       if (isHidden) nextSections.add(section.id);
       for (const control of section.controls) {
-        if (isHidden || (control.showWhen && !holds(control.showWhen, resolved, controls))) {
+        if (isHidden || !isShown(control.showWhen)) {
           nextControls.add(control.id);
         }
       }
@@ -132,8 +147,11 @@ export function describeCondition(condition: PresetCondition, preset: PresetV1):
     if ("all" in c) return c.all.map(say).join(" and ");
     if ("any" in c) return c.any.map(say).join(" or ");
     if ("not" in c) return `not (${say(c.not)})`;
-    if ("flag" in c)
+    if ("flag" in c) {
+      if (c.flag === "matureContent") return "mature content is on";
+      if (c.flag === "isVoiceMode") return "you talk in voice mode";
       return c.flag === "isGroupChat" ? "the story has several characters" : "tools are on";
+    }
     if ("varNonEmpty" in c) {
       const target = c.varNonEmpty;
       const id = target.startsWith("control.") ? target.slice("control.".length) : target;

@@ -1,9 +1,10 @@
 import { MAX_CARD_LOOKS } from "../cards/card.js";
+import { LOOKS_FORMAT } from "../cards/looks.js";
 import type { Store } from "../db/store.js";
 import type { ModelRef } from "../engine/ai.js";
 import { EngineError, toEngineError } from "../engine/errors.js";
 import type { CharacterFields, Library } from "../engine/library.js";
-import { readSettings } from "../engine/settings.js";
+import { jobModel, readSettings } from "../engine/settings.js";
 import type { Turns } from "../engine/turns.js";
 import { firstJsonObject } from "../pictures/writer.js";
 
@@ -46,7 +47,7 @@ const FIELD_LIMIT: Record<RewritableField, number> = {
 const FIELD_LABEL: Record<RewritableField, string> = {
   description:
     "description (who they are: background, role, what they want, written about {{char}})",
-  looks: `looks (plain visual description for a picture maker: age, build, face, hair, eyes, skin, usual clothes, at most ${MAX_CARD_LOOKS} characters, no name)`,
+  looks: `looks (${LOOKS_FORMAT})`,
   personality: "personality (temperament and habits)",
   scenario: "scenario (the setting and situation when a story with {{user}} begins)",
   exampleDialogue:
@@ -59,7 +60,7 @@ Your job:
 - Fix "name" when it is actually a scenario title, tagline, role/trope label, or stuffed with site tags, emojis, or separators (e.g. "Sarah | Your Tsundere Roommate [ALT]" or "Stuck in an elevator with your boss"). Replace it with the character's real name found in "name", "description", or "firstGreetingPreview" (or "greetings"), strip stray formatting from "nickname", and fold any premise/setting from the old "name" into "scenario" if not already covered. If no proper name appears anywhere in the card, pick a short, clean fitting name/title instead of a sentence. Mention any rename in "notes".
 - Convert messy W++, Boostyle, or pseudo-JSON blocks into crisp, readable prose or short bullets while keeping every meaningful detail.
 - Fix broken formatting, stray markup, and obvious hardcoded leaks of the character's name (including the extracted real name) where {{char}} belongs.
-- If "looks" is empty, extract a concise visual description (age, build, face, hair, eyes, skin, usual clothes, no name) from "description".
+- If "looks" is empty, write it from "description": ${LOOKS_FORMAT}.
 - If "scenario" is empty and the setting/opening situation is lumped inside "description", move that part into "scenario".
 - Ensure "exampleDialogue" exchanges begin with <START> and use {{user}}: / {{char}}: prefixes when dialogue is present.
 - Preserve every fact, quirk, relationship, and content rating — do NOT censor, flatten voice, or invent backstory.
@@ -313,7 +314,7 @@ export function deterministicCleanup(fields: CharacterFields): CharacterFields {
 
 async function resolveModel(store: Store, model?: ModelRef | null): Promise<ModelRef> {
   const settings = await readSettings(store);
-  const ref = model ?? settings.helperModel ?? settings.mainModel;
+  const ref = model ?? jobModel(settings, "tidyModel");
   if (!ref) throw new EngineError("NO_MODEL", "No model is chosen yet");
   return ref;
 }

@@ -1,9 +1,9 @@
 ---
 title: Packaging, testing, and sharing
-description: Exact zip package structure, size limits, local testing, and how to share addons for SDK 0.3.0.
+description: Exact zip package structure, size limits, local testing, and how to share addons for SDK 0.5.0.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.3.0`
+> **Applies to:** `@thelazyinn/sdk` `0.5.0`
 
 ## Package layout (`.zip`)
 
@@ -55,7 +55,7 @@ Do not bundle Node-only packages (`fs`, `path`, `http`, etc.). Your addon runs i
 2. Open The Lazy Inn (web at [web.thelazyinn.app](https://web.thelazyinn.app), desktop, or Android).
 3. Go to **Addons → Install from file** and select your `.zip`.
 4. Re-installing the same `id` with a newer `version` upgrades the addon in place (and pauses for re-approval only if you added permissions, hosts, frames, or changed tool descriptions).
-5. Use **Prompt Inspector** inside a story to verify any `inn.prompt.inject`, `inn.change.prompt`, or `inn.preset.extend` output (it labels parts as `Added by`, `Edited by`, or `Removed by add-ons`).
+5. Use **Prompt Inspector** inside a story to verify any `inn.prompt.inject` or `inn.preset.extend` output (it labels what your addon added).
 
 :::note[About the examples in this repository]
 The two minimal examples in [`packages/sdk/examples`](https://github.com/thelazyinn/thelazyinn/tree/main/packages/sdk/examples) (`dice` and `mood-card`) are checked for TypeScript/lint validity in the monorepo, and `com.example.dice.zip` is packaged into the starter Discover registry. CI does **not** currently build standalone release zips for every example folder automatically—bundle them locally with the commands above to test changes.

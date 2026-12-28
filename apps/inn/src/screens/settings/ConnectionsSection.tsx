@@ -9,6 +9,7 @@ import { isSyncOn } from "../../lib/sync";
 import { Button } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Section } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { abilityWords } from "./abilities";
 import { ConnectionForm } from "./ConnectionForm";
 import { KeysCard } from "./KeysCard";
 
@@ -43,7 +44,7 @@ export function ConnectionsSection() {
   if (!connections) return <Loading />;
 
   const addButton = (
-    <Button look="primary" size="sm" onClick={() => setEditing("new")}>
+    <Button look="primary" size="sm" data-tour="connect" onClick={() => setEditing("new")}>
       <Plus aria-hidden />
       Add a connection
     </Button>
@@ -123,9 +124,22 @@ function ConnectionRow({
       stories = await ask("library.usedBy", { kind: "connections", id: connection.id });
     });
     if (!counted) return;
+    const at = (ref: { connectionId: string } | null | undefined) =>
+      ref?.connectionId === connection.id;
     const roles = [
-      settings?.mainModel?.connectionId === connection.id && "your main model",
-      settings?.helperModel?.connectionId === connection.id && "your helper model",
+      at(settings?.mainModel) && "your main model",
+      at(settings?.helperModel) && "your helper model",
+      at(settings?.decisionModel) && "your decision model",
+      at(settings?.picturePainter) && "what paints your pictures",
+      at(settings?.speechModel) && "your voice",
+      at(settings?.scriptModel) && "what writes your performed readings",
+      at(settings?.dictationModel) && "what writes down your dictation",
+      [
+        settings?.talkModel,
+        settings?.talkSpeechModel,
+        settings?.talkDictationModel,
+        settings?.talkPainter,
+      ].some(at) && "voice mode",
     ].filter(Boolean);
     const uses = [
       stories > 0 && `${stories} ${stories === 1 ? "story uses" : "stories use"} it`,
@@ -152,7 +166,7 @@ function ConnectionRow({
   return (
     <div className="flex flex-col gap-2 border-b border-hairline pb-4 last:border-0 last:pb-0">
       <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 touch:pl-1.5">
           <p className="truncate text-sm font-medium text-text">{connection.name}</p>
           <p className="truncate text-xs text-muted">{connection.baseUrl}</p>
         </div>
@@ -160,7 +174,7 @@ function ConnectionRow({
           Edit
         </Button>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted touch:px-1.5">
         <li>
           {!connection.usesKey ? "No key needed" : connection.hasKey ? "Key saved" : "Key missing"}
           {connection.usesKey && !connection.hasKey && isSyncOn() && (
@@ -171,12 +185,13 @@ function ConnectionRow({
             </span>
           )}
         </li>
+        <li>{abilityWords(connection.can)}</li>
         <li className="tabular-nums">{models ? `${models.length} models` : "Models unknown"}</li>
       </ul>
       {test && (
         <p
           role="status"
-          className={`flex items-start gap-1.5 text-[13px] ${"models" in test.result ? "text-primary" : "text-danger"}`}
+          className={`flex items-start gap-1.5 text-label ${"models" in test.result ? "text-primary" : "text-danger"}`}
         >
           {"models" in test.result ? (
             <Check className="mt-0.5 size-4 shrink-0" aria-hidden />

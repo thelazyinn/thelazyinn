@@ -1,3 +1,32 @@
+diff --git a/Package.swift b/Package.swift
+index 515bb52e2b21ed4d75a44a6d595b409d120a0807..3fd8c8d14f2b6ac770fac295bdf60199e83095b8 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -3,21 +3,20 @@ import PackageDescription
+ 
+ let package = Package(
+     name: "CapacitorStreamHttp",
+-    platforms: [.iOS(.v13)],
++    platforms: [.iOS(.v16)],
+     products: [
+         .library(
+             name: "CapacitorStreamHttp",
+             targets: ["StreamHttpPlugin"])
+     ],
+     dependencies: [
+-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", branch: "main")
++        .package(url: "https://github.com/ionic-team/capacitor.git", from: "9.0.0")
+     ],
+     targets: [
+         .target(
+             name: "StreamHttpPlugin",
+             dependencies: [
+-                .product(name: "Capacitor", package: "capacitor-swift-pm"),
+-                .product(name: "Cordova", package: "capacitor-swift-pm")
++                .product(name: "Capacitor", package: "capacitor")
+             ],
+             path: "ios/Sources/StreamHttpPlugin"),
+         .testTarget(
 diff --git a/android/build.gradle b/android/build.gradle
 index fe217154df5a583f79a2a0377028fca95bf49f24..a71e2f41335788bed3c1f0601ced14eadf7154fd 100644
 --- a/android/build.gradle
@@ -11,3 +40,31 @@ index fe217154df5a583f79a2a0377028fca95bf49f24..a71e2f41335788bed3c1f0601ced14ea
          }
      }
      lintOptions {
+diff --git a/ios/Sources/StreamHttpPlugin/StreamHttpPlugin.swift b/ios/Sources/StreamHttpPlugin/StreamHttpPlugin.swift
+index 5550282125142d3a367b6239549f7031e1a3f28c..948654d2c5557230e5e5db3d8f1d0f206101e56b 100644
+--- a/ios/Sources/StreamHttpPlugin/StreamHttpPlugin.swift
++++ b/ios/Sources/StreamHttpPlugin/StreamHttpPlugin.swift
+@@ -32,7 +32,10 @@ public class StreamHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelega
+     for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+ 
+     let config = URLSessionConfiguration.default
+-    config.waitsForConnectivity = true
++    // A thinking model can stay silent for long. Without internet it fails at once.
++    config.timeoutIntervalForRequest = 60 * 60
++    // Or iOS writes the request to disk, with the key in it.
++    config.urlCache = nil
+     config.allowsConstrainedNetworkAccess = true
+     config.allowsExpensiveNetworkAccess = true
+     config.requestCachePolicy = .reloadIgnoringLocalCacheData
+@@ -109,7 +112,10 @@ public class StreamHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelega
+     }
+     guard policy == "follow" else {
+       completionHandler(nil)
+-      urlSession(session, task: task, didCompleteWithError: URLError(.httpTooManyRedirects))
++      if let id = activeStreams.id(for: task), let entry = activeStreams.remove(id: id) {
++        notifyListeners("error", data: ["id": id, "error": "Redirect rejected"])
++        entry.session.invalidateAndCancel()
++      }
+       task.cancel()
+       return
+     }

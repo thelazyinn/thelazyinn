@@ -157,11 +157,11 @@ export function CharacterView({ id }: { id: string }) {
           <Portrait
             name={character.name}
             hash={character.avatarHash}
-            className="w-44 rounded-2xl lg:w-full"
+            className="w-[11rem] rounded-card lg:w-full"
             letterClassName="text-5xl"
           />
           <div className="min-w-0 w-full">
-            <h2 className="inline-flex max-w-full items-center gap-1.5 text-[28px]/[1.15] font-semibold tracking-tight text-balance">
+            <h2 className="inline-flex max-w-full items-center gap-1.5 text-display/[1.15] font-semibold tracking-tight text-balance">
               <span className="min-w-0">{character.name}</span>
               {character.isOptimized && (
                 <span
@@ -183,7 +183,7 @@ export function CharacterView({ id }: { id: string }) {
               {character.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-muted"
+                  className="rounded-part border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-muted"
                 >
                   {tag}
                 </li>
@@ -211,7 +211,7 @@ export function CharacterView({ id }: { id: string }) {
         {/* Right Reading Column (~65ch comfortable measure) */}
         <div className="flex min-w-0 max-w-2xl flex-col gap-5">
           {character.creatorNotes.trim() && (
-            <div className="rounded-2xl border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
+            <div className="rounded-card border border-hairline bg-surface/70 px-4 py-3 text-sm text-text/90">
               <p className="mb-1.5 text-xs font-semibold text-muted">Creator notes</p>
               <RichMarkdown
                 text={format(character.creatorNotes)}
@@ -225,7 +225,7 @@ export function CharacterView({ id }: { id: string }) {
             <GreetingsCarousel greetings={character.greetings.map(format)} allowImages={!showRaw} />
           )}
 
-          <div className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-card)]">
+          <div className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-card shadow-[var(--shadow-card)]">
             {character.description.trim() && (
               <Accordion
                 title="Description"
@@ -288,7 +288,7 @@ export function CharacterView({ id }: { id: string }) {
                   className="text-sm text-text/90"
                 />
               ) : (
-                <p className="text-[13px] text-muted">No scenario written yet.</p>
+                <p className="text-label text-muted">No scenario written yet.</p>
               )}
             </Accordion>
             {character.personality.trim() && (
@@ -388,10 +388,10 @@ function GreetingsCarousel({
 
   const count = greetings.length;
   return (
-    <section className="rounded-2xl border border-hairline bg-card p-2 shadow-[var(--shadow-card)]">
+    <section className="rounded-card border border-hairline bg-card p-2 touch:p-3 shadow-[var(--shadow-card)]">
       <div className="mb-2 flex items-center justify-between gap-2 px-2 pt-1">
         <div>
-          <h3 className="text-[13px] font-semibold tracking-tight text-text">
+          <h3 className="text-label font-semibold tracking-tight text-text">
             {count === 1 ? "Opening greeting" : `Opening greetings (${selected + 1} / ${count})`}
           </h3>
           {count > 1 && (
@@ -426,7 +426,7 @@ function GreetingsCarousel({
           {greetings.map((text, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: greetings can repeat
             <div key={index} className="min-w-0 shrink-0 basis-full">
-              <div className="rounded-lg border border-hairline bg-surface/65 px-4 py-3">
+              <div className="px-2 pt-1 pb-2">
                 <RichMarkdown text={text} mode="prose" allowImages={allowImages} />
               </div>
             </div>
@@ -443,7 +443,7 @@ function GreetingsCarousel({
               aria-label={`Show greeting ${index + 1}`}
               onClick={() => emblaApi?.scrollTo(index)}
               className={cx(
-                "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                "h-1.5 rounded-full transition-[width,background-color]",
                 index === selected ? "w-4 bg-primary" : "w-1.5 bg-line hover:bg-muted",
               )}
             />
@@ -477,10 +477,7 @@ function Accordion({
         >
           <span className="text-sm font-semibold text-text">{title}</span>
           <ChevronDown
-            className={cx(
-              "size-4 shrink-0 text-muted transition-transform duration-150",
-              open && "rotate-180",
-            )}
+            className={cx("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")}
             aria-hidden
           />
         </button>

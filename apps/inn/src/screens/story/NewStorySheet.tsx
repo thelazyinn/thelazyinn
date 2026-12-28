@@ -2,8 +2,9 @@ import { Check, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
 import { Button, Choice, Segments, TextInput } from "../../ui/controls";
-import { Avatar, EmptyState, ErrorState, Loading } from "../../ui/layout";
+import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { matchQuery } from "./triggers";
 
@@ -20,6 +21,7 @@ export function NewStorySheet({
   folderId: string | null;
   onClose: () => void;
 }) {
+  const showMature = useSettings()?.showMatureContent === true;
   const characters = useQuery("characters.list", isOpen ? undefined : null, ["characters"]);
   const personas = useQuery("personas.list", isOpen ? undefined : null, ["personas"]);
   const { attempt } = useFeedback();
@@ -89,7 +91,7 @@ export function NewStorySheet({
             <a
               href={href("library")}
               onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary md:min-h-9"
+              className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-sm font-medium text-on-primary pointer-fine:min-h-9"
             >
               Go to the library
             </a>
@@ -99,18 +101,18 @@ export function NewStorySheet({
       {characters.data && characters.data.length > 0 && (
         <div className="flex flex-col gap-5">
           <section aria-label="Characters">
-            <h3 className="mb-2 text-[13px] font-medium">
+            <h3 className="mb-2 text-label font-medium">
               Who is in the story? Choose one or more.
             </h3>
             <div className="relative mb-2">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted touch:left-4 touch:size-4.5"
                 aria-hidden
               />
               <TextInput
                 aria-label="Search characters"
                 placeholder="Search characters"
-                className="pl-9"
+                className="pl-9 touch:pl-11"
                 value={find}
                 onChange={(event) => setFind(event.target.value)}
               />
@@ -124,12 +126,18 @@ export function NewStorySheet({
                       type="button"
                       aria-pressed={order >= 0}
                       onClick={() => toggle(character.id)}
-                      className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left not-aria-pressed:hover:bg-accent not-aria-pressed:active:bg-accent aria-pressed:bg-primary/12"
+                      className="flex min-h-12 w-full items-center gap-3 rounded-control px-2 text-left not-aria-pressed:hover:bg-accent not-aria-pressed:active:bg-accent aria-pressed:bg-primary/12"
                     >
-                      <Avatar name={character.name} hash={character.avatarHash} />
+                      <Portrait
+                        className="w-7.5"
+                        letterClassName="text-xs"
+                        name={character.name}
+                        hash={character.avatarHash}
+                        isBlurred={character.isNsfw && !showMature}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{character.name}</span>
-                        {character.summary && (
+                        {character.summary && (showMature || !character.isNsfw) && (
                           <span className="block truncate text-xs text-muted">
                             {character.summary}
                           </span>
@@ -152,7 +160,7 @@ export function NewStorySheet({
           </section>
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-[13px] font-medium">Who are you?</h3>
+              <h3 className="text-label font-medium">Who are you?</h3>
               <Button
                 look="quiet"
                 size="xs"
@@ -177,7 +185,7 @@ export function NewStorySheet({
             />
           </section>
           <section>
-            <h3 className="mb-2 text-[13px] font-medium">How does it begin?</h3>
+            <h3 className="mb-2 text-label font-medium">How does it begin?</h3>
             <Segments
               label="How the story begins"
               value={start}

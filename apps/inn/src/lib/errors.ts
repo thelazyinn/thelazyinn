@@ -26,6 +26,15 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Choose which AI model writes your stories.",
     action: "chooseModel",
   },
+  NOTHING_TO_READ: {
+    title: "Nothing to read aloud",
+    help: "This message has nothing for the voice to say. If only dialogue is read, nobody speaks in it.",
+  },
+  SCRIPT_FAILED: {
+    title: "The performance couldn't be prepared",
+    help: "The model that writes the script didn't manage this message. Read it simply, or choose another model for scripts.",
+    action: "chooseModel",
+  },
   KEY_MISSING: {
     title: "This connection needs its key",
     help: "Enter the key again. Keys are never part of a backup.",
@@ -36,15 +45,35 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Check that the key is complete and still active.",
     action: "connections",
   },
+  KEY_NOT_ALLOWED: {
+    title: "The key is missing a permission",
+    help: "The service knows this key, but its account isn't allowed to do this. Give it the permission at the service, then try again. New permissions can take a few minutes.",
+    action: "connections",
+  },
   NO_CREDIT: {
     title: "The AI service says you're out of credit",
     help: "Add credit at the service, or choose another connection.",
+    action: "connections",
+  },
+  CREDIT_IN_USE: {
+    title: "Your credit is busy with other requests",
+    help: "You aren't out of credit. The service sets some aside for each running request, so wait a moment and try again. More credit raises how much can run at once.",
+    action: "retry",
+  },
+  SPENDING_LIMIT: {
+    title: "A spending limit is reached",
+    help: "You may still have credit. Raise the limit of this key or its workspace at the service, or wait until it resets.",
     action: "connections",
   },
   RATE_LIMITED: {
     title: "Too many requests",
     help: "The AI service wants a short break. Try again in a minute.",
     action: "retry",
+  },
+  DAILY_LIMIT: {
+    title: "Today's limit for this model is used up",
+    help: "The service allows only so many requests a day with it. Choose another model or connection for now, or go on tomorrow.",
+    action: "chooseModel",
   },
   PROVIDER_ERROR: {
     title: "The AI service had a problem",
@@ -100,6 +129,11 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     help: "Try again, or write the description yourself.",
     action: "retry",
   },
+  BAD_ANSWER: {
+    title: "The AI's answer couldn't be used",
+    help: "Nothing was changed. Try again, or choose another model.",
+    action: "retry",
+  },
   NO_PICTURES: {
     title: "This model can't see pictures",
     help: "Choose a model that can, or leave the pictures out.",
@@ -108,6 +142,11 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
   STORY_TOO_LARGE: {
     title: "The story no longer fits in the AI's memory",
     help: "Raise the limit, use a model with more memory, or leave out the oldest messages.",
+    action: "memory",
+  },
+  MEMORY_ASKS: {
+    title: "The story is too long to send whole",
+    help: "The app can remember its oldest part for you. Open its memory to see the cost and choose a model.",
     action: "memory",
   },
   FIXED_PARTS_TOO_LARGE: {

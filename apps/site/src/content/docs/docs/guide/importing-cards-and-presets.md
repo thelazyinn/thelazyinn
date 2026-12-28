@@ -55,23 +55,28 @@ Many cards put pictures in their text. The Lazy Inn shows them, but only when yo
 Open **Library → Lorebooks** to create or import standalone lorebooks (`.json`).
 
 - Attach a lorebook to a **specific character**, to a **specific story**, or mark it **global** so it applies to every story.
-- Entries support primary keys, secondary/selective keys, case sensitivity, constant (always-on) entries, regex matching, insertion priority, scan depth, token budgets, and recursive scanning.
-- Lorebooks are powered by the bundled **Lorebooks** addon—make sure it is enabled in the **Addons** tab if entries are not triggering.
+- Entries keep their keywords, second keywords, priority, limits and patterns.
+- See [Lorebooks](/docs/guide/lorebooks) for how to write and use them.
 
 ## Presets
 
-Presets control prompt structure, writing style, and interactive toggles/sliders in your story drawer.
-
-- Open **Library → Presets** to browse built-in presets, import a `lazyinn-preset/v1` `.json` file, or create your own.
-- The bundled **Preset Smith** addon can help you draft and validate new presets from plain descriptions.
-- Inside any story, open the right drawer and choose the **Preset** tab to switch presets or adjust that preset’s controls for that story alone.
+- Open **Library → Presets** to browse built-in presets, or import one. A SillyTavern or NemoEngine preset is turned into a Lazy Inn preset as it comes in, and the app tells you what it couldn’t bring along.
+- **Tidy up with AI**, in a preset’s `…` menu, sorts a messy preset’s switches into a few clear groups with plain names. You get a copy, and the original stays as it is.
+- See [Presets](/docs/guide/presets) for what they do and how to change them.
 
 ## Looks (themes)
 
-The Lazy Inn ships with eight built-in looks (with both dark and light modes inside the app). You can also customize any colour in **Settings → Appearance** or import and export looks from **Library → Looks**.
+The Lazy Inn ships with eight built-in looks (with both dark and light modes inside the app). In **Settings → Appearance** you can copy one, change its colours, and save it as a file. See [Appearance](/docs/guide/appearance).
 
 A theme **look** is different from a character’s **Looks** field. The field is a short description of what a character looks like, used when you [make pictures](/docs/guide/pictures).
 
-## Mature content filter
+## NSFW cards
 
-Cards tagged as mature are hidden in **Library** and **Discover** by default until you turn on **Show mature content** in **Settings → App**.
+When you add or edit a character, a small model reads the card and notes two things: whether it is NSFW, and whether anyone in it is under 18. It uses your decision model, or else your helper model, or else your main model. Personas are checked for age only.
+
+- While **Mature (NSFW) content** is off in **Settings → This app**, NSFW cards in **Library** are blurred and don’t open, and cards tagged as NSFW are hidden in **Discover**.
+- **Library** gets **NSFW** and **Not NSFW** filters once you have both kinds.
+- A tag such as **NSFW** or **18+** on the card always counts. If the check misses a card, add the tag yourself.
+- Cards you had before, and cards that arrive through sync, are read on their own only if you have a decision model. Without one, a card is read when you edit it or, with mature content on, when a story with it needs the answer.
+- With only a main model, it reads every card you import. That is one small request per card, or a few for a very long one.
+- To stop the checks, turn off **Check cards for NSFW and age** in **Settings → Models**. Sexual scenes then stay off in stories with anyone who hasn't been checked.

@@ -54,6 +54,7 @@ export function SyncSection() {
       <>
         <Section
           title="Your stories on your other devices"
+          variant="plain"
           help="Your stories are kept in storage you choose. There is no account with us."
         >
           {status.reason === "removed" && (
@@ -159,13 +160,13 @@ function Status() {
         </p>
       )}
       {saved?.kind === "drive" && saved.account && (
-        <p className="text-[13px] leading-snug break-words text-muted">
+        <p className="text-label leading-snug break-words text-muted">
           Google Drive, {saved.account}
         </p>
       )}
       <ActivityLine activity={status.activity} />
       {status.relay === "old" && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Your relay is out of date, so changes go through storage only.
         </p>
       )}
@@ -228,7 +229,7 @@ function JoinAgain({ isMoved }: { isMoved: boolean }) {
         <EnterPassword value={password} onChange={setPassword} />
       ) : (
         isMoved && (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             The password was taken off, so anyone who gets into your storage could read your
             stories. Carry on only if that was you.
           </p>
@@ -250,10 +251,10 @@ function Questions() {
   const elsewhere = info.conflicts.length - mine.length;
   if (info.conflicts.length === 0) return null;
   return (
-    <Section title="Changed on two devices">
+    <Section title="Changed on two devices" variant="plain">
       {stories.map((story) => (
         <Button key={story.item} className="self-start" onClick={() => go("story", story.id)}>
-          <span className="max-w-64 truncate">{story.title || "Untitled"}</span>
+          <span className="max-w-[16rem] truncate">{story.title || "Untitled"}</span>
         </Button>
       ))}
       {rest.length > 0 && (
@@ -262,7 +263,7 @@ function Questions() {
         </Button>
       )}
       {elsewhere > 0 && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           {elsewhere === 1 ? "1 thing waits" : `${elsewhere} things wait`} for a choice on another
           device.
         </p>
@@ -320,7 +321,7 @@ function Devices() {
         ))}
       </ul>
       {shown.length === 0 && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           No other device yet. On the other device, choose Set up sync and sign in to the same
           storage. It shows up here.
         </p>
@@ -449,6 +450,7 @@ function Password({
   return (
     <Section
       title="Sync password"
+      variant="plain"
       help={
         hasPassword
           ? "Only this password opens what is in your storage. You type it once on each new device."
@@ -540,7 +542,7 @@ function Keys({ onAddPassword }: { onAddPassword: () => void }) {
   );
 }
 
-const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3", addon: "Addon" };
+const STORAGE_NAMES = { drive: "Google Drive", webdav: "WebDAV", s3: "S3" };
 
 function Storage() {
   const { status } = useSync();
@@ -549,6 +551,18 @@ function Storage() {
   const mustEnter =
     (status.reason === "denied" && saved?.kind !== "drive") || status.reason === "storage";
   if (saved === undefined) return null;
+  if (saved?.kind === "addon") {
+    return (
+      <Section title="Storage">
+        <p className="text-sm leading-snug">
+          Your devices synced through the addon {saved.name}. Addons can no longer hold sync files,
+          so sync has stopped. Everything is on this device, and nothing in the old storage was
+          deleted. Choose a new place to go on, on each of your devices.
+        </p>
+        <StorageForm saved={null} onDone={() => void reload()} />
+      </Section>
+    );
+  }
   return (
     <Section title="Storage">
       {saved && (
@@ -557,11 +571,9 @@ function Storage() {
           <span className="block text-muted">
             {saved.kind === "drive"
               ? (saved.account ?? "Hidden app folder")
-              : saved.kind === "addon"
-                ? saved.name
-                : saved.kind === "webdav"
-                  ? `${saved.name} at ${saved.url}`
-                  : saved.bucket}
+              : saved.kind === "webdav"
+                ? `${saved.name} at ${saved.url}`
+                : saved.bucket}
           </span>
         </p>
       )}
@@ -625,6 +637,7 @@ function Relay() {
   return (
     <Section
       title="Relay"
+      variant={isEditing || data.active ? "card" : "plain"}
       help="Passes encrypted changes between open devices so replies arrive quickly. It is never needed: everything also goes through your storage. The address is saved inside new sync codes; without one, devices sync through storage alone."
     >
       {data.active && (
@@ -696,7 +709,7 @@ function TurnOff() {
     await refreshSync();
   };
   return (
-    <Section>
+    <Section variant="plain">
       <Button look="danger" className="self-start" onClick={() => setIsAsking(true)}>
         Turn off sync
       </Button>

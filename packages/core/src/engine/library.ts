@@ -19,10 +19,12 @@ import {
   sha256Hex,
   storeFile,
 } from "../library/characters.js";
+import { type ConversionNote, convertPreset } from "../presets/convert.js";
 import { getBuiltInPresets } from "../presets/defaults.js";
 import { validatePresetV1 } from "../presets/schema.js";
 import { safeFileName } from "../stories/export.js";
 import { BUILT_IN_THEMES, type ThemeV1, ThemeV1Schema } from "../themes/themes.js";
+import { hasMatureTag } from "./checks.js";
 import { EngineError } from "./errors.js";
 import type { Events } from "./events.js";
 import type { Pictures } from "./pictures.js";
@@ -135,7 +137,15 @@ export class Library {
   // Characters
 
   async characters(): Promise<
-    { id: string; name: string; tags: string[]; avatarHash: string | null; summary: string }[]
+    {
+      id: string;
+      name: string;
+      tags: string[];
+      avatarHash: string | null;
+      summary: string;
+      /** Tagged as such, or the check of the card says so. */
+      isNsfw: boolean;
+    }[]
   > {
     const rows = await this.store.all<{
       id: string;
@@ -143,17 +153,18 @@ export class Library {
       tagsJson: string;
       avatarHash: string | null;
       summary: string | null;
+      isNsfw: number;
     }>(
       `SELECT id, name, tagsJson, avatarHash,
+              coalesce((SELECT isNsfw FROM card_checks WHERE ownerId = characters.id), 0) AS isNsfw,
               substr(coalesce(nullif(json_extract(cardJson, '$.data.creator_notes'), ''),
                               json_extract(cardJson, '$.data.description')), 1, 240) AS summary
        FROM characters ORDER BY name COLLATE NOCASE`,
     );
-    return rows.map(({ tagsJson, summary, ...row }) => ({
-      ...row,
-      tags: JSON.parse(tagsJson) as string[],
-      summary: summary ?? "",
-    }));
+    return rows.map(({ tagsJson, summary, isNsfw, ...row }) => {
+      const tags = JSON.parse(tagsJson) as string[];
+      return { ...row, tags, summary: summary ?? "", isNsfw: isNsfw === 1 || hasMatureTag(tags) };
+    });
   }
 
   async character(id: string): Promise<Character> {
@@ -328,6 +339,11 @@ export class Library {
           },
         ]),
         { sql: "DELETE FROM pictures WHERE characterId = ?", params: [id] },
+        {
+          sql: "DELETE FROM voices WHERE ownerKind = 'character' AND ownerId = ?",
+          params: [id],
+        },
+        { sql: "DELETE FROM card_checks WHERE ownerId = ?", params: [id] },
         { sql: "DELETE FROM characters WHERE id = ?", params: [id] },
       ],
       { erase: true },
@@ -408,6 +424,8 @@ export class Library {
           },
         ]),
         { sql: "DELETE FROM pictures WHERE personaId = ?", params: [id] },
+        { sql: "DELETE FROM voices WHERE ownerKind = 'persona' AND ownerId = ?", params: [id] },
+        { sql: "DELETE FROM card_checks WHERE ownerId = ?", params: [id] },
         { sql: "DELETE FROM personas WHERE id = ?", params: [id] },
         ...forget("defaultPersonaId", id),
       ],
@@ -873,7 +891,7 @@ export class Library {
   async importItem(
     file: SharedFile,
     options: { choice?: ImportChoice; origin?: unknown } = {},
-  ): Promise<{ kind: LibraryKind; id: string; name: string }> {
+  ): Promise<{ kind: LibraryKind; id: string; name: string; notes?: ConversionNote[] }> {
     const bytes = new Uint8Array(await file.content.arrayBuffer());
     const sha256 = await sha256Hex(bytes);
     const origin = options.origin ?? { kind: "file", sha256 };
@@ -911,7 +929,23 @@ export class Library {
       }).catch(refuse);
       return { kind: "lorebooks", id, name: book.name };
     }
+    if (Array.isArray(raw.prompts)) return this.importOtherPreset(raw, file.name, origin);
     return this.importCard(bytes, options.choice);
+  }
+
+  /** A preset made for SillyTavern or NemoEngine, converted. Says what couldn't be carried over. */
+  private async importOtherPreset(raw: unknown, fileName: string, origin: unknown) {
+    const name = fileName
+      .replace(/\.json$/i, "")
+      .replace(/[-_]+/g, " ")
+      .trim();
+    const result = convertPreset(raw, name || "Imported preset");
+    if (!result.ok) throw new EngineError("INVALID_FILE", result.error);
+    const { preset, notes } = result.conversion;
+    const { id } = await this.savePreset({ preset, origin }).catch((cause) => {
+      throw new EngineError("INVALID_FILE", (cause as Error).message, { cause });
+    });
+    return { kind: "presets" as const, id, name: preset.name, notes: [...notes] };
   }
 
   private async importCard(bytes: Uint8Array, choice: ImportChoice | undefined) {

@@ -5,7 +5,9 @@ description: What SDK 0.4.0 adds, and why addons written for 0.3 keep working.
 
 > **Applies to:** `@thelazyinn/sdk` `0.4.0`
 
-SDK `0.4.0` only adds. An addon with `"sdkVersion": "^0.3.0"` still installs and runs, and you don't have to change anything. The app accepts `^0.3.0` and `^0.4.0`; any other range, such as `^0.5.0`, is refused.
+SDK `0.4.0` only adds. An addon with `"sdkVersion": "^0.3.0"` still installs and runs, and you don't have to change anything.
+
+> **Later change:** SDK `0.5.0` takes the `image` slot out again. See [Upgrading from 0.4 to 0.5](/docs/addons/upgrading-to-0-5).
 
 ## What's new
 
@@ -15,7 +17,7 @@ SDK `0.4.0` only adds. An addon with `"sdkVersion": "^0.3.0"` still installs and
 - **New types:** `PictureScene`, `PicturePerson`, `PictureRequest`, `PictureWriterProvider`, `PainterProvider` and `PictureSize`.
 - **`inn.pictures.bytes`** can now read character and persona pictures for an addon with `library.read`, so a painter can read its references. Other pictures still need `story.read`.
 
-Your providers are added to the lists in **Settings → Pictures**; the user chooses between them and the app's own. They don't replace the built-in writer or painters.
+Your providers are added to the lists in **Settings → Pictures** (gone since `0.5.0`); the user chooses between them and the app's own. They don't replace the built-in writer or painters.
 
 ## To use it
 

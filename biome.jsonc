@@ -15,6 +15,7 @@
       "!**/dist-electron",
       "!apps/inn/release",
       "!apps/inn/android",
+      "!apps/inn/ios",
       "!**/*.md",
       // Its own repository, with its own lint setup. `!!` also keeps Biome from reading that setup.
       "!!packages/knapsync",

@@ -93,7 +93,8 @@ function AddonImage({
   }, [addonId, asset, hash]);
   const alt = picture.alt ?? "";
   if (state.failed) return <p className="text-sm text-muted">{alt || "A picture couldn't load"}</p>;
-  if (!state.url) return <div className="h-24 animate-pulse rounded-xl bg-accent" aria-hidden />;
+  if (!state.url)
+    return <div className="h-24 animate-pulse rounded-control bg-accent" aria-hidden />;
   const shapeClass =
     shape === "square"
       ? "aspect-square w-40 object-cover"
@@ -102,7 +103,7 @@ function AddonImage({
         : shape === "wide"
           ? "aspect-video w-full object-cover"
           : "max-h-80 max-w-full object-contain";
-  return <img src={state.url} alt={alt} className={cx("rounded-xl", shapeClass)} />;
+  return <img src={state.url} alt={alt} className={cx("rounded-control", shapeClass)} />;
 }
 
 function TabsNode({ tabs, ctx }: { tabs: { label: string; children: View[] }[]; ctx: Context }) {
@@ -217,7 +218,7 @@ function Input({ input, ctx }: { input: InputView; ctx: Context }) {
                 <input
                   id={id}
                   type="file"
-                  className="text-[13px] file:mr-3 file:min-h-8 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:text-text"
+                  className="text-label file:mr-3 file:min-h-8 file:rounded-button file:border-0 file:bg-accent file:px-3 file:text-text"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return set(null);
@@ -287,7 +288,7 @@ function Node({ view, ctx }: { view: View; ctx: Context }) {
         <span
           {...pressProps(view.onPress, ctx)}
           className={cx(
-            "inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium [&_svg]:size-3",
+            "inline-flex w-fit items-center gap-1 rounded-part px-2.5 py-0.5 text-xs font-medium [&_svg]:size-3",
             TONE[view.tone ?? "accent"],
             view.onPress && ctx.press && "cursor-pointer hover:opacity-85",
           )}
@@ -396,7 +397,7 @@ function Node({ view, ctx }: { view: View; ctx: Context }) {
       return <hr className="border-line" />;
     case "fold":
       return (
-        <details open={view.isOpen} className="rounded-xl border border-line p-3">
+        <details open={view.isOpen} className="rounded-control border border-line p-3 touch:p-4">
           <summary className="cursor-pointer text-sm font-semibold">
             {view.title}
             {view.summary && <span className="ml-2 font-normal text-muted">{view.summary}</span>}
@@ -439,7 +440,7 @@ function Node({ view, ctx }: { view: View; ctx: Context }) {
               : view.type === "grid"
                 ? "grid grid-cols-2"
                 : "flex-col",
-            view.type === "card" && "rounded-xl border border-line p-3",
+            view.type === "card" && "rounded-control border border-line p-3 touch:p-4",
             view.onPress && ctx.press && "cursor-pointer hover:border-primary/50",
           )}
         >

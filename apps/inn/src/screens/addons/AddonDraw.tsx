@@ -353,11 +353,11 @@ function AddonPartView({
   }
   if (!state.view) return null;
   return (
-    <div className="rounded-xl border border-line bg-card p-2.5 font-sans">
+    <div className="rounded-control border border-line bg-card p-2.5 font-sans touch:p-4">
       {label !== undefined ? (
-        label && <p className="mb-1.5 text-[11px] font-medium text-muted">{label}</p>
+        label && <p className="mb-1.5 text-tiny font-medium text-muted">{label}</p>
       ) : (
-        <p className="mb-1.5 text-[11px] font-medium text-muted">{addon.name}</p>
+        <p className="mb-1.5 text-tiny font-medium text-muted">{addon.name}</p>
       )}
       <AddonView
         addonId={addon.id}

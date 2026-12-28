@@ -3,12 +3,20 @@ import { useIsWide } from "../../lib/engine";
 import { LazyInnIcon } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
 import { SidePanel } from "../../ui/motion";
+import { FirstStory, useHasNoStory } from "./FirstStory";
 import { StoryList } from "./StoryList";
 import { StoryView } from "./StoryView";
 
 /** The story list and the open story: side by side on wide windows, one at a time on phones. */
-export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
+export function StoriesScreen({
+  storyId,
+  isTalking,
+}: {
+  storyId: string | undefined;
+  isTalking: boolean;
+}) {
   const isWide = useIsWide();
+  const hasNoStory = useHasNoStory();
   const [isListOpen, setListOpen] = useState(true);
 
   useEffect(() => {
@@ -26,6 +34,7 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
     <StoryView
       key={storyId}
       chatId={storyId}
+      isTalking={isTalking}
       isListOpen={isListOpen}
       onToggleList={() => setListOpen((open) => !open)}
     />
@@ -36,7 +45,7 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
       <SidePanel isOpen={isListOpen || !storyId} side="left">
         <aside
           aria-label="Your stories"
-          className="h-full w-74 shrink-0 border-r border-hairline bg-sidebar"
+          className="h-full w-[18.5rem] shrink-0 border-r border-hairline bg-sidebar"
         >
           <StoryList activeId={storyId} />
         </aside>
@@ -45,12 +54,16 @@ export function StoriesScreen({ storyId }: { storyId: string | undefined }) {
         {view || (
           <>
             <div className="inn-drag h-13 shrink-0" aria-hidden />
-            <div className="flex flex-1 items-center justify-center">
-              <EmptyState
-                icon={<LazyInnIcon size={26} />}
-                title="The hearth is quiet"
-                text="Pick a story from the list, or start a new chapter with someone from your library."
-              />
+            <div className="flex min-h-0 flex-1 justify-center overflow-y-auto *:my-auto">
+              {hasNoStory ? (
+                <FirstStory />
+              ) : (
+                <EmptyState
+                  icon={<LazyInnIcon size={26} />}
+                  title="The hearth is quiet"
+                  text="Pick a story from the list, or start a new chapter with someone from your library."
+                />
+              )}
             </div>
           </>
         )}

@@ -1,6 +1,11 @@
-import type { ModelInfo } from "@thelazyinn/core";
+import type { Ability, ModelInfo } from "@thelazyinn/core";
 
-export type ListedModel = { id: string; info: ModelInfo };
+export type ListedModel = {
+  id: string;
+  info: ModelInfo;
+  alsoAt?: { name: string; info: ModelInfo }[];
+  tip?: { place: number; why: string };
+};
 
 /** The most models drawn at once. Some services list hundreds. */
 export const MAX_SHOWN = 100;
@@ -24,13 +29,18 @@ export function searchModels(
   };
   const found = models
     .filter((model) => {
-      const text = `${model.id} ${modelName(model)}`.toLowerCase();
+      const { family = "", shared = "" } = model.info.known ?? {};
+      const text = `${model.id} ${modelName(model)} ${family} ${shared}`.toLowerCase();
       return words.every((word) => text.includes(word));
     })
     .map((model, index) => ({ model, index, rank: rank(model) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index);
   return { shown: found.slice(0, limit).map((row) => row.model), total: found.length };
 }
+
+/** The recommended ones, best first. */
+export const recommended = (models: readonly ListedModel[]): ListedModel[] =>
+  models.filter((model) => model.tip).sort((a, b) => (a.tip?.place ?? 0) - (b.tip?.place ?? 0));
 
 export function formatCount(count: number): string {
   if (count >= 1_000_000) return `${Number((count / 1_000_000).toFixed(1))}M`;
@@ -57,8 +67,57 @@ export function formatPrice(price: ModelInfo["price"]): string {
   return `${formatDollars(price.input)} in, ${formatDollars(price.output)} out per million`;
 }
 
-/** The facts worth showing beside a model, in plain words. */
-export function describeModel(info: ModelInfo): string[] {
+/** Characters read out in an hour. */
+const HOUR_OF_TEXT = 54_000;
+const speechFacts = ({ speech }: ModelInfo): string[] => {
+  if (speech?.perCharacter === undefined && speech?.perSecond === undefined) {
+    return ["Price unknown"];
+  }
+  const hour = (speech.perCharacter ?? 0) * HOUR_OF_TEXT + (speech.perSecond ?? 0) * 3600;
+  return [hour === 0 ? "Free" : `About ${formatDollars(hour)} for an hour of reading`];
+};
+
+const paintFacts = ({ paint, can }: ModelInfo): string[] => [
+  !paint
+    ? can
+      ? "Makes pictures"
+      : "The service doesn't say what it can do"
+    : paint.references === 0
+      ? "Works from words only"
+      : `Uses up to ${paint.references} reference ${paint.references === 1 ? "picture" : "pictures"}`,
+  ...(paint?.perPicture !== undefined
+    ? [paint.perPicture === 0 ? "Free" : `From ${formatDollars(paint.perPicture)} a picture`]
+    : []),
+];
+
+const dictationFacts = ({ dictation }: ModelInfo): string[] =>
+  dictation
+    ? [(dictation.words ?? 0) > 0 ? "Learns names" : "Can't learn names"]
+    : ["Takes dictation"];
+
+const priceFact = (info: ModelInfo, ability: Ability): string | undefined => {
+  if (ability === "pictures") return paintFacts(info)[1];
+  if (ability === "speech") return speechFacts(info)[0];
+  return ability === "dictation" ? undefined : formatPrice(info.price);
+};
+
+/** Which other connections have this model, and for how much. */
+export const describeOthers = (model: ListedModel, ability: Ability): string | undefined =>
+  model.alsoAt &&
+  `Also at ${model.alsoAt
+    .map(({ name, info }) => [name, priceFact(info, ability)].filter(Boolean).join(": "))
+    .join(" · ")}`;
+
+/** The facts worth showing beside a model, in plain words, for what it is chosen for. */
+export function describeModel(info: ModelInfo, ability: Ability = "text"): string[] {
+  const facts = factsFor(info, ability);
+  return info.known?.isRetiring ? [...facts, "The service will remove it"] : facts;
+}
+
+function factsFor(info: ModelInfo, ability: Ability): string[] {
+  if (ability === "pictures") return paintFacts(info);
+  if (ability === "speech") return speechFacts(info);
+  if (ability === "dictation") return dictationFacts(info);
   return [
     formatMemory(info.contextWindow),
     formatPrice(info.price),

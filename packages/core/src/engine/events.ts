@@ -5,6 +5,8 @@ import type { EngineErrorData } from "./errors.js";
 export type TurnStage =
   | "choosingSpeaker"
   | "preparing"
+  /** The story no longer fits, and the reply waits until its oldest part is remembered. */
+  | "remembering"
   | "waiting"
   | "writing"
   | "saving"
@@ -28,7 +30,10 @@ export type Changed =
   | "models"
   | "addons"
   | "usage"
-  | "pictures";
+  | "pictures"
+  | "voices"
+  | "sounds"
+  | "memory";
 
 export type EngineEvents = {
   turn: {
@@ -78,6 +83,7 @@ export type EngineEvents = {
   /** Screen actions requested by an addon (`scrollTo`, `openDrawer`). */
   ui:
     | { chatId: string; kind: "scrollTo"; messageId: string }
+    | { chatId: string; kind: "readAloud"; messageId: string }
     | { chatId: string; kind: "openDrawer"; tab: "story" | "addons" };
   /** Progress of one picture. A moment names its story and message; a portrait its subject. */
   "picture.stage": {
@@ -88,7 +94,8 @@ export type EngineEvents = {
     personaId: string | null;
     stage: "writing" | "painting" | "saving" | "done" | "failed";
   };
-  changed: { what: Changed; ids: string[]; by?: By };
+  /** `isFromSync` marks what another device already dealt with. */
+  changed: { what: Changed; ids: string[]; by?: By; isFromSync?: boolean };
   notice: { chatId?: string; addonId?: string; code: string; details?: Record<string, string> };
   /** Something an addon asks of the screen. Always show its name with it. */
   addon: { addonId: string; name: string } & (

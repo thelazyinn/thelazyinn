@@ -5,26 +5,47 @@ description: Illustrate a story moment, paint character and persona portraits, s
 
 The Lazy Inn can make pictures, but only when you ask. Nothing is painted until you set up a painter and choose to make one. The picture is made by a service you connect with your own key, so any cost goes to that service, never to us.
 
+## Quick start
+
+1. Connect a service that makes pictures, such as **OpenRouter**, **NanoGPT** or **Google Gemini**.
+2. Open **Settings → Models → Pictures** and choose who does the **Painting**. Press **Paint a test picture** if you like.
+3. In a story, open a message’s menu and choose **Illustrate this moment**.
+
 ## How a picture is made
 
 Every picture takes two steps:
 
-1. **A scene writer** turns the story into a description of the picture. The built-in writer reads the whole story, the people’s descriptions and **Looks**, and your pinned notes.
-2. **A painter** makes the picture from that description.
+1. **A helper describes it.** It reads the story, the people’s **Looks** and your pinned notes, and works out what is true right now, such as a torn cloak or a wet coat. What the story says wins over what a card says.
+2. **A painter makes it** from that description.
 
-The built-in painters work with any **OpenAI-style images API** (`gpt-image`, DALL·E, or a compatible server) and with **Gemini image models**. Where the model accepts them, the pictures of the characters and personas in the scene go along as references, so faces stay recognisable.
+Painters want very different things, so the app writes for the one you chose:
 
-Addons can add more writers and painters to the lists you choose from. They never replace the built-in ones. See [Upgrading addons from 0.3 to 0.4](/docs/addons/upgrading-to-0-4).
+- **Models that follow instructions**, such as Nano Banana, GPT Image and FLUX.2, get portraits of the people in the scene and a short description. The portraits show who they are, and the words say what is happening.
+- **Models that read sentences** get a fuller description with everyone’s looks in it.
+- **Models that read tags**, such as Illustrious, Pony and Animagine, get tags in the order they were taught, and a list of things to leave out.
 
 ## Set it up
 
-Open **Settings → Pictures**.
+Open **Settings → Models → Pictures**.
 
-- **Painter** — pick the model that paints. It is chosen with the same model picker used elsewhere, from the connections you already have.
-- **Scene writer** — pick the model that writes the description. If you leave it alone, the app uses your helper model, then your main model. If you delete a connection, a writer or painter that used it is cleared.
-- **Try it** — makes a test picture, so you can check the connection before a story depends on it.
+- **Painting** — pick the model that paints. The list only shows models that make pictures. OpenRouter, NanoGPT, OpenAI, Google Gemini, Together, xAI and ComfyUI have them, and so can a server of your own.
+- **Describing pictures**, under **Small jobs** — the model that writes the description. Without one, the app uses your helper model.
+- **Paint a test picture** checks the connection before a story depends on it. It may cost a little.
 
-If no painter is set, the portrait sheet links you to **Settings → Pictures** instead of failing silently.
+- **What kind of model is this?** decides how descriptions are written: instructions with portraits, plain sentences, or tags. The app guesses from the model’s name, and you can change it. If pictures come out odd, try another kind.
+- **Usual shape**, **Style** and **How often the AI adds one** are for every story.
+
+For a server of your own you can also set what to always leave out, and the sizes.
+
+A story can have its own style, and its own answer to how often, under **Pictures** in its [side panel](/docs/guide/story-panel). That way one story can be watercolour and another a film still.
+
+### ComfyUI
+
+:::note
+ComfyUI is built from its documentation and hasn’t been tried with a real ComfyUI yet. If something doesn’t work, please [open an issue](https://github.com/thelazyinn/thelazyinn/issues).
+:::
+
+Connect **ComfyUI** in **Settings → Connections** to paint on your own computer. Choose a model and the app uses a simple workflow, or bring your own: in ComfyUI choose **Export (API)**, then **Add a workflow** in the app. It finds the places for the description, the size and the portraits. If it can’t, write `{{prompt}}` and `{{leaveOut}}` in the workflow where they belong.
 
 ## Illustrate a moment
 
@@ -34,13 +55,13 @@ Open the menu on any message and choose **Illustrate this moment**.
 2. The description appears with a short countdown. Let it run, or **Pause** it to change the description, the things to leave out, the references, and the shape of the picture. Closing the sheet keeps the picture paused under the message, with **Edit** and **Paint now**.
 3. The mosaic dissolves into the finished picture.
 
-Pictures in the story are limited to about half the screen. Open one to see it larger, **Make another**, **Save** it, or **Remove** it. If you delete a message while its picture is still being made, the picture is thrown away rather than stored.
+Pictures in the story are limited to about half the screen. Open one to see it larger, read the **Description** it was painted from, **Make another**, **Save** it, or **Remove** it. If you delete a message while its picture is still being made, the picture is thrown away rather than stored.
 
 ## Portraits and Looks
 
-Characters and personas have a **Looks** field: what they look like, in plain words. The picture writer reads it, and it shows on the character page.
+Characters and personas have two fields for pictures. **Looks** is what stays the same: age, build, face, hair and eyes. **Usually wears** is their outfit until the story says they wear something else. Keeping them apart lets a picture change the clothes and keep the face.
 
-- **Draft from description** fills in Looks from the rest of the card.
+- **Draft from description** fills in both from the rest of the card.
 - **Make a portrait** paints a portrait from the card, and you can use one as the character’s picture. This works before the character is saved.
 - The first time you illustrate a story, the app offers to fill in any Looks that are missing.
 
@@ -56,8 +77,9 @@ Cards made this way are marked **Tidied for The Lazy Inn**. See [Tidying and rew
 
 ## Let the story AI make pictures
 
-Each story has its own switch for pictures made by the story AI. It is **off by default**. When it is on, the story AI is offered a `make_picture` tool and may use it now and then.
+Each story has its own choice, under **Pictures** in its [side panel](/docs/guide/story-panel). It starts at **Never**.
 
+- After a reply, a small model decides whether the moment deserves a picture. You choose rarely, sometimes or often, for all stories or for one.
 - The picture is made after the reply is saved, so it never holds the reply up.
 - Pictures are never sent back to the story AI. It cannot see what it made.
 

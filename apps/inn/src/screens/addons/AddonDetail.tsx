@@ -82,12 +82,10 @@ function Limits({ addon }: { addon: AddonInfo }) {
 function RemoveSheet({
   addon,
   dependents,
-  base = "addons",
   onClose,
 }: {
   addon: AddonInfo;
   dependents: { id: string; name: string }[];
-  base?: "addons" | "settings";
   onClose: () => void;
 }) {
   const { attempt, toast } = useFeedback();
@@ -95,7 +93,7 @@ function RemoveSheet({
     if (await attempt(() => ask("addons.remove", { id: addon.id, keepData }))) {
       onClose();
       toast(`${addon.name} was removed`);
-      go(base === "addons" ? "addons" : "settings", ...(base === "settings" ? ["addons"] : []));
+      go("addons");
     }
   };
   return (
@@ -141,21 +139,15 @@ function openLink(url: string) {
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function AddonDetail({
-  addonId,
-  base = "addons",
-}: {
-  addonId: string;
-  base?: "addons" | "settings";
-}) {
+export function AddonDetail({ addonId }: { addonId: string }) {
   const { list, error, reload } = useAddonList();
   const { attempt, confirm } = useFeedback();
   const installer = useInstaller();
   const [removingDeps, setRemovingDeps] = useState<{ id: string; name: string }[] | null>(null);
   // On phones the Addons page around it already has the title and the way back.
-  const hasHeader = useIsWide() || base === "settings";
+  const hasHeader = useIsWide();
   const addon = list?.find((a) => a.id === addonId);
-  const back = () => (base === "addons" ? go("addons") : go("settings", "addons"));
+  const back = () => go("addons");
   if (error && !list)
     return (
       <div>
@@ -186,7 +178,7 @@ export function AddonDetail({
     <div>
       {hasHeader && <BackRow onBack={back} title={addon.name} />}
       <Section>
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Version {addon.version}
           {manifest.author && ` by ${manifest.author}`}
           {manifest.license && `, ${manifest.license}`}
@@ -210,13 +202,16 @@ export function AddonDetail({
           {statusOf(addon)}
         </p>
         {addon.status === "needsUpdate" && (
-          <p className="rounded-xl border border-line bg-bg p-3 text-sm">
-            This addon was made for an older version of the app. Its data is kept until you update
-            it.
+          <p className="rounded-control border border-line bg-bg p-3 text-sm touch:p-4">
+            {addon.removedUses.length > 0
+              ? `This addon is made for ${addon.removedUses.join(" and ")}. The app does that itself now, so the addon stays off. Its data is kept.`
+              : "This addon was made for an older version of the app. Its data is kept until you update it."}
           </p>
         )}
         {addon.status === "needsApproval" && (
-          <p className="rounded-xl border border-line bg-bg p-3 text-sm">{NOT_REVIEWED}</p>
+          <p className="rounded-control border border-line bg-bg p-3 text-sm touch:p-4">
+            {NOT_REVIEWED}
+          </p>
         )}
         {addon.status === "needsApproval" ? (
           <Button
@@ -266,13 +261,13 @@ export function AddonDetail({
         {addon.canLeak && (
           <p
             role="alert"
-            className="rounded-xl border border-danger/60 bg-danger/10 p-3 text-sm font-medium text-danger"
+            className="rounded-control border border-danger/60 bg-danger/10 p-3 text-sm font-medium text-danger touch:p-4"
           >
             {LEAK_WARNING}
           </p>
         )}
         {lines.length === 0 ? (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             Nothing beyond adding buttons and panels. It can't read your stories.
           </p>
         ) : (
@@ -287,7 +282,7 @@ export function AddonDetail({
       <Limits addon={addon} />
 
       {addon.status === "running" && addon.pages.length > 0 && (
-        <Section title="Pages">
+        <Section title="Pages" variant="plain">
           <div className="flex flex-wrap gap-2">
             {addon.pages.map((page) => (
               <Button
@@ -304,7 +299,7 @@ export function AddonDetail({
       )}
 
       {(addon.panels.length > 0 || (addon.frames.length > 0 && addon.status === "running")) && (
-        <Section title="Panels">
+        <Section title="Panels" variant="plain">
           {addon.panels.map((panel) => (
             <Button key={panel.id} onClick={() => openAddonPanel(addon.id, panel.id, null)}>
               Open {panel.title}
@@ -326,7 +321,7 @@ export function AddonDetail({
       )}
 
       {!addon.isBundled && (
-        <Section title="Update or remove">
+        <Section title="Update or remove" variant="plain">
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void installer.fromFile()}>Update from a file</Button>
             {link && <Button onClick={() => installer.openLink(link)}>Update from its link</Button>}
@@ -351,7 +346,7 @@ export function AddonDetail({
         </Section>
       )}
       {addon.isBundled && (
-        <p className="px-1 text-[13px] leading-snug text-muted">
+        <p className="px-1 text-label leading-snug text-muted">
           This addon comes with the app. You can turn it off above.
         </p>
       )}
@@ -359,7 +354,6 @@ export function AddonDetail({
         <RemoveSheet
           addon={addon}
           dependents={removingDeps}
-          base={base}
           onClose={() => setRemovingDeps(null)}
         />
       )}

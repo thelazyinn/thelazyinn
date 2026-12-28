@@ -32,8 +32,12 @@
   --inn-surface: color-mix(in oklab, var(--inn-card) 55%, var(--inn-bg));
   --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 13%, var(--inn-card));
   --inn-bubble-user-line: color-mix(in oklab, var(--inn-primary) 26%, var(--inn-border));
+  /* Who is speaking. A group gives each character a hue; alone, a reply stays plain. */
+  --inn-who: var(--inn-narration);
+  --inn-bubble-who: var(--inn-card);
   --inn-line-soft: color-mix(in oklab, var(--inn-border) 58%, transparent);
   --inn-line-hairline: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  --inn-bubble-who-line: var(--inn-line-hairline);
 
   /* Brand lockup colors */
   --logo-bg: var(--inn-primary);
@@ -43,13 +47,47 @@
   /* Dual-engine typography */
   --inn-ui-font: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
   --inn-ui-scale: 1;
+  --inn-ui-space: 1;
   --inn-reading: "Lora Variable", Georgia, serif;
+  /* Every corner is one of these, or a full capsule. Nested corners run parallel: the inner one is
+     the outer one less the space between them. */
+  --inn-radius-tail: 4px;
+  --inn-radius-part: 6px;
+  --inn-radius-button: 8px;
+  --inn-radius-control: 10px;
+  --inn-radius-card: 14px;
+  --inn-radius-panel: 16px;
+  --inn-radius-sheet: 16px;
+  --inn-radius-box: 28px;
+  /* The size of each step on a computer. Phones and tablets have their own below. */
+  --inn-size-tiny: 11px;
+  --inn-size-xs: 12px;
+  --inn-size-label: 13px;
+  --inn-size-sm: 14px;
+  --inn-size-lead: 15px;
+  --inn-size-base: 16px;
+  --inn-size-xl: 20px;
+  --inn-size-display: 28px;
   --inn-text-size: 15px;
   --inn-line-height: 1.7;
   --inn-paragraph-gap: 0.75em;
   --inn-chat-width: 46rem;
   --inn-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --inn-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  /* Under floating things. The thin line of a phone may be close, but Android's three buttons, which
+     are over 44px high, need all their room. */
+  --inn-float-bottom: max(
+    0.75rem,
+    var(--inn-safe-bottom) -
+    clamp(0px, (44px - var(--inn-safe-bottom)) * 9, 8px)
+  );
+  --inn-sheet-gap: max(
+    0.5rem,
+    var(--inn-safe-bottom) -
+    clamp(0px, (44px - var(--inn-safe-bottom)) * 9, 26px)
+  );
+  --inn-safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --inn-safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --inn-mac-controls-top: 0px;
   --inn-mac-controls-left: 0px;
   --inn-win-controls-right: 0px;
@@ -62,9 +100,17 @@
     0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),
     0 16px 40px -8px oklch(0 0 0 / 0.45), 0 4px 12px -2px oklch(0 0 0 / 0.28);
   --shadow-composer: 0 4px 16px -4px oklch(0 0 0 / 0.36), inset 0 1px 0 oklch(1 0 0 / 0.04);
-  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --inn-scrim: oklch(0 0 0 / 0.52);
+  /* All movement uses these. What moves follows the spring, which settles without a bounce. */
+  --inn-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --inn-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --inn-time-sheet: 540ms;
+  --inn-time-pop: 400ms;
+  --inn-time-leave: 280ms;
+  --inn-time-fade: 200ms;
+  --inn-time-quick: 160ms;
+  --inn-scrim-ink: #000000;
+  --inn-scrim-share: 52%;
+  --inn-scrim: color-mix(in srgb, var(--inn-scrim-ink) var(--inn-scrim-share), transparent);
   --inn-edge: oklch(1 0 0 / 0.18);
 
   color-scheme: dark;
@@ -84,8 +130,44 @@
     0 0 0 1px color-mix(in oklab, var(--inn-text) 8%, transparent),
     0 12px 32px -6px oklch(0.2 0.02 50 / 0.14), 0 4px 10px -2px oklch(0.2 0.02 50 / 0.06);
   --shadow-composer: 0 4px 14px -4px oklch(0.2 0.02 50 / 0.12);
-  --inn-scrim: oklch(0.2 0.02 50 / 0.38);
+  --inn-scrim-ink: oklch(0.2 0.02 50);
+  --inn-scrim-share: 38%;
   color-scheme: light;
+}
+
+[data-tint] {
+  --inn-who: oklch(0.8 0.1 var(--inn-hue));
+  --inn-bubble-who: color-mix(in oklab, var(--inn-who) 10%, var(--inn-card));
+  --inn-bubble-who-line: color-mix(in oklab, var(--inn-who) 26%, var(--inn-border));
+}
+[data-mode="light"] [data-tint] {
+  --inn-who: oklch(0.47 0.11 var(--inn-hue));
+  --inn-bubble-who: color-mix(in oklab, var(--inn-who) 8%, var(--inn-card));
+  --inn-bubble-who-line: color-mix(in oklab, var(--inn-who) 24%, var(--inn-border));
+}
+[data-tint="teal"] {
+  --inn-hue: 190;
+}
+[data-tint="rose"] {
+  --inn-hue: 10;
+}
+[data-tint="violet"] {
+  --inn-hue: 295;
+}
+[data-tint="amber"] {
+  --inn-hue: 85;
+}
+[data-tint="sky"] {
+  --inn-hue: 240;
+}
+[data-tint="sage"] {
+  --inn-hue: 145;
+}
+[data-tint="orchid"] {
+  --inn-hue: 330;
+}
+[data-tint="coral"] {
+  --inn-hue: 45;
 }
 
 /* Inline seamless desktop title bar insets & drag regions (Electron macOS & Windows) */
@@ -110,8 +192,107 @@
   -webkit-app-region: no-drag;
 }
 
+/* Hands and longer reading distance: about what iPhone and Android use for the same things. */
+@media (pointer: coarse) {
+  :root {
+    --inn-time-sheet: 680ms;
+    --inn-time-pop: 520ms;
+    --inn-time-leave: 380ms;
+    --inn-time-fade: 260ms;
+    --inn-time-quick: 220ms;
+    --inn-radius-tail: 6px;
+    --inn-radius-part: 12px;
+    --inn-radius-button: 999px;
+    --inn-radius-control: 20px;
+    --inn-radius-card: 26px;
+    --inn-radius-panel: 32px;
+    --inn-radius-sheet: 40px;
+    --inn-radius-box: 32px;
+    --inn-size-tiny: 12px;
+    --inn-size-xs: 13px;
+    --inn-size-label: 15px;
+    --inn-size-sm: 16px;
+    --inn-size-lead: 16.5px;
+    --inn-size-base: 17px;
+    --inn-size-xl: 22px;
+    --inn-size-display: 30px;
+    --inn-text-size: 17px;
+    --inn-line-height: 1.5;
+  }
+}
+
+@theme {
+  --spacing: calc(0.25rem * var(--inn-ui-space));
+  --text-tiny: calc(var(--inn-size-tiny) * var(--inn-ui-scale));
+  --text-xs: calc(var(--inn-size-xs) * var(--inn-ui-scale));
+  --text-label: calc(var(--inn-size-label) * var(--inn-ui-scale));
+  --text-sm: calc(var(--inn-size-sm) * var(--inn-ui-scale));
+  --text-lead: calc(var(--inn-size-lead) * var(--inn-ui-scale));
+  --text-base: calc(var(--inn-size-base) * var(--inn-ui-scale));
+  --text-xl: calc(var(--inn-size-xl) * var(--inn-ui-scale));
+  --text-display: calc(var(--inn-size-display) * var(--inn-ui-scale));
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --inn-spring: linear(
+      0,
+      0.0127 2%,
+      0.0454 4%,
+      0.0916 6%,
+      0.1464 8%,
+      0.2061 10%,
+      0.2987 13%,
+      0.3895 16%,
+      0.4748 19%,
+      0.5525 22%,
+      0.6429 26%,
+      0.7183 30%,
+      0.7799 34%,
+      0.8295 38%,
+      0.8773 43%,
+      0.9127 48%,
+      0.9427 54%,
+      0.9629 60%,
+      0.9799 68%,
+      0.9905 77%,
+      0.9969 88%,
+      1
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --inn-time-sheet: 1ms;
+    --inn-time-pop: 1ms;
+    --inn-time-leave: 1ms;
+  }
+}
+
 @theme inline {
+  --default-transition-duration: var(--inn-time-quick);
+  --default-transition-timing-function: var(--inn-ease);
+  --ease-spring: var(--inn-spring);
+  --radius-*: initial;
+  --radius-tail: var(--inn-radius-tail);
+  --radius-part: calc(var(--inn-radius-part) * var(--inn-ui-space));
+  --radius-button: calc(var(--inn-radius-button) * var(--inn-ui-space));
+  --radius-box: calc(var(--inn-radius-box) * var(--inn-ui-space));
+  --radius-control: calc(var(--inn-radius-control) * var(--inn-ui-space));
+  --radius-card: calc(var(--inn-radius-card) * var(--inn-ui-space));
+  --radius-panel: calc(var(--inn-radius-panel) * var(--inn-ui-space));
+  --radius-sheet: calc(var(--inn-radius-sheet) * var(--inn-ui-space));
   --color-bg: var(--inn-bg);
+  --color-fill: color-mix(in oklab, var(--inn-text) 7%, transparent);
+  --color-knob: #fff;
+  --color-raised: light-dark(
+    #fff,
+    color-mix(
+      in oklab,
+      var(--inn-primary) 10%,
+      color-mix(in oklab, var(--inn-text) 15%, var(--inn-card))
+    )
+  );
   --color-sidebar: var(--inn-sidebar);
   --color-surface: var(--inn-surface);
   --color-card: var(--inn-card);
@@ -130,14 +311,27 @@
   --color-scrim: var(--inn-scrim);
   --color-bubble-user: var(--inn-bubble-user);
   --color-bubble-user-line: var(--inn-bubble-user-line);
+  --color-who: var(--inn-who);
+  --color-bubble-who: var(--inn-bubble-who);
+  --color-bubble-who-line: var(--inn-bubble-who-line);
   --font-sans: var(--inn-ui-font);
   --font-reading: var(--inn-reading);
 }
 
 @layer base {
+  /* What the person writes is as large as the story. */
+  :root {
+    --inn-input-size: var(--inn-text-size);
+  }
+  /* Only iOS knows this property. It zooms the page in on smaller inputs. */
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --inn-input-size: max(16px, var(--inn-text-size));
+    }
+  }
   html {
     height: 100%;
-    font-size: calc(16px * var(--inn-ui-scale, 1));
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -244,137 +438,267 @@
   }
 }
 
-/* Smooth streaming text reveal (word blur-to-sharp & paragraph glide) */
+/* How new words and paragraphs come in. Words never change size or place, so lines don't jump. */
 @media (prefers-reduced-motion: no-preference) {
-  .inn-reveal-word {
-    animation: inn-word-reveal 450ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  }
+  .inn-reveal-word,
   .inn-reveal-paragraphs > * {
-    animation: inn-block-reveal 500ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    --reveal-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    animation: inn-reveal-focus 450ms var(--reveal-ease) backwards;
+  }
+  [data-reveal="rise"] .inn-reveal-word,
+  .inn-reveal-paragraphs[data-reveal="rise"] > * {
+    position: relative;
+    animation: inn-reveal-rise 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  [data-reveal="ink"] .inn-reveal-word,
+  .inn-reveal-paragraphs[data-reveal="ink"] > * {
+    mask: linear-gradient(100deg, #000 36%, transparent 64%) 100% 0 / 300% 100% no-repeat;
+    mask-clip: no-clip;
+    animation: inn-reveal-ink 460ms cubic-bezier(0.33, 0, 0.4, 1) both;
+  }
+  .inn-reveal-paragraphs[data-reveal="ink"] > * {
+    mask-image: linear-gradient(170deg, #000 36%, transparent 64%);
+    mask-size: 100% 300%;
+    animation: inn-reveal-ink-down 900ms cubic-bezier(0.33, 0, 0.4, 1) both;
+  }
+  [data-reveal="ember"] .inn-reveal-word,
+  .inn-reveal-paragraphs[data-reveal="ember"] > * {
+    animation: inn-reveal-ember 900ms var(--reveal-ease) backwards;
   }
 }
-@keyframes inn-word-reveal {
+@keyframes inn-reveal-focus {
   from {
     opacity: 0;
     filter: blur(6px);
   }
-  to {
-    opacity: 1;
-    filter: none;
-  }
 }
-@keyframes inn-block-reveal {
+@keyframes inn-reveal-rise {
   from {
     opacity: 0;
-    filter: blur(5px);
-    transform: translateY(5px);
+    top: 0.55em;
+    filter: blur(2px);
+  }
+}
+@keyframes inn-reveal-ink {
+  from {
+    mask-position: 100% 0;
   }
   to {
+    mask-position: 0 0;
+  }
+}
+@keyframes inn-reveal-ink-down {
+  from {
+    mask-position: 0 100%;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes inn-reveal-ember {
+  from {
+    opacity: 0;
+    color: var(--inn-primary);
+    text-shadow: 0 0 0.7em color-mix(in oklab, var(--inn-primary) 90%, transparent);
+  }
+  35% {
     opacity: 1;
-    filter: none;
-    transform: translateY(0);
+    color: var(--inn-primary);
+    text-shadow: 0 0 0.6em color-mix(in oklab, var(--inn-primary) 65%, transparent);
   }
 }
 
-/* Base UI overlay & popup animations (compositor-only transform + opacity) */
+/* Pages on phones and tablets. `lib/nav.ts` says which way they go. */
+:root[data-bar-stays] .inn-tabbar {
+  view-transition-name: inn-tabbar;
+}
+.inn-tour {
+  view-transition-name: inn-tour;
+}
+::view-transition {
+  background: var(--inn-bg);
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--inn-time-pop);
+  animation-timing-function: var(--inn-spring);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--inn-time-fade);
+  animation-timing-function: var(--inn-ease);
+}
+::view-transition-group(inn-tabbar) {
+  border-radius: 999px;
+}
+/* These stay where they are, so only the live one is drawn. */
+::view-transition-old(inn-tabbar):not(:only-child),
+::view-transition-old(inn-tour):not(:only-child) {
+  display: none;
+}
+::view-transition-new(inn-tabbar):not(:only-child),
+::view-transition-new(inn-tour):not(:only-child) {
+  animation: none;
+}
+:root:is([data-turn="forward"], [data-turn="back"])::view-transition-old(root),
+:root:is([data-turn="forward"], [data-turn="back"])::view-transition-new(root) {
+  animation: inn-page-under var(--inn-time-pop) var(--inn-spring) both;
+  box-shadow: 0 0 2rem light-dark(rgb(60 40 20 / 0.14), rgb(0 0 0 / 0.5));
+  mix-blend-mode: normal;
+}
+:root[data-turn="forward"]::view-transition-new(root) {
+  animation-name: inn-page-in;
+}
+:root[data-turn="back"]::view-transition-new(root) {
+  animation-name: inn-page-return;
+}
+:root[data-turn="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation-name: inn-page-away;
+}
+@keyframes inn-page-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes inn-page-away {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes inn-page-under {
+  to {
+    transform: translateX(-28%);
+    opacity: 0.6;
+  }
+}
+@keyframes inn-page-return {
+  from {
+    transform: translateX(-28%);
+    opacity: 0.6;
+  }
+}
+
+/* Pop-ups and sheets (compositor-only transform + opacity) */
+:is(.inn-backdrop, .inn-popover, .inn-dialog, .inn-dialog-side, .inn-drawer-popup)[data-closed] {
+  pointer-events: none;
+}
 .inn-backdrop {
-  transition: opacity 180ms var(--ease-out-quint);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity var(--inn-time-pop) var(--inn-ease);
+}
+.inn-backdrop[data-swiping] {
+  transition: none;
 }
 .inn-backdrop[data-starting-style],
 .inn-backdrop[data-ending-style] {
   opacity: 0;
 }
+.inn-backdrop[data-ending-style] {
+  transition-duration: var(--inn-time-leave);
+}
 
 .inn-popover {
   transform-origin: var(--transform-origin, center);
   transition:
-    opacity 180ms var(--ease-out-quint),
-    filter 180ms var(--ease-out-quint),
-    transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1);
+    opacity var(--inn-time-fade) var(--inn-ease),
+    transform var(--inn-time-pop) var(--inn-spring);
 }
-.inn-popover[data-starting-style],
+.inn-popover[data-starting-style] {
+  opacity: 0;
+  transform: scale(0.86);
+}
 .inn-popover[data-ending-style] {
   opacity: 0;
-  filter: blur(3px);
-  transform: scale(0.9);
-}
-.inn-popover[data-ending-style] {
-  transition-duration: 120ms;
+  transform: scale(0.94);
+  transition-duration: var(--inn-time-fade), var(--inn-time-leave);
 }
 .inn-popover[data-instant] {
   transition-duration: 0ms;
 }
 
-.inn-glance[data-starting-style],
-.inn-glance[data-ending-style] {
+.inn-glance-popup[data-starting-style],
+.inn-glance-popup[data-ending-style] {
   transform: scale(0.4);
 }
 .inn-glance button {
   min-height: 1.75rem;
   padding: 0 0.5rem;
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
+  border-radius: var(--inn-radius-part);
+  font-size: var(--text-xs);
 }
 .inn-glance button svg {
   width: 0.875rem;
   height: 0.875rem;
 }
 .inn-glance :is(p, span, h3, h4, dt, dd) {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.35;
 }
 
 .inn-dialog {
   transition:
-    opacity 240ms var(--ease-out-quint),
-    filter 240ms var(--ease-out-quint),
-    transform 340ms cubic-bezier(0.34, 1.3, 0.64, 1);
-}
-.inn-dialog[data-ending-style] {
-  transition-duration: 160ms;
+    opacity var(--inn-time-fade) var(--inn-ease),
+    transform var(--inn-time-pop) var(--inn-spring);
 }
 .inn-dialog[data-starting-style],
 .inn-dialog[data-ending-style] {
   opacity: 0;
-  filter: blur(6px);
-  transform: scale(0.92) translateY(12px);
+  transform: scale(0.95) translateY(10px);
+}
+.inn-dialog[data-ending-style] {
+  transform: scale(0.97);
+  transition-duration: var(--inn-time-fade), var(--inn-time-leave);
 }
 
 .inn-dialog-side {
-  transition: transform 320ms var(--ease-drawer);
+  transition: transform var(--inn-time-sheet) var(--inn-spring);
 }
 .inn-dialog-side[data-starting-style],
 .inn-dialog-side[data-ending-style] {
   transform: translateX(100%);
 }
-.inn-dialog-side[data-ending-style] {
-  transition-duration: 220ms;
-}
 
 .inn-drawer-popup {
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
-  transition: transform 280ms var(--ease-drawer);
+  transition: transform var(--inn-time-sheet) var(--inn-spring);
 }
 .inn-drawer-popup[data-swiping] {
   transition: none;
 }
 .inn-drawer-popup[data-starting-style],
 .inn-drawer-popup[data-ending-style] {
-  transform: translateY(100%);
+  transform: translateY(calc(100% + var(--inn-sheet-gap)));
+}
+.inn-dialog-side[data-ending-style],
+.inn-drawer-popup[data-ending-style] {
+  transition-duration: var(--inn-time-leave);
 }
 
 .inn-toast {
   transition:
-    opacity 200ms var(--ease-out-quint),
-    transform 220ms var(--ease-out-quint);
+    opacity var(--inn-time-fade) var(--inn-ease),
+    transform var(--inn-time-pop) var(--inn-spring);
 }
 .inn-toast[data-starting-style] {
   opacity: 0;
-  transform: translateY(-8px) scale(0.97);
+  transform: translateY(-24px) scale(0.94);
 }
 .inn-toast[data-ending-style] {
   opacity: 0;
-  transform: translateY(-6px) scale(0.97);
+  transform: translateY(-16px) scale(0.96);
+}
+
+.inn-addon-window {
+  transition:
+    opacity var(--inn-time-fade) var(--inn-ease),
+    transform var(--inn-time-pop) var(--inn-spring);
+}
+@starting-style {
+  .inn-addon-window {
+    opacity: 0;
+    transform: scale(0.94);
+  }
 }
 
 /* Roleplay prose & rich markdown typography */
@@ -386,6 +710,35 @@
 }
 .inn-prose-streaming {
   text-wrap: wrap;
+}
+
+/* Novel: a printed page. Paragraphs are told apart by their first line, so the gap a reader
+   chose only counts for what is above the usual one. */
+.inn-novel {
+  --inn-picture-h: min(72dvh, 38rem);
+}
+.inn-novel .inn-prose > p + p {
+  text-indent: 1.5em;
+}
+.inn-novel .inn-prose > p:not(:last-child) {
+  margin-bottom: max(0em, calc(var(--inn-paragraph-gap) - 0.75em));
+}
+/* Nothing has a box there, so what is quiet starts where the words do. */
+.inn-novel .inn-activity,
+.inn-script .inn-activity {
+  margin-left: -0.375rem;
+}
+.inn-novel .inn-pictures {
+  align-items: center;
+  margin-block: 1rem;
+}
+.inn-opening .inn-prose:first-child > p:first-child::first-letter {
+  float: left;
+  margin: 0.06em 0.09em 0 0;
+  color: var(--inn-dialogue);
+  font-size: calc((var(--inn-line-height) + 0.7) * 1.43em);
+  font-style: normal;
+  line-height: 0.82;
 }
 .inn-prose q em {
   color: inherit;
@@ -407,21 +760,109 @@
   font-size: inherit;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .inn-backdrop,
-  .inn-popover,
-  .inn-dialog,
-  .inn-dialog-side,
-  .inn-drawer-popup,
-  .inn-toast {
-    transition-duration: 1ms;
-  }
+/* Phones and tablets: bars and buttons float over the page as frosted glass. */
+[data-touch] .inn-glass {
+  border-color: color-mix(in oklab, var(--inn-text) 9%, transparent);
+  background: color-mix(in oklab, var(--inn-card) 58%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12)),
+    0 8px 28px -6px light-dark(rgb(60 40 20 / 0.18), rgb(0 0 0 / 0.5));
+}
+[data-touch] .inn-glass[data-panel] {
+  background: color-mix(in oklab, var(--inn-card) 84%, transparent);
+}
+[data-touch] .inn-glass[data-danger] {
+  border-color: color-mix(in oklab, var(--inn-danger) 45%, transparent);
+}
+.inn-island button,
+.inn-island a {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+}
+[data-bar] {
+  --inn-bar-room: calc(4rem + var(--inn-float-bottom));
+}
+.inn-bar-fade {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 29;
+  height: calc(var(--inn-bar-room) + 1rem);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--inn-bg) 92%, transparent),
+    transparent
+  );
+}
+/* Text in a card starts further in than its fields, so its corner stays clear of the first line. */
+[data-touch] .inn-card > :is(p, ul) {
+  padding-inline: 0.375rem;
+}
+/* What scrolls ends above the floating bar. */
+.inn-over-bar {
+  padding-bottom: calc(var(--inn-bar-room, 0px) + var(--over-bar, 3rem));
+}
+[data-touch] .inn-head {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 20;
+  border-color: transparent;
+}
+[data-touch] :is(.inn-head, .inn-story-head)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1.25rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--inn-bg) var(--inn-safe-top),
+    color-mix(in oklab, var(--inn-bg) var(--head-fade, 90%), transparent) 65%,
+    transparent
+  );
+}
+[data-touch] .inn-under-head {
+  padding-top: calc(var(--spacing) * 15 + var(--inn-safe-top));
+  scroll-padding-top: calc(var(--spacing) * 15 + var(--inn-safe-top));
+  scroll-padding-bottom: var(--inn-bar-room, 0px);
+}
+[data-touch] .inn-story-head {
+  --head-fade: 55%;
+  position: relative;
+  z-index: 20;
+}
+[data-touch] .inn-story-head > *,
+[data-touch] .inn-story-head header {
+  border-color: transparent;
+}
+[data-touch] .inn-chat-box {
+  background: linear-gradient(
+    to top,
+    var(--inn-bg),
+    color-mix(in oklab, var(--inn-bg) 70%, transparent) 60%,
+    transparent
+  );
 }
 
+/* The message box and what floats above it stay round everywhere, and so do the buttons in them. */
+.inn-round {
+  --inn-radius-button: 999px;
+}
 .inn-composer {
   position: relative;
   isolation: isolate;
-  transition: border-color 200ms var(--ease-out-quint);
+  transition: border-color var(--inn-time-fade) var(--inn-ease);
+}
+/* While it changes height, its buttons stay at the bottom. */
+.inn-composer[data-growing] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: clip;
 }
 .inn-composer:focus-within {
   border-color: color-mix(in oklab, var(--inn-primary) 45%, transparent);
@@ -435,7 +876,7 @@
   pointer-events: none;
   opacity: 0;
   box-shadow: 0 2px 26px 0 color-mix(in oklab, var(--inn-primary) 26%, transparent);
-  transition: opacity 500ms var(--ease-out-quint);
+  transition: opacity 500ms var(--inn-spring);
 }
 .inn-composer[data-busy]::after {
   opacity: 0.6;
@@ -458,7 +899,7 @@
   min-width: 0;
   padding: 5px 0.375rem;
   font-family: var(--inn-reading);
-  font-size: 1rem;
+  font-size: var(--inn-input-size);
   line-height: 1.625;
 }
 @media (min-width: 48rem) {
@@ -565,12 +1006,12 @@
   width: 1.125rem;
   height: 1.125rem;
   border: 1.5px solid var(--inn-line);
-  border-radius: 6px;
+  border-radius: var(--inn-radius-tail);
   cursor: pointer;
   transition:
-    background-color 180ms var(--ease-out-quint),
-    border-color 180ms var(--ease-out-quint),
-    scale 150ms var(--ease-out-quint);
+    background-color var(--inn-time-quick) var(--inn-ease),
+    border-color var(--inn-time-quick) var(--inn-ease),
+    scale var(--inn-time-quick) var(--inn-ease);
 }
 .inn-check[type="radio"] {
   border-radius: 999px;
@@ -589,7 +1030,7 @@
   background: var(--inn-bg);
   clip-path: polygon(14% 44%, 0 58%, 40% 96%, 100% 26%, 86% 12%, 39% 68%);
   scale: 0;
-  transition: scale 320ms cubic-bezier(0.34, 1.7, 0.64, 1);
+  transition: scale var(--inn-time-pop) var(--inn-spring);
 }
 .inn-check[type="radio"]::before {
   width: 0.45rem;
@@ -613,9 +1054,9 @@
     overflow: clip;
     opacity: 0;
     transition:
-      block-size 280ms var(--ease-out-quint),
-      opacity 220ms var(--ease-out-quint),
-      content-visibility 280ms allow-discrete;
+      block-size var(--inn-time-pop) var(--inn-spring),
+      opacity var(--inn-time-fade) var(--inn-ease),
+      content-visibility var(--inn-time-pop) allow-discrete;
   }
   details[open]::details-content {
     block-size: auto;
@@ -626,9 +1067,9 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :is(button, a) svg.lucide {
     transition:
-      rotate 380ms cubic-bezier(0.34, 1.45, 0.64, 1),
-      translate 280ms cubic-bezier(0.34, 1.45, 0.64, 1),
-      scale 280ms cubic-bezier(0.34, 1.45, 0.64, 1);
+      rotate var(--inn-time-fade) var(--inn-ease),
+      translate var(--inn-time-fade) var(--inn-ease),
+      scale var(--inn-time-fade) var(--inn-ease);
   }
   :is(button, a):not(:disabled):hover svg:is(.lucide-settings, .lucide-settings-2) {
     rotate: 60deg;
@@ -691,5 +1132,215 @@
   :root {
     --inn-line-soft: CanvasText;
     --inn-line-hairline: CanvasText;
+  }
+}
+
+/* The phone and tablet look, which sits beside the computer's in the same class list. */
+@custom-variant touch (&:where([data-touch], [data-touch] *));
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 30rem));
+
+/* Voice mode turns the lights down, whatever the theme is, so that its own light can show. */
+.inn-stage {
+  --inn-bg: color-mix(in oklab, var(--inn-primary) 5%, oklch(0.125 0.008 50));
+  --inn-text: oklch(0.955 0.01 80);
+  --inn-narration: oklch(0.74 0.015 75);
+  --inn-accent: oklch(1 0 0 / 0.1);
+  --inn-card: oklch(0.2 0.01 55);
+  --inn-line-hairline: oklch(1 0 0 / 0.1);
+  --voice-tint: oklch(0.86 0.11 75);
+  color-scheme: dark;
+  background-image: radial-gradient(
+    120% 80% at 50% 36%,
+    color-mix(in oklab, var(--voice-tint) 9%, transparent),
+    transparent 70%
+  );
+}
+.inn-stage-far {
+  mask-image: radial-gradient(110% 78% at 50% 36%, black 18%, transparent 88%);
+}
+/* Barely there: soft, short of colour, and darkest where the words are. */
+.inn-scene {
+  opacity: 0.34;
+}
+.inn-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      85% 34% at 50% 62%,
+      color-mix(in oklab, var(--inn-bg) 72%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      color-mix(in oklab, var(--inn-bg) 35%, transparent),
+      transparent 30% 60%,
+      color-mix(in oklab, var(--inn-bg) 80%, transparent)
+    ),
+    color-mix(in oklab, var(--voice-tint) 9%, transparent);
+}
+/* Apart from what drifts, so the blur is drawn once and not again for every frame. */
+.inn-scene-picture {
+  filter: blur(2px) saturate(0.8);
+}
+.inn-scene-drift {
+  scale: 1.08;
+  animation: inn-drift 80s ease-in-out infinite alternate;
+}
+@keyframes inn-drift {
+  from {
+    transform: translate(-1.4%, 0.8%);
+  }
+  to {
+    transform: translate(1.4%, -1.2%) scale(1.05);
+  }
+}
+.inn-spoken-room {
+  mask-image: linear-gradient(transparent, black 5%, black 84%, transparent);
+  padding-block: 0.4rem 2rem;
+}
+.inn-spoken-room .inn-spoken {
+  transform-origin: 50% 0;
+  transition:
+    translate 0.7s var(--inn-spring),
+    scale 0.8s var(--inn-spring),
+    opacity 0.6s ease-out;
+}
+.inn-spoken-room[data-past] .inn-spoken {
+  scale: 0.8;
+  opacity: 0.5;
+}
+.inn-spoken-room[data-over] [data-word]:not(.is-heard) {
+  display: none;
+}
+.inn-spoken-room[data-narrator] .inn-spoken {
+  font-size: clamp(1.15rem, 0.95rem + 1vw, 1.6rem);
+  line-height: 1.45;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--inn-narration);
+}
+.inn-spoken [data-word] {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(9px);
+  transform: translateY(0.32em) scale(0.94);
+  transition:
+    opacity 0.28s ease-out,
+    filter 0.42s ease-out,
+    transform 0.7s var(--inn-spring),
+    color 1.1s ease-out,
+    text-shadow 1.3s ease-out;
+}
+.inn-spoken .is-heard {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.inn-spoken .is-now {
+  color: color-mix(in oklab, var(--voice-tint) 62%, white);
+  text-shadow: 0 0 1.1em color-mix(in oklab, var(--voice-tint) 75%, transparent);
+  transition-duration: 0.28s, 0.42s, 0.7s, 0.12s, 0.12s;
+}
+.inn-speaker {
+  color: color-mix(in oklab, var(--voice-tint) 55%, white);
+}
+.inn-waits {
+  animation: inn-waits 5.2s ease-in-out infinite;
+}
+@keyframes inn-waits {
+  50% {
+    translate: 0 3px;
+  }
+}
+.inn-said {
+  animation: inn-said 0.55s var(--inn-spring) backwards;
+}
+@keyframes inn-said {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+.inn-talk {
+  color: oklch(0.98 0.01 80);
+  transition: scale 0.35s var(--inn-spring);
+  scale: calc(1 + var(--loud, 0) * 0.09);
+  outline: none;
+}
+.inn-talk:active {
+  scale: 0.92;
+}
+.inn-talk-glass {
+  background:
+    radial-gradient(90% 60% at 50% 4%, oklch(1 0 0 / 0.3), transparent 70%),
+    radial-gradient(
+      70% 46% at 50% 104%,
+      color-mix(in oklab, var(--inn-primary) 60%, white),
+      transparent
+    ),
+    oklch(1 0 0 / 0.08);
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.16),
+    inset 0 1px 1px oklch(1 0 0 / 0.35),
+    0 10px 34px -6px oklch(0 0 0 / 0.55),
+    0 0 calc(18px + var(--loud, 0) * 60px)
+    color-mix(in oklab, var(--inn-primary) calc(24% + var(--loud, 0) * 50%), transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  transition: background-color 0.4s;
+}
+.inn-talk-glass-quiet {
+  transition: background-color 0.3s ease-out;
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.14),
+    inset 0 1px 1px oklch(1 0 0 / 0.28),
+    0 8px 22px -8px oklch(0 0 0 / 0.5);
+}
+.inn-talk-glass-quiet:is(.is-open, .inn-talk:hover > *) {
+  background-color: oklch(1 0 0 / 0.18);
+}
+.inn-log {
+  background:
+    radial-gradient(90% 7rem at 50% 0, oklch(1 0 0 / 0.13), transparent 75%),
+    radial-gradient(
+      70% 6rem at 72% 100%,
+      color-mix(in oklab, var(--voice-tint) 16%, transparent),
+      transparent
+    ),
+    color-mix(in oklab, var(--inn-bg) 72%, transparent);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.14),
+    inset 0 1px 1px oklch(1 0 0 / 0.3),
+    0 24px 70px -16px oklch(0 0 0 / 0.75);
+}
+.inn-log-lines {
+  mask-image: linear-gradient(transparent, black 1.6rem, black calc(100% - 1.6rem), transparent);
+}
+.inn-talk[data-phase="listening"] .inn-talk-glass {
+  background-color: color-mix(in oklab, var(--inn-primary) 72%, transparent);
+}
+.inn-talk:focus-visible .inn-talk-glass {
+  outline: 2px solid oklch(1 0 0 / 0.75);
+  outline-offset: 4px;
+}
+.inn-plain-face {
+  scale: calc(1 + var(--voice, 0) * 0.08);
+  border-radius: 999px;
+  box-shadow: 0 0 calc(30px + var(--voice, 0) * 110px)
+    color-mix(in oklab, var(--voice-tint) 60%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .inn-spoken [data-word] {
+    transform: none;
+    filter: none;
+  }
+  .inn-waits,
+  .inn-scene-drift {
+    animation: none;
+  }
+  .inn-talk {
+    scale: none;
   }
 }

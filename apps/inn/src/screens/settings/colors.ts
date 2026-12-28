@@ -67,3 +67,11 @@ export function toHex(color: string): string | null {
   const share = (n: number) => clamp(n > 1 ? n / 100 : n);
   return fromHsl(((h % 360) + 360) % 360, share(s), share(l));
 }
+
+/** `share` of `over`, from 0 to 1, laid over `under`. Both are written as #rrggbb. */
+export function mixHex(over: string, under: string, share: number): string {
+  const at = (color: string, index: number) =>
+    Number.parseInt(color.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+  const mix = (index: number) => at(over, index) * share + at(under, index) * (1 - share);
+  return hex(mix(0), mix(1), mix(2));
+}

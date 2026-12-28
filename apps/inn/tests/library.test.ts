@@ -54,7 +54,7 @@ describe("characters", () => {
     expect(filterCharacters(cards, { query: "cozy", tag: null }).map((c) => c.id)).toEqual(["1"]);
   });
 
-  it("hides mature-tagged cards when showMature is false", () => {
+  it("tells NSFW cards by their tags or the check, and filters by it", () => {
     const noir = { id: "4", name: "Noir", tags: ["NSFW", "mystery"], summary: "Mature card" };
     const velvet = { id: "5", name: "Velvet", tags: ["18+"], summary: "Adult card" };
     const mixed = [...cards, noir, velvet];
@@ -62,9 +62,14 @@ describe("characters", () => {
     expect(isMatureCard(noir)).toBe(true);
     expect(isMatureCard(velvet)).toBe(true);
     expect(
-      filterCharacters(mixed, { query: "", tag: null, showMature: false }).map((c) => c.id),
+      filterCharacters(mixed, { query: "", tag: null, isNsfw: false }).map((c) => c.id),
     ).toEqual(["1", "2", "3"]);
-    expect(filterCharacters(mixed, { query: "", tag: null, showMature: true })).toHaveLength(5);
+    expect(
+      filterCharacters(mixed, { query: "", tag: null, isNsfw: true }).map((c) => c.id),
+    ).toEqual(["4", "5"]);
+    expect(filterCharacters(mixed, { query: "", tag: null })).toHaveLength(5);
+    expect(isMatureCard({ tags: [], isNsfw: true })).toBe(true);
+    expect(tagsOf(mixed)).not.toContain("NSFW");
   });
 
   it("lists tags, commonest first", () => {
@@ -301,6 +306,34 @@ describe("preset controls", () => {
     const wild = hiddenParts(preset, { mode: "b", wild: 9 });
     expect([...wild.controls]).toEqual([]);
     expect(hiddenParts(preset, { mode: "b", wild: 3 }).controls.has("note")).toBe(true);
+  });
+
+  it("shows the NSFW section only while mature content is on", () => {
+    const nsfw: PresetV1 = {
+      ...preset,
+      sections: [
+        {
+          id: "mature",
+          title: "NSFW",
+          showWhen: { flag: "matureContent" },
+          controls: [{ id: "nsfw", type: "toggle", label: "Allow", defaultValue: false }],
+        },
+      ],
+    };
+    expect([...hiddenParts(nsfw, {}, false).sections]).toEqual(["mature"]);
+    expect([...hiddenParts(nsfw, {}, true).sections]).toEqual([]);
+  });
+
+  it("shows what only counts outside voice mode, and what only counts in it", () => {
+    const section = (id: string, showWhen: PresetV1["sections"][number]["showWhen"]) => ({
+      id,
+      title: id,
+      showWhen,
+      controls: [{ id: `${id}On`, type: "toggle" as const, label: id, defaultValue: false }],
+    });
+    const flag = "isVoiceMode" as const;
+    const sections = [section("prose", { not: { flag } }), section("spoken", { flag })];
+    expect([...hiddenParts({ ...preset, sections }, {}).sections]).toEqual([]);
   });
 
   it("falls back to the default when a saved value does not fit", () => {

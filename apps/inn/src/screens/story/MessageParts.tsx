@@ -16,13 +16,13 @@ export function InkDots() {
 export function Picture({ hash, alt }: { hash: string; alt?: string }) {
   const url = usePicture(hash);
   const [isBig, setBig] = useState(false);
-  if (!url) return <div className="size-24 animate-pulse rounded-xl bg-accent" aria-hidden />;
+  if (!url) return <div className="size-24 animate-pulse rounded-control bg-accent" aria-hidden />;
   return (
     <button
       type="button"
       onClick={() => setBig(!isBig)}
       aria-label={isBig ? "Make the picture smaller" : "Show the picture larger"}
-      className="max-w-full overflow-hidden rounded-xl border border-hairline"
+      className="max-w-full overflow-hidden rounded-control border border-hairline"
     >
       <img
         src={url}

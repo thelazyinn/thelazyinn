@@ -1,6 +1,6 @@
 ---
 title: Syncing between devices
-description: Keep stories, characters, and settings in step across desktop, Android, and web using your own encrypted storage.
+description: Keep stories, characters, and settings in step across desktop, Android, iPhone, and web using your own encrypted storage.
 ---
 
 The Lazy Inn can sync your stories across devices with **no account with us**. Everything is compressed and encrypted on your device before it leaves. Add a sync password if you want to be the only one who can read the copy in your storage.
@@ -13,12 +13,11 @@ Sync works differently from version 0.3. Update all your devices before you set 
 
 You pick where the encrypted files live. The app supports three built-in options, plus any storage service added by an installed addon.
 
-| Service | Best for | Desktop & Android | Browser app | Request limit |
+| Service | Best for | Desktop & phone apps | Browser app | Request limit |
 | --- | --- | --- | --- | --- |
 | **Google Drive** | Most people (easiest setup) | Yes | Yes | Shared by all app users |
 | **WebDAV** | Nextcloud, Synology, Koofr, InfiniCLOUD | Yes | No | Your own account |
 | **S3** | Cloudflare R2, Backblaze B2, Amazon S3 | Yes | Yes (with CORS) | Your own account |
-| **Addon** | Other services (via the `sync` slot) | Depends on addon | Depends on addon | Depends on service |
 
 ### Why WebDAV doesn't work in the browser app
 
@@ -110,7 +109,7 @@ The passphrase that locks API keys on one device is separate.
 
 ## Setting up a new device
 
-1. On the new device, open **Settings → Sync** (or the link on the welcome screen), choose **Set up sync**, and sign in to the **same storage account** as your other device.
+1. On the new device, open **Settings → Sync** (or **Already using it on another device?** in the welcome message), choose **Set up sync**, and sign in to the **same storage account** as your other device.
 2. The app finds your sync. Give the device a name, and type the sync password if you have one.
 3. Stories and cards arrive first, and you can start reading straight away. Pictures follow.
 

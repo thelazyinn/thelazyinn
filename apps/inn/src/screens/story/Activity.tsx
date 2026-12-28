@@ -102,7 +102,7 @@ export function Activity({
   const draw = ({ key, part }: (typeof steps)[number]) =>
     part.type === "thinking" ? (
       <PartSlot key={key} part="reply.thinking" when={whenTarget} messageId={message.id}>
-        <div className="text-[13px] text-muted">
+        <div className="text-label text-muted">
           <RichMarkdown text={part.text} mode="notes" isStreaming={isThinking} />
         </div>
       </PartSlot>
@@ -134,13 +134,13 @@ export function Activity({
             ? "reply.tool"
             : undefined
       }
-      className="mb-1 font-sans text-xs"
+      className="inn-activity mb-1 font-sans text-xs"
     >
       <button
         type="button"
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
-        className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-lg px-1.5 text-muted transition-colors hover:bg-accent/55 hover:text-text"
+        className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-button px-2 text-muted transition-colors hover:bg-accent/55 hover:text-text"
       >
         <Icon
           className={cx("size-3.5 shrink-0", isLive && "inn-shimmer-icon text-primary")}
@@ -150,7 +150,7 @@ export function Activity({
         {failed > 0 && <span className="shrink-0 font-medium text-danger">· {failed} failed</span>}
         <ChevronRight
           className={cx(
-            "size-3.5 shrink-0 transition-transform duration-200",
+            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring",
             isOpen && "rotate-90",
           )}
           aria-hidden

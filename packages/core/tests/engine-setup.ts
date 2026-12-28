@@ -62,6 +62,8 @@ export async function connected(dir?: string, more?: Partial<EngineOptions>) {
   await s.engine.request("settings.set", {
     mainModel: { connectionId, modelId: "test-model" },
     autoTitles: false,
+    setUpStories: false,
+    checkCards: false,
   });
   return { ...s, connectionId };
 }

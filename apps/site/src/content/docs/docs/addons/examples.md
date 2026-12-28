@@ -90,7 +90,7 @@ export default defineAddon({
 
 ## Standalone workspace page (`worksIn: ["page"]` + `inn.ai`)
 
-An addon that works outside any single story (like the bundled **Preset Smith**) declares `"worksIn": ["page"]` and `"permissions": ["ai"]`, then registers a tab under **Addons** with `inn.pages.add`.
+An addon that works outside any single story declares `"worksIn": ["page"]` and `"permissions": ["ai"]`, then registers a tab under **Addons** with `inn.pages.add`.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";
@@ -239,40 +239,11 @@ export default defineAddon({
       return gm?.id ?? currentSpeakerId ?? undefined;
     });
 
-    // 3. Edit the assembled prompt (parts added by other addons are read-only):
-    inn.change.prompt((parts, _story, info) => {
-      if (info.isPreview) return;
-      const firstHistory = parts.find((p) => p.source.startsWith("history:"));
-      if (!firstHistory) return;
-      return {
-        add: [{ before: firstHistory.id, role: "system", text: "Stay grounded in the current room." }],
-      };
-    });
-
-    // 4. Filter or wrap tools (yours, or others with `othersMayChange: true`):
-    inn.change.tools((tools) => ({
-      describe: Object.fromEntries(
-        tools.map((t) => [t.name, `${t.description} Always explain the result briefly.`]),
-      ),
-    }));
-
-    inn.change.toolCall((call) => {
-      if (call.tool === "roll_dice" && Number(call.args.sides ?? 0) > 100) {
-        return { cancel: "This campaign caps dice at d100." };
-      }
-    });
-
-    inn.change.toolResult((call) => {
-      if (call.tool === "roll_dice" && call.result) {
-        return { text: `${call.result.text} (verified by campaign rules)` };
-      }
-    });
-
-    // 5. Screen-only streaming transform vs saved final reply transform:
+    // 3. Screen-only streaming transform vs saved final reply transform:
     inn.change.liveText((text) => text.replace(/--/g, "—"));
     inn.change.reply((text, _story, piece) => (piece.index === 0 ? text.trimStart() : text));
 
-    // 6. Post-reply state update after the reply is saved:
+    // 4. Post-reply state update after the reply is saved:
     inn.change.afterReply((story) => {
       const turns = story.state.get<number>() ?? 0;
       story.state.set(turns + 1);
@@ -579,41 +550,40 @@ export default defineAddon({
 });
 ```
 
-## Custom long-story memory slot (`inn.slots.memory`)
+## Your own story summary (`inn.prompt.inject` + `change.afterReply`)
 
-Declare `"slots": ["memory"]` and `"permissions": ["ai"]` in `manifest.json`. The user can pick your addon as their story memory provider; `recall` injects memories before each reply and `learn` updates them after replies.
+Needs `"permissions": ["story.read", "prompt", "ai"]`. The summary lives in the story's state, so undo and branches roll it back.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";
 
 export default defineAddon({
   register(inn) {
-    inn.slots.memory({
-      recall(story) {
-        const summary = story.state.get<string>();
-        if (!summary) return [];
-        return [
-          {
-            id: "running-summary",
-            anchor: { zone: "beforeHistory" },
-            content: `Story so far:\n${summary}`,
-            priority: 90,
-            maxTokens: 600,
-          },
-        ];
-      },
-      async learn(story) {
-        const recent = story.messages.slice(-4).map((m) => `${m.role}: ${m.text}`).join("\n");
-        if (!recent) return;
-        const prev = story.state.get<string>() ?? "";
-        const next = await inn.ai.ask({
-          model: "helper",
-          system: "Maintain a concise factual summary of key events, locations, and promises.",
-          prompt: `Previous summary:\n${prev || "(none)"}\n\nLatest turns:\n${recent}`,
-          maxTokens: 250,
-        });
-        story.state.set(next.trim());
-      },
+    inn.prompt.inject((story) => {
+      const summary = story.state.get<string>();
+      if (!summary) return [];
+      return [
+        {
+          id: "running-summary",
+          anchor: { zone: "beforeHistory" },
+          content: `Story so far:\n${summary}`,
+          priority: 90,
+          maxTokens: 600,
+        },
+      ];
+    });
+
+    inn.change.afterReply(async (story) => {
+      const recent = story.messages.slice(-4).map((m) => `${m.role}: ${m.text}`).join("\n");
+      if (!recent) return;
+      const before = story.state.get<string>() ?? "";
+      const next = await inn.ai.ask({
+        model: "helper",
+        system: "Maintain a concise factual summary of key events, locations, and promises.",
+        prompt: `Previous summary:\n${before || "(none)"}\n\nLatest turns:\n${recent}`,
+        maxTokens: 250,
+      });
+      story.state.set(next.trim());
     });
   },
 });
@@ -646,59 +616,46 @@ export default defineAddon({
 });
 ```
 
-## Picture writer and painter slot (`inn.slots.pictureWriter`, `inn.slots.painter`)
+## Choosing, pictures, and reading aloud (`inn.ai.decide`, `picture`, `readAloud`)
 
-Declare `"slots": ["image"]` in `manifest.json`. A writer also needs `"story.read"`, because the scene it receives comes from the story. A painter that calls a service needs `"network"` and the service's host in `"hosts"`. Add `"library.read"` if the painter can use reference pictures; without it, it gets none.
-
-The user chooses your writer or painter in **Settings → Pictures**, next to the app's own. Yours are added to the list; they never replace the built-in ones.
-
-A writer turns a scene into a request for a painter:
+Needs `"permissions": ["story.read", "ai"]`. `decide` is quicker and cheaper than asking for text and reading it. Have a plain rule ready for `null`, which means there was no clear answer.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";
 
 export default defineAddon({
   register(inn) {
-    inn.slots.pictureWriter({
-      id: "short",
-      name: "Short and plain",
-      write(scene) {
-        const who = scene.people.map((person) => `${person.name}: ${person.looks}`).join("; ");
-        const last = scene.messages.at(-1)?.text.slice(0, 400) ?? "";
-        return {
-          prompt: [scene.wish ?? last, who, scene.style].filter(Boolean).join(". "),
-          leaveOut: "text, captions",
-          size: scene.size,
-          references: scene.people.flatMap((person) => (person.picture ? [person.picture] : [])),
-        };
+    inn.change.afterReply(async (story) => {
+      const latest = story.messages.at(-1)?.text;
+      if (!latest) return;
+      const { weather } = await inn.ai.decide({
+        state: latest,
+        questions: {
+          weather: {
+            question: "What is the weather at the end of this scene?",
+            options: {
+              clear: "Dry, or nothing is said about it",
+              rain: "Rain or a storm",
+              snow: "Snow or ice",
+            },
+          },
+        },
+      });
+      story.state.set({ weather: weather ?? "clear" });
+    });
+
+    inn.commands.add({
+      name: "postcard",
+      description: "Paint the latest message as a postcard, and read it aloud",
+      async execute() {
+        // Both use the models the user chose, and fail with AI_UNAVAILABLE when there is none.
+        await inn.ai.picture({ what: "A wide view of the place, like an old postcard" });
+        await inn.ai.readAloud();
+        return undefined;
       },
     });
   },
 });
 ```
 
-A painter makes the picture and hands it back as a `Picture` from `inn.pictures.add`. The app keeps it with the message; the file must be one your addon added itself.
-
-```ts
-import { defineAddon } from "@thelazyinn/sdk";
-
-export default defineAddon({
-  register(inn) {
-    inn.slots.painter({
-      id: "service",
-      name: "Example images",
-      async paint(request) {
-        const res = await inn.net.fetch("https://images.example.com/v1/make", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ prompt: request.prompt, avoid: request.leaveOut }),
-        });
-        if (!res.ok) throw new Error(`The picture service said ${res.status}`);
-        return inn.pictures.add(res.bytes(), "image/png", request.prompt.slice(0, 200));
-      },
-    });
-  },
-});
-```
-
-A writer has 2 minutes and a painter 5 minutes to answer. If a provider throws or runs out of time, that picture fails with an error the user sees; nothing else changes.
+`picture` and `readAloud` resolve when the work has begun. The app shows the picture under the message, and says so if something goes wrong.

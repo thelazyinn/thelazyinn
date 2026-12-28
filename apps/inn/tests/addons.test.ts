@@ -93,7 +93,7 @@ describe("install words", () => {
     permissions: ["story.read", "network"],
     hosts: ["api.example.com"],
     tools: [{ name: "t", label: "Look up", description: "d" }],
-    slots: ["memory"],
+    slots: [],
     frames: [],
     requires: [{ id: "other.pack", version: "^1.0.0" }],
   } as unknown as Manifest;
@@ -103,7 +103,6 @@ describe("install words", () => {
     expect(lines).toContain("Read the stories you open");
     expect(lines).toContain("api.example.com");
     expect(lines).toContain("Look up");
-    expect(lines).toContain("what the AI remembers");
     expect(lines).toContain("other.pack");
   });
 

@@ -1,11 +1,24 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
 import { ArrowDown, Flag } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { useSettings } from "../../lib/settings";
 import { Button, cx } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { MessagePicturesProvider } from "../pictures/MessagePictures";
+import { castColors, isGroup } from "./castColors";
 import type { Other } from "./MessageActions";
 import { MessageItem } from "./MessageItem";
+import { scriptColumn } from "./scriptColumn";
+import { useSendFlight } from "./sendFlight";
 import type { SendingMessage } from "./useStory";
 
 const NO_OTHERS: Other[] = [];
@@ -20,6 +33,7 @@ export function MessageList({
   sending,
   scrollToEnd,
   scrollTarget,
+  note,
   onLoadOlder,
   children,
 }: {
@@ -32,6 +46,8 @@ export function MessageList({
   /** Changes when the reader sent something and wants to see the end. */
   scrollToEnd: number;
   scrollTarget?: { messageId: string; seq: number } | null;
+  /** Something to say right under one of the messages. */
+  note?: { messageId: string; content: ReactNode } | null;
   onLoadOlder: () => Promise<void>;
   children?: ReactNode;
 }) {
@@ -43,6 +59,10 @@ export function MessageList({
   const [isLoading, setLoading] = useState(false);
 
   const members = useMemo(() => new Map(cast.map((member) => [member.id, member])), [cast]);
+  const colors = useMemo(() => castColors(cast), [cast]);
+  const isInGroup = useMemo(() => isGroup(cast), [cast]);
+  const chatStyle = useSettings()?.chatStyle ?? "bubbles";
+  const names = useMemo(() => scriptColumn(cast.map((member) => member.name)), [cast]);
   const others = useMemo<Other[]>(
     () =>
       cast
@@ -93,15 +113,19 @@ export function MessageList({
   const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
   const lastId = messages.at(-1)?.id;
   const lastUserId = messages.findLast((message) => message.role === "user")?.id;
+  useSendFlight(contentRef, Boolean(sending), lastUserId);
   return (
-    <div className="relative min-h-0 flex-1">
-      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain px-3 md:px-6">
+    <div className="relative mt-[calc(var(--head-h,0px)*-1)] min-h-0 flex-1">
+      <div
+        ref={scrollRef}
+        className="h-full overflow-y-auto overscroll-contain scroll-pt-[var(--head-h,0px)] scroll-pb-[var(--composer-h,0px)] px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
+      >
         <div
           ref={contentRef}
           role="log"
           aria-label="The story"
-          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-4"
-          style={{ paddingBottom: "calc(var(--composer-h, 8.5rem) + 1rem)" }}
+          className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] flex-col gap-2.5 pt-[calc(1rem+var(--head-h,0px))]"
+          style={{ "--script-names": names } as CSSProperties}
         >
           {hasOlder && (
             <div className="flex justify-center pb-3 font-sans">
@@ -112,7 +136,11 @@ export function MessageList({
           )}
           <MessagePicturesProvider messageIds={messageIds} faces={faces}>
             {messages.map((message) => (
-              <div key={message.id} data-message-id={message.id}>
+              <div
+                key={message.id}
+                data-message-id={message.id}
+                data-tint={colors.get(message.participantId ?? "")}
+              >
                 {message.id === contextStartId && (
                   <p className="my-4 flex items-center gap-3 font-sans text-xs text-muted">
                     <span className="h-px flex-1 bg-hairline" />
@@ -129,42 +157,68 @@ export function MessageList({
                   isBusy={isBusy}
                   isStart={message.id === contextStartId}
                   others={writers}
+                  isInGroup={isInGroup}
                 />
+                {note?.messageId === message.id && note.content}
               </div>
             ))}
           </MessagePicturesProvider>
           {sending && (
-            <article className="flex flex-col items-end opacity-75" aria-label="Sending message">
-              <div className="max-w-[min(86%,54ch)] rounded-2xl rounded-br-sm border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)]">
+            <article
+              className={cx("opacity-75", chatStyle === "bubbles" && "flex flex-col items-end")}
+              aria-label="Sending message"
+            >
+              <div
+                data-sending
+                className={cx(
+                  chatStyle === "bubbles" &&
+                    "max-w-[min(86%,54ch)] rounded-card rounded-br-tail border border-bubble-user-line bg-bubble-user px-4 py-2.5 shadow-[var(--shadow-card)] touch:py-3",
+                  chatStyle === "novel" && "mx-6 md:mx-12",
+                  chatStyle === "script" && "pl-4 md:pl-[calc(var(--script-names)+1.25rem)]",
+                )}
+              >
                 {sending.text && <p className="whitespace-pre-wrap break-words">{sending.text}</p>}
-                <p className="mt-1 font-sans text-[11px] text-muted">Sending…</p>
+                <p className="mt-1 font-sans text-tiny text-muted">Sending…</p>
               </div>
             </article>
           )}
           {children}
+          {/* Not padding: the list only follows its end when what is inside it grows. */}
+          <div
+            aria-hidden
+            className="shrink-0"
+            style={{ height: "calc(var(--composer-h, 8.5rem) + 0.375rem)" }}
+          />
         </div>
       </div>
       <div
-        className="pointer-events-none absolute inset-x-0 z-20 px-3 md:px-6"
-        style={{ bottom: "calc(var(--composer-h, 8.5rem) + 0.25rem)" }}
+        className="pointer-events-none absolute inset-x-0 z-20 px-3 md:pr-[calc(1.5rem+var(--room-right,0px))] md:pl-[calc(1.5rem+var(--room-left,0px))]"
+        style={{
+          bottom: "calc(var(--composer-h, 8.5rem) + var(--reading-bar-h, 0rem) + 0.25rem)",
+        }}
       >
         <div className="mx-auto flex w-full max-w-[min(100%,var(--inn-chat-width))] justify-center">
-          <button
-            type="button"
-            aria-label="Latest"
-            title="Latest"
-            onClick={() => void scrollToBottom("smooth")}
-            aria-hidden={isAtBottom}
-            tabIndex={isAtBottom ? -1 : 0}
+          <Glass
+            plain="border border-hairline bg-card/95 shadow-[var(--shadow-float)]"
             className={cx(
-              "inline-flex size-8 items-center justify-center rounded-full border border-hairline bg-card/95 text-text shadow-[var(--shadow-float)] transition-[opacity,transform] duration-150 active:scale-95",
+              "rounded-full transition-[opacity,transform] active:scale-95",
               !isAtBottom
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none translate-y-1 opacity-0",
             )}
           >
-            <ArrowDown className="size-4 text-primary" aria-hidden />
-          </button>
+            <button
+              type="button"
+              aria-label="Latest"
+              title="Latest"
+              onClick={() => void scrollToBottom("smooth")}
+              aria-hidden={isAtBottom}
+              tabIndex={isAtBottom ? -1 : 0}
+              className="flex size-8 items-center justify-center rounded-full pointer-coarse:size-10"
+            >
+              <ArrowDown className="size-4 text-primary" aria-hidden />
+            </button>
+          </Glass>
         </div>
       </div>
     </div>

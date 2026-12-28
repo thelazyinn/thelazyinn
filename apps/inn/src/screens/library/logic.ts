@@ -1,4 +1,9 @@
-import type { Character, CharacterDraft, CharacterFields } from "@thelazyinn/core";
+import {
+  type Character,
+  type CharacterDraft,
+  type CharacterFields,
+  hasMatureTag,
+} from "@thelazyinn/core";
 
 export const copyName = (name: string): string => `${name} (copy)`;
 
@@ -10,29 +15,30 @@ export const matchesQuery = (query: string, ...texts: readonly string[]): boolea
   return words(query).every((word) => haystack.includes(word));
 };
 
-type Card = { name: string; tags: readonly string[]; summary: string };
+type Card = { name: string; tags: readonly string[]; summary: string; isNsfw?: boolean };
 
-const MATURE_TAGS = new Set(["nsfw", "18+", "mature", "explicit", "erotica", "adult"]);
-
-export const isMatureCard = (card: { tags: readonly string[] }): boolean =>
-  card.tags.some((tag) => MATURE_TAGS.has(tag.trim().toLowerCase()));
+/** `isNsfw` is what the app's own check says. A card in Discover only has its tags. */
+export const isMatureCard = (card: { tags: readonly string[]; isNsfw?: boolean }): boolean =>
+  card.isNsfw === true || hasMatureTag(card.tags);
 
 export function filterCharacters<T extends Card>(
   list: readonly T[],
-  { query, tag, showMature = true }: { query: string; tag: string | null; showMature?: boolean },
+  { query, tag, isNsfw = null }: { query: string; tag: string | null; isNsfw?: boolean | null },
 ): T[] {
   return list.filter(
     (card) =>
-      (showMature || !isMatureCard(card)) &&
+      (isNsfw === null || isMatureCard(card) === isNsfw) &&
       (tag === null || card.tags.includes(tag)) &&
       matchesQuery(query, card.name, card.tags.join(" "), card.summary),
   );
 }
 
-/** Every tag in use, commonest first. */
+/** Every tag in use, commonest first. NSFW ones have a filter of their own. */
 export function tagsOf(list: readonly { tags: readonly string[] }[]): string[] {
   const counts = new Map<string, number>();
-  for (const card of list) for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  for (const tag of list.flatMap((card) => card.tags)) {
+    if (!hasMatureTag([tag])) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
 }
 

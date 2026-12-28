@@ -8,16 +8,21 @@ import type {
 } from "@thelazyinn/platform";
 import { dropTriggers, unrecorded } from "knapsync";
 import { newId } from "../ids.js";
+import { withoutCues } from "../sounds/cues.js";
 import {
   MIGRATION_V1_TO_V2,
   MIGRATION_V2_TO_V3,
   MIGRATION_V3_TO_V4,
   MIGRATION_V4_TO_V5,
   MIGRATION_V5_TO_V6,
-  SCHEMA_V6,
+  MIGRATION_V6_TO_V7,
+  MIGRATION_V7_TO_V8,
+  MIGRATION_V8_TO_V9,
+  MIGRATION_V9_TO_V10,
+  SCHEMA_V10,
 } from "./schema.js";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 10;
 
 /** Statements that take a database from the version in the key to the next one. */
 export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
@@ -26,6 +31,10 @@ export const MIGRATIONS: Readonly<Record<number, readonly string[]>> = {
   3: MIGRATION_V3_TO_V4,
   4: MIGRATION_V4_TO_V5,
   5: MIGRATION_V5_TO_V6,
+  6: MIGRATION_V6_TO_V7,
+  7: MIGRATION_V7_TO_V8,
+  8: MIGRATION_V8_TO_V9,
+  9: MIGRATION_V9_TO_V10,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -149,7 +158,10 @@ export async function openStore(
 }
 
 export function schemaStatements(): SqlStatement[] {
-  return [...SCHEMA_V6.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }];
+  return [
+    ...SCHEMA_V10.map((sql) => ({ sql })),
+    { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` },
+  ];
 }
 
 export function migrationStatements(schema: SchemaPlan, from: number): SqlStatement[] {
@@ -208,12 +220,34 @@ export type MessagePart =
 
 export type Signature = { value: string; protocol: string; baseUrl: string; modelId: string };
 
-/** Only the text parts are searchable. */
+/** The words of a message, its text parts kept apart as paragraphs. */
+export const proseOf = (parts: readonly MessagePart[]): string =>
+  parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
+
+/** Only the text parts are searchable, as people see them. */
 export function searchTextOf(parts: readonly MessagePart[]): string {
   return parts
     .filter((p): p is Extract<MessagePart, { type: "text" }> => p.type === "text")
-    .map((p) => p.text)
+    .map((p) => withoutCues(p.text))
     .join("\n");
+}
+
+/** Rows whose tool calls may still be at work, for `endOpenTools`. */
+export const HAS_OPEN_TOOLS = `(partsJson LIKE '%"status":"running"%' OR partsJson LIKE '%"status":"starting"%')`;
+
+/** Turns tool calls nobody will finish into failed ones. Undefined when there are none. */
+export function endOpenTools(
+  parts: readonly MessagePart[],
+  text: string,
+): MessagePart[] | undefined {
+  const isOpen = (part: MessagePart) =>
+    part.type === "tool_call" && (part.status === "running" || part.status === "starting");
+  if (!parts.some(isOpen)) return undefined;
+  return parts.map((part) =>
+    part.type === "tool_call" && isOpen(part)
+      ? { ...part, status: "failed", result: { ...(part.result ?? {}), text, isError: true } }
+      : part,
+  );
 }
 
 export type StartupReport = {
@@ -229,6 +263,7 @@ export async function startupCleanup(
   files: FileStore,
   /** Files to keep although no row points at them yet. */
   keep: readonly string[] = [],
+  ownFiles?: () => Promise<ReadonlySet<string>>,
 ): Promise<StartupReport> {
   const stoppedReplies = await stopCutOffReplies(store);
   const now = store.now();
@@ -240,7 +275,8 @@ export async function startupCleanup(
     }
   }
   const safetyCopies = await store.bridge.listSafetyCopies();
-  const removedFiles = safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep) : 0;
+  const removedFiles =
+    safetyCopies.length === 0 ? await cleanUpFiles(store, files, keep, ownFiles) : 0;
   return { stoppedReplies, removedSafetyCopies, removedFiles, safetyCopies };
 }
 
@@ -309,6 +345,8 @@ export async function cleanUpFiles(
   store: Store,
   files: FileStore,
   keep: readonly string[] = [],
+  /** Files that belong to the app and to no story. Asked for only when there is something to remove. */
+  ownFiles: () => Promise<ReadonlySet<string>> = async () => new Set(),
 ): Promise<number> {
   const cutoff = store.now() - DAY;
   const unused = await store.all<{ hash: string }>(
@@ -327,9 +365,16 @@ export async function cleanUpFiles(
   const known = new Set(
     (await store.all<{ hash: string }>("SELECT hash FROM files")).map((r) => r.hash),
   );
+  const strays = (await files.list()).filter(
+    ({ hash, modifiedAt }) => !known.has(hash) && modifiedAt < cutoff,
+  );
+  if (strays.length === 0) return 0;
+  const own = await ownFiles().catch(() => undefined);
+  // Better to keep a file too long than to remove what the app still needs.
+  if (!own) return 0;
   let removed = 0;
-  for (const stored of await files.list()) {
-    if (known.has(stored.hash) || stored.modifiedAt >= cutoff) continue;
+  for (const stored of strays) {
+    if (own.has(stored.hash)) continue;
     await files.delete(stored.hash);
     removed += 1;
   }

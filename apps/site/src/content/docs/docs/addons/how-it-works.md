@@ -1,9 +1,9 @@
 ---
 title: How addons work
-description: The sandbox, 9 permissions, spending limits, branching story state, and overlapping work in SDK 0.3.0.
+description: The sandbox, 9 permissions, spending limits, branching story state, and overlapping work in SDK 0.5.0.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.3.0`
+> **Applies to:** `@thelazyinn/sdk` `0.5.0`
 
 The Lazy Inn runs every addon—including the bundled ones—through the same isolated sandbox and typed RPC bridge. Understanding these rules saves hours of debugging.
 
@@ -25,8 +25,8 @@ Declare only what you actually use in `manifest.json`:
 | `story.write` | Editing/adding/deleting/restoring messages, cast changes, story options, story notes |
 | `chat.control` | Sending messages, triggering/stopping/regenerating replies, undo, composer edits, scrolling, opening the drawer |
 | `chat.look` | `inn.draw.*` rules (`part`, `look`, `marks`, `takeover`) and `chatCss` |
-| `prompt` | `inn.prompt.inject`, `inn.change.prompt`, `inn.preset.*`, `chat.memory.*`, `chat.lastPrompt` |
-| `ai` | `inn.ai.ask` and `inn.ai.countTokens` |
+| `prompt` | `inn.prompt.inject`, `inn.change.message`, `inn.change.reply` and `inn.change.speaker`, `inn.preset.*`, `chat.memory.*`, `chat.lastPrompt` |
+| `ai` | `inn.ai.ask`, `decide`, `picture`, `readAloud` and `countTokens` |
 | `library.read` | Reading characters, personas, presets, and lorebooks |
 | `library.write` | Saving or deleting presets and lorebooks |
 | `network` | `inn.net.fetch` to declared `hosts` or a user-configured `server` setting |
@@ -38,7 +38,7 @@ Everything is checked against the user’s **approved snapshot**, not just the m
 To prevent runaway loops or surprise API bills, each addon runs under enforced defaults:
 
 - **Startup:** `register(inn)` must finish within **10 seconds**.
-- **AI calls:** `10` calls per turn, `60` calls per hour, `300,000` tokens per hour.
+- **AI calls:** `10` calls per turn, `60` calls per hour, `300,000` tokens per hour. A picture counts as 30,000 tokens (about ten an hour), and reading aloud as 5 for each letter.
 - **Prompt injections:** `2,000` tokens budget per addon by default.
 - **Tool timeout:** long-running tools reset their timer whenever they call `run.report(progress)`—report progress during slow work, or return a `later` promise for background completion.
 

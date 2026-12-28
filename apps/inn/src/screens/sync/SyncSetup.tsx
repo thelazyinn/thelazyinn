@@ -36,19 +36,13 @@ type Stage =
 /** From nothing to syncing: the storage, then a new sync or the one already in it. */
 export function SyncSetup({
   onDone,
-  onJoined,
   onCancel,
-  isJoining = false,
 }: {
   onDone: () => void;
-  /** Instead of `onDone` when this device joined a sync that was already there. */
-  onJoined?: () => void;
   /** Leaves the setup before anything is joined or started. */
-  onCancel?: () => void;
-  /** A join is already under way, as after the page was reloaded. */
-  isJoining?: boolean;
+  onCancel: () => void;
 }) {
-  const [step, setStep] = useState<Stage>(isJoining ? { name: "joined" } : { name: "storage" });
+  const [step, setStep] = useState<Stage>({ name: "storage" });
   const { data: saved } = useQuery("sync.storage", undefined);
   if (saved === undefined) return <Loading />;
   if (step.name === "storage") {
@@ -57,14 +51,15 @@ export function SyncSetup({
         <StepHeader title="Where should your stories be kept?">
           Use the same storage account on each of your devices. They find each other there.
         </StepHeader>
-        <StorageForm saved={saved} onDone={() => setStep({ name: "choose" })} />
-        {onCancel && (
-          <Actions>
-            <Button look="quiet" onClick={onCancel}>
-              Cancel
-            </Button>
-          </Actions>
-        )}
+        <StorageForm
+          saved={saved?.kind === "addon" ? null : saved}
+          onDone={() => setStep({ name: "choose" })}
+        />
+        <Actions>
+          <Button look="quiet" onClick={onCancel}>
+            Cancel
+          </Button>
+        </Actions>
       </div>
     );
   }
@@ -72,7 +67,7 @@ export function SyncSetup({
     return <Started isLocked={step.isLocked} onDone={onDone} />;
   }
   if (step.name === "joined")
-    return <Joining onDone={onJoined ?? onDone} onLeft={() => setStep({ name: "storage" })} />;
+    return <Joining onDone={onDone} onLeft={() => setStep({ name: "storage" })} />;
   return (
     <Choose
       onBack={() => setStep({ name: "storage" })}
@@ -163,7 +158,7 @@ function useSubmit(
 
 function Working({ children }: { children: string }) {
   return (
-    <div className="flex items-center gap-2 text-[13px] leading-snug text-muted">
+    <div className="flex items-center gap-2 text-label leading-snug text-muted">
       <Spinner label="Working" />
       <span role="status">{children}</span>
     </div>
@@ -233,7 +228,7 @@ function JoinForm({
         {CAN_REPORT && <ReportToggle />}
       </div>
       {status.state === "off" && (
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Stories already on this device are kept, and a safety copy is made first.
         </p>
       )}
@@ -332,7 +327,7 @@ function Started({ isLocked, onDone }: { isLocked: boolean; onDone: () => void }
             <>
               <ActivityLine activity={status.activity} />
               {!status.activity && <ProgressBar label="Saving to your storage" />}
-              <p className="text-[13px] leading-snug text-muted">
+              <p className="text-label leading-snug text-muted">
                 A long history takes a while. You can carry on while this finishes.
               </p>
             </>
@@ -342,7 +337,7 @@ function Started({ isLocked, onDone }: { isLocked: boolean; onDone: () => void }
           )}
         </Step>
       </Steps>
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         To add a device, open Set up sync there and sign in to the same storage.
         {isLocked && " It asks for your sync password once."} It doesn't need this device to be on.
       </p>
@@ -393,7 +388,7 @@ function Joining({ onDone, onLeft }: { onDone: () => void; onLeft: () => void })
         >
           {!hasStories && !isProblem && activity && <ActivityLine activity={activity} />}
           {isEarly && (
-            <p className="text-[13px] leading-snug text-muted">
+            <p className="text-label leading-snug text-muted">
               Your other device is still saving its stories. They show up here once it has. Keep The
               LazyInn open there until then.
             </p>

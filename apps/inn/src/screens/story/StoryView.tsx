@@ -3,10 +3,12 @@ import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight, Wand2 } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useEngineEvent, useIsWide } from "../../lib/engine";
 import type { ErrorAction } from "../../lib/errors";
-import { swap } from "../../lib/nav";
+import { go, swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
+import { isHandheld } from "../../lib/sizes";
 import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton } from "../../ui/controls";
+import { Island } from "../../ui/glass";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import {
@@ -18,36 +20,48 @@ import {
 } from "../addons/AddonDraw";
 import { OwnPanel, type SpotId, type SpotRect } from "../addons/OwnPanel";
 import { ROOM_FOR_DOCK_AND_DETAILS } from "../addons/windowLogic";
-import { bubbleSlot, dockSlot } from "../addons/windowSlots";
+import { columnSlot, dockSlot, stageSlot } from "../addons/windowSlots";
 import { pictureJobs } from "../pictures/jobs";
 import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
 import { StoryConflict } from "../sync/ConflictSheets";
+import { dictation } from "../voice/dictation";
+import { ReadingPill } from "../voice/MessageReading";
+import { player, readAloud } from "../voice/player";
+import { useVoiceCast, VoicesNote } from "../voice/VoiceCast";
+import { VoiceMode } from "../voice/VoiceMode";
 import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
 import { Composer, type Restored } from "./Composer";
+import { castColors } from "./castColors";
 import { DetailsDrawer } from "./DetailsDrawer";
 import { useReplyHaptics } from "./haptics";
+import { useKeyboardGlide } from "./keyboardGlide";
 import { MemoryGauge } from "./MemoryGauge";
 import { MemorySheet } from "./MemorySheet";
 import { MessageList } from "./MessageList";
 import { OpeningSheet } from "./OpeningSheet";
 import { PromptInspector } from "./PromptInspector";
 import { ReplyProblem } from "./ReplyProblem";
+import { SetupNote } from "./SetupNote";
 import { TurnLine } from "./TurnLine";
 import { useMemory } from "./useMemory";
 import { isDraftTurn, useStory } from "./useStory";
+
+const NOTHING: StoredMessage[] = [];
 
 /** Stories already asked about missing Looks this session. */
 const askedForLooks = new Set<string>();
 
 export function StoryView({
   chatId,
+  isTalking,
   isListOpen,
   onToggleList,
 }: {
   chatId: string;
+  isTalking: boolean;
   isListOpen: boolean;
   onToggleList: () => void;
 }) {
@@ -58,6 +72,7 @@ export function StoryView({
   const [isDetails, setDetails] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"story" | "preset">("story");
   const [focusAddons, setFocusAddons] = useState(0);
+  const [focusVoices, setFocusVoices] = useState(0);
   const [isMemory, setMemory] = useState(false);
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
@@ -65,7 +80,12 @@ export function StoryView({
   const [peeked, setPeeked] = useState<CastMember>();
   const [isPeeking, setPeeking] = useState(false);
   const [missingLooks, setMissingLooks] = useState<{ messageId: string; people: LooksOf[] }>();
-  useReplyHaptics(messages, turn);
+  useReplyHaptics(isTalking ? NOTHING : messages, isTalking ? null : turn);
+  const wasInStory = useRef(false);
+  useEffect(() => {
+    if (!isTalking) wasInStory.current = true;
+  }, [isTalking]);
+  const stopTalking = () => (wasInStory.current ? window.history.back() : swap("story", chatId));
   const [scrollToEnd, setScrollToEnd] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<{ messageId: string; seq: number } | null>(null);
   const [takeoverProblem, setTakeoverProblem] = useState<string | null>(null);
@@ -80,6 +100,15 @@ export function StoryView({
     rowWatch.current.observe(row);
   }, []);
 
+  const [remembered, setRemembered] = useState(0);
+  useEngineEvent("changed", ({ what, ids }) => {
+    if (what !== "memory" || !ids.includes(chatId)) return;
+    // Measuring reads the whole story, so it waits until every chapter is there.
+    void ask("memory.state", { chatId }).then(
+      ({ kind }) => kind !== "writing" && setRemembered((times) => times + 1),
+      () => undefined,
+    );
+  });
   const measureKey = JSON.stringify([
     messages.at(-1)?.id,
     messages.at(-1)?.status,
@@ -90,6 +119,8 @@ export function StoryView({
     meta?.presetValues,
     meta?.cast.map((m) => [m.id, m.isMuted, m.hasLeft, m.model]),
     meta?.notes,
+    meta?.own.rememberStories,
+    remembered,
   ]);
   const { memory, error: memoryError } = useMemory(chatId, measureKey, turn !== null || !meta);
 
@@ -185,6 +216,15 @@ export function StoryView({
           if (missing.length) setMissingLooks({ messageId: message.id, people: missing });
           else start();
         }),
+      fork: (message) =>
+        run(async () => {
+          const { id } = await ask("chats.fork", {
+            chatId: now().chatId,
+            messageId: message.id,
+          });
+          go("story", id);
+          now().toast("This is a new story. The first one stays as it was.");
+        }),
       continueReply: (message) =>
         run(() => ask("turn.continue", { chatId: now().chatId, messageId: message.id })),
       setStart: (message) =>
@@ -221,6 +261,9 @@ export function StoryView({
       setDrawerTab("story");
       if (event.tab === "addons") setFocusAddons((n) => n + 1);
       setDetails(true);
+    } else if (event.kind === "readAloud") {
+      const isFree = !isTalking && !dictation.state();
+      if (document.visibilityState === "visible" && isFree) readAloud(event.messageId);
     } else if (event.kind === "scrollTo") {
       if (event.messageId === "latest") setScrollToEnd((n) => n + 1);
       else setScrollTarget((prev) => ({ messageId: event.messageId, seq: (prev?.seq ?? 0) + 1 }));
@@ -269,6 +312,7 @@ export function StoryView({
         <StoryDrawProvider chatId={chatId} takeoverCrashed={takeoverProblem !== null}>
           <StoryColumn
             chatId={chatId}
+            isTalking={isTalking}
             meta={meta}
             story={story}
             turn={turn}
@@ -294,6 +338,15 @@ export function StoryView({
             attempt={attempt}
             actions={actions}
             onOpenMemory={() => setMemory(true)}
+            onOpenPreset={() => {
+              setDrawerTab("preset");
+              setDetails(true);
+            }}
+            onOpenVoices={() => {
+              setDrawerTab("story");
+              setFocusVoices((n) => n + 1);
+              setDetails(true);
+            }}
             takeoverProblem={takeoverProblem}
             onTakeoverProblem={setTakeoverProblem}
             restored={restored}
@@ -320,6 +373,7 @@ export function StoryView({
           tab={drawerTab}
           onTabChange={setDrawerTab}
           focusAddons={focusAddons}
+          focusVoices={focusVoices}
           chatId={chatId}
           meta={meta}
           isBusy={isBusy}
@@ -353,6 +407,9 @@ export function StoryView({
             });
           }}
         />
+        {isTalking && (
+          <VoiceMode chatId={chatId} meta={meta} messages={messages} onClose={stopTalking} />
+        )}
         <PromptInspector
           isOpen={isInspecting}
           onClose={() => setInspecting(false)}
@@ -365,6 +422,7 @@ export function StoryView({
 
 function StoryColumn({
   chatId,
+  isTalking,
   meta,
   story,
   turn,
@@ -390,6 +448,8 @@ function StoryColumn({
   attempt,
   actions,
   onOpenMemory,
+  onOpenPreset,
+  onOpenVoices,
   takeoverProblem,
   onTakeoverProblem,
   restored,
@@ -398,6 +458,7 @@ function StoryColumn({
   restored: Restored | undefined;
   onRestore: (text: string) => void;
   chatId: string;
+  isTalking: boolean;
   meta: NonNullable<ReturnType<typeof useStory>["meta"]>;
   story: ReturnType<typeof useStory>;
   turn: ReturnType<typeof useStory>["turn"];
@@ -423,11 +484,32 @@ function StoryColumn({
   attempt: ReturnType<typeof useFeedback>["attempt"];
   actions: StoryActions;
   onOpenMemory: () => void;
+  onOpenPreset: () => void;
+  onOpenVoices: () => void;
   takeoverProblem: string | null;
   onTakeoverProblem: (problem: string | null) => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const composerWrapRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const isTouch = isHandheld();
+  useEffect(() => {
+    const head = headRef.current;
+    const column = head?.parentElement;
+    if (!isTouch || !head || !column) return;
+    const sync = () => column.style.setProperty("--head-h", `${head.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(head);
+    return () => {
+      observer.disconnect();
+      column.style.removeProperty("--head-h");
+    };
+  }, [isTouch]);
+  useEffect(() => {
+    stageSlot(stageRef.current);
+    return () => stageSlot(null);
+  }, []);
   const [isOpening, setOpening] = useState(false);
   const draw = useStoryDraw();
   const headerHidden = useIsPartHidden("chat.header");
@@ -443,7 +525,35 @@ function StoryColumn({
     // A failure after the user's message, or inside a reply, is shown in the chat itself.
     if (outcome?.error && !outcome.messageId && lastRole !== "user") showError(outcome.error);
   }, [outcome, lastRole, showError]);
-  const mainModel = useSettings()?.mainModel ?? null;
+  const settings = useSettings();
+  const mainModel = settings?.mainModel ?? null;
+  const readsReplies =
+    !isTalking &&
+    (meta.own.readReplies ?? settings?.readReplies) === true &&
+    settings?.speechModel != null;
+  const readingPill = <ReadingPill messages={story.messages} cast={meta.cast} />;
+  const voices = useVoiceCast(chatId);
+  const onSent = () => {
+    if (readsReplies) player.unlock();
+    setScrollToEnd((n) => n + 1);
+  };
+  /** Messages that were here before a turn wrote into them, as when a reply is continued. */
+  const known = useRef<{ turnId: string; ids: Set<string> }>(undefined);
+  useEngineEvent("turn", ({ chatId: id, turnId }) => {
+    if (id !== chatId || known.current?.turnId === turnId) return;
+    known.current = { turnId, ids: new Set(story.messages.map((message) => message.id)) };
+  });
+  useEngineEvent("reply", ({ chatId: id, messageId, kind }) => {
+    if (id !== chatId || kind !== "text" || !readsReplies || known.current?.ids.has(messageId)) {
+      return;
+    }
+    // The story may have been opened in the middle of the turn, which then wasn't seen to begin.
+    known.current ??= { turnId: "", ids: new Set() };
+    known.current.ids.add(messageId);
+    if (document.visibilityState === "visible" && !dictation.state()) {
+      readAloud(messageId, { isAutomatic: true });
+    }
+  });
   const firstPerson = people.find((member) => !member.isMuted);
   const names = people.map((member) => member.name).join(", ");
   const castLine = names === meta.title ? "" : names;
@@ -455,10 +565,53 @@ function StoryColumn({
       onChange={(model) => void attempt(() => ask("chats.update", { id: chatId, model }))}
     />
   );
+  // The portraits already say who is in it, and both lines of names would be cut off.
+  const isPhone = isTouch && !isWide;
+  const about = (
+    <>
+      <div className="flex shrink-0 items-center -space-x-2 pl-0.5 touch:pl-0">
+        {people.slice(0, 3).map((member) => (
+          <button
+            key={member.id}
+            type="button"
+            aria-label={`Look at ${member.name}`}
+            disabled={!member.characterId}
+            onClick={() => actions.peek(member)}
+            className="rounded-tail transition-transform duration-(--inn-time-pop) ease-spring enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+          >
+            <Portrait
+              name={member.name}
+              hash={member.avatarHash}
+              className={cx(
+                "ring-2 ring-bg",
+                isTouch ? "aspect-square w-9 rounded-full" : "w-6 rounded-tail",
+              )}
+              letterClassName="text-tiny"
+            />
+          </button>
+        ))}
+      </div>
+      <div className={cx("flex min-w-0 flex-col justify-center", !isTouch && "flex-1 px-1")}>
+        <h1 className="truncate text-sm font-semibold tracking-tight touch:text-label touch:leading-tight">
+          {meta.title}
+        </h1>
+        <div className="flex min-w-0 items-center gap-1 text-xs text-muted touch:leading-tight">
+          {castLine && !isPhone && <span className="min-w-0 truncate">{castLine}</span>}
+          {(!isWide || isTouch) && (
+            <>
+              {castLine && !isPhone && <span aria-hidden>·</span>}
+              {modelChip}
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
   const takeover = draw?.drawData?.takeover.active ?? null;
   const isTakeoverActive = takeover !== null && takeoverProblem === null;
   const [spots, setSpots] = useState<Partial<Record<SpotId, SpotRect | null>>>({});
 
+  useKeyboardGlide(stageRef, composerWrapRef);
   const takeoverKey = takeover ? `${chatId}:${takeover.addonId}:${takeover.frame}` : chatId;
   useEffect(() => {
     void takeoverKey;
@@ -517,139 +670,116 @@ function StoryColumn({
       style={{ contain: "strict" }}
     >
       <div data-addon-css className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        {headerHidden && (
-          <div
-            className={cx(
-              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
-              isDetails
-                ? "max-lg:pr-[var(--inn-win-controls-right)]"
-                : "pr-[var(--inn-win-controls-right)]",
-            )}
-          >
-            <div className="flex min-h-10 items-center gap-2 px-2.5">
-              {!isWide ? (
-                <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                  <ArrowLeft />
-                </IconButton>
-              ) : (
-                <IconButton
-                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
-                  size="sm"
-                  onClick={onToggleList}
-                >
-                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-                </IconButton>
+        <div ref={headRef} className="inn-story-head shrink-0">
+          {headerHidden && (
+            <div
+              className={cx(
+                "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+                isDetails
+                  ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                  : "pr-[var(--inn-win-controls-right)]",
               )}
-              <div className="flex-1" />
-              {tray}
-              <IconButton
-                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-                size="sm"
-                onClick={() => setDetails((open) => !open)}
-              >
-                <PanelRight />
-              </IconButton>
-            </div>
-          </div>
-        )}
-        <PartSlot part="chat.header">
-          <header
-            className={cx(
-              "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
-              isDetails
-                ? "max-lg:pr-[var(--inn-win-controls-right)]"
-                : "pr-[var(--inn-win-controls-right)]",
-            )}
-          >
-            <div className="flex min-h-13 items-center gap-1.5 px-2.5 md:px-3.5">
-              {!isWide && (
-                <IconButton label="Back to stories" size="sm" onClick={goBack}>
-                  <ArrowLeft />
-                </IconButton>
-              )}
-              {isWide && (
-                <IconButton
-                  label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
-                  size="sm"
-                  onClick={onToggleList}
-                >
-                  {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-                </IconButton>
-              )}
-              <div className="flex shrink-0 items-center -space-x-2 pl-0.5">
-                {people.slice(0, 3).map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-label={`Look at ${member.name}`}
-                    disabled={!member.characterId}
-                    onClick={() => actions.peek(member)}
-                    className="rounded-lg transition-transform duration-200 enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+            >
+              <div className="flex min-h-10 items-center gap-2 px-2.5">
+                {!isWide ? (
+                  <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                    <ArrowLeft />
+                  </IconButton>
+                ) : (
+                  <IconButton
+                    label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                    size="sm"
+                    onClick={onToggleList}
                   >
-                    <Portrait
-                      name={member.name}
-                      hash={member.avatarHash}
-                      className="w-6 rounded-lg ring-2 ring-bg"
-                      letterClassName="text-[11px]"
-                    />
-                  </button>
-                ))}
+                    {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                  </IconButton>
+                )}
+                <div className="flex-1" />
+                {tray}
+                <IconButton
+                  label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
+                  size="sm"
+                  onClick={() => setDetails((open) => !open)}
+                >
+                  <PanelRight />
+                </IconButton>
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-center px-1">
-                <h1 className="truncate text-sm font-semibold tracking-tight">{meta.title}</h1>
-                <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
-                  {castLine && <span className="min-w-0 truncate">{castLine}</span>}
-                  {!isWide && (
-                    <>
-                      {castLine && <span aria-hidden>·</span>}
-                      {modelChip}
-                    </>
-                  )}
-                </div>
-              </div>
-              {isWide && modelChip}
-              {tray}
-              <IconButton
-                label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
-                size="sm"
-                aria-pressed={isDetails}
-                className={cx(isDetails && "bg-primary/12 text-primary")}
-                onClick={() => setDetails((open) => !open)}
-              >
-                <PanelRight />
-              </IconButton>
             </div>
-          </header>
-        </PartSlot>
-        {SHOW_SYNC && <StoryConflict chatId={chatId} />}
+          )}
+          <PartSlot part="chat.header">
+            <header
+              className={cx(
+                "inn-drag shrink-0 border-b border-hairline pt-[var(--inn-safe-top)] max-md:pl-[var(--inn-mac-controls-left)]",
+                isDetails
+                  ? "max-lg:pr-[var(--inn-win-controls-right)]"
+                  : "pr-[var(--inn-win-controls-right)]",
+              )}
+            >
+              <div className="flex min-h-13 items-center gap-1.5 px-2.5 touch:min-h-15 touch:gap-2 touch:px-3 md:px-3.5">
+                <Island>
+                  {isWide ? (
+                    <IconButton
+                      label={isListOpen ? "Hide story list (⌘B)" : "Show story list (⌘B)"}
+                      size="sm"
+                      onClick={onToggleList}
+                    >
+                      {isListOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                    </IconButton>
+                  ) : (
+                    <IconButton label="Back to stories" size="sm" onClick={goBack}>
+                      <ArrowLeft />
+                    </IconButton>
+                  )}
+                </Island>
+                {isTouch ? (
+                  <div className="flex min-w-0 flex-1 justify-center">
+                    <Island isTitle>{about}</Island>
+                  </div>
+                ) : (
+                  about
+                )}
+                {isWide && !isTouch && modelChip}
+                <Island>
+                  {tray}
+                  <IconButton
+                    label={isDetails ? "Hide story details (⌘\\)" : "About this story (⌘\\)"}
+                    size="sm"
+                    aria-pressed={isDetails}
+                    className={cx(isDetails && "bg-primary/12 text-primary")}
+                    onClick={() => setDetails((open) => !open)}
+                  >
+                    <PanelRight />
+                  </IconButton>
+                </Island>
+              </div>
+            </header>
+          </PartSlot>
+          {SHOW_SYNC && <StoryConflict chatId={chatId} />}
 
-        {takeover && takeoverProblem !== null && (
-          <div
-            role="status"
-            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-2 font-sans text-xs md:px-6"
-          >
-            <span className="text-muted">
-              <strong className="font-medium text-text">{takeover.name}</strong> stopped working, so
-              the regular chat is back. ({takeoverProblem})
-            </span>
-            <Button size="xs" onClick={() => onTakeoverProblem(null)}>
-              Try again
-            </Button>
-          </div>
-        )}
+          {takeover && takeoverProblem !== null && (
+            <div
+              role="status"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface px-3 py-2 font-sans text-xs md:px-6"
+            >
+              <span className="text-muted">
+                <strong className="font-medium text-text">{takeover.name}</strong> stopped working,
+                so the regular chat is back. ({takeoverProblem})
+              </span>
+              <Button size="xs" onClick={() => onTakeoverProblem(null)}>
+                Try again
+              </Button>
+            </div>
+          )}
 
-        {(!isTakeoverActive || !spots.belowHeader) && (
-          <PartSlot
-            part="chat.belowHeader"
-            className="mx-auto w-full max-w-[min(100%,var(--inn-chat-width))] shrink-0 px-3 pt-2 empty:hidden md:px-6"
-          />
-        )}
+          {(!isTakeoverActive || !spots.belowHeader) && (
+            <PartSlot
+              part="chat.belowHeader"
+              className="mx-auto w-full max-w-[min(100%,var(--inn-chat-width))] shrink-0 px-3 pt-2 empty:hidden md:px-6"
+            />
+          )}
+        </div>
 
         <div ref={stageRef} className="relative flex min-h-0 flex-1 flex-col">
-          <div
-            ref={bubbleSlot}
-            className="pointer-events-none absolute right-3 bottom-[calc(var(--composer-h,0px)+0.5rem)] z-20 flex flex-col items-end gap-2 empty:hidden"
-          />
           {isTakeoverActive && takeover ? (
             <>
               <div className="min-h-0 flex-1">
@@ -730,13 +860,19 @@ function StoryColumn({
                         <MemoryGauge memory={memory} error={memoryError} onOpen={onOpenMemory} />
                       </>
                     }
-                    onSent={() => setScrollToEnd((n) => n + 1)}
+                    onSent={onSent}
+                    above={readingPill}
                   />
                 </div>
               )}
             </>
           ) : (
             <>
+              <div
+                ref={columnSlot}
+                aria-hidden
+                className="invisible absolute h-0 w-(--inn-chat-width) max-w-full"
+              />
               <PartSlot
                 part="chat.background"
                 className="pointer-events-none absolute inset-0 overflow-hidden empty:hidden"
@@ -750,6 +886,16 @@ function StoryColumn({
                 sending={sending}
                 scrollToEnd={scrollToEnd}
                 scrollTarget={scrollTarget}
+                note={
+                  voices?.pickedFor
+                    ? {
+                        messageId: voices.pickedFor,
+                        content: (
+                          <VoicesNote chatId={chatId} cast={voices} onChange={onOpenVoices} />
+                        ),
+                      }
+                    : null
+                }
                 onLoadOlder={async () => {
                   await attempt(() => story.loadOlder());
                 }}
@@ -807,9 +953,13 @@ function StoryColumn({
                       </Button>
                     </div>
                   )}
+                {meta.setup && (meta.setup.status === "running" || story.messages.length <= 1) && (
+                  <SetupNote chatId={chatId} setup={meta.setup} onChange={onOpenPreset} />
+                )}
                 {turn && !isDraftTurn(turn) && (
                   <PartSlot part="reply.waiting" when={turnWhen}>
                     <TurnLine
+                      tint={castColors(meta.cast).get(speaker?.id ?? "")}
                       chatId={chatId}
                       turn={turn}
                       member={speaker}
@@ -842,7 +992,7 @@ function StoryColumn({
               />
               <div
                 ref={composerWrapRef}
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+                className="pointer-events-none absolute right-[var(--room-right,0px)] bottom-0 left-[var(--room-left,0px)] z-10"
               >
                 <Composer
                   key={chatId}
@@ -858,7 +1008,8 @@ function StoryColumn({
                     </>
                   }
                   restored={restored}
-                  onSent={() => setScrollToEnd((n) => n + 1)}
+                  onSent={onSent}
+                  above={readingPill}
                 />
               </div>
             </>

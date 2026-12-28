@@ -175,6 +175,13 @@ export function createAddonSend(http: typeof CapacitorHttp): Send {
   };
 }
 
+type ReplyEvent = { id: string } & (
+  | { type: "head"; status: number; headers: Record<string, string> }
+  | { type: "chunk"; bytes: string }
+  | { type: "end" }
+  | { type: "error"; message: string }
+);
+
 /** The app's own plugin: Android's built-in requests refuse PROPFIND and MKCOL. */
 export type InnRequestPlugin = {
   request(options: {
@@ -186,8 +193,21 @@ export type InnRequestPlugin = {
     body?: string;
     followRedirects: boolean;
   }): Promise<{ status: number; headers: Record<string, string>; body: string }>;
+  /** The reply comes as `reply` events, its body in base64 pieces. */
+  stream?(options: {
+    id: string;
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+    followRedirects: boolean;
+  }): Promise<void>;
   cancel(options: { id: string }): Promise<void>;
   openBrowser?(options: { url: string }): Promise<void>;
+  addListener?(
+    event: "reply",
+    listener: (data: ReplyEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   addListener?(
     event: "redirect",
     listener: (data: { url: string }) => void,
@@ -197,6 +217,80 @@ export type InnRequestPlugin = {
     listener: () => void,
   ): Promise<{ remove: () => Promise<void> }>;
 };
+
+/** Requests with bytes both ways, whose reply arrives piece by piece and can be cancelled. */
+export function createBytesSend(plugin: InnRequestPlugin | undefined, whole: Send): Send {
+  if (!plugin?.stream || !plugin.addListener) return whole;
+  const handlers = new Map<string, (event: ReplyEvent) => void>();
+  const listening = plugin.addListener("reply", (event) => handlers.get(event.id)?.(event));
+  globalThis.addEventListener?.("pagehide", () => {
+    for (const id of handlers.keys()) void plugin.cancel({ id });
+  });
+
+  return async (url, request) => {
+    const { signal, body } = request;
+    await listening;
+    if (signal?.aborted) throw aborted();
+    const id = crypto.randomUUID();
+    return new Promise<Response>((resolve, reject) => {
+      let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const finish = () => {
+        handlers.delete(id);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const fail = (error: unknown) => {
+        finish();
+        if (controller) controller.error(error);
+        else reject(error);
+      };
+      const onAbort = () => {
+        fail(aborted());
+        void plugin.cancel({ id });
+      };
+      handlers.set(id, (event) => {
+        if (event.type === "chunk") controller?.enqueue(fromBase64(event.bytes));
+        else if (event.type === "error") fail(networkError(event.message));
+        else if (event.type === "end") {
+          finish();
+          controller?.close();
+        } else {
+          const { status, headers } = event;
+          const isRedirect = [301, 302, 303, 307, 308].includes(status);
+          if (status < 200 || status > 599 || (isRedirect && request.redirect === "error")) {
+            void plugin.cancel({ id });
+            fail(networkError(isRedirect ? "redirect rejected" : `Unknown status: ${status}`));
+            return;
+          }
+          const pieces = new ReadableStream<Uint8Array>({
+            start(c) {
+              controller = c;
+            },
+            cancel() {
+              finish();
+              return plugin.cancel({ id });
+            },
+          });
+          resolve(new Response(NO_BODY.has(status) ? null : pieces, { status, headers }));
+        }
+      });
+      signal?.addEventListener("abort", onAbort);
+      plugin
+        .stream?.({
+          id,
+          url,
+          method: request.method,
+          headers: request.headers,
+          ...(body !== undefined && {
+            body: toBase64(typeof body === "string" ? new TextEncoder().encode(body) : body),
+          }),
+          followRedirects: request.redirect === "follow",
+        })
+        .catch((error: unknown) => {
+          if (handlers.has(id)) fail(networkError((error as Error).message));
+        });
+    });
+  };
+}
 
 export function createStorageSend(plugin: InnRequestPlugin | undefined): Send {
   return async (url, request) => {

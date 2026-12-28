@@ -63,7 +63,7 @@ function MakeBackup() {
           : `Last backup: ${dateText(settings.lastBackupAt)}.`}
       </p>
       {isDue && (
-        <p role="status" className="rounded-xl bg-bg p-3 text-sm text-muted">
+        <p role="status" className="text-sm text-muted">
           {days === null
             ? "A backup protects your stories if this device is lost or cleared."
             : `It has been ${days} days since your last backup. A fresh one takes a moment.`}
@@ -102,6 +102,7 @@ function RestoreBackup({ onReplaced }: { onReplaced: (result: StartResult) => vo
   return (
     <Section
       title="Restore"
+      variant="plain"
       help="Choose a backup file. You see what is inside before anything changes."
     >
       <Button className="self-start" onClick={() => void pick()}>
@@ -126,7 +127,7 @@ function RestoreBackup({ onReplaced }: { onReplaced: (result: StartResult) => vo
         {found && (
           <div className="flex flex-col gap-4 text-sm">
             <div>
-              <h3 className="text-[13px] font-medium">In the backup</h3>
+              <h3 className="text-label font-medium">In the backup</h3>
               <p className="text-muted">Made {dateText(found.createdAt)}.</p>
               <p>{describeCounts(found.counts).join(", ") || "Nothing"}</p>
             </div>
@@ -179,9 +180,10 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
     <Section
       title="Safety copies"
       help="The inn keeps a copy before it restores a backup, updates how stories are saved, or first syncs with another device."
+      variant={copies.length === 0 ? "plain" : "card"}
     >
       {copies.length === 0 ? (
-        <p className="text-[13px] leading-snug text-muted">There are none right now.</p>
+        <p className="text-label leading-snug text-muted">There are none right now.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {copies.map((copy) => (

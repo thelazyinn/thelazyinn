@@ -10,8 +10,16 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ask, type Query, useQuery } from "../../lib/engine";
+import type { GuidePage } from "../../lib/guidePages";
 import { swap } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import {
@@ -20,18 +28,28 @@ import {
   cx,
   Field,
   IconButton,
-  TAB_BAR,
-  Tab,
+  Segments,
   TextArea,
   TextInput,
   Toggle,
 } from "../../ui/controls";
+import { Guide } from "../../ui/Guide";
 import { Loading } from "../../ui/layout";
 import { SidePanel, Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { StoryWords } from "../voice/StoryWords";
+import { useVoiceCast, VoiceCast } from "../voice/VoiceCast";
 import { CastSection } from "./CastSection";
 import { LorebooksSection } from "./LorebooksSection";
 import { NotesSection } from "./NotesSection";
+import {
+  isGroup,
+  StoryGroupReplies,
+  StoryLanguage,
+  StoryNarrator,
+  StoryPictures,
+  StoryReading,
+} from "./OwnChoices";
 import { PresetSettings, ReplySettings } from "./ReplySettings";
 import type { StoryMeta } from "./useStory";
 import { useStoryMenu } from "./useStoryMenu";
@@ -44,10 +62,12 @@ const subscribeDock = (listener: () => void) => {
 const useCanDock = () => useSyncExternalStore(subscribeDock, () => desktopDock.matches);
 
 const FOLDS_STORAGE_KEY = "lazyinn.storyDrawer.folds";
-type FoldKey = "writing" | "addons" | "notes" | "lorebooks" | "tools";
+type FoldKey = "writing" | "voices" | "pictures" | "addons" | "notes" | "lorebooks" | "tools";
 type FoldState = Record<FoldKey, boolean>;
 const DEFAULT_FOLDS: FoldState = {
   writing: false,
+  voices: false,
+  pictures: false,
   addons: false,
   notes: false,
   lorebooks: false,
@@ -61,6 +81,8 @@ function loadFolds(): FoldState {
     const parsed = JSON.parse(raw) as Partial<FoldState>;
     return {
       writing: parsed.writing === true,
+      voices: parsed.voices === true,
+      pictures: parsed.pictures === true,
       addons: parsed.addons === true,
       notes: parsed.notes === true,
       lorebooks: parsed.lorebooks === true,
@@ -82,7 +104,7 @@ function saveFolds(next: FoldState): void {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-hairline py-4 first:pt-1 last:border-b-0">
-      <h3 className="mb-2.5 text-[13px] font-semibold tracking-tight text-text">{title}</h3>
+      <h3 className="mb-2.5 text-label font-semibold tracking-tight text-text">{title}</h3>
       {children}
     </section>
   );
@@ -91,18 +113,21 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function FoldableBlock({
   title,
   summary,
+  guide,
   isOpen,
   onToggle,
   children,
 }: {
   title: string;
   summary: string;
+  guide: GuidePage;
   isOpen: boolean;
   onToggle: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <section className="border-b border-hairline py-1.5">
+    <section className="relative border-b border-hairline py-1.5">
+      {isOpen && <Guide page={guide} about={title} className="absolute! top-3.5 right-0 z-10" />}
       <button
         type="button"
         aria-expanded={isOpen}
@@ -110,14 +135,11 @@ function FoldableBlock({
         className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left transition-colors hover:text-primary"
       >
         <ChevronRight
-          className={cx(
-            "size-4 shrink-0 text-muted transition-transform duration-150",
-            isOpen && "rotate-90",
-          )}
+          className={cx("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-90")}
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold tracking-tight text-text">{title}</span>
+          <span className="block text-label font-semibold tracking-tight text-text">{title}</span>
           {!isOpen && <span className="block truncate text-xs text-muted">{summary}</span>}
         </span>
       </button>
@@ -138,6 +160,7 @@ export function DetailsDrawer({
   tab,
   onTabChange,
   focusAddons,
+  focusVoices,
   chatId,
   meta,
   isBusy,
@@ -150,6 +173,7 @@ export function DetailsDrawer({
   tab: "story" | "preset";
   onTabChange: (tab: "story" | "preset") => void;
   focusAddons?: number;
+  focusVoices?: number;
   chatId: string;
   meta: StoryMeta;
   isBusy: boolean;
@@ -202,15 +226,42 @@ export function DetailsDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, canDock, onClose]);
 
-  useEffect(() => {
-    if (!focusAddons) return;
+  const voicesFold = useRef<HTMLDivElement>(null);
+  const openFold = useCallback((key: FoldKey) => {
     setFolds((prev) => {
-      if (prev.addons) return prev;
-      const next = { ...prev, addons: true };
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
       saveFolds(next);
       return next;
     });
-  }, [focusAddons]);
+  }, []);
+  useEffect(() => {
+    if (focusAddons) openFold("addons");
+  }, [focusAddons, openFold]);
+  useEffect(() => {
+    if (!focusVoices) return;
+    openFold("voices");
+    const timer = setTimeout(
+      () => voicesFold.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      400,
+    );
+    return () => clearTimeout(timer);
+  }, [focusVoices, openFold]);
+  const settings = useSettings();
+  const voices = useVoiceCast(isOpen ? chatId : null);
+  const hasDictation = settings?.dictationModel != null;
+  const ownVoices = voices?.people.filter((person) => person.isChosen).length ?? 0;
+  const voicesSummary = !voices
+    ? "Language and unusual words"
+    : ownVoices > 0
+      ? `${ownVoices} chosen by you`
+      : "Picked by the app";
+
+  const picturesSummary = !settings?.picturePainter
+    ? "Nobody paints yet"
+    : meta.aiPictures
+      ? "The AI may add some"
+      : "Only when you ask";
 
   const writingSummary = meta.model?.modelId ?? "Main model";
 
@@ -243,29 +294,19 @@ export function DetailsDrawer({
 
   const toolsSummary = "Inspect prompt, export story";
 
+  const guide = tab === "preset" ? "presets" : "story-panel";
+  const about = tab === "preset" ? "Presets" : "About this story";
   const tabBar = (
-    <div role="tablist" aria-label="Drawer sections" className={TAB_BAR}>
-      {(
-        [
-          { id: "story", label: "Story" },
-          { id: "preset", label: "Preset" },
-        ] as const
-      ).map((item) => {
-        const selected = tab === item.id;
-        return (
-          <Tab
-            key={item.id}
-            layoutId="drawer-tab-underline"
-            isCurrent={selected}
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onTabChange(item.id)}
-          >
-            {item.label}
-          </Tab>
-        );
-      })}
-    </div>
+    <Segments
+      kind="tabs"
+      label="Drawer sections"
+      value={tab}
+      onChange={(value) => onTabChange(value as typeof tab)}
+      options={[
+        { value: "story", label: "Story" },
+        { value: "preset", label: "Preset" },
+      ]}
+    />
   );
 
   const storyTab = (
@@ -302,18 +343,55 @@ export function DetailsDrawer({
           replacing={replacing}
           onReplacing={onReplacing}
         />
+        {isGroup(meta) && (
+          <div className="mt-4">
+            <StoryGroupReplies chatId={chatId} meta={meta} />
+          </div>
+        )}
       </Block>
       <FoldableBlock
         title="How the AI writes"
         summary={writingSummary}
+        guide="models"
         isOpen={folds.writing}
         onToggle={(open) => setFold("writing", open)}
       >
         <ReplySettings chatId={chatId} meta={meta} />
       </FoldableBlock>
+      {(voices || hasDictation) && (
+        <FoldableBlock
+          title={voices ? "Voices" : "Dictation"}
+          summary={voicesSummary}
+          guide="reading-aloud"
+          isOpen={folds.voices}
+          onToggle={(open) => setFold("voices", open)}
+        >
+          <div ref={voicesFold} className="flex scroll-mt-14 flex-col gap-5">
+            {voices && (
+              <VoiceCast chatId={chatId} cast={voices} language={meta.own.voiceLanguage} />
+            )}
+            {voices && (
+              <StoryReading chatId={chatId} meta={meta} isPerformed={voices.isPerformed} />
+            )}
+            {voices && hasDictation && <StoryNarrator chatId={chatId} meta={meta} />}
+            <StoryLanguage chatId={chatId} meta={meta} />
+            <StoryWords chatId={chatId} />
+          </div>
+        </FoldableBlock>
+      )}
+      <FoldableBlock
+        title="Pictures"
+        summary={picturesSummary}
+        guide="pictures"
+        isOpen={folds.pictures}
+        onToggle={(open) => setFold("pictures", open)}
+      >
+        <StoryPictures chatId={chatId} meta={meta} />
+      </FoldableBlock>
       <FoldableBlock
         title="Addons"
         summary={addonsSummary}
+        guide="using-addons"
         isOpen={folds.addons}
         onToggle={(open) => setFold("addons", open)}
       >
@@ -322,6 +400,7 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Notes"
         summary={notesSummary}
+        guide="memory"
         isOpen={folds.notes}
         onToggle={(open) => setFold("notes", open)}
       >
@@ -330,6 +409,7 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Lorebooks"
         summary={lorebooksSummary}
+        guide="lorebooks"
         isOpen={folds.lorebooks}
         onToggle={(open) => setFold("lorebooks", open)}
       >
@@ -338,10 +418,11 @@ export function DetailsDrawer({
       <FoldableBlock
         title="Tools and export"
         summary={toolsSummary}
+        guide="story-panel"
         isOpen={folds.tools}
         onToggle={(open) => setFold("tools", open)}
       >
-        <div className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-card/70">
+        <div className="flex flex-col divide-y divide-hairline overflow-hidden rounded-control border border-hairline bg-card/70">
           <UtilityRow
             icon={<Eye />}
             label="Inspect prompt"
@@ -362,7 +443,7 @@ export function DetailsDrawer({
       </FoldableBlock>
       {deleteAction && (
         <div className="pt-4 pb-2">
-          <div className="overflow-hidden rounded-xl border border-hairline bg-card/70">
+          <div className="overflow-hidden rounded-control border border-hairline bg-card/70">
             <UtilityRow
               icon={<Trash2 />}
               label="Delete story…"
@@ -388,12 +469,13 @@ export function DetailsDrawer({
         <SidePanel isOpen={isOpen} side="right">
           <aside
             aria-label="About this story"
-            className="flex h-full w-84 shrink-0 flex-col border-l border-hairline bg-sidebar"
+            className="flex h-full w-[21rem] shrink-0 flex-col border-l border-hairline bg-sidebar"
           >
             <header className="inn-drag flex min-h-13 shrink-0 items-center gap-2 border-b border-hairline pr-[calc(0.5rem+var(--inn-win-controls-right))] pl-4">
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
                 About this story
               </h2>
+              <Guide page={guide} about={about} />
               <IconButton label="Close story details" size="sm" onClick={onClose}>
                 <X />
               </IconButton>
@@ -404,7 +486,7 @@ export function DetailsDrawer({
           </aside>
         </SidePanel>
       ) : (
-        <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story">
+        <Sheet isOpen={isOpen} onClose={onClose} side isTall title="About this story" guide={guide}>
           {content}
         </Sheet>
       )}
@@ -479,7 +561,7 @@ function StoryAddonsSection({
         </section>
       )}
       {list.length === 0 ? (
-        <p className="text-[13px] leading-snug text-muted">No story addons are turned on.</p>
+        <p className="text-label leading-snug text-muted">No story addons are turned on.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {list.map((addon) => (
@@ -558,9 +640,9 @@ function StoryAddonCard({
   };
 
   return (
-    <li className="rounded-xl border border-hairline bg-card/70 p-3">
+    <li className="rounded-control border border-hairline bg-card/70 p-3 touch:p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[13px] font-semibold">{addon.name}</span>
+        <span className="min-w-0 truncate text-label font-semibold">{addon.name}</span>
         <Toggle
           label="Use in this story"
           checked={addon.isEnabledInStory}
@@ -709,7 +791,7 @@ function QuickAction({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "flex flex-col items-center justify-center gap-1 rounded-xl border border-hairline py-2 text-xs font-medium transition-colors [&_svg]:size-4",
+        "flex flex-col items-center justify-center gap-1 rounded-control border border-hairline py-2 text-xs font-medium transition-colors [&_svg]:size-4",
         active
           ? "border-primary/40 bg-primary/12 text-primary"
           : "bg-card/70 text-muted hover:bg-accent hover:text-text",
@@ -737,7 +819,7 @@ function UtilityRow({
       type="button"
       onClick={onClick}
       className={cx(
-        "flex min-h-10 w-full items-center gap-2.5 px-3 text-left text-[13px] font-medium transition-colors hover:bg-accent/70 md:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0",
+        "flex min-h-10 w-full items-center gap-2.5 px-3 text-left text-label font-medium transition-colors hover:bg-accent/70 pointer-fine:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0",
         isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
       )}
     >

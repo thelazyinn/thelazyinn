@@ -2,6 +2,7 @@ import type { StoredMessage } from "@thelazyinn/core";
 import {
   Copy,
   Flag,
+  GitFork,
   ImagePlus,
   MoreHorizontal,
   Pencil,
@@ -11,11 +12,14 @@ import {
   Trash2,
   Undo2,
   UserRound,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { cx, IconButton } from "../../ui/controls";
 import { Menu, type MenuItem, Sheet } from "../../ui/overlays";
+import { player, readAloud, useReading } from "../voice/player";
 import { useAddonItems } from "./AddonBits";
 import { type StoryActions, textOf } from "./actions";
 
@@ -44,9 +48,22 @@ export function useMessageMenuItems({
   const isStreaming = message.status === "streaming";
   const hasText = textOf(message).length > 0;
   const addonItems = useAddonItems("message.menu", actions.chatId, message.id);
-  const hasPainter = useSettings()?.picturePainter != null;
+  const settings = useSettings();
+  const hasPainter = settings?.picturePainter != null;
+  const isReading = useReading()?.id === message.id;
   return [
     hasText && { label: "Copy", icon: <Copy />, onSelect: () => actions.copy(message) },
+    hasText &&
+      (isReading
+        ? { label: "Stop reading", icon: <VolumeX />, onSelect: player.stop }
+        : settings?.speechModel
+          ? { label: "Read aloud", icon: <Volume2 />, onSelect: () => readAloud(message.id) }
+          : {
+              label: "Read aloud",
+              icon: <Volume2 />,
+              hint: "Choose a voice in Settings first",
+              onSelect: () => go("settings", "models", "voice"),
+            }),
     { label: "Edit", icon: <Pencil />, isDisabled: isBusy || isStreaming, onSelect: onEdit },
     isLastUser && {
       label: "Take back",
@@ -100,10 +117,17 @@ export function useMessageMenuItems({
             label: "Illustrate this moment",
             icon: <ImagePlus />,
             hint: "Choose a painter in Settings first",
-            onSelect: () => go("settings", "pictures"),
+            onSelect: () => go("settings", "models", "pictures"),
           }),
     ...addonItems,
     "line",
+    {
+      label: "New story from here",
+      icon: <GitFork />,
+      hint: "Copies the story up to this message",
+      isDisabled: isBusy || isStreaming,
+      onSelect: () => actions.fork(message),
+    },
     isStart
       ? {
           label: "Let the AI read from the beginning",
@@ -157,7 +181,7 @@ export function MessageActionSheet({
                 item.onSelect();
               }}
               className={cx(
-                "flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-45",
+                "flex min-h-10 items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-45",
                 item.isDanger && "text-danger",
               )}
             >
@@ -185,6 +209,7 @@ export function MessageActions({
   isStart,
   others,
   onEdit,
+  isInRow,
   className,
 }: {
   message: StoredMessage;
@@ -195,10 +220,14 @@ export function MessageActions({
   isStart: boolean;
   others: Other[];
   onEdit: () => void;
+  /** Has a row of its own under the message, so nothing is covered and touch screens show it. */
+  isInRow: boolean;
   className?: string;
 }) {
   const isStreaming = message.status === "streaming";
   const hasText = textOf(message).length > 0;
+  const canRead = useSettings()?.speechModel != null;
+  const isReading = useReading()?.id === message.id;
   const items = useMessageMenuItems({
     message,
     actions,
@@ -212,7 +241,10 @@ export function MessageActions({
   return (
     <div
       className={cx(
-        "inline-flex items-center gap-0.5 opacity-75 transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
+        "inline-flex items-center gap-0.5 opacity-75 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100",
+        isInRow
+          ? "[@media(hover:none)]:opacity-75"
+          : "[@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
         className,
       )}
     >
@@ -220,16 +252,26 @@ export function MessageActions({
         <IconButton
           label="Copy"
           size="xs"
-          className="max-md:hidden"
+          className={cx(!isInRow && "max-md:hidden")}
           onClick={() => actions.copy(message)}
         >
           <Copy />
         </IconButton>
       )}
+      {hasText && canRead && (
+        <IconButton
+          label={isReading ? "Stop reading" : "Read aloud"}
+          size="xs"
+          className={cx(!isInRow && "max-md:hidden")}
+          onClick={() => (isReading ? player.stop() : readAloud(message.id))}
+        >
+          {isReading ? <VolumeX /> : <Volume2 />}
+        </IconButton>
+      )}
       <IconButton
         label="Edit"
         size="xs"
-        className="max-md:hidden"
+        className={cx(!isInRow && "max-md:hidden")}
         disabled={isBusy || isStreaming}
         onClick={onEdit}
       >

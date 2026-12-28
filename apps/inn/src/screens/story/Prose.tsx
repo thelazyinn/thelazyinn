@@ -25,7 +25,8 @@ export const Prose = memo(function Prose({
   chatId?: string;
   messageId?: string;
 }) {
-  const savedReveal = useSettings()?.streamReveal ?? "smooth";
+  const settings = useSettings();
+  const savedReveal = settings?.streamReveal ?? "smooth";
   const { shownText, activeReveal, hasPendingParagraph, staticWords } = useStreamReveal(
     text,
     isStreaming,
@@ -45,6 +46,7 @@ export const Prose = memo(function Prose({
         allowImages={allowImages}
         isStreaming={isStreaming}
         reveal={activeReveal}
+        revealLook={settings?.revealLook}
         staticWords={staticWords}
         marks={marks}
         chatId={chatId}

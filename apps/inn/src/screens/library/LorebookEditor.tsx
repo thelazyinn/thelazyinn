@@ -138,9 +138,9 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </>
       }
     >
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
-        Lorebooks are sent to the AI by the Lorebooks addon. If you turn that addon off, they stay
-        here but aren't used.
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
+        The AI gets an entry when the story mentions one of its words. You can turn lorebooks off
+        for all stories under your list of lorebooks, or for one story in its details.
       </p>
       <Section title="The lorebook">
         <Field
@@ -199,7 +199,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </Field>
       </Section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="flex-1 px-1 text-[13px] font-semibold text-text">
+        <h2 className="flex-1 px-1 text-label font-semibold text-text">
           Entries ({form.entries.length})
         </h2>
         <Button onClick={add}>
@@ -213,7 +213,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </div>
       )}
       {form.entries.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+        <p className="rounded-card border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
           No entries yet. Each entry is some text and the keywords that bring it into a story.
         </p>
       )}
@@ -226,7 +226,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
           return (
             <li
               key={entry.uid}
-              className="rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
+              className="rounded-panel border border-line bg-card shadow-[var(--shadow-card)]"
             >
               <button
                 type="button"
@@ -292,7 +292,7 @@ function NumberInput({
       inputMode="numeric"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-11 w-32 rounded-xl border border-line bg-bg px-3 text-base md:h-8 md:text-[13px]"
+      className="h-11 w-32 rounded-control border border-line bg-bg px-3 text-base pointer-fine:h-8 pointer-fine:text-label touch:h-12 touch:border-transparent touch:bg-fill"
     />
   );
 }
@@ -356,7 +356,7 @@ function Picker({
   onToggle: (id: string, on: boolean) => void;
 }) {
   return (
-    <details className="rounded-xl border border-line">
+    <details className="rounded-control border border-line">
       <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-sm font-medium">
         {title}
         {chosen.length > 0 && <span className="text-muted"> ({chosen.length})</span>}
@@ -367,7 +367,7 @@ function Picker({
         ) : !items ? (
           <Loading />
         ) : items.length === 0 ? (
-          <p className="py-2 text-[13px] leading-snug text-muted">{empty}</p>
+          <p className="py-2 text-label leading-snug text-muted">{empty}</p>
         ) : (
           items.map((item) => (
             <Toggle

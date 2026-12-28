@@ -13,27 +13,38 @@ The Lazy Inn runs entirely on your device with no account, no cloud login, and n
 | **macOS** | Download the Apple Silicon (`arm64`) or Intel (`x64`) `.dmg` from [/download](/download) | Drag **The LazyInn** into Applications. Currently unsigned—see [Troubleshooting](/docs/guide/troubleshooting#macos-says-the-app-is-damaged-or-unidentified) for first launch. |
 | **Windows** | Download the `x64` installer from [/download](/download) | Standard installer. Supports in-app updates with restart-to-install from `v0.1.2` onward. |
 | **Android** | Download the signed `.apk` from [/download](/download) | Install directly on Android. Supports in-app APK updates from `v0.1.2` onward. |
+| **iPhone & iPad** | Add our source to AltStore or SideStore, from [/download](/download) | Needs a free Apple ID and a renewal every 7 days. See [The iPhone and iPad app](/docs/guide/iphone). |
 
 ## First launch
 
-When you open The Lazy Inn for the first time, you can start right away without filling out a form:
+The app opens on **Stories**, ready to use. It offers a short tour, which you can take or leave.
 
-1. **Connect an AI service** (or skip and connect one later in **Settings → Connections**). See [Connecting an AI service](/docs/guide/connecting-ai) or [Using a local model](/docs/guide/local-models).
-2. **Pick a starter character** or open your **Library** to create or import your own characters, personas, lorebooks, and presets.
-3. **Open a story and write.** You can keep a story as a simple one-on-one chat, add more characters for a group scene, or switch reading styles (**Bubbles**, **Novel**, or **Tavern Script**) in **Settings → Appearance**.
+**Take the tour** points at the real buttons, so you can set things up as you go:
+
+1. **Connect an AI service.** See [Connecting an AI service](/docs/guide/connecting-ai) or [Using a local model](/docs/guide/local-models).
+2. **Choose your models:** a main model that writes the replies, and if you like, a helper and a decision model for small jobs. See [Models](/docs/guide/models).
+3. **See your library**, and where to import a character card.
+4. **Start a story** with one of the characters on the Stories page.
+
+Leave the tour at any time, or look at another page and choose **Back to the tour**. You can take it again from **Settings → About**. After it, some pages show a short tip until you close it.
+
+To set things up by yourself, connect an AI in **Settings → Connections**, choose a main model in **Settings → Models**, and pick someone on the Stories page. If you already use the app on another device, choose **Already using it on another device?** to bring your stories over with [sync](/docs/guide/sync).
 
 ## Where things live in the app
 
 - **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story: the **Story** tab holds the cast, addons, and notes, and the **Preset** tab holds the preset’s controls). See [Writing a story](/docs/guide/writing-a-story).
-- **Library** — Characters, Personas, Lorebooks, Presets, and Looks. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
+- **Library** — Characters, Personas, Presets, and Lorebooks. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
 - **Discover** — starter characters, looks, presets, lorebooks, and addons you can preview and install with one click, as a poster grid or a list.
-- **Addons** — manage bundled addons (**Lorebooks**, **RPG Tools**, **Preset Smith**) and any third-party addons you install from a `.zip` file or GitHub link.
-- **Settings** — Connections & API key lock, Models, Pictures, Writing defaults, Appearance (8 looks, fonts, typography, layout, vibration), Usage tracking, Backups, App options (including whether card pictures load by themselves), and Updates.
+- **Addons** — manage the bundled **Mood Tracker** and any addons you install from a `.zip` file or GitHub link.
+- **Settings** — [Connections](/docs/guide/connecting-ai), [Models](/docs/guide/models) for every job, Writing with your saved texts, [Usage](/docs/guide/usage), [Appearance](/docs/guide/appearance), [Backup](/docs/guide/backups-and-devices), and This app, with notifications and updates.
+
+The small **ⓘ** beside a section opens its page in this guide.
 
 ## Going further
 
 - [Writing a story](/docs/guide/writing-a-story) — write or generate your own opening, and learn the drawer and message box.
 - [Making pictures](/docs/guide/pictures) — illustrate a moment, paint portraits, or start a character from pictures.
+- [Reading aloud](/docs/guide/reading-aloud) and [Dictation](/docs/guide/dictation) — listen to your stories, and speak your messages.
 - [Tidying and rewriting cards](/docs/guide/importing-cards-and-presets#tidy-up-a-card) — clean up imported cards and rewrite a single field.
 
 ## Updating the app
@@ -43,3 +54,4 @@ When you open The Lazy Inn for the first time, you can start right away without 
   - On **Windows**, the update downloads inside the app and installs when you click **Restart to install**.
   - On **macOS**, the matching `.dmg` downloads inside the app, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and opens ready to drag into Applications.
   - On **Android**, the signed `.apk` downloads inside the app, verifies its SHA-256 checksum, and opens Android’s native **Update app?** prompt.
+- **iPhone & iPad:** update in AltStore or SideStore.

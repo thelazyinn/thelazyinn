@@ -110,6 +110,7 @@ export function KeysCard() {
   return (
     <Section
       title="Lock your keys"
+      variant={isSetting ? "card" : "plain"}
       help={
         status === "unlocked"
           ? "Your keys are locked with a passphrase. You enter it once each time you open the inn."

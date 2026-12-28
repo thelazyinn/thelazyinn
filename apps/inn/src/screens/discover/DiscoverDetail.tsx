@@ -203,7 +203,7 @@ export function DiscoverDetail({
   return (
     <Page title={item.name} onBack={onBack}>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex aspect-2/3 w-36 shrink-0 items-center justify-center self-center overflow-hidden rounded-2xl border border-hairline bg-accent font-reading text-4xl font-semibold text-primary shadow-[var(--shadow-card)] sm:self-start">
+        <div className="flex aspect-2/3 w-36 shrink-0 items-center justify-center self-center overflow-hidden rounded-card border border-hairline bg-accent font-reading text-4xl font-semibold text-primary shadow-[var(--shadow-card)] sm:self-start">
           {picture ? (
             <img src={picture} alt="" className="size-full object-cover object-top" />
           ) : (
@@ -227,7 +227,7 @@ export function DiscoverDetail({
               {item.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-xs text-muted"
+                  className="rounded-part border border-hairline bg-surface px-2.5 py-0.5 text-xs text-muted"
                 >
                   {tag}
                 </li>
@@ -253,7 +253,7 @@ export function DiscoverDetail({
         <>
           {preview.greeting && (
             <Section title="Opening greeting">
-              <div className="rounded-xl bg-bg p-3.5">
+              <div>
                 <RichMarkdown text={preview.greeting} mode="prose" allowImages />
               </div>
             </Section>
@@ -277,7 +277,7 @@ export function DiscoverDetail({
       )}
 
       {preview?.kind === "theme" && (
-        <Section title="Color palette">
+        <Section title="Color palette" variant="plain">
           <div className="grid gap-4 sm:grid-cols-2">
             {(
               [
@@ -287,7 +287,7 @@ export function DiscoverDetail({
             ).map(([modeLabel, palette]) => (
               <div
                 key={modeLabel}
-                className="flex flex-col gap-2.5 rounded-xl border border-hairline p-3"
+                className="flex flex-col gap-2.5 rounded-control border border-hairline p-3 touch:p-4"
                 style={{
                   background: palette.bg,
                   color: palette.text,
@@ -351,7 +351,7 @@ export function DiscoverDetail({
 
       {preview?.kind === "addon" && (
         <Section title="Permissions & compatibility">
-          <dl className="flex flex-col gap-1.5 text-[13px]">
+          <dl className="flex flex-col gap-1.5 text-label">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">SDK version</dt>
               <dd className="font-mono text-text">{preview.info.manifest.sdkVersion}</dd>
@@ -377,7 +377,7 @@ export function DiscoverDetail({
       )}
 
       <Section title="Details">
-        <dl className="flex flex-col gap-1.5 text-[13px]">
+        <dl className="flex flex-col gap-1.5 text-label">
           <div className="flex justify-between gap-4">
             <dt className="text-muted">Type</dt>
             <dd className="text-text">{KIND_WORD[item.kind] ?? item.kind}</dd>

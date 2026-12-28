@@ -116,7 +116,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
       {problem && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-danger/50 px-4 py-3 text-sm text-danger"
+          className="mb-4 rounded-control border border-danger/50 px-4 py-3 text-sm text-danger"
         >
           {problem}
         </p>
@@ -142,8 +142,8 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
           )}
         </Field>
       </Section>
-      <h2 className="mb-1 px-1 text-[13px] font-semibold text-text">Text blocks</h2>
-      <p className="mb-2 px-1 text-[13px] leading-snug text-muted">
+      <h2 className="mb-1 px-1 text-label font-semibold text-text">Text blocks</h2>
+      <p className="mb-2 px-1 text-label leading-snug text-muted">
         Sent to the AI from top to bottom. Use {"{{char}}"} and {"{{user}}"} for the names.
       </p>
       <ul className="mb-4 flex flex-col gap-3">
@@ -186,7 +186,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
         Add a block
       </Button>
       <details
-        className="mt-8 rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]"
+        className="mt-8 rounded-panel border border-line bg-card shadow-[var(--shadow-card)]"
         onToggle={(event) => {
           if (event.currentTarget.open && !json) {
             setJson({ text: JSON.stringify(preset, null, 2) });
@@ -196,8 +196,8 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">
           Everything else (JSON)
         </summary>
-        <div className="flex flex-col gap-3 px-4 pb-4">
-          <p className="text-[13px] leading-snug text-muted">
+        <div className="flex flex-col gap-3 px-3.5 pb-3.5">
+          <p className="text-label leading-snug text-muted">
             Settings, conditions and the order of everything. For people who know the format.
           </p>
           <TextArea
@@ -245,7 +245,7 @@ function BlockCard({
   const isOn = block.enabled !== false;
   const when = block.showWhen ? `Only when ${describeCondition(block.showWhen, preset)}` : "Always";
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-[var(--shadow-card)]">
+    <div className="flex flex-col gap-3 rounded-panel border border-line bg-card p-3.5 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-2">
         <TextInput
           aria-label="Block name"
@@ -263,12 +263,12 @@ function BlockCard({
           <Trash2 />
         </IconButton>
       </div>
-      <p className="text-[13px] leading-snug text-muted">{when}</p>
+      <p className="text-label leading-snug text-muted">{when}</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <div className="min-w-48 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <Toggle label="On" checked={isOn} onChange={(on) => onChange({ enabled: on })} />
         </div>
-        <div className="min-w-48 flex-1">
+        <div className="min-w-[12rem] flex-1">
           <Choice
             label="Who says it"
             value={block.role ?? "system"}

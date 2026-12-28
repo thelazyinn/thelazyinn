@@ -10,24 +10,16 @@ import type {
   JsonValue,
   Look,
   Mark,
-  MemoryProvider,
-  PainterProvider,
   Part,
   PartInfo,
   PartRule,
   Picture,
-  PictureRequest,
-  PictureScene,
-  PictureWriterProvider,
   PresetAddition,
   PresetControlValue,
-  PromptEdits,
   PromptInjection,
-  PromptPart,
   Setting,
   StateHandle,
   Story,
-  SyncStorageProvider,
   Tool,
   ToolCall,
   ToolRun,
@@ -82,10 +74,6 @@ export function addonRuntime(
 
   const changeMessage = new Set<Parameters<Inn["change"]["message"]>[0]>();
   const changeSpeaker = new Set<Parameters<Inn["change"]["speaker"]>[0]>();
-  const changePrompt = new Set<Parameters<Inn["change"]["prompt"]>[0]>();
-  const changeTools = new Set<Parameters<Inn["change"]["tools"]>[0]>();
-  const changeToolCall = new Set<Parameters<Inn["change"]["toolCall"]>[0]>();
-  const changeToolResult = new Set<Parameters<Inn["change"]["toolResult"]>[0]>();
   const changeLiveText = new Set<Parameters<Inn["change"]["liveText"]>[0]>();
   const changeReply = new Set<Parameters<Inn["change"]["reply"]>[0]>();
   const changeAfterReply = new Set<Parameters<Inn["change"]["afterReply"]>[0]>();
@@ -101,10 +89,6 @@ export function addonRuntime(
   const sharedOffers = new Map<string, (input: JsonValue, from: { addonId: string }) => unknown>();
 
   let fields: readonly Setting[] = [];
-  const pictureWriters = new Map<string, PictureWriterProvider>();
-  const painters = new Map<string, PainterProvider>();
-  const syncStorages = new Map<string, SyncStorageProvider>();
-  let memory: MemoryProvider | undefined;
   let catalog: CatalogProvider | undefined;
   let upgrade: ((value: JsonValue, oldVersion: number) => JsonValue) | undefined;
 
@@ -140,6 +124,20 @@ export function addonRuntime(
 
   const fail = (code: InnSdkErrorCode, message: string, details?: unknown) =>
     Object.assign(new Error(message), { name: "InnSdkError", code, details });
+
+  /** Says so when an addon for an older kit uses something that is gone. */
+  const removed = (group: string, names: readonly string[]) =>
+    Object.fromEntries(
+      names.map((name) => [
+        name,
+        () => {
+          throw fail(
+            "VALIDATION_ERROR",
+            `It uses inn.${group}.${name}, which addons can no longer do. It needs a newer version`,
+          );
+        },
+      ]),
+    );
 
   const askWithJob = <T>(
     job: string | undefined,
@@ -177,12 +175,6 @@ export function addonRuntime(
     }
     return btoa(bin);
   };
-  const fromBase64 = (value: string): Uint8Array => {
-    const bin = atob(value);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-    return bytes;
-  };
   const waitBudget = async (encodedSize: number) => {
     for (;;) {
       const now = Date.now();
@@ -202,7 +194,6 @@ export function addonRuntime(
       name: t.name,
       parameters: t.parameters,
       hasCheck: Boolean(t.isEnabled),
-      othersMayChange: Boolean(t.othersMayChange),
       display: t.display === "hidden" ? "hidden" : t.display ? "custom" : "default",
     })),
     commands: [...commands.values()].map((c) => ({
@@ -238,10 +229,6 @@ export function addonRuntime(
     change: {
       message: changeMessage.size > 0,
       speaker: changeSpeaker.size > 0,
-      prompt: changePrompt.size > 0,
-      tools: changeTools.size > 0,
-      toolCall: changeToolCall.size > 0,
-      toolResult: changeToolResult.size > 0,
       liveText: changeLiveText.size > 0,
       reply: changeReply.size > 0,
       afterReply: changeAfterReply.size > 0,
@@ -258,20 +245,7 @@ export function addonRuntime(
     })),
     inject: inject.size > 0,
     fields,
-    memory: memory ? { learns: Boolean(memory.learn) } : null,
     catalog: catalog ? { name: catalog.name } : null,
-    pictureWriters: [...pictureWriters.values()].map(({ id, name }) => ({ id, name })),
-    syncStorages: [...syncStorages.values()].map(({ id, name, description, sharedLimit }) => ({
-      id,
-      name,
-      ...(description !== undefined && { description }),
-      ...(sharedLimit !== undefined && { sharedLimit }),
-    })),
-    painters: [...painters.values()].map(({ id, name, maxReferences }) => ({
-      id,
-      name,
-      maxReferences: Number.isInteger(maxReferences) ? (maxReferences as number) : 0,
-    })),
     sharedAllow: [...sharedAllow.keys()],
     sharedOffers: [...sharedOffers.keys()],
   });
@@ -392,10 +366,7 @@ export function addonRuntime(
     change: {
       message: (handler) => hold(changeMessage, handler),
       speaker: (handler) => hold(changeSpeaker, handler),
-      prompt: (handler) => hold(changePrompt, handler),
-      tools: (handler) => hold(changeTools, handler),
-      toolCall: (handler) => hold(changeToolCall, handler),
-      toolResult: (handler) => hold(changeToolResult, handler),
+      ...removed("change", ["prompt", "tools", "toolCall", "toolResult"]),
       liveText: (handler) => hold(changeLiveText, handler),
       reply: (handler) => hold(changeReply, handler),
       afterReply: (handler) => hold(changeAfterReply, handler),
@@ -547,14 +518,7 @@ export function addonRuntime(
       },
     },
     slots: {
-      memory: (provider) => {
-        memory = provider;
-        changed();
-        return () => {
-          memory = undefined;
-          changed();
-        };
-      },
+      ...removed("slots", ["memory", "pictureWriter", "painter", "sync"]),
       catalog: (provider) => {
         catalog = provider;
         changed();
@@ -563,9 +527,6 @@ export function addonRuntime(
           changed();
         };
       },
-      pictureWriter: (provider) => keep(pictureWriters, provider.id, provider),
-      painter: (provider) => keep(painters, provider.id, provider),
-      sync: (provider) => keep(syncStorages, provider.id, provider),
     },
     state: {
       kv: store("kv") as Inn["state"]["kv"],
@@ -576,6 +537,9 @@ export function addonRuntime(
     },
     ai: {
       ask: (request) => ask("ai.ask", request),
+      decide: (request) => ask("ai.decide", request),
+      readAloud: (messageId) => ask("ai.readAloud", messageId),
+      picture: (request) => ask("ai.picture", request),
       countTokens: (text) => {
         let other = 0;
         for (let i = 0; i < text.length; i += 1) if (text.charCodeAt(i) > 0x2e7f) other += 1;
@@ -743,69 +707,6 @@ export function addonRuntime(
           if (typeof out === "string") speakerId = out;
         }
         return speakerId;
-      }),
-    changePrompt: (input, signal, job) =>
-      withStory(story(input), signal, job, async (s) => {
-        const edits: PromptEdits[] = [];
-        const parts = input.parts as PromptPart[];
-        const info = { isPreview: input.isPreview === true };
-        for (const handler of changePrompt) {
-          const out = await handler(parts, s, info);
-          if (out) edits.push(out);
-        }
-        return edits;
-      }),
-    changeTools: (input, signal, job) =>
-      withStory(story(input), signal, job, async (s) => {
-        const edits: { remove?: string[]; describe?: Record<string, string> }[] = [];
-        const list = input.tools as readonly {
-          addonId: string;
-          name: string;
-          description: string;
-        }[];
-        for (const handler of changeTools) {
-          const out = await handler(list, s);
-          if (out) edits.push(out);
-        }
-        return edits;
-      }),
-    changeToolCall: (input, signal, job) =>
-      withStory(story(input), signal, job, async (s) => {
-        let call = input.call as ToolCall;
-        let args: JsonObject | undefined;
-        for (const handler of changeToolCall) {
-          const out = await handler(call, s);
-          if (out && typeof out.cancel === "string") return { cancel: out.cancel };
-          if (out?.args) {
-            args = out.args;
-            call = { ...call, args };
-          }
-        }
-        return args ? { args } : {};
-      }),
-    changeToolResult: (input, signal, job) =>
-      withStory(story(input), signal, job, async (s) => {
-        let call = input.call as ToolCall;
-        let text: string | undefined;
-        let data: JsonValue | undefined;
-        for (const handler of changeToolResult) {
-          const out = await handler(call, s);
-          if (out) {
-            if (typeof out.text === "string") text = out.text;
-            if ("data" in out && out.data !== undefined) data = out.data;
-            call = {
-              ...call,
-              ...(call.result && {
-                result: {
-                  ...call.result,
-                  ...(text !== undefined && { text }),
-                  ...(data !== undefined && { data }),
-                },
-              }),
-            };
-          }
-        }
-        return { ...(text !== undefined && { text }), ...(data !== undefined && { data }) };
       }),
     changeLiveText: async (input) => {
       let text = String(input.text ?? "");
@@ -993,53 +894,12 @@ export function addonRuntime(
         input.from as { addonId: string },
       ),
     }),
-    recall: (input, signal, job) =>
-      withStory(story(input), signal, job, (s) => need(memory, "memory").recall(s)),
-    learn: (input, signal, job) =>
-      withStory(story(input), signal, job, (s) => need(memory, "memory").learn?.(s)),
     catalog: async (input) => ({
       r: await need(catalog, "catalog").list(input.query as { text: string; page: number }),
     }),
     download: async (input) => ({
       r: await need(catalog, "catalog").download(input.id as string),
     }),
-    pictureWrite: async (input) => ({
-      r: await need(pictureWriters.get(input.id as string), "such picture writer").write(
-        input.scene as PictureScene,
-      ),
-    }),
-    paint: async (input) => ({
-      r: await need(painters.get(input.id as string), "such painter").paint(
-        input.request as PictureRequest,
-      ),
-    }),
-    syncList: async (input) => ({
-      r: await need(syncStorages.get(input.id as string), "such sync storage").list(
-        input.folder as string,
-      ),
-    }),
-    syncRead: async (input) => {
-      const found = await need(syncStorages.get(input.id as string), "such sync storage").read(
-        input.path as string,
-        input.tag as string | undefined,
-      );
-      if (found === null || found === "same") return { r: found };
-      return {
-        r: { bytes: toBase64(found.bytes), ...(found.tag !== undefined && { tag: found.tag }) },
-      };
-    },
-    syncWrite: async (input) => ({
-      r: await need(syncStorages.get(input.id as string), "such sync storage").write(
-        input.path as string,
-        fromBase64(input.bytes as string),
-      ),
-    }),
-    syncDelete: async (input) => {
-      await need(syncStorages.get(input.id as string), "such sync storage").delete(
-        input.path as string,
-      );
-      return { r: null };
-    },
     upgrade: async (input) => ({
       r: need(upgrade, "converter for older state")(
         input.value as JsonValue,

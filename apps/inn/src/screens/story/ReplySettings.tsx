@@ -3,8 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
-import { useSettings } from "../../lib/settings";
-import { Button, Choice, Field, Range, Toggle } from "../../ui/controls";
+import { Button, Choice, Field, Range } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { PresetControls } from "../library/PresetControls";
 import { ModelPicker } from "../settings/ModelPicker";
@@ -29,7 +28,6 @@ const without = (generation: Generation, name: keyof Generation): Generation => 
 /** The model and the way it writes for this one story. */
 export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
-  const hasPainter = Boolean(useSettings()?.picturePainter);
   const { generation } = meta;
   const [draggingTemp, setDraggingTemp] = useState<number>();
   const save = (next: Generation) =>
@@ -55,13 +53,13 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
       </Field>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-text">Creativity</span>
+          <span className="text-label font-medium text-text">Creativity</span>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-muted tabular-nums">
               {shownTemp.toFixed(2)}
             </span>
             {isTempDefault ? (
-              <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+              <span className="rounded-part border border-hairline bg-surface px-2 py-0.5 text-tiny font-medium text-muted">
                 Default
               </span>
             ) : (
@@ -136,26 +134,6 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
-      <Toggle
-        label="AI may make pictures"
-        help={
-          <>
-            The AI can add a picture to a reply now and then. Each picture may cost money.
-            {!hasPainter && (
-              <>
-                {" "}
-                <a className="text-primary underline" href={href("settings", "pictures")}>
-                  Choose a picture service in Settings
-                </a>{" "}
-                first.
-              </>
-            )}
-          </>
-        }
-        checked={meta.aiPictures}
-        disabled={!hasPainter}
-        onChange={(on) => void attempt(() => ask("chats.update", { id: chatId, aiPictures: on }))}
-      />
     </div>
   );
 }
@@ -167,7 +145,7 @@ export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMe
   const preset = useQuery(
     "presets.layered",
     { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
-    ["presets", "addons", "chats"],
+    ["presets", "addons", "chats", "characters", "personas"],
   );
   return (
     <div className="flex flex-col gap-4">
@@ -194,6 +172,7 @@ export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMe
           layered={preset.data.layered}
           values={meta.presetValues}
           defaults={preset.data.defaults}
+          mature={preset.data.mature}
           onChange={(presetValues) =>
             void attempt(() => ask("chats.update", { id: chatId, presetValues }))
           }

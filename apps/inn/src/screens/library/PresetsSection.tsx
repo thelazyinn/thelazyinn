@@ -6,6 +6,7 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -20,6 +21,7 @@ import { Frame, type Route } from "./Frame";
 import { copyName, matchesQuery, storiesUsing } from "./logic";
 import { PresetControls } from "./PresetControls";
 import { PresetTextEditor } from "./PresetTextEditor";
+import { TidySheet } from "./TidySheet";
 
 const back = () => go("library", "presets");
 
@@ -35,7 +37,7 @@ function PresetList() {
   const [query, setQuery] = useState("");
 
   const create = (
-    <Button look="primary" onClick={() => go("library", "presets", "new", "text")}>
+    <Button look="primary" size="sm" onClick={() => go("library", "presets", "new", "text")}>
       <Plus className="size-4" aria-hidden />
       New
     </Button>
@@ -59,7 +61,7 @@ function PresetList() {
               <li key={preset.id}>
                 <a
                   href={href("library", "presets", preset.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent"
+                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
                 >
                   <SlidersHorizontal className="size-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
@@ -86,7 +88,7 @@ function PresetList() {
 }
 
 const Badge = ({ children }: { children: string }) => (
-  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs">{children}</span>
+  <span className="shrink-0 rounded-part bg-accent px-2.5 py-0.5 text-xs">{children}</span>
 );
 
 function PresetPage({ id }: { id: string }) {
@@ -97,6 +99,7 @@ function PresetPage({ id }: { id: string }) {
   ]);
   const { attempt, confirm, toast } = useFeedback();
   const exportItem = useExport();
+  const [isTidying, setTidying] = useState(false);
   const [values, setValues] = useState<{ id: string; values: Record<string, unknown> }>();
 
   if (error) {
@@ -113,7 +116,7 @@ function PresetPage({ id }: { id: string }) {
       </Page>
     );
   }
-  const { rawPreset: preset, isBuiltIn, layered, switches } = data;
+  const { rawPreset: preset, isBuiltIn, layered, switches, mature } = data;
   const current = (values?.id === id ? values.values : data.defaults) as typeof data.defaults;
   const isChanged = JSON.stringify(current) !== JSON.stringify(data.defaults);
   const isDefault = settings?.defaultPresetId === id;
@@ -160,6 +163,11 @@ function PresetPage({ id }: { id: string }) {
               onSelect: () => go("library", "presets", id, "text"),
             },
             { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
+            !isBuiltIn && {
+              label: "Tidy up with AI",
+              icon: <Sparkles />,
+              onSelect: () => setTidying(true),
+            },
             {
               label: "Export",
               icon: <Download />,
@@ -180,11 +188,12 @@ function PresetPage({ id }: { id: string }) {
         </Menu>
       }
     >
+      {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
       <div className="mb-5 flex flex-col gap-2 px-1">
         {preset.description && (
-          <p className="text-[13px] leading-snug text-muted">{preset.description}</p>
+          <p className="text-label leading-snug text-muted">{preset.description}</p>
         )}
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           {isBuiltIn ? "Built in. " : ""}
           {[preset.author && `By ${preset.author}`, preset.version && `Version ${preset.version}`]
             .filter(Boolean)
@@ -196,10 +205,11 @@ function PresetPage({ id }: { id: string }) {
           onChange={(on) => void attempt(() => saveSettings({ defaultPresetId: on ? id : null }))}
         />
       </div>
-      <h2 className="mb-2 px-1 text-[13px] font-semibold text-text">Starting settings</h2>
+      <h2 className="mb-2 px-1 text-label font-semibold text-text">Starting settings</h2>
       <PresetControls
         preset={layered.preset}
         layered={layered}
+        mature={mature}
         switches={switches}
         onToggleAddon={(addonId, enabled) =>
           void attempt(() => ask("presets.setAddonEnabled", { presetId: id, addonId, enabled }))
@@ -208,7 +218,7 @@ function PresetPage({ id }: { id: string }) {
         onChange={(next) => setValues({ id, values: { ...next } })}
       />
       {blockLineChanges.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-hairline bg-card/70 p-3.5">
+        <div className="mt-4 rounded-card border border-hairline bg-card/70 p-3.5 touch:p-4">
           <h3 className="mb-2 text-xs font-semibold text-muted">Prompt line changes from addons</h3>
           <ul className="flex flex-col gap-1.5 text-xs text-muted">
             {blockLineChanges.map((edit) => (
@@ -242,7 +252,7 @@ function PresetPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <p className="mt-2 px-1 text-[13px] leading-snug text-muted">
+      <p className="mt-2 px-1 text-label leading-snug text-muted">
         New stories begin with these settings.
       </p>
       {isBuiltIn ? (

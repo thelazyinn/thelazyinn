@@ -14,7 +14,7 @@ export function NotesSection({ chatId, notes }: { chatId: string; notes: StoryMe
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-label leading-snug text-muted">
         The AI reads these with every message. Use them for things it must not forget.
       </p>
       <ul className="flex flex-col gap-3">
@@ -49,7 +49,7 @@ function NoteRow({ chatId, note }: { chatId: string; note: StoryMeta["notes"][nu
     if (yes) await attempt(() => ask("notes.delete", { chatId, id: note.id }));
   };
   return (
-    <li className="rounded-xl border border-line p-2">
+    <li className="rounded-control border border-line p-2 touch:p-3">
       <TextArea
         aria-label="Note"
         rows={2}

@@ -75,12 +75,14 @@ function InstallScreen({
           {info?.canLeak && (
             <p
               role="alert"
-              className="rounded-xl border border-danger/60 bg-danger/10 p-3 font-medium text-danger"
+              className="rounded-control border border-danger/60 bg-danger/10 p-3 font-medium text-danger touch:p-4"
             >
               {LEAK_WARNING}
             </p>
           )}
-          {!checked && <p className="rounded-xl border border-line bg-bg p-3">{NOT_REVIEWED}</p>}
+          {!checked && (
+            <p className="rounded-control border border-line bg-bg p-3 touch:p-4">{NOT_REVIEWED}</p>
+          )}
           <div>
             <h3 className="mb-1 font-semibold">It may</h3>
             {permissionLines(manifest).length === 0 ? (
@@ -96,7 +98,7 @@ function InstallScreen({
             )}
           </div>
           {info && info.extras.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+            <div className="flex flex-col gap-3 rounded-control border border-line p-3 touch:p-4">
               <h3 className="font-semibold">This also installs</h3>
               {info.extras.map((extra) => (
                 <div key={extra.manifest.id} className="flex flex-col gap-1">
@@ -113,7 +115,7 @@ function InstallScreen({
                     </ul>
                   )}
                   {extra.installed && !extra.installed.isSameSource && (
-                    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-line p-2 text-xs">
+                    <div className="mt-1 flex flex-col gap-1.5 rounded-part border border-line p-2 text-xs">
                       <p>
                         You already have {extra.manifest.name} ({extra.installed.version}) from{" "}
                         {originText(extra.installed.origin)}. It doesn't get the old one's data or
@@ -145,7 +147,7 @@ function InstallScreen({
           )}
           {isSameSource && old?.isRemoved && <p>It gets back the data you kept.</p>}
           {isOther && old && (
-            <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
+            <div className="flex flex-col gap-2 rounded-control border border-line p-3 touch:p-4">
               <p>
                 {old.isRemoved ? "You kept the data of" : "You already have"} an addon with this
                 name, version {old.version}, from {originText(old.origin)}. This one comes from{" "}
@@ -264,7 +266,7 @@ export function useInstaller(): {
           value={link ?? ""}
           onChange={(e) => setLink(e.target.value)}
         />
-        <p className="mt-2 text-[13px] leading-snug text-muted">
+        <p className="mt-2 text-label leading-snug text-muted">
           In a browser, the other server has to allow this. If it doesn't, download the file and add
           it as a file.
         </p>

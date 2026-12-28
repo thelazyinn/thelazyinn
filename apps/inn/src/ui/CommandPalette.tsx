@@ -13,6 +13,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useQuery } from "../lib/engine";
 import { go } from "../lib/nav";
+import { useSettings } from "../lib/settings";
 import { cx } from "./controls";
 import { useFeedback } from "./overlays";
 
@@ -32,6 +33,7 @@ export function CommandPalette() {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { attempt } = useFeedback();
+  const showMature = useSettings()?.showMatureContent === true;
 
   const stories = useQuery("chats.list", open ? { archived: false, limit: 25 } : null, ["chats"]);
   const characters = useQuery("characters.list", open ? undefined : null, ["characters"]);
@@ -120,21 +122,23 @@ export function CommandPalette() {
       icon: <MessageCircle className="size-4" />,
       run: close(() => go("story", chat.id)),
     }));
-    const charItems: Entry[] = (characters.data ?? []).map((card) => ({
-      id: `char-${card.id}`,
-      group: "Characters",
-      label: card.name,
-      hint: "Start a new story",
-      icon: <UserRound className="size-4" />,
-      run: close(() => {
-        void attempt(async () => {
-          const { id } = await ask("chats.create", { characterIds: [card.id] });
-          go("story", id);
-        });
-      }),
-    }));
+    const charItems: Entry[] = (characters.data ?? [])
+      .filter((card) => showMature || !card.isNsfw)
+      .map((card) => ({
+        id: `char-${card.id}`,
+        group: "Characters",
+        label: card.name,
+        hint: "Start a new story",
+        icon: <UserRound className="size-4" />,
+        run: close(() => {
+          void attempt(async () => {
+            const { id } = await ask("chats.create", { characterIds: [card.id] });
+            go("story", id);
+          });
+        }),
+      }));
     return [...storyItems, ...charItems, ...base];
-  }, [stories.data, characters.data, attempt]);
+  }, [stories.data, characters.data, attempt, showMature]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -170,7 +174,7 @@ export function CommandPalette() {
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-50 bg-scrim" />
         <BDialog.Popup
           initialFocus={inputRef}
-          className="inn-dialog fixed top-[16vh] left-1/2 z-50 flex max-h-[68dvh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-[var(--shadow-float)] outline-none"
+          className="inn-dialog fixed top-[16vh] left-1/2 z-50 flex max-h-[68dvh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-card border border-hairline bg-card shadow-[var(--shadow-float)] outline-none"
         >
           <BDialog.Title className="sr-only">Quick switcher</BDialog.Title>
           <div className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-2.5">
@@ -188,13 +192,13 @@ export function CommandPalette() {
               aria-label="Quick switcher"
               className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-muted/65 outline-none"
             />
-            <kbd className="hidden rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted sm:inline">
+            <kbd className="hidden rounded-tail border border-hairline bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted sm:inline">
               Esc
             </kbd>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             {filtered.length === 0 ? (
-              <p className="px-3 py-8 text-center text-[13px] text-muted">No matches found.</p>
+              <p className="px-3 py-8 text-center text-label text-muted">No matches found.</p>
             ) : (
               <div
                 role="listbox"
@@ -210,7 +214,7 @@ export function CommandPalette() {
                     onMouseEnter={() => setActive(index)}
                     onClick={entry.run}
                     className={cx(
-                      "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                      "flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors",
                       index === current ? "bg-accent text-text" : "text-text/90 hover:bg-accent/60",
                     )}
                   >

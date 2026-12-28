@@ -1,18 +1,4 @@
 import type { Protocol } from "@thelazyinn/core";
-import { platform } from "../../lib/engine";
-
-/** Where to get a key, by service id. The engine knows the addresses but not these pages. */
-export const KEY_PAGES: Record<string, string> = {
-  openrouter: "https://openrouter.ai/keys",
-  openai: "https://platform.openai.com/api-keys",
-  anthropic: "https://console.anthropic.com/settings/keys",
-  google: "https://aistudio.google.com/app/apikey",
-  deepseek: "https://platform.deepseek.com/api_keys",
-  mistral: "https://console.mistral.ai/api-keys",
-  groq: "https://console.groq.com/keys",
-  together: "https://api.together.ai/settings/api-keys",
-  xai: "https://console.x.ai",
-};
 
 export const PROTOCOL_LABELS: Record<Protocol, string> = {
   "openai-completions": "OpenAI-style (most services)",
@@ -21,7 +7,6 @@ export const PROTOCOL_LABELS: Record<Protocol, string> = {
 };
 
 export const CUSTOM = "custom";
-export const LOCAL_SERVICES = new Set(["ollama", "lmstudio", "koboldcpp"]);
 
 export function isLocalAddress(address: string): boolean {
   try {
@@ -36,8 +21,19 @@ export function isLocalAddress(address: string): boolean {
   }
 }
 
-/** Opens a page in the user's browser. The desktop app hands it to the system. */
-export function openPage(url: string): void {
-  if (platform.desktop) void platform.desktop.openExternal(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
+export const VERTEX = "google-vertex";
+const PROJECT = /\/projects\/([^/]*)\/locations\/[^/]+(?=\/publishers\/)/;
+
+/** The Google Cloud project in a Vertex AI address. */
+export const projectIn = (address: string): string => PROJECT.exec(address)?.[1] ?? "";
+
+/** Without a project Google picks a region by itself, and most don't have every model. */
+export function withProject(address: string, project: string): string {
+  const id = project.trim().replace(/[^\w.:-]/g, "");
+  const place =
+    /\/locations\/([^/]+)/.exec(address)?.[1] ??
+    /\/\/aiplatform\.(us|eu)\.rep\./.exec(address)?.[1] ??
+    "global";
+  const bare = address.replace(PROJECT, "");
+  return id ? bare.replace("/publishers/", `/projects/${id}/locations/${place}/publishers/`) : bare;
 }

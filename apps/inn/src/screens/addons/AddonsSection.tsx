@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, FileUp, Link2 } from "lucide-react";
-import { ask, platform } from "../../lib/engine";
+import { ask } from "../../lib/engine";
 import { href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, cx, IconButton, Toggle } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
-import { AddonDetail } from "./AddonDetail";
+import { Tip } from "../tour/Tip";
 import { type AddonInfo, useAddonList } from "./addonStore";
 import { useInstaller } from "./Installer";
 import { moveId, STATUS_TEXT } from "./words";
@@ -24,13 +24,11 @@ function AddonRow({
   addon,
   index,
   ids,
-  base = "addons",
   selectedId,
 }: {
   addon: AddonInfo;
   index: number;
   ids: string[];
-  base?: "addons" | "settings";
   selectedId?: string;
 }) {
   const { attempt, confirm } = useFeedback();
@@ -39,17 +37,14 @@ function AddonRow({
   return (
     <li
       className={cx(
-        "rounded-2xl border p-2 pl-4 transition-colors",
+        "rounded-card border p-2 pl-4 touch:p-3 touch:pl-4.5 transition-colors",
         isSelected
           ? "border-primary bg-primary/12"
           : "border-line bg-card shadow-[var(--shadow-card)]",
       )}
     >
       <div className="flex items-center gap-1">
-        <a
-          href={base === "addons" ? href("addons", addon.id) : href("settings", "addons", addon.id)}
-          className="min-w-0 flex-1 py-2"
-        >
+        <a href={href("addons", addon.id)} className="min-w-0 flex-1 py-2">
           <span className="block truncate text-sm font-medium">{addon.name}</span>
           <span
             className={cx(
@@ -107,13 +102,13 @@ function AddonRow({
           </IconButton>
         </div>
       </div>
-      {addon.status === "running" && addon.pages.length > 0 && base === "addons" && (
+      {addon.status === "running" && addon.pages.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1.5 border-t border-hairline pt-2 pb-1 pr-2">
           {addon.pages.map((page) => (
             <a
               key={page.id}
               href={href("addons", addon.id, "page", page.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-text hover:border-primary/50 hover:bg-accent"
+              className="inline-flex items-center gap-1.5 rounded-button border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-text hover:border-primary/50 hover:bg-accent"
             >
               {page.title}
             </a>
@@ -125,11 +120,9 @@ function AddonRow({
 }
 
 export function AddonsList({
-  base = "addons",
   selectedId,
   showGlobalChoosers = true,
 }: {
-  base?: "addons" | "settings";
   selectedId?: string;
   showGlobalChoosers?: boolean;
 }) {
@@ -138,6 +131,7 @@ export function AddonsList({
   const ids = (list ?? []).map((a) => a.id);
   return (
     <div>
+      <Tip id="addons" />
       <div className="mb-4 flex flex-wrap gap-2">
         <Button look="soft" onClick={() => installer.openLink()}>
           <Link2 className="size-4" aria-hidden /> From a link
@@ -146,10 +140,9 @@ export function AddonsList({
           <FileUp className="size-4" aria-hidden /> From a file
         </Button>
       </div>
-      <p className="mb-4 px-1 text-[13px] leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-snug text-muted">
         Addons add tools, buttons and panels to your stories. They run closed off from the app and
         can do only what you approve.
-        {platform.target === "capacitor" && " Addons aren't available on Android yet."}
       </p>
       {error && !list && <ErrorState error={error} onRetry={() => void reload()} />}
       {!list && !error && <Loading />}
@@ -167,7 +160,6 @@ export function AddonsList({
               addon={addon}
               index={index}
               ids={ids}
-              base={base}
               selectedId={selectedId}
             />
           ))}
@@ -183,49 +175,25 @@ export function AddonsGlobalChoosers() {
   const { list } = useAddonList();
   const settings = useSettings();
   const { attempt } = useFeedback();
-  const memoryAddons = (list ?? []).filter((a) => a.hasMemory && a.isEnabled);
   const takeoverAddons = (list ?? []).filter((a) => a.takeover !== null && a.isEnabled);
-  if (!settings || (memoryAddons.length === 0 && takeoverAddons.length === 0)) return null;
+  if (!settings || takeoverAddons.length === 0) return null;
   return (
-    <>
-      {memoryAddons.length > 0 && (
-        <Section title="Memory" help="Which addon decides what the AI remembers from a long story.">
-          <Choice
-            label="Who handles memory"
-            value={settings.addonSlots.memory ?? "builtin"}
-            onChange={(id) => {
-              const { memory: _, ...rest } = settings.addonSlots;
-              void attempt(() =>
-                saveSettings({ addonSlots: id !== "builtin" ? { ...rest, memory: id } : rest }),
-              );
-            }}
-            options={[
-              { value: "builtin", label: "The app's own memory" },
-              ...memoryAddons.map((a) => ({ value: a.id, label: a.name })),
-            ]}
-          />
-        </Section>
-      )}
-      {takeoverAddons.length > 0 && (
-        <Section title="Chat look" help="An addon can draw the whole message list across stories.">
-          <Choice
-            label="Who draws the chat"
-            value={settings.takeoverAddonId ?? "builtin"}
-            onChange={(id) => {
-              void attempt(() => saveSettings({ takeoverAddonId: id === "builtin" ? null : id }));
-            }}
-            options={[
-              { value: "builtin", label: "The app's own chat" },
-              ...takeoverAddons.map((a) => ({ value: a.id, label: a.takeover?.title ?? a.name })),
-            ]}
-          />
-        </Section>
-      )}
-    </>
+    <Section
+      title="Chat look"
+      variant="plain"
+      help="An addon can draw the whole message list across stories."
+    >
+      <Choice
+        label="Who draws the chat"
+        value={settings.takeoverAddonId ?? "builtin"}
+        onChange={(id) => {
+          void attempt(() => saveSettings({ takeoverAddonId: id === "builtin" ? null : id }));
+        }}
+        options={[
+          { value: "builtin", label: "The app's own chat" },
+          ...takeoverAddons.map((a) => ({ value: a.id, label: a.takeover?.title ?? a.name })),
+        ]}
+      />
+    </Section>
   );
-}
-
-export function AddonsSection({ path }: { path: string[] }) {
-  const [id] = path;
-  return id ? <AddonDetail addonId={id} base="settings" /> : <AddonsList base="settings" />;
 }

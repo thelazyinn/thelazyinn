@@ -8,6 +8,7 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useId,
@@ -17,8 +18,12 @@ import {
 } from "react";
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
+import type { GuidePage } from "../lib/guidePages";
 import { isSyncOn } from "../lib/sync";
+import { dimPage } from "../lib/theme";
 import { Button, cx, IconButton } from "./controls";
+import { Guide } from "./Guide";
+import { Glass } from "./glass";
 import { SlidingPill } from "./motion";
 
 /**
@@ -30,10 +35,12 @@ export function Sheet({
   onClose,
   title,
   description,
+  guide,
   side = false,
   isWide: wideModal = false,
   isTall = false,
   isDismissible = true,
+  firstFocus,
   footer,
   children,
 }: {
@@ -41,11 +48,15 @@ export function Sheet({
   onClose: () => void;
   title: string;
   description?: string;
+  /** The page of the online guide about this. */
+  guide?: GuidePage;
   side?: boolean;
   isWide?: boolean;
   isTall?: boolean;
   /** False while something has to finish: no close button, swipe, backdrop tap or Escape. */
   isDismissible?: boolean;
+  /** Has the keyboard's focus when it opens on a wide window, instead of the close button. */
+  firstFocus?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -54,6 +65,7 @@ export function Sheet({
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => setIsMounted(true), []);
   const open = isOpen && isMounted;
+  useEffect(() => (open ? dimPage() : undefined), [open]);
 
   if (!isDesktop) {
     return (
@@ -67,18 +79,29 @@ export function Sheet({
             <BDrawer.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
             <BDrawer.Viewport className="fixed inset-0 z-40 flex items-end">
               <BDrawer.Popup
+                render={
+                  <Glass
+                    isPanel
+                    plain="rounded-t-sheet border-t border-hairline bg-card shadow-[var(--shadow-float)]"
+                  />
+                }
                 className={cx(
-                  "inn-drawer-popup flex w-full flex-col rounded-t-3xl border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-float)] outline-none",
-                  isTall ? "h-[92dvh]" : "max-h-[90dvh]",
+                  "inn-drawer-popup flex w-full flex-col pb-[env(safe-area-inset-bottom)] outline-none",
+                  isTall
+                    ? "h-[92dvh]"
+                    : "max-h-[90dvh] touch:mx-2 touch:mb-[var(--inn-sheet-gap)] touch:w-[calc(100%-1rem)] touch:rounded-sheet touch:border touch:pb-0",
                 )}
               >
                 <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-                  {isDismissible && <span className="h-1 w-9 rounded-full bg-line" />}
+                  {isDismissible && (
+                    <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
+                  )}
                 </div>
-                <header className="flex items-center gap-2 py-1 pr-2 pl-4">
+                <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-5 touch:pl-5">
                   <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
                     {title}
                   </BDrawer.Title>
+                  {guide && <Guide page={guide} about={title} />}
                   {isDismissible && (
                     <BDrawer.Close
                       render={
@@ -89,7 +112,7 @@ export function Sheet({
                     />
                   )}
                 </header>
-                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
                   {description && (
                     <BDrawer.Description className="mb-4 text-sm text-muted">
                       {description}
@@ -98,7 +121,7 @@ export function Sheet({
                   {children}
                 </BDrawer.Content>
                 {footer && (
-                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3">
+                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
                     {footer}
                   </footer>
                 )}
@@ -115,13 +138,17 @@ export function Sheet({
       <BDialog.Portal>
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
+          initialFocus={firstFocus}
+          render={
+            <Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />
+          }
           className={cx(
-            "fixed z-40 flex flex-col border border-hairline bg-card shadow-[var(--shadow-float)] outline-none",
+            "fixed z-40 flex flex-col outline-none",
             side ? "inn-dialog-side" : "inn-dialog",
             side
-              ? "inset-y-0 right-0 w-96 rounded-none border-y-0 border-r-0"
+              ? "inset-y-0 right-0 w-[24rem] rounded-none border-y-0 border-r-0"
               : cx(
-                  "top-1/2 left-1/2 max-h-[85dvh] w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl",
+                  "top-1/2 left-1/2 max-h-[85dvh] w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-sheet",
                   wideModal ? "max-w-3xl" : "max-w-lg",
                 ),
           )}
@@ -130,6 +157,7 @@ export function Sheet({
             <BDialog.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
               {title}
             </BDialog.Title>
+            {guide && <Guide page={guide} about={title} />}
             {isDismissible && (
               <BDialog.Close
                 render={
@@ -149,7 +177,7 @@ export function Sheet({
             {children}
           </div>
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-6 py-3">
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
               {footer}
             </footer>
           )}
@@ -190,7 +218,12 @@ export function Menu({
       <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
       <BMenu.Portal>
         <BMenu.Positioner align={align} sideOffset={4} collisionPadding={8} className="z-50">
-          <BMenu.Popup className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border border-hairline bg-card p-1 shadow-[var(--shadow-float)] outline-none">
+          <BMenu.Popup
+            render={
+              <Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />
+            }
+            className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-card p-1 outline-none touch:min-w-60 touch:p-1.5"
+          >
             {items.map((item, index) => {
               if (!item) return null;
               if (item === "line") {
@@ -205,7 +238,7 @@ export function Menu({
                   disabled={item.isDisabled}
                   onClick={item.onSelect}
                   className={cx(
-                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 md:min-h-8 md:text-[13px] [&_svg]:size-4 [&_svg]:shrink-0",
+                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:gap-3 touch:px-3.5 [&_svg]:size-4 [&_svg]:shrink-0 touch:[&_svg]:size-5",
                     item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
                   )}
                   render={(props, state) => (
@@ -275,15 +308,25 @@ function ToastList() {
               key={toast.id}
               toast={toast}
               swipeDirection="up"
+              render={
+                <Glass
+                  isPanel
+                  plain={cx(
+                    "border bg-card shadow-[var(--shadow-float)]",
+                    !isError && "border-hairline",
+                  )}
+                />
+              }
+              data-danger={isError || undefined}
               className={cx(
-                "inn-toast pointer-events-auto flex items-start gap-2 rounded-xl border bg-card py-2 pr-1.5 pl-3.5 text-sm shadow-[var(--shadow-float)]",
-                isError ? "border-danger/45" : "border-hairline",
+                "inn-toast pointer-events-auto flex items-start gap-2 rounded-card py-2 pr-1.5 pl-3.5 touch:py-2.5 touch:pr-2.5 touch:pl-4.5 text-sm",
+                isError && "border border-danger/45",
               )}
             >
               <BToast.Content className="min-w-0 flex-1 py-1">
                 {toast.title && <BToast.Title className="font-medium text-text" />}
                 {toast.description && (
-                  <BToast.Description className="mt-0.5 break-words text-[13px] text-muted" />
+                  <BToast.Description className="mt-0.5 break-words text-label text-muted" />
                 )}
               </BToast.Content>
               {toast.actionProps?.children && (

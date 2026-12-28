@@ -4,21 +4,19 @@ import type {
   AskRequest,
   By,
   ChatMessage,
+  DecideRequest,
   Events,
   Inn,
   JsonValue,
   Lorebook,
-  PainterProvider,
   Part,
   PartRule,
-  PictureWriterProvider,
   PresetV1,
   PresetValidationResult,
   PromptInjection,
   Setting,
   StateHandle,
   Story,
-  SyncStorageProvider,
   Tool,
   View,
   WindowOptions,
@@ -30,6 +28,7 @@ type Button = Parameters<Inn["ui"]["button"]>[0];
 type Panel = Parameters<Inn["ui"]["panel"]>[0];
 type Page = Parameters<Inn["pages"]["add"]>[0];
 type DrawingRule = Exclude<PartRule, { how: "hide" }>;
+type Decided = { [name: string]: string | null };
 type AllowChangesHandler = Parameters<Inn["shared"]["allowChanges"]>[1];
 
 export interface FakeInnOptions {
@@ -37,6 +36,9 @@ export interface FakeInnOptions {
   readonly lorebooks?: readonly Lorebook[];
   readonly validate?: (raw: unknown) => PresetValidationResult;
   readonly ask?: (request: AskRequest) => string | Promise<string>;
+  readonly decide?: (request: DecideRequest) => Decided | Promise<Decided>;
+  /** What `inn.story.run` works on. */
+  readonly openStory?: Story;
   readonly openWindow?: (
     id: string,
     data: JsonValue | undefined,
@@ -115,14 +117,15 @@ export function createFakeInn(options: FakeInnOptions = {}) {
   const sharedAllowHandlers = new Map<string, AllowChangesHandler>();
   const openedWindows: { id: string; data?: JsonValue; options?: WindowOptions }[] = [];
   let upgradeHandler: ((value: JsonValue, oldVersion: number) => JsonValue) | null = null;
-  const pictureWriters: PictureWriterProvider[] = [];
-  const painters: PainterProvider[] = [];
-  const syncStorages: SyncStorageProvider[] = [];
   const injectors: ((story: Story) => ReturnType<Injector>)[] = [];
   const settingsFields: Setting[] = [];
   const listeners: { name: keyof Events; listener: (data: never) => void }[] = [];
   const toasts: string[] = [];
   const asked: AskRequest[] = [];
+  const decided: DecideRequest[] = [];
+  const afterReply: ((story: Story) => unknown)[] = [];
+  const framePosts: { frame: string; data: JsonValue }[] = [];
+  const frameHandlers: { frame: string; handler: (data: JsonValue) => void }[] = [];
   const saved: PresetV1[] = [];
   const forStoryCalls: string[] = [];
   const settings: Settings = { ...options.settings };
@@ -187,17 +190,21 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       scrollTo: missing("chat.scrollTo"),
       openDrawer: missing("chat.openDrawer"),
     },
-    story: { run: missing("story.run") },
+    story: {
+      run: async (work) => {
+        if (!options.openStory) throw new Error("story.run was not expected");
+        return work(options.openStory);
+      },
+    },
     change: {
       message: missing("change.message"),
       speaker: missing("change.speaker"),
-      prompt: missing("change.prompt"),
-      tools: missing("change.tools"),
-      toolCall: missing("change.toolCall"),
-      toolResult: missing("change.toolResult"),
       liveText: missing("change.liveText"),
       reply: missing("change.reply"),
-      afterReply: missing("change.afterReply"),
+      afterReply: (handler) => {
+        afterReply.push(handler);
+        return none();
+      },
     },
     draw: {
       part: (part, rule) => {
@@ -240,8 +247,16 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       saveFile: missing("ui.saveFile"),
     },
     frames: {
-      post: missing("frames.post"),
-      onMessage: missing("frames.onMessage"),
+      post: (frame, data) => {
+        framePosts.push({ frame, data });
+      },
+      onMessage: (frame, handler) => {
+        frameHandlers.push({
+          frame,
+          handler: (data) => handler(data, { copy: "copy-1", messageId: null }),
+        });
+        return none();
+      },
     },
     tools: {
       add: (tool) => {
@@ -308,20 +323,7 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       bytes: missing("pictures.bytes"),
     },
     slots: {
-      memory: missing("slots.memory"),
       catalog: missing("slots.catalog"),
-      pictureWriter: (provider) => {
-        pictureWriters.push(provider);
-        return none();
-      },
-      painter: (provider) => {
-        painters.push(provider);
-        return none();
-      },
-      sync: (provider) => {
-        syncStorages.push(provider);
-        return none();
-      },
     },
     state: {
       kv: {
@@ -346,6 +348,13 @@ export function createFakeInn(options: FakeInnOptions = {}) {
         if (!options.ask) throw new Error("ai.ask was not expected");
         return options.ask(request);
       },
+      decide: async (request) => {
+        decided.push(request);
+        if (!options.decide) throw new Error("ai.decide was not expected");
+        return options.decide(request);
+      },
+      picture: missing("ai.picture"),
+      readAloud: missing("ai.readAloud"),
       countTokens: (text) => Math.ceil(text.length / 4),
     },
     secrets: {
@@ -397,13 +406,12 @@ export function createFakeInn(options: FakeInnOptions = {}) {
     parts,
     panels,
     pages,
-    pictureWriters,
-    painters,
-    syncStorages,
     openedWindows,
     settingsFields,
     toasts,
     asked,
+    decided,
+    framePosts,
     saved,
     forStoryCalls,
     settings,
@@ -411,6 +419,12 @@ export function createFakeInn(options: FakeInnOptions = {}) {
       return refreshes;
     },
     tool: (name: string) => find(tools, name),
+    async finishReply(story: Story): Promise<void> {
+      for (const handler of afterReply) await handler(story);
+    },
+    fromFrame(frame: string, data: JsonValue): void {
+      for (const one of frameHandlers) if (one.frame === frame) one.handler(data);
+    },
     command: (name: string) => find(commands, name),
     part: (name: Part): DrawingRule => {
       const found = parts.find((item) => item.part === name && item.rule.how !== "hide");

@@ -1,4 +1,4 @@
-import { fromBase64, type PlatformBridge, type SqlStatement, toBase64 } from "@thelazyinn/platform";
+import type { PlatformBridge, SqlStatement } from "@thelazyinn/platform";
 import type {
   Action,
   By,
@@ -13,17 +13,20 @@ import type {
   PresetControlValues,
   PresetV1,
   Progress,
-  PromptEdits,
   Screen,
-  PromptPart as SdkPromptPart,
   Setting,
   ToolCall,
   View,
   WindowOptions,
 } from "@thelazyinn/sdk";
-import { StorageError, type StorageErrorCode, type SyncStorage } from "knapsync";
 import { z } from "zod";
-import { type MessagePart, type Store, searchTextOf } from "../db/store.js";
+import {
+  endOpenTools,
+  HAS_OPEN_TOOLS,
+  type MessagePart,
+  type Store,
+  searchTextOf,
+} from "../db/store.js";
 import type { Chats } from "../engine/chats.js";
 import { EngineError } from "../engine/errors.js";
 import type { Events } from "../engine/events.js";
@@ -32,9 +35,8 @@ import {
   estimateTokens,
   type Injection,
   loadStory,
-  type PromptPart,
   presetFor,
-  type RemovedPromptPart,
+  readCast,
   readChat,
   type Story,
   sdkMessages,
@@ -43,8 +45,7 @@ import {
 import { readSettings } from "../engine/settings.js";
 import type { AddonPort, AddonTurn, OpenReply, Turns, TurnTool } from "../engine/turns.js";
 import { sha256Hex, storeFile } from "../library/characters.js";
-import { LIMIT as PICTURE_LIMIT, type PictureStudio } from "../pictures/studio.js";
-import type { Painter, PictureRequest, Scene, SceneWriter } from "../pictures/types.js";
+import { chooseStart } from "../memory/chapters.js";
 import { resolvePresetControlValues } from "../presets/assembler.js";
 import { HEARTHSIDE_DEFAULT_PRESET } from "../presets/defaults.js";
 import {
@@ -59,9 +60,9 @@ import {
   readNodeState,
   type StoredMessage,
   StoryTree,
-  setContextStart,
 } from "../stories/tree.js";
 import { ERASED } from "../sync/kinds.js";
+import { RETIRED_ADDON_IDS } from "./bundled.js";
 import { type CallContext, handleCall } from "./calls.js";
 import {
   type AddonLimits,
@@ -73,6 +74,7 @@ import {
   type Manifest,
   matchesVersion,
   readManifest,
+  removedUses,
 } from "./manifest.js";
 import { type AddonPackage, assetBlob, type FrameBundle, readPackage } from "./package.js";
 import {
@@ -83,14 +85,9 @@ import {
   DownloadSchema,
   InjectionsSchema,
   LateResultSchema,
-  PictureRequestSchema,
-  PictureResultSchema,
   type Registered,
   RegisteredSchema,
   type Sandbox,
-  SyncListSchema,
-  SyncReadSchema,
-  SyncWriteSchema,
   ToolResultSchema,
   ViewSchema,
 } from "./protocol.js";
@@ -101,6 +98,8 @@ export type BundledAddon = {
   chatCss?: string;
   frames?: Record<string, FrameBundle>;
   assets?: ReadonlyMap<string, Uint8Array>;
+  /** Waits until the user turns it on. */
+  isOffAtFirst?: boolean;
 };
 
 export type AddonOrigin = {
@@ -126,11 +125,7 @@ const LIMIT = {
   changeMessage: 10_000,
   changeSpeaker: 10_000,
   inject: 2_000,
-  changeTools: 2_000,
-  changePrompt: 5_000,
   changeLiveText: 50,
-  changeToolCall: 10_000,
-  changeToolResult: 10_000,
   changeReply: 30_000,
   tool: 60_000,
   toolTotal: 10 * 60_000,
@@ -139,8 +134,6 @@ const LIMIT = {
   screen: 10_000,
   press: 120_000,
   catalog: 30_000,
-  sync: 60_000,
-  ...PICTURE_LIMIT,
 };
 
 /** Kept for the app itself. Addons can't use keys that start with `$`. */
@@ -157,37 +150,6 @@ const FAILURES = { count: 3, within: 10 * 60_000 };
 const ChangeMessageSchema = z.object({
   text: z.string().max(200_000).optional(),
   cancel: z.string().max(1_000).optional(),
-});
-const ChangeToolsSchema = z.array(
-  z.object({
-    remove: z.array(z.string().max(100)).max(200).optional(),
-    describe: z.record(z.string().max(100), z.string().min(1).max(1_000)).optional(),
-  }),
-);
-const ChangePromptSchema = z.array(
-  z.object({
-    replace: z.record(z.string().max(200), z.string().max(400_000)).optional(),
-    remove: z.array(z.string().max(200)).max(500).optional(),
-    add: z
-      .array(
-        z.object({
-          before: z.string().max(200).optional(),
-          after: z.string().max(200).optional(),
-          role: z.enum(["system", "user", "assistant"]).optional(),
-          text: z.string().max(400_000),
-        }),
-      )
-      .max(100)
-      .optional(),
-  }),
-);
-const ChangeToolCallSchema = z.object({
-  args: z.record(z.string(), z.json()).optional(),
-  cancel: z.string().max(1_000).optional(),
-});
-const ChangeToolResultSchema = z.object({
-  text: z.string().max(200_000).optional(),
-  data: z.json().optional(),
 });
 const MarkSchema = z.object({
   start: z.int(),
@@ -298,6 +260,8 @@ export type Work = {
 };
 
 export type OpenWindowInfo = {
+  /** Higher for each window opened, also when the same one is opened again. */
+  serial: number;
   key: string;
   addonId: string;
   addonName: string;
@@ -516,6 +480,9 @@ const NO_PERM_EVENTS = new Set<keyof FeedEvents>([
   "settings.changed",
 ]);
 
+/** Never starts over while the page lives, even when the engine does. */
+let windowSerial = 0;
+
 /** Installs addons, runs each in its own sandbox, and lets them take part in stories. */
 export class Addons implements AddonPort {
   private readonly running = new Map<string, RunningAddon>();
@@ -540,7 +507,6 @@ export class Addons implements AddonPort {
   private readonly activeTurnStates = new Map<string, Map<string, State>>();
   private openChatId: string | null = null;
   chats: Chats | undefined;
-  studio: PictureStudio | undefined;
   /** Hears of an addon secret saved (`name`) or removed (`null` for all) here, to sync it. */
   syncSecret: ((addonId: string, name: string | null) => Promise<void>) | undefined;
 
@@ -553,6 +519,7 @@ export class Addons implements AddonPort {
     private readonly bundled: readonly BundledAddon[],
     /** Missing where the attack tests haven't passed yet. Addons stay off there. */
     private readonly sandbox: Sandbox | undefined,
+    private readonly injectTimeoutMs = LIMIT.inject,
   ) {}
 
   get isSupported(): boolean {
@@ -563,12 +530,16 @@ export class Addons implements AddonPort {
 
   /** Adds or updates the addons that come with the app. They are approved in advance. */
   async seed(): Promise<void> {
-    const statements: SqlStatement[] = [];
-    for (const { manifest: raw } of this.bundled) {
+    const statements: SqlStatement[] = RETIRED_ADDON_IDS.flatMap((id) => [
+      // They can't be had anymore, so nothing has to wait for them.
+      { sql: "DELETE FROM addon_requires WHERE addonId = ? OR requiredId = ?", params: [id, id] },
+      { sql: "DELETE FROM addons WHERE id = ? AND isBundled = 1", params: [id] },
+    ]);
+    for (const { manifest: raw, isOffAtFirst } of this.bundled) {
       const manifest = readManifest(raw, true);
       const now = this.store.now();
       statements.push({
-        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, isBundled, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        sql: `INSERT INTO addons (id, name, version, manifestJson, approvedJson, isBundled, isEnabled, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
               ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version, manifestJson = excluded.manifestJson,
                 approvedJson = CASE WHEN json_extract(addons.approvedJson, '$.limits') IS NULL THEN excluded.approvedJson
                   ELSE json_set(excluded.approvedJson, '$.limits', json_extract(addons.approvedJson, '$.limits')) END`,
@@ -578,13 +549,14 @@ export class Addons implements AddonPort {
           manifest.version,
           JSON.stringify(manifest),
           JSON.stringify(approvalFor(manifest, { promptTokens: 6_000 })),
+          isOffAtFirst ? 0 : 1,
           now,
           now,
         ],
       });
       statements.push(...this.requireStatements(manifest));
     }
-    if (statements.length > 0) await this.store.batch(this.store.unrecorded(statements));
+    await this.store.batch(this.store.unrecorded(statements));
   }
 
   private requireStatements(manifest: Manifest): SqlStatement[] {
@@ -610,7 +582,14 @@ export class Addons implements AddonPort {
     await Promise.all(
       rows
         .filter((row) => !paused.has(row.id))
-        .map((row) => this.ready(row.id).catch(() => undefined)),
+        .map((row) =>
+          this.ready(row.id)
+            // The app can be in a story before its addons are up.
+            .then(async () => {
+              if (this.openChatId) await this.restoreRememberedWindows(this.openChatId, row.id);
+            })
+            .catch(() => undefined),
+        ),
     );
     this.events.changed("addons");
   }
@@ -626,25 +605,11 @@ export class Addons implements AddonPort {
     for (const [table, key, where] of tables) {
       const rows = await this.store.all<{ id: string; partsJson: string }>(
         `SELECT ${key} AS id, partsJson FROM ${table}
-         WHERE ${where} AND (partsJson LIKE '%"status":"running"%' OR partsJson LIKE '%"status":"starting"%')`,
+         WHERE ${where} AND ${HAS_OPEN_TOOLS}`,
       );
       for (const row of rows) {
-        let changed = false;
-        const next = (JSON.parse(row.partsJson) as MessagePart[]).map((part): MessagePart => {
-          if (
-            part.type !== "tool_call" ||
-            (part.status !== "running" && part.status !== "starting")
-          ) {
-            return part;
-          }
-          changed = true;
-          return {
-            ...part,
-            status: "failed",
-            result: { ...(part.result ?? {}), text: "The app was closed", isError: true },
-          };
-        });
-        if (!changed) continue;
+        const next = endOpenTools(JSON.parse(row.partsJson) as MessagePart[], "The app was closed");
+        if (!next) continue;
         statements.push(
           table === "messages"
             ? {
@@ -823,6 +788,8 @@ export class Addons implements AddonPort {
         isBundled: row.isBundled === 1,
         isEnabled: isOn,
         isLegacy,
+        /** What it did that addons can no longer do. */
+        removedUses: removedUses(raw),
         allowAutoOpen: row.allowAutoOpen === 1,
         pausedBy,
         status: !this.sandbox
@@ -862,7 +829,6 @@ export class Addons implements AddonPort {
         frames: manifest.frames,
         takeover: manifest.worksIn.includes("story") ? (registered?.takeover ?? null) : null,
         catalog: registered?.catalog?.name ?? null,
-        hasMemory: registered?.memory != null,
       };
     });
   }
@@ -1345,7 +1311,6 @@ export class Addons implements AddonPort {
     const run = this.running.get(id);
     this.running.delete(id);
     this.shuts.set(id, (this.shuts.get(id) ?? 0) + 1);
-    this.studio?.removeAddon(id);
     if (run) this.dropOpenWork(run, "The addon was turned off");
     run?.process?.die(new Error("The addon was turned off"), true);
   }
@@ -1487,7 +1452,6 @@ export class Addons implements AddonPort {
           if (message.t === "registered") {
             try {
               run.registered = this.checkRegistered(run, message.d);
-              this.syncPictureProviders(run);
               this.events.changed("addons", id);
             } catch (error) {
               run.process?.die(error as Error);
@@ -1529,7 +1493,6 @@ export class Addons implements AddonPort {
     try {
       const { r } = await process.call("start", {}, LIMIT.start);
       run.registered = this.checkRegistered(run, r);
-      this.syncPictureProviders(run);
       await this.store.batch([
         {
           sql: "UPDATE addons SET lastErrorJson = NULL WHERE id = ? AND lastErrorJson IS NOT NULL",
@@ -1540,93 +1503,6 @@ export class Addons implements AddonPort {
       process.die(error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
-  }
-
-  /** Lists what the addon offers in the picture settings, or takes it off the list when it stopped. */
-  private syncPictureProviders(run: RunningAddon): void {
-    const { studio } = this;
-    if (!studio) return;
-    const offered = this.isCurrent(run) && !run.process?.isDead ? run.registered : undefined;
-    if (!offered || (offered.pictureWriters.length === 0 && offered.painters.length === 0)) {
-      studio.removeAddon(run.id);
-      return;
-    }
-    const can = (p: Approval["permissions"][number]) => run.approval.permissions.includes(p);
-    const work = (chatId: string | null) => ({ kind: "other" as const, chatId });
-    const writers: SceneWriter[] = offered.pictureWriters.map(({ id, name }) => ({
-      id,
-      name,
-      write: async (scene: Scene, signal: AbortSignal): Promise<PictureRequest> => {
-        try {
-          const sent = {
-            ...scene,
-            messages: can("story.read") ? scene.messages : [],
-            people: scene.people.map(({ picture, ...person }) => ({
-              ...person,
-              picture: picture ? { hash: picture } : null,
-            })),
-          };
-          const { r } = await this.perform(
-            run,
-            work(scene.chatId),
-            "pictureWrite",
-            { id, scene: sent },
-            LIMIT.pictureWrite,
-            signal,
-          );
-          const request = PictureRequestSchema.parse(r);
-          return { ...request, references: request.references.map(({ hash }) => hash) };
-        } catch (error) {
-          throw this.fail(run, error);
-        }
-      },
-    }));
-    const painters: Painter[] = offered.painters.map(({ id, name, maxReferences }) => {
-      const room = can("library.read") ? maxReferences : 0;
-      return {
-        id,
-        name,
-        maxReferences: room,
-        paint: async (request: PictureRequest, signal: AbortSignal) => {
-          try {
-            const sent = {
-              ...request,
-              references: request.references.slice(0, room).map((hash) => ({ hash })),
-            };
-            const { r } = await this.perform(
-              run,
-              work(null),
-              "paint",
-              { id, request: sent },
-              LIMIT.picturePaint,
-              signal,
-            );
-            const { hash } = PictureResultSchema.parse(r);
-            const owned = await this.store.one(
-              "SELECT 1 AS x FROM addon_files WHERE addonId = ? AND hash = ?",
-              [run.id, hash],
-            );
-            const file = owned
-              ? await this.store.one<{ mimeType: string }>(
-                  "SELECT mimeType FROM files WHERE hash = ?",
-                  [hash],
-                )
-              : undefined;
-            const stored = file ? await this.platform.files.get(hash) : undefined;
-            if (!owned || !file || !stored) {
-              throw new EngineError(
-                "ADDON_FAILED",
-                `${run.manifest.name} gave back a picture that isn't its own`,
-              );
-            }
-            return { bytes: new Blob([stored], { type: file.mimeType }) };
-          } catch (error) {
-            throw this.fail(run, error);
-          }
-        },
-      };
-    });
-    studio.setAddonProviders({ id: run.id, name: run.manifest.name }, { writers, painters });
   }
 
   refresh(
@@ -1659,11 +1535,7 @@ export class Addons implements AddonPort {
       presetAdditions,
       inject,
       fields,
-      memory,
       catalog,
-      pictureWriters,
-      painters,
-      syncStorages,
     } = parsed.data;
     const need = (isFine: boolean, what: string) => {
       if (!isFine) throw new Error(`It tried to use ${what} without asking for it`);
@@ -1688,11 +1560,11 @@ export class Addons implements AddonPort {
     for (const page of pages) {
       if (page.frame) need(page.frame in approval.frames, `the frame ${page.frame}`);
     }
-    if (change.message || change.prompt || change.toolCall || change.toolResult || change.reply) {
+    if (change.message || change.reply) {
       need(can("prompt"), "`prompt`");
       need(can("story.read"), "`story.read`");
     }
-    if (change.speaker || change.tools || inject || presetAdditions.length > 0) {
+    if (change.speaker || inject || presetAdditions.length > 0) {
       need(can("prompt"), "`prompt`");
     }
     for (const addition of presetAdditions) {
@@ -1710,14 +1582,7 @@ export class Addons implements AddonPort {
       need(can("story.read"), "`story.read`");
     }
     for (const tool of tools) need(tool.name in approval.tools, `the tool ${tool.name}`);
-    need(!memory || approval.slots.includes("memory"), "the memory slot");
     need(!catalog || approval.slots.includes("catalog"), "the catalog slot");
-    need(
-      (pictureWriters.length === 0 && painters.length === 0) || approval.slots.includes("image"),
-      "the image slot",
-    );
-    need(pictureWriters.length === 0 || can("story.read"), "`story.read`");
-    need(syncStorages.length === 0 || approval.slots.includes("sync"), "the sync slot");
     for (const field of fields) {
       if (field.kind === "server") need(can("network"), "`network`");
       if (field.kind === "secret") {
@@ -1732,7 +1597,6 @@ export class Addons implements AddonPort {
   private async failed(run: RunningAddon, error: Error): Promise<void> {
     const { id } = run;
     if (!this.isCurrent(run)) return;
-    this.studio?.removeAddon(id);
     this.dropOpenWork(run, "The addon stopped working");
     const now = this.store.now();
     const recent = [...(this.failures.get(id) ?? []), now].filter(
@@ -1957,7 +1821,7 @@ export class Addons implements AddonPort {
   }
 
   async setMemoryStart(chatId: string, messageId: string | null): Promise<void> {
-    await setContextStart(this.store, chatId, messageId);
+    await chooseStart(this.store, chatId, messageId);
     this.events.changed("messages", chatId);
   }
 
@@ -2001,11 +1865,10 @@ export class Addons implements AddonPort {
       messageId: string | null;
       speakerId?: string | null;
       state: State;
-      mayRead?: boolean;
       writable: boolean;
     },
   ) {
-    const mayRead = input.mayRead ?? run.approval.permissions.includes("story.read");
+    const mayRead = run.approval.permissions.includes("story.read");
     const messages: ChatMessage[] = mayRead ? sdkMessages(story) : [];
     const settings = await this.settingValues(run, story.chat.id);
     return {
@@ -2141,11 +2004,6 @@ export class Addons implements AddonPort {
     return runs.filter((run): run is RunningAddon => run?.registered !== undefined);
   }
 
-  private async memoryAddon(runs: readonly RunningAddon[]): Promise<RunningAddon | undefined> {
-    const { addonSlots } = await readSettings(this.store);
-    return runs.find((run) => run.id === addonSlots.memory && run.registered?.memory);
-  }
-
   beginTurn(chatId: string, turnId: string, signal: AbortSignal): AddonTurn {
     const states = new Map<string, State>();
     this.activeTurnStates.set(chatId, states);
@@ -2183,8 +2041,6 @@ export class Addons implements AddonPort {
         this.activeTurnStates.delete(chatId);
       }
     };
-    let liveSeq = 0;
-
     return {
       changeMessage: async ({ story, userText }) => {
         let currentText = userText;
@@ -2297,7 +2153,7 @@ export class Addons implements AddonPort {
                     }),
                     values: fillValues,
                   },
-                  LIMIT.inject,
+                  this.injectTimeoutMs,
                   signal,
                 );
                 if (isPlainRecord(answer.r)) {
@@ -2335,39 +2191,31 @@ export class Addons implements AddonPort {
       inject: async ({ story, speakerId, isPreview, usedPresetTokens, totalPresetTokens }) => {
         const all = await active();
         liveRunsCache = all;
-        const memory = await this.memoryAddon(all);
         const given = await Promise.all(
           all.map(async (run): Promise<Injection[]> => {
-            const isMemory = run === memory;
-            if (!run.registered?.inject && !isMemory) return [];
+            if (!run.registered?.inject) return [];
             try {
               const state = await stateOf(run, story.leafId);
-              const found: Injection["injection"][] = [];
-              for (const method of ["inject", "recall"] as const) {
-                if (method === "inject" ? !run.registered?.inject : !isMemory) continue;
-                const answer = await this.perform(
-                  run,
-                  { kind: "inject", chatId, turnId },
-                  method,
-                  {
-                    story: await this.wire(run, story, {
-                      messageId: null,
-                      speakerId,
-                      state,
-                      writable: false,
-                      ...(method === "recall" && { mayRead: true }),
-                    }),
-                    isPreview,
-                  },
-                  LIMIT.inject,
-                  signal,
-                );
-                found.push(...InjectionsSchema.parse(answer.r ?? []));
-              }
+              const answer = await this.perform(
+                run,
+                { kind: "inject", chatId, turnId },
+                "inject",
+                {
+                  story: await this.wire(run, story, {
+                    messageId: null,
+                    speakerId,
+                    state,
+                    writable: false,
+                  }),
+                  isPreview,
+                },
+                this.injectTimeoutMs,
+                signal,
+              );
               const used = usedPresetTokens?.get(run.id) ?? 0;
               return this.fitPrompt(
                 run,
-                found,
+                InjectionsSchema.parse(answer.r ?? []),
                 Math.max(0, run.approval.limits.promptTokens - used),
               );
             } catch (error) {
@@ -2406,7 +2254,7 @@ export class Addons implements AddonPort {
                 { kind: "inject", chatId, turnId },
                 "enabledTools",
                 { story: await wire(false) },
-                LIMIT.inject,
+                this.injectTimeoutMs,
                 signal,
               );
               on = Array.isArray(answer.r) ? answer.r.map(String) : [];
@@ -2422,7 +2270,6 @@ export class Addons implements AddonPort {
                 ownName: tool.name,
                 label: listed.label,
                 isHidden,
-                othersMayChange: Boolean(tool.othersMayChange),
                 tool: {
                   name: aiToolName,
                   label: listed.label,
@@ -2507,154 +2354,7 @@ export class Addons implements AddonPort {
             skip(run, error);
           }
         }
-        // `change.tools`: one addon after another in user's order; enforces `othersMayChange`.
-        let list = found;
-        for (const run of all) {
-          if (!run.registered?.change.tools || list.length === 0) continue;
-          try {
-            const state = await stateOf(run, story.leafId);
-            const wireStory = await this.wire(run, story, {
-              messageId: null,
-              speakerId,
-              state,
-              writable: false,
-            });
-            const summary = list.map((t) => ({
-              addonId: t.addonId,
-              name: t.tool.name,
-              description: t.tool.description,
-            }));
-            const answer = await this.perform(
-              run,
-              { kind: "change", chatId, turnId },
-              "changeTools",
-              { tools: summary, story: wireStory },
-              LIMIT.changeTools,
-              signal,
-            );
-            const editsList = ChangeToolsSchema.parse(answer.r ?? []);
-            for (const edits of editsList) {
-              if (edits.remove?.length) {
-                const toRemove = new Set(edits.remove);
-                list = list.filter((t) => {
-                  if (!toRemove.has(t.tool.name)) return true;
-                  return t.addonId !== run.id && !t.othersMayChange;
-                });
-              }
-              if (edits.describe) {
-                for (const [toolName, desc] of Object.entries(edits.describe)) {
-                  const target = list.find((t) => t.tool.name === toolName);
-                  if (!target) continue;
-                  if (target.addonId !== run.id && !target.othersMayChange) continue;
-                  target.tool = { ...target.tool, description: desc };
-                }
-              }
-            }
-          } catch (error) {
-            skip(run, error);
-          }
-        }
-        return list;
-      },
-
-      changePrompt: async ({ parts: initialParts, story, isPreview }) => {
-        const all = await active();
-        liveRunsCache = all;
-        let parts = initialParts.map((p) => ({ ...p }));
-        const removedParts: RemovedPromptPart[] = [];
-        const applyEdits = (run: RunningAddon, edits: PromptEdits) => {
-          const actor = { addonId: run.id, name: run.manifest.name };
-          if (edits.replace) {
-            for (const [targetId, newText] of Object.entries(edits.replace)) {
-              const target = parts.find((p) => p.id === targetId);
-              if (!target) continue;
-              if (target.ownerAddonId && target.ownerAddonId !== run.id) continue;
-              target.text = newText;
-              target.tokens = estimateTokens(newText) + 4;
-              target.wasEdited = true;
-              target.editedBy = [...(target.editedBy ?? []), actor];
-            }
-          }
-          if (edits.remove?.length) {
-            const toRemove = new Set(edits.remove);
-            parts = parts.filter((p) => {
-              if (!toRemove.has(p.id)) return true;
-              if (p.ownerAddonId && p.ownerAddonId !== run.id) return true;
-              removedParts.push({
-                id: p.id,
-                source: p.source,
-                role: p.role,
-                text: p.text,
-                removedBy: actor,
-              });
-              return false;
-            });
-          }
-          if (edits.add?.length) {
-            for (const entry of edits.add) {
-              if (!entry.text.trim()) continue;
-              liveSeq += 1;
-              const added: PromptPart = {
-                id: `addon:${run.id}:prompt:${liveSeq}`,
-                kind: "addons",
-                role: entry.role ?? "system",
-                text: entry.text,
-                source: `addon:${run.id}:prompt`,
-                pictures: [],
-                tokens: estimateTokens(entry.text) + 4,
-                ownerAddonId: run.id,
-                addedBy: actor,
-              };
-              if (entry.before) {
-                const idx = parts.findIndex((p) => p.id === entry.before);
-                if (idx >= 0) {
-                  parts.splice(idx, 0, added);
-                  continue;
-                }
-              }
-              if (entry.after) {
-                const idx = parts.findIndex((p) => p.id === entry.after);
-                if (idx >= 0) {
-                  parts.splice(idx + 1, 0, added);
-                  continue;
-                }
-              }
-              parts.push(added);
-            }
-          }
-        };
-
-        for (const run of all) {
-          if (!run.registered?.change.prompt) continue;
-          try {
-            const state = await stateOf(run, story.leafId);
-            const sdkParts: SdkPromptPart[] = parts.map((p) => ({
-              id: p.id,
-              source: p.source,
-              role: p.role,
-              text: p.text,
-            }));
-            const wireStory = await this.wire(run, story, {
-              messageId: null,
-              speakerId: null,
-              state,
-              writable: false,
-            });
-            const answer = await this.perform(
-              run,
-              { kind: "change", chatId, turnId },
-              "changePrompt",
-              { parts: sdkParts, story: wireStory, isPreview },
-              LIMIT.changePrompt,
-              signal,
-            );
-            const editsList = ChangePromptSchema.parse(answer.r ?? []);
-            for (const edits of editsList) applyEdits(run, edits);
-          } catch (error) {
-            skip(run, error);
-          }
-        }
-        return { parts, removedParts };
+        return found;
       },
 
       hasLiveText: () =>
@@ -2691,96 +2391,6 @@ export class Addons implements AddonPort {
           }
         }
         return current;
-      },
-
-      changeToolCall: async ({ call, ownerAddonId, othersMayChange, story }) => {
-        let currentCall = call;
-        let args: JsonObject | undefined;
-        for (const run of await active()) {
-          if (!run.registered?.change.toolCall) continue;
-          if (run.id !== ownerAddonId && !othersMayChange) continue;
-          try {
-            const state = await stateOf(run, story.leafId);
-            const wireStory = await this.wire(run, story, {
-              messageId: null,
-              speakerId: null,
-              state,
-              writable: false,
-            });
-            const answer = await this.perform(
-              run,
-              { kind: "change", chatId, turnId },
-              "changeToolCall",
-              { call: currentCall, story: wireStory },
-              LIMIT.changeToolCall,
-              signal,
-            );
-            const given = ChangeToolCallSchema.parse(answer.r ?? {});
-            if (given.cancel !== undefined) {
-              return { cancel: `${run.manifest.name}: ${given.cancel}` };
-            }
-            if (given.args) {
-              args = given.args as JsonObject;
-              currentCall = { ...currentCall, args };
-            }
-          } catch (error) {
-            skip(run, error);
-          }
-        }
-        return args ? { args } : {};
-      },
-
-      changeToolResult: async ({ call, ownerAddonId, othersMayChange, story }) => {
-        let currentCall = call;
-        let text: string | undefined;
-        let data: JsonValue | undefined;
-        for (const run of await active()) {
-          if (!run.registered?.change.toolResult) continue;
-          if (run.id !== ownerAddonId && !othersMayChange) continue;
-          try {
-            const state = await stateOf(run, story.leafId);
-            const wireStory = await this.wire(run, story, {
-              messageId: null,
-              speakerId: null,
-              state,
-              writable: false,
-            });
-            const answer = await this.perform(
-              run,
-              { kind: "change", chatId, turnId },
-              "changeToolResult",
-              { call: currentCall, story: wireStory },
-              LIMIT.changeToolResult,
-              signal,
-            );
-            const given = ChangeToolResultSchema.parse(answer.r ?? {});
-            if (given.text !== undefined) text = given.text;
-            if (given.data !== undefined) data = given.data as JsonValue;
-            if (given.text !== undefined || given.data !== undefined) {
-              currentCall = {
-                ...currentCall,
-                ...(currentCall.result && {
-                  result: {
-                    ...currentCall.result,
-                    ...(text !== undefined && { text }),
-                    ...(data !== undefined && { data }),
-                  },
-                }),
-              };
-            }
-          } catch (error) {
-            skip(run, error);
-          }
-        }
-        return { ...(text !== undefined && { text }), ...(data !== undefined && { data }) };
-      },
-
-      reRenderToolDisplay: async ({ addonId, toolName, call }) => {
-        const run = this.running.get(addonId);
-        const toolReg = run?.registered?.tools.find((t) => t.name === toolName);
-        if (!run || toolReg?.display !== "custom") return undefined;
-        const rendered = await this.toolDisplay({ addonId, toolName, call }).catch(() => null);
-        return rendered && !viewHasFrame(rendered) ? rendered : undefined;
       },
 
       changeReply: async ({ parts: inputParts, story }) => {
@@ -2854,52 +2464,40 @@ export class Addons implements AddonPort {
       postTurn: async ({ messageId, signal: skipped }) => {
         try {
           const all = await active();
-          const memory = await this.memoryAddon(all);
-          const busy = all.filter(
-            (run) =>
-              run.registered?.change.afterReply ||
-              (run === memory && run.registered?.memory?.learns),
-          );
+          const busy = all.filter((run) => run.registered?.change.afterReply);
           for (const run of all) if (states.has(run.id)) this.refresh(run);
           if (busy.length === 0) return;
           const story = await loadStory(this.store, chatId, messageId);
           for (const run of busy) {
             if (skipped.aborted) return;
-            const methods = [
-              ...(run.registered?.change.afterReply ? ["afterReply"] : []),
-              ...(run === memory && run.registered?.memory?.learns ? ["learn"] : []),
-            ];
-            for (const method of methods) {
-              try {
-                const state = await this.stateAt(run, chatId, messageId);
-                const loaded = packedText(state);
-                const answer = await this.perform(
-                  run,
-                  { kind: "afterReply", chatId, turnId, state },
-                  method,
-                  {
-                    story: await this.wire(run, story, {
-                      messageId,
-                      speakerId: story.messages.at(-1)?.participantId ?? null,
-                      state,
-                      writable: true,
-                      ...(method === "learn" && { mayRead: true }),
-                    }),
-                  },
-                  LIMIT.afterReply,
-                  skipped,
-                );
-                Addons.takeState(state, answer);
-                if (!state.isChanged) continue;
-                // The press that asked for this reply may have saved in the meantime.
-                if (packedText(await this.stateAt(run, chatId, messageId)) !== loaded) {
-                  throw new AddonError("CONFLICT", "Its data changed while it was working");
-                }
-                await this.saveState(run, chatId, messageId, state);
-              } catch (error) {
-                if (skipped.aborted) return;
-                skip(run, error);
+            try {
+              const state = await this.stateAt(run, chatId, messageId);
+              const loaded = packedText(state);
+              const answer = await this.perform(
+                run,
+                { kind: "afterReply", chatId, turnId, state },
+                "afterReply",
+                {
+                  story: await this.wire(run, story, {
+                    messageId,
+                    speakerId: story.messages.at(-1)?.participantId ?? null,
+                    state,
+                    writable: true,
+                  }),
+                },
+                LIMIT.afterReply,
+                skipped,
+              );
+              Addons.takeState(state, answer);
+              if (!state.isChanged) continue;
+              // The press that asked for this reply may have saved in the meantime.
+              if (packedText(await this.stateAt(run, chatId, messageId)) !== loaded) {
+                throw new AddonError("CONFLICT", "Its data changed while it was working");
               }
+              await this.saveState(run, chatId, messageId, state);
+            } catch (error) {
+              if (skipped.aborted) return;
+              skip(run, error);
             }
           }
         } finally {
@@ -2959,8 +2557,21 @@ export class Addons implements AddonPort {
     defaults: Record<string, PresetControlValues[string]>;
     layered: LayeredPresetResult;
     switches: { addonId: string; addonName: string; isEnabled: boolean }[];
+    /** Whether mature content is on, and who in the story keeps sexual scenes off. */
+    mature: { isOn: boolean; under18: string[]; unchecked: string[] };
   }> {
     const settings = await readSettings(this.store);
+    const story =
+      settings.showMatureContent && input.chatId
+        ? await this.turns.checks.cast(await readCast(this.store, input.chatId), settings, {
+            isAsking: false,
+          })
+        : undefined;
+    const mature = {
+      isOn: settings.showMatureContent,
+      under18: story?.under18 ?? [],
+      unchecked: story?.unchecked ?? [],
+    };
     let preset: PresetV1;
     let id: string;
     let isBuiltIn = false;
@@ -3014,7 +2625,7 @@ export class Addons implements AddonPort {
       }
     }
     const layered = applyPresetLayers(preset, entries, { forPrompt: false });
-    return { id, isBuiltIn, rawPreset: preset, defaults, layered, switches };
+    return { id, isBuiltIn, rawPreset: preset, defaults, layered, switches, mature };
   }
 
   async currentPresetForStory(chatId: string): Promise<{
@@ -3405,6 +3016,13 @@ export class Addons implements AddonPort {
       info,
     });
     this.refresh(run);
+  }
+
+  /** A copied story starts with the same addons turned off. */
+  storyCopied(from: string, to: string): void {
+    for (const key of [...this.storyDisabled]) {
+      if (key.endsWith(`:${from}`)) this.storyDisabled.add(key.slice(0, -from.length) + to);
+    }
   }
 
   async setStoryEnabled(input: {
@@ -4327,8 +3945,10 @@ export class Addons implements AddonPort {
       };
       job?.signal?.addEventListener("abort", onAbort);
 
+      windowSerial += 1;
       const entry: OpenWindow = {
         key,
+        serial: windowSerial,
         addonId: run.id,
         addonName: run.manifest.name,
         id,
@@ -4408,7 +4028,7 @@ export class Addons implements AddonPort {
     ]);
   }
 
-  private async restoreRememberedWindows(chatId: string): Promise<void> {
+  private async restoreRememberedWindows(chatId: string, addonId?: string): Promise<void> {
     const rows = await this.store.all<{
       addonId: string;
       windowId: string;
@@ -4417,6 +4037,7 @@ export class Addons implements AddonPort {
       chatId,
     ]);
     for (const row of rows) {
+      if (addonId && row.addonId !== addonId) continue;
       const run = this.running.get(row.addonId);
       if (!run?.manifest.worksIn.includes("story")) continue;
       if (!(await this.isEnabledInStory(run.id, chatId))) continue;
@@ -4669,86 +4290,6 @@ export class Addons implements AddonPort {
     } catch (error) {
       throw this.fail(run, error);
     }
-  }
-
-  // Sync storage slot
-
-  listSyncStorages(): {
-    addonId: string;
-    providerId: string;
-    name: string;
-    description?: string;
-    sharedLimit?: boolean;
-  }[] {
-    const out: {
-      addonId: string;
-      providerId: string;
-      name: string;
-      description?: string;
-      sharedLimit?: boolean;
-    }[] = [];
-    for (const run of this.running.values()) {
-      if (!this.isCurrent(run) || run.process?.isDead || !run.registered) continue;
-      for (const provider of run.registered.syncStorages) {
-        out.push({
-          addonId: run.id,
-          providerId: provider.id,
-          name: provider.name,
-          ...(provider.description !== undefined && { description: provider.description }),
-          ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
-        });
-      }
-    }
-    return out;
-  }
-
-  getSyncStorage(addonId: string, providerId: string): SyncStorage | undefined {
-    const run = this.running.get(addonId);
-    if (!run || !this.isCurrent(run) || run.process?.isDead || !run.registered) return undefined;
-    const provider = run.registered.syncStorages.find((p) => p.id === providerId);
-    if (!provider) return undefined;
-    const work = { kind: "other" as const, chatId: null };
-    const mapError = (error: unknown): never => {
-      const wrapped = this.fail(run, error);
-      const rawCode = (error as { code?: string })?.code?.toLowerCase() ?? "";
-      const code: StorageErrorCode =
-        rawCode === "offline" || rawCode === "busy" || rawCode === "denied" || rawCode === "full"
-          ? rawCode
-          : "other";
-      throw new StorageError(code, wrapped.message, { cause: wrapped });
-    };
-    const call = async (op: string, payload: Record<string, unknown>) => {
-      try {
-        const active = this.running.get(addonId);
-        if (!active || !this.isCurrent(active) || active.process?.isDead) {
-          throw new StorageError("offline", `The sync addon "${provider.name}" isn't running`);
-        }
-        return (await this.perform(active, work, op, { id: providerId, ...payload }, LIMIT.sync)).r;
-      } catch (error) {
-        if (error instanceof StorageError) throw error;
-        return mapError(error);
-      }
-    };
-    return {
-      ...(provider.sharedLimit !== undefined && { sharedLimit: provider.sharedLimit }),
-      async list(folder) {
-        return SyncListSchema.parse(await call("syncList", { folder }));
-      },
-      async read(path, tag) {
-        const found = SyncReadSchema.parse(await call("syncRead", { path, tag }));
-        if (found === null || found === "same") return found;
-        return {
-          bytes: fromBase64(found.bytes),
-          ...(found.tag !== undefined && { tag: found.tag }),
-        };
-      },
-      async write(path, bytes) {
-        return SyncWriteSchema.parse(await call("syncWrite", { path, bytes: toBase64(bytes) }));
-      },
-      async delete(path) {
-        await call("syncDelete", { path });
-      },
-    };
   }
 }
 

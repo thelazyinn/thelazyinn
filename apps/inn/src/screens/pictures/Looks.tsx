@@ -2,11 +2,10 @@ import type { CastMember } from "@thelazyinn/core";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { ask } from "../../lib/engine";
-import { Button, TextArea } from "../../ui/controls";
+import { Button } from "../../ui/controls";
 import { Portrait } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
-import { MAX_LOOKS } from "../library/logic";
-import { DraftLooks } from "./PortraitTools";
+import { LooksFields } from "./LooksFields";
 
 /** Someone in a story whose Looks can be read and changed. */
 export type LooksOf = {
@@ -79,15 +78,12 @@ export function LooksPanel({ person }: { person: LooksOf }) {
   if (text !== undefined) {
     return (
       <div className="flex flex-col gap-2">
-        <TextArea
-          aria-label={`What ${person.name} looks like`}
-          rows={4}
-          maxLength={MAX_LOOKS}
-          value={text}
-          placeholder="Age, build, face, hair, eyes, usual clothes…"
-          onChange={(event) => setText(event.target.value)}
+        <LooksFields
+          name={person.name}
+          description={person.description}
+          looks={text}
+          onChange={setText}
         />
-        <DraftLooks name={person.name} description={person.description} onDrafted={setText} />
         <div className="flex justify-end gap-1.5">
           <Button size="sm" look="quiet" onClick={() => setText(undefined)}>
             Cancel
@@ -115,7 +111,7 @@ export function LooksPanel({ person }: { person: LooksOf }) {
     </div>
   ) : (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-[13px] text-muted">Not written yet. Pictures use this to draw them.</p>
+      <p className="text-label text-muted">Not written yet. Pictures use this to draw them.</p>
       <Button size="sm" onClick={() => setText("")}>
         <Pencil aria-hidden />
         Add looks
@@ -169,13 +165,13 @@ export function MissingLooksSheet({
             disabled={!hasAny}
             onClick={() => void save()}
           >
-            Save and make the picture
+            Save and paint
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-[13px] leading-snug text-muted">
+        <p className="text-label leading-snug text-muted">
           Pictures come out closer when each person's looks are written down. These have none yet.
         </p>
         {people?.map((person) => {
@@ -183,24 +179,19 @@ export function MissingLooksSheet({
           return (
             <div key={key} className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <Portrait name={person.name} hash={person.avatarHash} className="w-8 rounded-lg" />
+                <Portrait
+                  name={person.name}
+                  hash={person.avatarHash}
+                  className="w-8 rounded-part"
+                />
                 <span className="text-sm font-medium">{person.name}</span>
                 {person.personaId && <span className="text-xs text-muted">You</span>}
               </div>
-              <TextArea
-                aria-label={`What ${person.name} looks like`}
-                rows={3}
-                maxLength={MAX_LOOKS}
-                value={texts[key] ?? ""}
-                placeholder="Age, build, face, hair, eyes, usual clothes…"
-                onChange={(event) =>
-                  setTexts((before) => ({ ...before, [key]: event.target.value }))
-                }
-              />
-              <DraftLooks
+              <LooksFields
                 name={person.name}
                 description={person.description}
-                onDrafted={(looks) => setTexts((before) => ({ ...before, [key]: looks }))}
+                looks={texts[key] ?? ""}
+                onChange={(looks) => setTexts((before) => ({ ...before, [key]: looks }))}
               />
             </div>
           );

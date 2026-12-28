@@ -1,5 +1,5 @@
 import type { CastMember, StoredMessage } from "@thelazyinn/core";
-import { ArrowUp, ImagePlus, PenLine, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, ImagePlus, Mic, PenLine, Plus, Square, X } from "lucide-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -14,14 +14,24 @@ import {
 } from "react";
 import { ask, platform, useEngineEvent, useIsWide, usePicture, useQuery } from "../../lib/engine";
 import { go } from "../../lib/nav";
+import { useSettings } from "../../lib/settings";
+import { isHandheld } from "../../lib/sizes";
 import { cx, IconButton } from "../../ui/controls";
+import { Glass } from "../../ui/glass";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
+import { AddonStripInStory } from "../addons/AddonStrip";
 import { Glance } from "../addons/Glance";
+import { DictationPanel } from "../voice/DictationPanel";
+import { dictation, microphoneWords, useDictating } from "../voice/dictation";
+import { joinWords } from "../voice/dictationStore";
+import { player } from "../voice/player";
 import { AddonButtons, useCommandsFromAddons } from "./AddonBits";
 import { type CommandContext, listCommands } from "./commands";
 import { InkDots } from "./MessageParts";
+import { takeOff } from "./sendFlight";
+import { useSmoothBox } from "./smoothBox";
 import { applyDraftPiece } from "./streaming";
 import { TriggerMenu, type TriggerOption } from "./TriggerMenu";
 import { applyTrigger, findTrigger, matchQuery, parseCommand } from "./triggers";
@@ -35,6 +45,8 @@ export type ComposerProps = {
   lastReply: StoredMessage | undefined;
   seesPictures: boolean | null;
   gauge: ReactNode;
+  /** Floats above the box, such as the controls of a voice reading. */
+  above?: ReactNode;
   showAboveBox?: boolean;
   /** Words to put in the box, such as a message that was taken back. */
   restored?: Restored;
@@ -50,11 +62,16 @@ export function Composer({
   lastReply,
   seesPictures,
   gauge,
+  above,
   showAboveBox = true,
   restored,
   onSent,
 }: ComposerProps) {
-  const { attempt, toast } = useFeedback();
+  const { attempt, toast, showError } = useFeedback();
+  const settings = useSettings();
+  const dictating = useDictating();
+  /** What the box held before the person began to speak. */
+  const before = useRef("");
   const isWide = useIsWide();
   const listId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -83,12 +100,21 @@ export function Composer({
     return () => el.removeEventListener("focusout", leave);
   }, [isFocused]);
 
+  /** Changes the text from outside the box. What is being dictated stays after it. */
+  const changeText = (change: (typed: string) => string) => {
+    const spoken = dictation.state();
+    if (!spoken) return setText(change);
+    before.current = change(before.current);
+    setText(joinWords(before.current, spoken.text));
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changeText only reads refs and stores
   useLayoutEffect(() => {
     if (!restored || restored.seq === lastRestored.current) return;
     lastRestored.current = restored.seq;
     box.current?.focus();
     if (restored.onlyIfEmpty && (box.current?.value || files.length > 0)) return;
-    setText((typed) =>
+    changeText((typed) =>
       typed.trim() ? [restored.text, typed].filter(Boolean).join("\n\n") : restored.text,
     );
     setFiles((attached) => [
@@ -163,6 +189,10 @@ export function Composer({
   });
 
   const submit = async (words: string, attached: DraftFile[], speakerId?: string) => {
+    // The keyboard goes only after the message is in its place, so they don't move at once.
+    takeOff(box.current, () => {
+      if (isHandheld() && !box.current?.value) box.current?.blur();
+    });
     setSending(true);
     setText("");
     setFiles([]);
@@ -315,8 +345,10 @@ export function Composer({
     if (event.kind === "focus") {
       requestAnimationFrame(() => box.current?.focus());
     } else if (event.kind === "set") {
-      setText(event.text ?? "");
+      changeText(() => event.text ?? "");
       if (event.files) setFiles(event.files);
+    } else if (event.kind === "insert" && event.text && dictation.state()) {
+      changeText((typed) => typed + event.text);
     } else if (event.kind === "insert" && event.text) {
       const start = box.current?.selectionStart ?? text.length;
       const end = box.current?.selectionEnd ?? start;
@@ -327,18 +359,59 @@ export function Composer({
     if (event.chatId === chatId && event.stage === "ended") drafting.current = null;
   });
 
+  // The words go into the message as they come, so nothing is lost if the page is left.
+  const said = dictating?.text ?? "";
+  useEffect(() => {
+    if (said) setText(joinWords(before.current, said));
+  }, [said]);
+  useEffect(() => () => dictation.cancel(), []);
+
+  const endDictation = async (ending: Promise<string | undefined>, isSent = false) => {
+    const words = await ending;
+    if (words === undefined) return;
+    if (!words) {
+      toast("Nothing was heard. Check that the right microphone is on, and try again.");
+      return;
+    }
+    const all = joinWords(before.current, words);
+    if (isSent) await submit(all, files);
+    else edit(all);
+  };
+  const dictate = async () => {
+    player.stop();
+    before.current = text;
+    try {
+      await dictation.start(chatId, () => void endDictation(dictation.stop()));
+    } catch (error) {
+      const words = microphoneWords(error);
+      if (words) toast(words);
+      else showError(error);
+    }
+  };
+  const isDictating = dictating !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only while the person speaks
+  useEffect(() => {
+    if (!isDictating) return;
+    const leave = () => {
+      if (document.visibilityState === "hidden") void endDictation(dictation.stop());
+    };
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [isDictating]);
+
   const canSend = (text.trim().length > 0 || files.length > 0) && !isSending;
   const isExpanded = text.length > 0 || (isFocused && !isDrafting);
+  useSmoothBox(composer);
   return (
     <PartSlot part="chat.box" className="pointer-events-none">
       <section
         aria-label="Write a message"
-        className="pointer-events-none px-3 pt-10 pb-[max(0.75rem,var(--inn-safe-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
+        className="inn-chat-box pointer-events-none px-3 pt-10 pb-[max(0.75rem,var(--inn-safe-bottom))] bg-gradient-to-t from-bg from-55% via-bg/85 via-80% to-transparent md:px-6"
         onDrop={onDrop}
         onDragOver={(event) => event.preventDefault()}
       >
         <div className="pointer-events-auto relative mx-auto w-full max-w-[min(100%,var(--inn-chat-width))]">
-          <Glance className="absolute right-1 bottom-full mb-1" />
+          {isWide && <Glance className="absolute right-1 bottom-full mb-1" />}
           {isMenuOpen && trigger && (
             <TriggerMenu
               id={listId}
@@ -360,6 +433,8 @@ export function Composer({
               <AddonButtons place="composer.above" chatId={chatId} />
             </div>
           )}
+          {!isWide && <AddonStripInStory />}
+          {above}
           {hasGroup && (
             <fieldset className="inn-scroll-x mb-2 flex items-center gap-1.5">
               <legend className="sr-only">Let someone speak now</legend>
@@ -377,15 +452,16 @@ export function Composer({
             </fieldset>
           )}
           {files.length > 0 && seesPictures === false && (
-            <p role="alert" className="mb-2 px-1 text-[13px] text-danger">
+            <p role="alert" className="mb-2 px-1 text-label text-danger">
               The AI model in this story can't see pictures. Choose another model, or remove them.
             </p>
           )}
-          <div
+          <Glass
+            plain="border border-line-soft bg-card shadow-[var(--shadow-composer)]"
             ref={composer}
             data-busy={isBusy || undefined}
             data-expanded={isExpanded || undefined}
-            className="inn-composer rounded-3xl border border-line-soft bg-card shadow-[var(--shadow-composer)]"
+            className="inn-composer inn-round rounded-box"
           >
             {isDrafting && (
               <div
@@ -397,7 +473,7 @@ export function Composer({
               </div>
             )}
             {(files.length > 0 || uploading > 0) && (
-              <div className="flex flex-wrap gap-2 px-3 pt-3">
+              <div className="flex flex-wrap gap-2 px-3.5 pt-3.5">
                 {files.map((file) => (
                   <Thumb
                     key={file.hash}
@@ -407,20 +483,43 @@ export function Composer({
                 ))}
                 {uploading > 0 && (
                   <div
-                    className="size-14 animate-pulse rounded-xl bg-accent"
+                    className="size-14 animate-pulse rounded-control bg-accent"
                     role="status"
                     aria-label="Adding picture"
                   />
                 )}
               </div>
             )}
+            {dictating && (
+              <DictationPanel
+                dictating={dictating}
+                text={text}
+                canSend={!isBusy && !isSending}
+                onStop={() => void endDictation(dictation.stop())}
+                onSend={() => {
+                  if (meta.own.readReplies ?? settings?.readReplies) player.unlock();
+                  void endDictation(dictation.stop(), true);
+                }}
+                onRetry={() => void endDictation(dictation.retry())}
+                onKeep={() => {
+                  dictation.cancel();
+                  edit(text);
+                }}
+                onDiscard={() => {
+                  dictation.cancel();
+                  edit(before.current);
+                }}
+              />
+            )}
             <div
+              hidden={isDictating}
               className={cx(
-                "grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-0.5 p-1.5",
-                isExpanded && "gap-y-1",
+                "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5",
+                isExpanded ? "items-end gap-y-1 p-3 touch:p-3.5" : "items-center p-2",
               )}
             >
               <div
+                data-slides
                 className={cx("flex items-end gap-0.5", isExpanded && "col-start-1 row-start-2")}
               >
                 <Menu
@@ -436,7 +535,7 @@ export function Composer({
                     },
                   ]}
                 >
-                  <IconButton label="Add" size="sm" className="rounded-full">
+                  <IconButton label="Add" size="sm">
                     <Plus />
                   </IconButton>
                 </Menu>
@@ -467,21 +566,22 @@ export function Composer({
                     type="button"
                     aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
                     title={`Writing as ${me?.name ?? "you"}`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 md:size-8"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
                   >
                     <Avatar
                       name={me?.name ?? "You"}
                       hash={me?.avatarHash}
-                      className="size-6.5 text-[11px] md:size-6"
+                      className="size-6.5 text-tiny pointer-fine:size-6"
                     />
                   </button>
                 </Menu>
               </div>
               <div
                 ref={scroller}
+                data-slides
                 className={cx(
-                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain md:min-h-8",
-                  isExpanded && "col-span-3 row-start-1 px-1.5 pt-1",
+                  "max-h-52 min-h-9 min-w-0 overflow-y-auto overscroll-contain pointer-fine:min-h-8 touch:min-h-10",
+                  isExpanded ? "col-span-3 row-start-1 px-1.5 pt-1" : "grid content-center",
                 )}
               >
                 <div className="inn-grow" data-value={text}>
@@ -510,19 +610,41 @@ export function Composer({
                 </div>
               </div>
               <div
+                data-slides
                 className={cx("flex items-end gap-0.5", isExpanded && "col-start-3 row-start-2")}
               >
                 {gauge}
+                {settings?.dictationModel && (
+                  <IconButton
+                    label="Dictate"
+                    size="sm"
+                    disabled={isDrafting || isSending}
+                    onClick={() => void dictate()}
+                  >
+                    <Mic />
+                  </IconButton>
+                )}
+                {(settings?.talkSpeechModel ?? settings?.speechModel) && (
+                  <IconButton
+                    label="Voice mode"
+                    size="sm"
+                    disabled={isBusy || isDrafting || isSending}
+                    onClick={() => go("story", chatId, "voice")}
+                  >
+                    <AudioLines />
+                  </IconButton>
+                )}
                 <button
                   type="button"
                   aria-label={isBusy ? "Stop" : "Send"}
                   title={isBusy ? "Stop" : "Send"}
                   disabled={!isBusy && !canSend}
+                  onMouseDown={(event) => isHandheld() && event.preventDefault()}
                   onClick={() =>
                     isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
                   }
                   className={cx(
-                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 md:size-8",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
                     isBusy
                       ? "bg-accent text-text hover:brightness-110"
                       : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
@@ -530,14 +652,14 @@ export function Composer({
                 >
                   <ArrowUp
                     className={cx(
-                      "absolute size-4 transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      "absolute size-4 transition-[opacity,scale,rotate] duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
                       isBusy && "scale-0 rotate-90 opacity-0",
                     )}
                     aria-hidden
                   />
                   <Square
                     className={cx(
-                      "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
                       !isBusy && "scale-0 -rotate-90 opacity-0",
                     )}
                     aria-hidden
@@ -545,7 +667,7 @@ export function Composer({
                 </button>
               </div>
             </div>
-          </div>
+          </Glass>
         </div>
       </section>
     </PartSlot>
@@ -568,13 +690,13 @@ function SpeakerButton({
       onClick={onPick}
       title={`Let ${member.name} speak now`}
       aria-label={`Let ${member.name} speak now`}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card/80 pr-2.5 pl-1 text-xs font-medium text-text/90 transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-40"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-button border border-hairline bg-card/80 pr-2.5 pl-1 text-xs font-medium text-text/90 transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-40"
     >
       <Portrait
         name={member.name}
         hash={member.avatarHash}
-        className="w-4.5 rounded-full aspect-square"
-        letterClassName="text-[11px]"
+        className="w-4.5 rounded-tail touch:rounded-full aspect-square"
+        letterClassName="text-tiny"
       />
       <span className="max-w-24 truncate">{member.name}</span>
     </button>
@@ -584,13 +706,13 @@ function SpeakerButton({
 function Thumb({ hash, onRemove }: { hash: string; onRemove: () => void }) {
   const url = usePicture(hash);
   return (
-    <div className="relative size-14 overflow-hidden rounded-xl border border-hairline bg-accent">
+    <div className="relative size-14 overflow-hidden rounded-control border border-hairline bg-accent">
       {url && <img src={url} alt="Attachment" className="size-full object-cover" />}
       <button
         type="button"
         aria-label="Remove picture"
         onClick={onRemove}
-        className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-full bg-bg/85 text-text before:absolute before:-inset-2 before:content-['']"
+        className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-button bg-bg/85 text-text before:absolute before:-inset-2 before:content-['']"
       >
         <X className="size-3" />
       </button>

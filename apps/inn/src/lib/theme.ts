@@ -2,15 +2,14 @@ import {
   BUILT_IN_THEMES,
   type ConversationWidth,
   type ReadingFont,
-  STORY_TYPOGRAPHY_DEFAULTS,
   type ThemePalette,
   type ThemeV1,
-  type UiScale,
 } from "@thelazyinn/core";
 import { useEffect, useSyncExternalStore } from "react";
-import { toHex } from "../screens/settings/colors";
+import { mixHex, toHex } from "../screens/settings/colors";
 import { platform, useQuery } from "./engine";
 import { useSettings } from "./settings";
+import { DENSITY, screenKind, storyType } from "./sizes";
 
 export const FONTS: Record<ReadingFont, { name: string; css: string; kind: string }> = {
   "plus-jakarta-sans": {
@@ -36,12 +35,6 @@ export const FONTS: Record<ReadingFont, { name: string; css: string; kind: strin
   system: { name: "Device font", css: "system-ui, sans-serif", kind: "System" },
 };
 
-export const UI_SCALE_VALUE: Record<UiScale, string> = {
-  compact: "0.93",
-  default: "1",
-  relaxed: "1.06",
-};
-
 export const CONVERSATION_WIDTH_VALUE: Record<ConversationWidth, string> = {
   narrow: "38rem",
   default: "46rem",
@@ -59,12 +52,40 @@ export function useDeviceIsLight(): boolean {
   return useSyncExternalStore(subscribe, () => light?.matches ?? false);
 }
 
+let page = "";
+let sheets = 0;
+
+/**
+ * iOS paints this colour outside the page, such as behind the round corners of the keyboard. It
+ * takes only a finished colour there, no color-mix().
+ */
+function paintPage() {
+  const root = getComputedStyle(document.documentElement);
+  const ink = toHex(root.getPropertyValue("--inn-scrim-ink").trim());
+  const under = toHex(page);
+  const share = Number.parseFloat(root.getPropertyValue("--inn-scrim-share")) / 100;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", sheets > 0 && ink && under ? mixHex(ink, under, share) : page);
+}
+
+/** Dims what is outside the page together with it. Returns what ends that. */
+export function dimPage(): () => void {
+  sheets += 1;
+  paintPage();
+  return () => {
+    sheets -= 1;
+    paintPage();
+  };
+}
+
 export function applyPalette(colors: ThemePalette, mode: "light" | "dark"): void {
   const root = document.documentElement;
   for (const [name, value] of Object.entries(colors))
     root.style.setProperty(`--inn-${name}`, value);
   root.dataset.mode = mode;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors.bg);
+  page = colors.bg;
+  paintPage();
   void platform.desktop
     ?.setTitleBarTheme({
       mode,
@@ -89,20 +110,17 @@ export function useTheme(): void {
     const { style } = document.documentElement;
     const width =
       CONVERSATION_WIDTH_VALUE[settings.conversationWidth] ?? CONVERSATION_WIDTH_VALUE.default;
-    const textSize = Number.isFinite(settings.textSize)
-      ? settings.textSize
-      : STORY_TYPOGRAPHY_DEFAULTS.textSize;
-    const lineHeight = Number.isFinite(settings.lineHeight)
-      ? settings.lineHeight
-      : STORY_TYPOGRAPHY_DEFAULTS.lineHeight;
-    const paragraphGap = Number.isFinite(settings.paragraphGap)
-      ? settings.paragraphGap
-      : STORY_TYPOGRAPHY_DEFAULTS.paragraphGap;
+    const kind = screenKind();
+    const { textSize, lineHeight, paragraphGap } = storyType(settings, kind);
+    const density = DENSITY[kind][settings.uiScale] ?? DENSITY[kind].default;
+    document.documentElement.dataset.screen = kind;
+    document.documentElement.toggleAttribute("data-touch", kind !== "computer");
     style.setProperty(
       "--inn-ui-font",
       FONTS[settings.uiFont]?.css ?? FONTS["plus-jakarta-sans"].css,
     );
-    style.setProperty("--inn-ui-scale", UI_SCALE_VALUE[settings.uiScale] ?? "1");
+    style.setProperty("--inn-ui-scale", String(density.text));
+    style.setProperty("--inn-ui-space", String(density.space));
     style.setProperty("--inn-reading", FONTS[settings.readingFont]?.css ?? FONTS.lora.css);
     style.setProperty("--inn-text-size", `${textSize}px`);
     style.setProperty("--inn-line-height", String(lineHeight));

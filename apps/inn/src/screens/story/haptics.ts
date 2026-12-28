@@ -26,10 +26,10 @@ function buzz(pattern: number | number[]) {
     });
 }
 
-export function useBuzz(): (ms: number) => void {
+export function useBuzz(): (pattern: number | number[]) => void {
   const isOn = (useSettings()?.vibration ?? "off") !== "off";
-  return (ms) => {
-    if (isOn) buzz(ms);
+  return (pattern) => {
+    if (isOn) buzz(pattern);
   };
 }
 

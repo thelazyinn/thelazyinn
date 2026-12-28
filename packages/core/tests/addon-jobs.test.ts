@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { USED_FILE_HASHES } from "../src/db/store.js";
 import type { Engine, StoredMessage } from "../src/index.js";
-import { connected, ended, PNG, say, tale, words } from "./engine-setup.js";
+import { connected, ended, PNG, say, setup, tale, words } from "./engine-setup.js";
 import { testSandbox } from "./test-sandbox.js";
 
 const PERMISSIONS = ["story.read", "chat.control", "story.write", "chat.look", "prompt", "ai"];
@@ -15,8 +15,15 @@ type Register = (inn: Inn) => void;
 type More = Record<string, unknown>;
 
 async function withAddons(...addons: [Register, More?][]) {
+  return withAddonsOptions({}, ...addons);
+}
+
+async function withAddonsOptions(
+  engineOptions: { addonInjectTimeoutMs?: number },
+  ...addons: [Register, More?][]
+) {
   const sandbox = testSandbox();
-  const s = await connected(undefined, { sandbox });
+  const s = await connected(undefined, { sandbox, ...engineOptions });
   for (const [register, more] of addons) {
     const definition: AddonDefinition = defineAddon({ register });
     const manifest = {
@@ -49,7 +56,7 @@ async function withAddons(...addons: [Register, More?][]) {
       m.parts.flatMap((p) => (p.type === "tool_call" ? [`${p.status}: ${p.result?.text}`] : [])),
     );
   const windows = () => engine.request("addons.windows", undefined);
-  return { ...s, chatId, command, last, calls, windows };
+  return { ...s, sandbox, chatId, command, last, calls, windows };
 }
 
 /** Something a test finishes by hand. */
@@ -517,19 +524,22 @@ describe("presses that overlap", () => {
 
 describe("limits", () => {
   it("still count for a reply while a window is open", async () => {
-    const { engine, ai, chatId, command, windows } = await withAddons([
-      (inn) => {
-        inn.ui.panel({ id: "map", title: "Map", render: () => text("Map") });
-        inn.commands.add({
-          name: "map",
-          description: "Opens the map",
-          execute: () => {
-            void inn.ui.open("map", null, { as: "floating" });
-          },
-        });
-        inn.prompt.inject(() => new Promise(() => {}));
-      },
-    ]);
+    const { engine, ai, chatId, command, windows } = await withAddonsOptions(
+      { addonInjectTimeoutMs: 80 },
+      [
+        (inn) => {
+          inn.ui.panel({ id: "map", title: "Map", render: () => text("Map") });
+          inn.commands.add({
+            name: "map",
+            description: "Opens the map",
+            execute: () => {
+              void inn.ui.open("map", null, { as: "floating" });
+            },
+          });
+          inn.prompt.inject(() => new Promise(() => {}));
+        },
+      ],
+    );
     await command("map");
     await expect.poll(async () => (await windows()).length).toBe(1);
     ai.next({ text: ["Hi."] });
@@ -686,27 +696,41 @@ describe("what a change leaves behind", () => {
   });
 });
 
-describe("Stop", () => {
-  it("saves the reply when an addon was looking at a tool call", async () => {
-    const looking = byHand<void>();
+describe("a story copied from a message", () => {
+  it("doesn't wait for work that belongs to the first story", async () => {
+    const painting = byHand<{ text: string }>();
     const { engine, ai, chatId, calls, last } = await withAddons([
-      (inn) => {
-        inn.tools.add({ name: "paint", parameters: NO_ARGS, execute: () => ({ text: "Painted" }) });
-        inn.change.toolCall(async () => {
-          looking.resolve();
-          await new Promise(() => {});
-        });
-      },
+      paints(() => painting.promise),
       paintTool,
     ]);
-    ai.next({ text: ["First."], tool: { name: "paint", args: {} } });
-    const done = ended(engine, chatId);
-    await engine.request("turn.send", { chatId, text: "Paint it" });
-    await looking.promise;
-    await engine.request("turn.stop", { chatId });
-    await done;
-    expect((await last()).status).toBe("stopped");
-    expect(await calls()).toEqual(["failed: Stopped"]);
+    ai.next({ tool: { name: "paint", args: {} } }, { text: ["Look."] });
+    await say(engine, chatId, "Paint it");
+    const { id } = await engine.request("chats.fork", { chatId, messageId: (await last()).id });
+    const copied = (await engine.request("chats.open", { id })).messages
+      .flatMap((message) => message.parts)
+      .filter((part) => part.type === "tool_call");
+    expect(copied.map((part) => part.status)).toEqual(["failed"]);
+    painting.resolve({ text: "Painted" });
+    await expect.poll(calls).toEqual(["done: Painted"]);
+  });
+
+  it("keeps an addon off that was off in the first", async () => {
+    const { engine, ai, chatId, last, events } = await withAddons([
+      (inn) => inn.on("message.added", ({ chatId: id }) => inn.ui.toast(id)),
+    ]);
+    await engine.request("addons.setStoryEnabled", {
+      chatId,
+      addonId: "test.addon",
+      enabled: false,
+    });
+    const { id } = await engine.request("chats.fork", { chatId, messageId: (await last()).id });
+    const third = await tale(engine, "Finn");
+    ai.next({ text: ["Hi."] }, { text: ["Hi."] });
+    await say(engine, id, "Hello");
+    await say(engine, third, "Hello");
+    const told = () => events.flatMap((e) => (e.name === "addon" ? [JSON.stringify(e.data)] : []));
+    await expect.poll(() => told().some((text) => text.includes(`"text":"${third}"`))).toBe(true);
+    expect(told().some((text) => text.includes(`"text":"${id}"`))).toBe(false);
   });
 });
 
@@ -745,6 +769,18 @@ describe("windows", () => {
     await expect
       .poll(windows)
       .toMatchObject([{ as: "side", title: "The map", width: 500, data: { zoom: 2 } }]);
+  });
+
+  it("come back when the app opens straight into their story", async () => {
+    const first = await withAddons([opens({ remember: true })]);
+    await first.command("map");
+    await expect.poll(async () => (await first.windows()).length).toBe(1);
+    await first.platform.close();
+    const { engine } = await setup(first.dir, first.ai, { sandbox: first.sandbox });
+    await engine.request("chats.show", { id: first.chatId });
+    await expect
+      .poll(async () => (await engine.request("addons.windows", undefined)).map((win) => win.id))
+      .toEqual(["map"]);
   });
 
   it("stay closed when the user closed them", async () => {

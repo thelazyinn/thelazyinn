@@ -1,0 +1,13 @@
+{
+  "id": "thelazyinn.mood-tracker",
+  "name": "Mood Tracker",
+  "version": "0.1.0",
+  "sdkVersion": "^0.5.0",
+  "stateVersion": 1,
+  "description": "Follows how each character feels: six stats on a hexagon and a map of their mood, updated after every reply.",
+  "license": "AGPL-3.0-or-later",
+  "icon": "lucide:hexagon",
+  "worksIn": ["story"],
+  "permissions": ["story.read", "ai", "prompt"],
+  "frames": [{ "id": "mood", "file": "mood.js", "css": "mood.css" }]
+}

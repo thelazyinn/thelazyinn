@@ -86,7 +86,7 @@ export function UsageSection() {
           </dl>
         )}
         {total && (total.unknownCost ?? 0) > 0 && total.requests > 0 && (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-label leading-snug text-muted">
             {total.unknownCost} {total.unknownCost === 1 ? "request has" : "requests have"} no known
             price, so the cost above may be higher. Add a price in Models if you know it.
           </p>
@@ -198,7 +198,7 @@ function UsageChart({
     <Section title="Activity over time">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="w-full sm:w-56">
+          <div className="w-full sm:w-[14rem]">
             <Segments
               label="Chart metric"
               value={metric}
@@ -219,9 +219,9 @@ function UsageChart({
           )}
         </div>
 
-        <div className="rounded-xl bg-bg px-3 pt-3 pb-2.5">
+        <div>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
-            <div className="flex h-40 flex-col justify-between pt-1.5 pb-1 text-right text-[11px] leading-none text-muted/85 tabular-nums">
+            <div className="flex h-40 flex-col justify-between pt-1.5 pb-1 text-right text-tiny leading-none text-muted/85 tabular-nums">
               <span>{topTick}</span>
               <span>{midTick}</span>
               <span>{bottomTick}</span>
@@ -259,10 +259,10 @@ function UsageChart({
                         onMouseEnter={() => setActiveDay(point.day)}
                         onFocus={() => setActiveDay(point.day)}
                         onClick={() => setActiveDay(point.day)}
-                        className="group relative flex h-full min-w-0 flex-1 items-end justify-center rounded-sm transition-colors hover:bg-accent/35 focus-visible:bg-accent/35"
+                        className="group relative flex h-full min-w-0 flex-1 items-end justify-center rounded-tail transition-colors hover:bg-accent/35 focus-visible:bg-accent/35"
                       >
                         <span
-                          className="block w-full max-w-7 rounded-t-sm transition-opacity"
+                          className="block w-full max-w-7 rounded-t-tail transition-opacity"
                           style={{
                             height: value > 0 ? `${pct}%` : "2px",
                             background: value > 0 ? "var(--inn-primary)" : "var(--inn-line-soft)",
@@ -275,7 +275,7 @@ function UsageChart({
                 </fieldset>
               </div>
             </div>
-            <div className="col-start-2 mt-1 flex items-center justify-between text-[11px] text-muted/85 tabular-nums">
+            <div className="col-start-2 mt-1 flex items-center justify-between text-tiny text-muted/85 tabular-nums">
               <span>{points[0]?.label}</span>
               {midIndex !== undefined && <span>{points[midIndex]?.label}</span>}
               {points.length > 1 && <span>{points.at(-1)?.label}</span>}
@@ -289,7 +289,7 @@ function UsageChart({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-bg p-3">
+    <div>
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
     </div>

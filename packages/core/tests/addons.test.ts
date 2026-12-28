@@ -1,7 +1,6 @@
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createNodePlatform } from "@thelazyinn/node-host";
 import {
   type AddonDefinition,
   defineAddon,
@@ -11,12 +10,6 @@ import {
 } from "@thelazyinn/sdk";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import lorebooksManifest from "../../addons/lorebooks/manifest.json" with { type: "json" };
-import lorebooksAddon from "../../addons/lorebooks/src/index.js";
-import presetSmithManifest from "../../addons/preset-smith/manifest.json" with { type: "json" };
-import presetSmithAddon from "../../addons/preset-smith/src/index.js";
-import rpgToolsManifest from "../../addons/rpg-tools/manifest.json" with { type: "json" };
-import rpgToolsAddon from "../../addons/rpg-tools/src/index.js";
 import { FRAME_SCRIPT } from "../src/addons/frame.js";
 import {
   type DependencyResolver,
@@ -599,7 +592,7 @@ describe("addons in a story", () => {
 
   it("gives up on an addon that never answers", async () => {
     const sandbox = testSandbox();
-    const { engine, events } = await connected(undefined, { sandbox });
+    const { engine, events } = await connected(undefined, { sandbox, addonInjectTimeoutMs: 80 });
     const silent = sandbox.addRaw((port) => {
       port.onmessage = (event) => {
         const { id, m } = JSON.parse(event.data as string);
@@ -1344,7 +1337,7 @@ describe("what an independent review found", () => {
 
   it("keeps time limits after an addon stops in the middle of a question", async () => {
     const sandbox = testSandbox();
-    const { engine } = await connected(undefined, { sandbox });
+    const { engine } = await connected(undefined, { sandbox, addonInjectTimeoutMs: 80 });
     let speak: ((message: unknown) => void) | undefined;
     const code = sandbox.addRaw((port) => {
       speak = (message) => port.postMessage(JSON.stringify(message));
@@ -2894,8 +2887,6 @@ describe("step 3: do and change", () => {
     const order: string[] = [];
     const replyPieces: { index: number; count: number }[] = [];
     let toolArgsSeen: unknown;
-    let promptEditProtectedOk = false;
-    let toolPermBlocked = true;
 
     const first = defineAddon({
       register(inn) {
@@ -2909,7 +2900,6 @@ describe("step 3: do and change", () => {
         });
         inn.tools.add({
           name: "open_tool",
-          othersMayChange: true,
           parameters: { type: "object", properties: { v: { type: "number" } } },
           execute: (args) => {
             toolArgsSeen = args.v;
@@ -2931,40 +2921,9 @@ describe("step 3: do and change", () => {
           const tobin = story.participants.find((p) => p.name === "Tobin");
           return tobin?.id;
         });
-        inn.change.tools(() => {
-          order.push("tools");
-          return {
-            remove: ["locked_tool"],
-            describe: { locked_tool: "hijacked", open_tool: "Changed description" },
-          };
-        });
-        inn.change.prompt((parts) => {
-          order.push("prompt");
-          const firstPart = parts.find((p) => p.text.includes("SECRET_FROM_FIRST"));
-          const historyPart = parts.find((p) => p.text.includes("Go!"));
-          promptEditProtectedOk = Boolean(firstPart);
-          return {
-            replace: {
-              ...(firstPart && { [firstPart.id]: "HACKED" }),
-              ...(historyPart && { [historyPart.id]: `${historyPart.text} [edited]` }),
-            },
-            remove: firstPart ? [firstPart.id] : [],
-            add: [{ after: historyPart?.id, role: "system", text: "Added by second" }],
-          };
-        });
         inn.change.liveText((text) => {
           order.push("liveText");
           return text.replaceAll("--", "—");
-        });
-        inn.change.toolCall((call) => {
-          order.push(`toolCall:${call.tool}`);
-          if (call.tool === "locked_tool") toolPermBlocked = false;
-          return { args: { v: 42 } };
-        });
-        inn.change.toolResult((call) => {
-          order.push(`toolResult:${call.tool}`);
-          if (call.tool === "locked_tool") toolPermBlocked = false;
-          return { text: `${call.result?.text ?? ""}|tweaked`, data: { tweaked: true } };
         });
         inn.change.reply((text, _story, piece) => {
           order.push(`reply:${piece.index}/${piece.count}`);
@@ -3010,15 +2969,9 @@ describe("step 3: do and change", () => {
 
     expect(order[0]).toBe("message");
     expect(order[1]).toBe("speaker:Go!");
-    expect(order).toContain("tools");
-    expect(order).toContain("prompt");
     expect(order).toContain("liveText");
-    expect(order).toContain("toolCall:open_tool");
-    expect(order).toContain("toolResult:open_tool");
     expect(order).toContain("afterReply");
-    expect(promptEditProtectedOk).toBe(true);
-    expect(toolPermBlocked).toBe(true);
-    expect(toolArgsSeen).toBe(42);
+    expect(toolArgsSeen).toBe(5);
     expect(replyPieces).toEqual([
       { index: 0, count: 2 },
       { index: 1, count: 2 },
@@ -3030,23 +2983,9 @@ describe("step 3: do and change", () => {
       .map((e) => e.data as EngineEvents["reply"]);
     expect(replyEvents.some((e) => e.piece.includes("—"))).toBe(true);
 
-    // Check AI received modified tool description, protected first-addon prompt part, edited history, added part, and modified toolResult
-    const req = must(aiRun.requests.at(-1)).body as {
-      messages: { role: string; content: unknown }[];
-      tools?: { function: { name: string; description: string } }[];
-    };
-    expect(req.tools?.find((t) => t.function.name === "locked_tool")?.function.description).toBe(
-      "Locked desc",
-    );
-    expect(req.tools?.find((t) => t.function.name === "open_tool")?.function.description).toBe(
-      "Changed description",
-    );
-    const serialized = JSON.stringify(req.messages);
+    const serialized = JSON.stringify(must(aiRun.requests.at(-1)).body);
     expect(serialized).toContain("SECRET_FROM_FIRST");
-    expect(serialized).not.toContain("HACKED");
-    expect(serialized).toContain("Go! [edited]");
-    expect(serialized).toContain("Added by second");
-    expect(serialized).toContain("raw:42|tweaked");
+    expect(serialized).toContain("raw:5");
 
     // Check Prompt Inspector attribution in sent_prompts
     const lastSent = await engRun.request("prompt.lastSent", { chatId: cid });
@@ -3056,15 +2995,6 @@ describe("step 3: do and change", () => {
     expect(
       prompt.parts.some((p) => p.addedBy?.name === "First" && p.text.includes("SECRET_FROM_FIRST")),
     ).toBe(true);
-    expect(
-      prompt.parts.some((p) => p.addedBy?.name === "Second" && p.text === "Added by second"),
-    ).toBe(true);
-    expect(
-      prompt.parts.some(
-        (p) => p.editedBy?.some((a) => a.name === "Second") && p.text.includes("[edited]"),
-      ),
-    ).toBe(true);
-
     // Check saved reply was modified by change.reply and original is kept in message_originals
     const opened = await engRun.request("chats.open", { id: cid });
     const reply = must(opened.messages.at(-1));
@@ -3085,12 +3015,6 @@ describe("step 3: do and change", () => {
         inn.change.speaker(() => {
           throw new Error("boom speaker");
         });
-        inn.change.tools(() => {
-          throw new Error("boom tools");
-        });
-        inn.change.prompt(() => {
-          throw new Error("boom prompt");
-        });
         inn.change.liveText(async (text) => {
           await new Promise((r) => setTimeout(r, 120));
           return `${text} SLOW`;
@@ -3099,12 +3023,6 @@ describe("step 3: do and change", () => {
           name: "ping",
           parameters: { type: "object", properties: {} },
           execute: () => ({ text: "pong" }),
-        });
-        inn.change.toolCall(() => {
-          throw new Error("boom toolCall");
-        });
-        inn.change.toolResult(() => {
-          throw new Error("boom toolResult");
         });
         inn.change.reply(() => {
           throw new Error("boom reply");
@@ -3125,7 +3043,7 @@ describe("step 3: do and change", () => {
     expect(turn.status).toBe("complete");
     const msg = must((await engine.request("chats.open", { id: chatId })).messages.at(-1));
     expect(words(msg)).toBe("Survived.");
-    expect(notices().filter((n) => n.code === "ADDON_SKIPPED").length).toBeGreaterThanOrEqual(7);
+    expect(notices().filter((n) => n.code === "ADDON_SKIPPED").length).toBeGreaterThanOrEqual(4);
   });
 
   it("saves user message after change.message, keeps draft if app closes mid-hook, and returns text on cancel", async () => {
@@ -3899,329 +3817,260 @@ describe("step 5: presets and screens", () => {
   });
 });
 
-describe("step 6: bundled add-ons and upgrades", () => {
-  it("migrates v1 rpg-tools state in SQLite, shares hp with rollback, and wires dice window + tray", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "lazyinn-step6-"));
-    const sandbox = testSandbox();
+describe("addons that come with the app", () => {
+  const main = (sandbox: ReturnType<typeof testSandbox>) =>
+    sandbox.add(defineAddon({ register: () => {} }));
+  const own = (id: string, version = "1.0.0") => manifest({ id, version });
+  const listed = async (engine: Engine) =>
+    Object.fromEntries(
+      (await engine.request("addons.list")).map((one) => [
+        one.id,
+        { isEnabled: one.isEnabled, version: one.version },
+      ]),
+    );
 
-    // 1. Seed a chat with a reply & v1 rpg-tools state (stateVersion = 1) directly in DB.
-    const oldRpgCode = sandbox.add(
+  it("can wait until the user turns them on, and an update leaves that choice alone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-bundled-"));
+    const sandbox = testSandbox();
+    const start = (version: string) =>
+      setup(dir, undefined, {
+        sandbox,
+        bundledAddons: [
+          { manifest: own("thelazyinn.on", version), main: main(sandbox) },
+          { manifest: own("thelazyinn.off", version), main: main(sandbox), isOffAtFirst: true },
+        ],
+      });
+    const first = await start("1.0.0");
+    expect(await listed(first.engine)).toEqual({
+      "thelazyinn.on": { isEnabled: true, version: "1.0.0" },
+      "thelazyinn.off": { isEnabled: false, version: "1.0.0" },
+    });
+    await first.engine.request("addons.setEnabled", { id: "thelazyinn.off", isEnabled: true });
+    await first.engine.request("addons.setEnabled", { id: "thelazyinn.on", isEnabled: false });
+    await first.platform.close();
+
+    const second = await start("1.1.0");
+    expect(await listed(second.engine)).toEqual({
+      "thelazyinn.on": { isEnabled: false, version: "1.1.0" },
+      "thelazyinn.off": { isEnabled: true, version: "1.1.0" },
+    });
+  });
+
+  it("takes away the dice and trackers it used to bring", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyinn-retired-"));
+    const sandbox = testSandbox();
+    const id = "thelazyinn.rpg-tools";
+    const bundledAddons = [{ manifest: own(id), main: main(sandbox) }];
+    const before = await setup(dir, undefined, { sandbox, bundledAddons });
+    expect(Object.keys(await listed(before.engine))).toEqual([id]);
+    await before.platform.close();
+    const after = await setup(dir, undefined, { sandbox, bundledAddons: [] });
+    expect(await listed(after.engine)).toEqual({});
+  });
+});
+
+describe("inn.ai.decide", () => {
+  const request = {
+    state: "Mara draws her knife.",
+    questions: {
+      music: { question: "Which music fits?", options: { calm: "Quiet scenes", fight: "Danger" } },
+      rain: { question: "Is it raining?", options: { yes: "Rain falls", no: "It is dry" } },
+    },
+  };
+
+  it("picks one option for each question, or none, and counts as one request", async () => {
+    const got: unknown[] = [];
+    const { engine, ai } = await withAddon(
       defineAddon({
         register(inn) {
-          inn.tools.add({
-            name: "track_v1",
-            parameters: { type: "object", properties: {} },
-            execute: (_args, story) => {
-              story.state.set({
-                characters: [
-                  {
-                    name: "Mara",
-                    meters: [{ name: "HP", value: 10, max: 12 }],
-                    facts: [],
-                    items: [],
-                  },
-                ],
-              });
-              return { text: "ok" };
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              const tries = [
+                request,
+                request,
+                { state: "", questions: { one: { question: "?", options: { a: "Only one" } } } },
+              ];
+              for (const one of tries) {
+                got.push(await inn.ai.decide(one).catch((error) => error.code));
+              }
+              return undefined;
+            },
+          });
+        },
+      }),
+      { permissions: ["ai"] },
+    );
+    ai.next(["music: fight\nrain: perhaps"], { status: 400, body: "{}" });
+    const chatId = await tale(engine, "Mara");
+    await engine.request("addons.command", {
+      addonId: "test.addon",
+      name: "go",
+      args: "",
+      chatId,
+    });
+    expect(got).toEqual([{ music: "fight", rain: null }, "AI_UNAVAILABLE", "VALIDATION_ERROR"]);
+    expect(ai.requests).toHaveLength(2);
+  });
+
+  it("tells questions apart that differ only in capitals", async () => {
+    const got: unknown[] = [];
+    const { engine, ai } = await withAddon(
+      defineAddon({
+        register(inn) {
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              const one = { question: "?", options: { a: "One", b: "Two" } };
+              got.push(await inn.ai.decide({ state: "", questions: { Mood: one, mood: one } }));
+              return undefined;
+            },
+          });
+        },
+      }),
+      { permissions: ["ai"] },
+    );
+    ai.next(["Mood: a\nmood: b"]);
+    const chatId = await tale(engine, "Mara");
+    await engine.request("addons.command", { addonId: "test.addon", name: "go", args: "", chatId });
+    expect(got).toEqual([{ Mood: "a", mood: "b" }]);
+  });
+
+  it("needs the permission to use the AI", async () => {
+    const got: unknown[] = [];
+    const { engine } = await withAddon(
+      defineAddon({
+        register(inn) {
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              got.push(await inn.ai.decide(request).catch((error) => error.code));
+              return undefined;
             },
           });
         },
       }),
     );
-    const seedPlatform = createNodePlatform(dir);
-    const { createEngine: makeEngine } = await import("../src/index.js");
-    const { fakeAi } = await import("./fake-ai.js");
-    const seedAi = await fakeAi();
-    const seedEngine = makeEngine({
-      platform: seedPlatform,
-      appVersion: "test",
-      sandbox,
-      bundledAddons: [
-        {
-          manifest: {
-            ...rpgToolsManifest,
-            version: "0.0.9",
-            stateVersion: 1,
-            tools: [{ name: "track_v1", label: "Track", description: "Seed v1 tracker state." }],
-          },
-          main: oldRpgCode,
+    const chatId = await tale(engine, "Mara");
+    await engine.request("addons.command", { addonId: "test.addon", name: "go", args: "", chatId });
+    expect(got).toEqual(["PERMISSION_DENIED"]);
+  });
+});
+
+describe("inn.ai.picture", () => {
+  it("illustrates a message through the app, and says when no model is chosen", async () => {
+    const got: unknown[] = [];
+    const { engine, ai } = await withAddon(
+      defineAddon({
+        register(inn) {
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              got.push(await inn.ai.picture({ what: "the inn" }).catch((error) => error.code));
+              return undefined;
+            },
+          });
         },
-      ],
-    });
-    expect((await seedEngine.request("app.start")).status).toBe("ready");
-    const { id: connId } = await seedEngine.request("connections.save", {
-      name: "Test",
-      protocol: "openai-completions",
-      baseUrl: seedAi.url,
-      usesKey: true,
-      key: "k",
-    });
-    await seedEngine.request("connections.test", { id: connId });
-    await seedEngine.request("settings.set", {
-      mainModel: { connectionId: connId, modelId: "m" },
-      autoTitles: false,
-    });
-    const chatId = await tale(seedEngine, "Mara");
-    await seedEngine.request("chats.show", { id: chatId });
-
-    seedAi.next({ tool: { name: "track_v1", args: {} } }, ["First reply."]);
-    await say(seedEngine, chatId, "Enter tavern");
-
-    // Verify raw v1 state row in SQLite before upgrade.
-    const v1Rows = await seedPlatform.db.query(
-      "main",
-      "SELECT dataVersion, stateJson FROM node_state WHERE addonId = ?",
-      ["thelazyinn.rpg-tools"],
-    );
-    expect(v1Rows.some((r) => r.dataVersion === 1)).toBe(true);
-    await seedAi.close();
-    await seedPlatform.close();
-
-    // 2. Restart engine on the SAME DB with rebuilt 0.3 bundled addons (stateVersion = 2).
-    const helperAddon = defineAddon({
-      register(inn) {
-        inn.commands.add({
-          name: "trap",
-          description: "Deals trap damage via shared hp",
-          execute: async (_args, story) => {
-            const updated = await inn.shared.change(
-              "thelazyinn.rpg-tools",
-              "hp",
-              { character: "Mara", delta: -4 },
-              story,
-            );
-            return { text: JSON.stringify(updated) };
-          },
-        });
-      },
-    });
-    const bundledAddons = [
-      { manifest: rpgToolsManifest, main: sandbox.add(rpgToolsAddon) },
-      { manifest: lorebooksManifest, main: sandbox.add(lorebooksAddon) },
-      { manifest: presetSmithManifest, main: sandbox.add(presetSmithAddon) },
-    ];
-    const { engine, ai } = await setup(dir, undefined, { sandbox, bundledAddons });
-    const { id: nextConnId } = await engine.request("connections.save", {
-      name: "Test",
-      protocol: "openai-completions",
-      baseUrl: ai.url,
-      usesKey: true,
-      key: "k",
-    });
-    await engine.request("connections.test", { id: nextConnId });
-    await engine.request("settings.set", {
-      mainModel: { connectionId: nextConnId, modelId: "m" },
-      autoTitles: false,
-    });
-    await engine.request("chats.show", { id: chatId });
-
-    await expect
-      .poll(async () => {
-        const list = await engine.request("addons.list");
-        return list.find((a) => a.id === "thelazyinn.rpg-tools")?.status;
-      })
-      .toBe("running");
-
-    const list = await engine.request("addons.list");
-    const rpgInfo = list.find((a) => a.id === "thelazyinn.rpg-tools");
-    const partId = rpgInfo?.glances[0]?.id ?? "";
-    expect(partId).toBeTruthy();
-
-    // v1 state migrated seamlessly to v2 -> renders the trackers glance
-    const glance = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(glance)).toContain('"label":"HP","value":10,"max":12');
-
-    // Check tray buttons from both rpg-tools and lorebooks.
-    expect(list.flatMap((a) => a.buttons.map((b) => `${a.id}:${b.id}:${b.place}`)).sort()).toEqual(
-      expect.arrayContaining([
-        "thelazyinn.lorebooks:lore:tray",
-        "thelazyinn.rpg-tools:trackers:tray",
-      ]),
-    );
-
-    // External addon mutates shared `hp` via `shared.change`, then turn 2 tracks Gold -> undo/swipe rolls back!
-    await install(
-      engine,
-      zip(sandbox.add(helperAddon), {
-        id: "test.traps",
-        name: "Traps",
-        permissions: ["story.read"],
-        requires: [{ id: "thelazyinn.rpg-tools", version: "^0.1.0" }],
       }),
+      { permissions: ["ai"] },
     );
-
-    await engine.request("addons.command", {
-      addonId: "test.traps",
-      name: "trap",
-      args: "",
-      chatId,
-    });
-    const afterTrap = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterTrap)).toContain('"label":"HP","value":6,"max":12');
-
-    // AI calls update_tracker on turn 2 (HP -2 -> 4/12), then swipe / undo rolls back!
-    ai.next(
-      {
-        tool: {
-          name: "update_tracker",
-          args: { character: "Mara", meter: "HP", add: -2 },
-        },
+    const chatId = await tale(engine, "Mara");
+    const go = () =>
+      engine.request("addons.command", { addonId: "test.addon", name: "go", args: "", chatId });
+    await go();
+    const { mainModel } = await engine.request("settings.get");
+    await engine.request("settings.set", {
+      picturePainter: {
+        kind: "builtin",
+        connectionId: mainModel?.connectionId as string,
+        modelId: "painter",
       },
-      ["Oof."],
+    });
+    ai.next([JSON.stringify({ prompt: "The inn", people: [] })]);
+    const painting = new Promise((resolve) =>
+      engine.on("picture.stage", (event) => event.stage === "painting" && resolve(event.chatId)),
     );
-    await say(engine, chatId, "Step on spike");
-    const atTurn2 = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(atTurn2)).toContain('"label":"HP","value":4,"max":12');
-
-    // Swipe turn 2's reply -> rolls back HP to pre-turn-2 value (6/12).
-    const leafId = (await engine.request("chats.open", { id: chatId })).messages.at(-1)?.id;
-    expect(leafId).toBeTruthy();
-    if (!leafId) return;
-    ai.next(["Missed!"]);
-    await engine.request("turn.regenerate", { chatId, messageId: leafId });
-    await ended(engine, chatId);
-    const afterSwipe = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterSwipe)).toContain('"label":"HP","value":6,"max":12');
-
-    // Undo rolls back further cleanly.
-    await engine.request("turn.undo", { chatId });
-    const afterUndo = await engine.request("addons.part", {
-      addonId: "thelazyinn.rpg-tools",
-      partId,
-      chatId,
-    });
-    expect(JSON.stringify(afterUndo)).toContain('"label":"HP","value":6,"max":12');
+    await go();
+    expect(got).toEqual(["AI_UNAVAILABLE", undefined]);
+    expect(await painting).toBe(chatId);
+    expect(JSON.stringify(ai.requests[0]?.body)).toContain("the inn");
   });
 
-  it("runs rpg-tools dice floating window with auto fallback, and preset-smith works on Addons page", async () => {
-    const sandbox = testSandbox();
-    const bundledAddons = [
-      { manifest: rpgToolsManifest, main: sandbox.add(rpgToolsAddon) },
-      { manifest: presetSmithManifest, main: sandbox.add(presetSmithAddon) },
-    ];
-    const { engine, ai } = await connected(undefined, { sandbox, bundledAddons });
-    const chatId = await tale(engine, "Mara");
-    await engine.request("chats.show", { id: chatId });
-
-    await expect
-      .poll(async () => {
-        const list = await engine.request("addons.list");
-        return (
-          list.find((a) => a.id === "thelazyinn.rpg-tools")?.status === "running" &&
-          list.find((a) => a.id === "thelazyinn.preset-smith")?.status === "running"
-        );
-      })
-      .toBe(true);
-
-    // roll_dice opens floating `dice` window; pressing "Roll dice" answers & finishes turn!
-    ai.next(
-      {
-        tool: {
-          name: "roll_dice",
-          args: { notation: "2d6+1", reason: "Jump" },
+  it("allows about ten pictures an hour", async () => {
+    const got: unknown[] = [];
+    const { engine, ai } = await withAddon(
+      defineAddon({
+        register(inn) {
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              got.push(await inn.ai.picture().catch((error) => error.code));
+              return undefined;
+            },
+          });
         },
-      },
-      ["Leapt across."],
-    );
-    const turnDone = say(engine, chatId, "Jump gap");
-    try {
-      await expect
-        .poll(async () => (await engine.request("addons.windows")).some((w) => w.id === "dice"), {
-          timeout: 3000,
-        })
-        .toBe(true);
-    } catch (err) {
-      const opened = await engine.request("chats.open", { id: chatId });
-      throw new Error(
-        `No dice window. reqTools=${JSON.stringify(ai.requests.map((r) => r.body.tools?.map((t) => t.function.name)))}, msgs=${JSON.stringify(opened.messages.map((m) => m.parts))}, win=${JSON.stringify(await engine.request("addons.windows"))}`,
-        { cause: err },
-      );
-    }
-    await engine.request("addons.panelAction", {
-      addonId: "thelazyinn.rpg-tools",
-      panelId: "dice",
-      chatId,
-      action: {
-        action: "roll",
-        value: { notation: "2d6+1", mode: "normal", reason: "Jump" },
-        inputs: {},
-      },
-    });
-    await turnDone;
-    const msg = (await engine.request("chats.open", { id: chatId })).messages.at(-1);
-    const callPart = msg?.parts.find((p) => p.type === "tool_call");
-    expect(callPart?.type === "tool_call" ? callPart.result?.text : undefined).toMatch(
-      /Jump: 2d6\+1/,
-    );
-
-    // preset-smith registers Addons page (`worksIn: ["page"]`).
-    const presetSmithInfo = (await engine.request("addons.list")).find(
-      (a) => a.id === "thelazyinn.preset-smith",
-    );
-    expect(presetSmithInfo?.pages.map((p) => p.id)).toContain("convert");
-    const startPage = await engine.request("addons.page", {
-      addonId: "thelazyinn.preset-smith",
-      pageId: "convert",
-    });
-    expect(JSON.stringify(startPage)).toContain("Convert");
-    const stJson = Buffer.from(
-      JSON.stringify({
-        prompts: [
-          { identifier: "main", name: "Main", system_prompt: true, content: "Be {{char}}." },
-          { identifier: "chatHistory", marker: true },
-        ],
-        prompt_order: [
-          {
-            character_id: 1,
-            order: [
-              { identifier: "main", enabled: true },
-              { identifier: "chatHistory", enabled: true },
-            ],
-          },
-        ],
       }),
-    ).toString("base64");
-    await engine.request("addons.pageAction", {
-      addonId: "thelazyinn.preset-smith",
-      pageId: "convert",
-      action: {
-        action: "convert",
-        inputs: { file: { name: "st-test.json", data: stJson }, name: "Converted Page Preset" },
+      { permissions: ["ai"] },
+    );
+    const chatId = await tale(engine, "Mara");
+    const { mainModel } = await engine.request("settings.get");
+    await engine.request("settings.set", {
+      picturePainter: {
+        kind: "builtin",
+        connectionId: mainModel?.connectionId as string,
+        modelId: "painter",
       },
     });
-    const afterConvert = await engine.request("addons.page", {
-      addonId: "thelazyinn.preset-smith",
-      pageId: "convert",
-    });
-    expect(JSON.stringify(afterConvert)).toContain("Ready to save");
-    const offKeep = engine.on("addon", (event) => {
-      if (event.kind === "keep") {
-        void engine.request("addons.answer", { askId: event.askId, yes: true });
-      }
-    });
-    await engine.request("addons.pageAction", {
-      addonId: "thelazyinn.preset-smith",
-      pageId: "convert",
-      action: { action: "save", inputs: {} },
-    });
-    offKeep();
-    const presets = await engine.request("presets.list");
-    expect(presets.some((p) => p.name === "Converted Page Preset")).toBe(true);
+    for (let i = 0; i < 11; i++) {
+      ai.next({ status: 400, body: "{}" });
+      const over = new Promise((resolve) => engine.on("notice", resolve));
+      await engine.request("addons.command", {
+        addonId: "test.addon",
+        name: "go",
+        args: "",
+        chatId,
+      });
+      await over;
+    }
+    expect(got).toEqual([...Array(10).fill(undefined), "LIMIT"]);
+  });
+});
+
+describe("inn.ai.readAloud", () => {
+  it("asks the screen to read the latest message once a voice is chosen", async () => {
+    const got: unknown[] = [];
+    const { engine } = await withAddon(
+      defineAddon({
+        register(inn) {
+          inn.commands.add({
+            name: "go",
+            description: "x",
+            execute: async () => {
+              got.push(await inn.ai.readAloud().catch((error) => error.code));
+              return undefined;
+            },
+          });
+        },
+      }),
+      { permissions: ["ai"] },
+    );
+    const chatId = await tale(engine, "Mara");
+    const asked: unknown[] = [];
+    engine.on("ui", (event) => asked.push(event));
+    const go = () =>
+      engine.request("addons.command", { addonId: "test.addon", name: "go", args: "", chatId });
+    await go();
+    await engine.request("chats.show", { id: chatId });
+    await go();
+    const { mainModel } = await engine.request("settings.get");
+    await engine.request("settings.set", { speechModel: mainModel });
+    await go();
+    expect(got).toEqual(["NOT_FOUND", "AI_UNAVAILABLE", undefined]);
+    expect(asked).toEqual([{ chatId, kind: "readAloud", messageId: expect.any(String) }]);
   });
 });

@@ -1,5 +1,5 @@
 import type { PictureSize, StoredPicture } from "@thelazyinn/core";
-import { Download, Pause, Pencil, RefreshCw, Trash2, Wand2, X } from "lucide-react";
+import { Copy, Download, FileText, Pause, Pencil, RefreshCw, Trash2, Wand2, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -12,6 +12,7 @@ import {
 import { ask, platform, useEngineEvent, usePicture, useQuery } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
 import { Button, Field, Segments, TextArea } from "../../ui/controls";
+import { Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { COUNTDOWN_MS, type Job, pictureJobs, usePictureJobs } from "./jobs";
 import { groupByMessage, SIZES, type Stage, stageText } from "./logic";
@@ -71,7 +72,7 @@ export function MessagePictures({ chatId, messageId }: { chatId: string; message
   if (!pictures?.length && !stage && !job) return null;
   const size = settings?.pictureSize ?? "portrait";
   return (
-    <div className="mt-2 flex min-w-0 flex-col gap-2 font-sans">
+    <div className="inn-pictures mt-2 flex min-w-0 flex-col gap-2 font-sans">
       {pictures?.map((picture) => (
         <Shot key={picture.id} picture={picture} onOpen={() => setViewing(picture)} />
       ))}
@@ -109,7 +110,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
 
   if (job.phase === "failed") {
     return (
-      <div ref={slot} className="max-w-[min(100%,32rem)]">
+      <div ref={slot} className="w-full max-w-[min(100%,32rem)]">
         <Problem error={job.error}>
           <Button size="sm" onClick={() => pictureJobs.retry(job.messageId)}>
             <RefreshCw aria-hidden />
@@ -130,7 +131,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
   }
 
   return (
-    <div ref={slot} className="flex max-w-[min(100%,32rem)] flex-col gap-3">
+    <div ref={slot} className="flex w-full max-w-[min(100%,32rem)] flex-col gap-3">
       <Mosaic
         faces={job.faces}
         size={size}
@@ -143,7 +144,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
               type="button"
               aria-label="Stop making this picture"
               onClick={() => pictureJobs.close(job.messageId)}
-              className="-my-1 -mr-1.5 rounded-full p-1 text-muted hover:text-text"
+              className="-my-1 -mr-1.5 rounded-button p-1 text-muted hover:text-text"
             >
               <X className="size-3.5" aria-hidden />
             </button>
@@ -166,7 +167,7 @@ function Label({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <p
       role="status"
-      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-bg/75 px-3 py-1.5 text-xs font-medium text-text shadow-sm backdrop-blur-md"
+      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-button bg-bg/75 px-3 py-1.5 text-xs font-medium text-text shadow-sm backdrop-blur-md"
     >
       <span className="motion-safe:animate-pulse">{text}</span>
       {children}
@@ -182,8 +183,8 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
   }, []);
   const left = Math.max(0, job.paintAt - now);
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
-      <p className="line-clamp-4 text-[13px] leading-snug text-text">{job.draft?.request.prompt}</p>
+    <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
+      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="h-0.5 overflow-hidden rounded-full bg-accent">
         <div
           className="h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-linear"
@@ -211,8 +212,8 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
 
 function Paused({ job, onEdit }: { job: Job; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-surface px-3.5 py-3">
-      <p className="line-clamp-4 text-[13px] leading-snug text-text">{job.draft?.request.prompt}</p>
+    <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
+      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">Paused</span>
         <div className="flex gap-1.5">
@@ -310,7 +311,7 @@ function EditSheet({ job, isOpen, onClose }: { job: Job; isOpen: boolean; onClos
             />
           )}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-text">Shape</span>
+            <span className="text-label font-medium text-text">Shape</span>
             <Segments
               label="Shape"
               value={draft.request.size}
@@ -334,10 +335,35 @@ function Shot({ picture, onOpen }: { picture: StoredPicture; onOpen: () => void 
       onClick={onOpen}
       aria-label="Show the picture larger"
       style={pictureBox(ratio)}
-      className="block overflow-hidden rounded-2xl border border-hairline bg-accent"
+      className="block overflow-hidden rounded-card border border-hairline bg-accent"
     >
       {url && <img src={url} alt="" loading="lazy" className="size-full object-cover" />}
     </button>
+  );
+}
+
+/** What the painter was asked for. */
+function Description({ request }: { request: StoredPicture["request"] }) {
+  const { attempt, toast } = useFeedback();
+  const copy = () =>
+    attempt(async () => {
+      await navigator.clipboard.writeText(request.prompt);
+      toast("Copied");
+    });
+  return (
+    <section
+      aria-label="Description"
+      className="mb-4 flex flex-col gap-2 rounded-card border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-snug touch:px-4"
+    >
+      <p className="whitespace-pre-wrap break-words select-text">{request.prompt}</p>
+      {request.leaveOut && (
+        <p className="break-words text-muted select-text">Left out: {request.leaveOut}</p>
+      )}
+      <Button size="xs" look="quiet" className="self-start" onClick={() => void copy()}>
+        <Copy aria-hidden />
+        Copy
+      </Button>
+    </section>
   );
 }
 
@@ -360,6 +386,7 @@ function Viewer({
   if (picture) last.current = picture;
   const shown = picture ?? last.current;
   const url = usePicture(shown?.hash);
+  const [hasWords, setHasWords] = useState(false);
 
   const again = () => {
     if (!shown) return;
@@ -409,6 +436,10 @@ function Viewer({
             <Trash2 aria-hidden />
             Remove
           </Button>
+          <Button size="sm" aria-pressed={hasWords} onClick={() => setHasWords(!hasWords)}>
+            <FileText aria-hidden />
+            {hasWords ? "Hide description" : "Description"}
+          </Button>
           <Button size="sm" onClick={() => void save()}>
             <Download aria-hidden />
             Save to device
@@ -420,11 +451,16 @@ function Viewer({
         </>
       }
     >
+      {shown && (
+        <Unfold isOpen={hasWords}>
+          <Description request={shown.request} />
+        </Unfold>
+      )}
       {url && (
         <img
           src={url}
           alt="Painting made for this moment"
-          className="mx-auto max-h-[68dvh] max-w-full rounded-2xl"
+          className="mx-auto max-h-[68dvh] max-w-full rounded-card"
         />
       )}
     </Sheet>

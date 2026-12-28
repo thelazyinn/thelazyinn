@@ -3,10 +3,10 @@ import { Download, RefreshCw, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import repository from "../../../../../package.json";
 import { platform } from "../../lib/engine";
+import { openPage } from "../../lib/guides";
 import { Button } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { isNewer } from "../discover/registry";
-import { openPage } from "./services";
 
 const REPO =
   /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(repository.repository.url)?.[1] ??
@@ -53,6 +53,9 @@ async function checkLatestRelease(): Promise<UpdateInfo | null> {
 
   return { version: latest, url, mode: "external" };
 }
+
+/** iPhones install through AltStore or SideStore, which this page explains. */
+const IPHONE_PAGE = "https://thelazyinn.app/download";
 
 export function UpdateCheck() {
   const { attempt, toast } = useFeedback();
@@ -113,7 +116,7 @@ export function UpdateCheck() {
       return;
     }
 
-    openPage(found.url);
+    openPage(platform.phone === "ios" ? IPHONE_PAGE : found.url);
   };
 
   const restart = async () => {
@@ -175,7 +178,7 @@ export function UpdateCheck() {
           {typeof progress?.percent === "number" && (
             <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface">
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-150"
+                className="h-full rounded-full bg-primary transition-[width]"
                 style={{ width: `${Math.max(4, Math.min(100, progress.percent))}%` }}
               />
             </div>
@@ -222,6 +225,11 @@ export function UpdateCheck() {
           >
             Release notes
           </button>
+          {platform.phone === "ios" && (
+            <span className="mt-1 block text-muted">
+              If you added our source to AltStore or SideStore, update it there.
+            </span>
+          )}
         </p>
       )}
     </div>

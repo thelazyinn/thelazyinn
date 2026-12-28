@@ -19,7 +19,7 @@ pnpm add -D @thelazyinn/sdk esbuild
   "id": "com.example.dice",
   "name": "Pocket Dice",
   "version": "1.0.0",
-  "sdkVersion": "^0.3.0",
+  "sdkVersion": "^0.5.0",
   "worksIn": ["story"],
   "description": "Type /d 20 to roll a die in your story.",
   "icon": "lucide:dices"
@@ -59,12 +59,17 @@ The package is `manifest.json`, `main.js`, and optionally `assets/`, `chatCss`, 
 | `inn.commands.add` | nothing | A slash command, such as `/roll 2d6`. |
 | `inn.prompt.inject` | `prompt` | Adds text to what the AI is told, at an anchor. |
 | `inn.preset.extend` | `prompt` | Layers sections, switches, blocks, or line edits onto presets cleanly. |
-| `inn.change.*` | `prompt` / `story.read` / `story.write` | React to messages, speakers, prompts, tools, live text, and replies. |
+| `inn.change.message`, `reply` | `prompt` and `story.read` | Change what the user wrote, or a finished reply, before it is saved. |
+| `inn.change.speaker` | `prompt` | Choose who speaks next. |
+| `inn.change.liveText` | `chat.look` and `story.read` | Change how a reply looks while it arrives. |
+| `inn.change.afterReply` | `story.read` | Do something after a reply is saved. |
 | `inn.draw.*`, `inn.ui.*`, `inn.pages.add` | `chat.look` (for looks/marks/takeovers) | Tray buttons, header/message/composer parts, windows, and Addons pages drawn cleanly as `View` data or sandboxed `frames`. |
-| `inn.slots.memory`, `catalog` | slot listed in the manifest | Replace how long stories are remembered, or add a source to Discover. |
+| `inn.slots.catalog` | slot listed in the manifest | Adds a source to Discover. |
+| `inn.ai.ask`, `decide` | `ai` | Ask a model for text, or let one pick between fixed options. |
+| `inn.ai.picture`, `readAloud` | `ai` | Ask the app to illustrate a message or read it aloud, with the models the user chose. |
 | `inn.on` | `story.read` (for story events) | Events (`story.opened`, `reply.ended`, `window.closed`, `library.changed`, ...). |
 | `inn.state` | nothing | `kv` (in backups), `local` (this device), `onUpgrade` (`stateVersion`). Per-story state lives in `story.state`. |
-| `inn.ai`, `inn.net`, `inn.library.*`, `inn.chat` | see below | Calls to the app. |
+| `inn.net`, `inn.library.*`, `inn.chat` | see below | Calls to the app. |
 
 Every call returns a function that removes it. `register` must finish within 10 seconds.
 
@@ -79,7 +84,7 @@ Declare them in `manifest.json` under `permissions`. The user approves each one 
 | `chat.control` | Use the chat for you. This can cost money |
 | `chat.look` | Change how the chat looks |
 | `prompt` | Shape what the AI is told |
-| `ai` | Ask your AI models. This can cost money |
+| `ai` | Ask your AI models, also for pictures and reading aloud. This can cost money |
 | `library.read` | Read your presets, lorebooks, characters and personas |
 | `library.write` | Change or delete your presets and lorebooks |
 | `network` (with `hosts`) | Connect to: (sites) |
@@ -112,7 +117,7 @@ Types: `text`, `badge`, `meter`, `facts`, `image` (from your package), `button`,
 - Prompt text: 2,000 tokens per addon and 8,000 in all, unless the user raises it. Whole injections are left out, lowest priority first.
 - Up to 8 rounds of tool calls per turn. Tool schemas may not use `pattern`.
 - Storage: 256 KB per story position, 1 MB per value elsewhere, 50 MB in all.
-- AI calls: 10 per turn, 60 calls or 300,000 tokens per hour, then the app asks the user.
+- AI calls: 10 per turn, 60 calls or 300,000 tokens per hour, unless the user raises it. A picture counts as 30,000 tokens, and reading aloud as 5 for each letter.
 - A package is at most 5 MB zipped, 20 MB unpacked, 500 files.
 - Failures never stop a reply. Three failures in ten minutes turn the addon off.
 
@@ -126,7 +131,7 @@ Failed calls throw `InnSdkError`. Check its `code` (`PERMISSION_DENIED`, `VALIDA
 
 ## Versions
 
-`SDK_API_VERSION` follows semver, and your manifest's `sdkVersion` is a range such as `^0.3.0`. The app refuses an addon whose range doesn't match. Until 1.0 a minor version may break addons. New optional fields and calls are minor; removing or tightening something is major.
+`SDK_API_VERSION` follows semver, and your manifest's `sdkVersion` is a range such as `^0.5.0`. The app also takes addons made for `^0.3.0` and `^0.4.0`. The app refuses an addon whose range doesn't match. Until 1.0 a minor version may break addons. New optional fields and calls are minor; removing or tightening something is major.
 
 ## License
 

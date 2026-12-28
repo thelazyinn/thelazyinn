@@ -1,0 +1,190 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    500 12px / 1.3 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+nav {
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  padding: 8px 8px 0;
+}
+nav button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: color-mix(in srgb, var(--text) 60%, transparent);
+  font: inherit;
+  cursor: pointer;
+}
+nav button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--text);
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 4px 6px 8px;
+}
+svg {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+body[data-view="stats"] .map,
+body[data-view="map"] .stats {
+  display: none;
+}
+/* Wide enough for both, so there is nothing to choose. */
+@media (min-width: 520px) {
+  nav {
+    display: none;
+  }
+  body[data-view] svg {
+    display: block;
+  }
+}
+
+.ring {
+  fill: color-mix(in srgb, var(--text) 3%, transparent);
+  stroke: color-mix(in srgb, var(--text) 16%, transparent);
+  stroke-width: 1;
+}
+.shape {
+  fill: color-mix(in srgb, var(--primary) 24%, transparent);
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.label {
+  fill: color-mix(in srgb, var(--text) 66%, transparent);
+  font-size: 11.5px;
+}
+.value {
+  fill: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.change {
+  fill: var(--dialogue);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.reach {
+  fill: transparent;
+}
+.handle {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.handle .dot {
+  fill: var(--bg);
+  stroke: var(--primary);
+  stroke-width: 2;
+  transition: r 150ms ease-out;
+}
+.handle:hover .dot,
+.handle:focus-visible .dot,
+.handle.held .dot {
+  r: 6.5px;
+  fill: var(--primary);
+}
+.handle.held {
+  cursor: grabbing;
+}
+
+.ground {
+  fill: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.angry {
+  stop-color: var(--danger);
+}
+.bright {
+  stop-color: var(--primary);
+}
+.low {
+  stop-color: var(--narration);
+}
+.easy {
+  stop-color: var(--dialogue);
+}
+.near {
+  stop-opacity: 0.26;
+}
+.far {
+  stop-opacity: 0;
+}
+.axis {
+  stroke: color-mix(in srgb, var(--text) 14%, transparent);
+  stroke-dasharray: 2 4;
+}
+.end {
+  fill: color-mix(in srgb, var(--text) 52%, transparent);
+  font-size: 9.5px;
+}
+.trail {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.past {
+  fill: var(--primary);
+}
+.now {
+  fill: var(--primary);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.halo {
+  fill: var(--primary);
+  opacity: 0.2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: breathe 3.6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.1;
+  }
+}
+.said {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .halo {
+    animation: none;
+  }
+}

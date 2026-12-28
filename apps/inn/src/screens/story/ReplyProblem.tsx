@@ -9,7 +9,7 @@ const LINKS = {
   unlock: ["#/settings/connections", "Unlock your keys"],
   sync: ["#/settings/sync", "Open sync"],
   backup: ["#/settings/backup", "Open backup"],
-  addons: ["#/settings/addons", "Open addons"],
+  addons: ["#/addons", "Open addons"],
 } as const;
 
 /** What went wrong with a reply, in plain words, with the button that helps. */
@@ -35,7 +35,7 @@ export function ReplyProblem({
   return (
     <div
       role="alert"
-      className="mt-2 rounded-xl border border-danger/40 bg-danger/5 p-3 font-sans text-sm"
+      className="mt-2 rounded-control border border-danger/40 bg-danger/5 p-3 font-sans text-sm touch:p-4"
     >
       <p className="flex items-center gap-2 font-medium">
         <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
@@ -65,7 +65,7 @@ export function ReplyProblem({
           {link && (
             <a
               href={link[0]}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary md:min-h-9"
+              className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-sm font-medium text-on-primary pointer-fine:min-h-9"
             >
               {link[1]}
             </a>

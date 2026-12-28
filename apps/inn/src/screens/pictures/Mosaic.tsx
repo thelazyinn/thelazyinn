@@ -4,9 +4,9 @@ import { ask, usePicture } from "../../lib/engine";
 
 export const RATIO: Record<PictureSize, number> = { square: 1, portrait: 2 / 3, landscape: 3 / 2 };
 
-const MAX_HEIGHT = "min(50dvh, 24rem)";
+const MAX_HEIGHT = "var(--inn-picture-h, min(50dvh, 24rem))";
 
-/** A box of the given shape that is never taller than about half the screen. */
+/** A box of the given shape that is never taller than the layout allows. */
 export const pictureBox = (ratio: number): CSSProperties => ({
   aspectRatio: ratio,
   width: `min(100%, calc(${MAX_HEIGHT} * ${ratio}))`,
@@ -107,7 +107,7 @@ export function Mosaic({ faces, size, reveal, onRevealed, children }: Props) {
         aria-hidden
         className="absolute -inset-3 size-[calc(100%+1.5rem)] opacity-60 blur-2xl"
       />
-      <div className="relative size-full overflow-hidden rounded-2xl border border-hairline bg-surface">
+      <div className="relative size-full overflow-hidden rounded-card border border-hairline bg-surface">
         {revealUrl && (
           <img src={revealUrl} alt="" className="absolute inset-0 size-full object-cover" />
         )}

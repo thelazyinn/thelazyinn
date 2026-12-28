@@ -1,9 +1,9 @@
 ---
 title: Drawing, hooks, and presets
-description: Customize the chat UI, run custom frames or full-stage takeovers, intercept replies, and extend presets in SDK 0.3.0.
+description: Customize the chat UI, run custom frames or full-stage takeovers, intercept replies, and extend presets in SDK 0.5.0.
 ---
 
-> **Applies to:** `@thelazyinn/sdk` `0.3.0`
+> **Applies to:** `@thelazyinn/sdk` `0.5.0`
 
 ## Example: Mood Card (`draw.part` + branching state)
 
@@ -168,8 +168,6 @@ Register lifecycle hooks (executed in the user’s addon order):
 
 - `change.message(msg, story)` — inspect, rewrite, or `{ cancel: "reason" }` the user’s message before it is saved (if cancelled, the user’s draft stays in the composer).
 - `change.speaker(speakerId, story)` — pick which participant speaks next in group scenes.
-- `change.prompt(parts, story, { isPreview })` — replace, remove, or insert prompt parts (parts added by other addons are readable, never editable).
-- `change.tools`, `change.toolCall`, `change.toolResult` — filter or wrap your own tools (and other addons’ tools that opt in with `othersMayChange: true`).
 - `change.liveText(text)` — fast screen-only transform while a reply streams.
 - `change.reply(text, story, { index, count })` — transform each reply text piece before final save (the app always preserves the original so users can restore it).
 - `change.afterReply(story)` — run post-reply updates such as trackers or summaries.
@@ -180,7 +178,7 @@ For direct chat actions (`chat.control` / `story.write`), use `inn.chat.send`, `
 
 - **`inn.prompt.inject(handler)`** (needs `prompt`): return `PromptInjection[]` anchored at `{ zone: "staticPrefix" }`, `{ zone: "beforeHistory" }`, `{ zone: "inHistory", depth }`, or `{ zone: "postHistory" }`. Place stable instructions in `staticPrefix` to maximize provider prompt-cache hits.
 - **`inn.preset.extend(addition)`** (needs `prompt`): layer new sections, controls, prompt blocks, placement rules (`places`), dynamic `fill(story, values)` blocks, or `lines` edits (`append` | `prepend` | `replace` | `hide`) onto the active preset—without duplicating or overwriting the user’s preset file. Addon-added control/block IDs are automatically prefixed with `<addonId>/<id>`.
-- **Slots (`inn.slots`):** implement `inn.slots.memory(provider)` (requires `slots: ["memory"]`) to replace built-in long-story memory, `inn.slots.catalog(provider)` (requires `slots: ["catalog"]`) to add a new source to **Discover**, `inn.slots.pictureWriter(provider)` / `inn.slots.painter(provider)` (require `slots: ["image"]`) to add a scene writer or a painter to **Settings → Pictures**, or `inn.slots.sync(provider)` (requires `slots: ["sync"]`) to add an encrypted storage backend to **Settings → Sync**.
+- **Slots (`inn.slots`):** `inn.slots.catalog(provider)` (requires `slots: ["catalog"]`) adds a new source to **Discover**. It is the only slot.
 
 ```ts
 import { defineAddon } from "@thelazyinn/sdk";
@@ -242,4 +240,4 @@ export default defineAddon({
 });
 ```
 
-See full examples of `inn.change.*` hooks, `inn.chat.*` controls, `takeover` + `frame.spot`, `inn.library`, and `inn.slots` in the [SDK 0.3.0 Examples cookbook](/docs/addons/examples).
+See full examples of `inn.change.*` hooks, `inn.chat.*` controls, `takeover` + `frame.spot`, `inn.library`, and `inn.slots` in the [SDK examples cookbook](/docs/addons/examples).
