@@ -38,19 +38,9 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-  desktop:
+  windows:
     needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            flags: --mac dmg zip --arm64 --x64
-            artifact: installers-macos
-          - os: windows-latest
-            flags: --win nsis --x64
-            artifact: installers-windows
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,16 +59,14 @@ jobs:
       - run: pnpm --filter @thelazyinn/inn... build
       - name: Package (unsigned)
         working-directory: apps/inn
-        run: pnpm exec electron-builder ${{ matrix.flags }} --config electron-builder.yml --publish never
+        run: pnpm exec electron-builder --win nsis --x64 --config electron-builder.yml --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: installers-windows
           path: |
-            apps/inn/release/*.dmg
-            apps/inn/release/*.zip
             apps/inn/release/*.exe
             apps/inn/release/*.blockmap
             apps/inn/release/latest.yml
@@ -162,12 +150,12 @@ jobs:
           path: apps/inn/release/TheLazyInn-*-android.apk
           if-no-files-found: error
 
-  ios:
+  apple:
     needs: prepare
     uses: ./.github/workflows/ios.yml
 
   release:
-    needs: [prepare, desktop, android, ios]
+    needs: [prepare, windows, android, apple]
     runs-on: ubuntu-latest
     permissions:
       contents: write
