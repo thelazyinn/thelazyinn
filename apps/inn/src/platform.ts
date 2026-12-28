@@ -15,6 +15,7 @@ export function isWebBuild(): boolean {
 }
 
 export const isIosApp = (): boolean => Capacitor.getPlatform() === "ios";
+export const isAndroidApp = (): boolean => Capacitor.getPlatform() === "android";
 
 /** Picks the device layer for where the app is running. */
 export function choosePlatform(): PlatformBridge {

@@ -5,10 +5,10 @@ import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engin
 import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { isHandheld } from "./lib/sizes";
-import { installSwipeBack } from "./lib/swipeBack";
+import { installBackGesture, installSwipeBack } from "./lib/swipeBack";
 import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
-import { isIosApp } from "./platform";
+import { isAndroidApp, isIosApp } from "./platform";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
@@ -202,7 +202,12 @@ function Background() {
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
   useEffect(() => installNativeBackHandler(), []);
-  useEffect(() => (isIosApp() ? installSwipeBack() : undefined), []);
+  useEffect(() => {
+    if (isIosApp()) return installSwipeBack();
+    // After the plain handler above, whose place it takes.
+    if (isAndroidApp()) return installBackGesture();
+    return undefined;
+  }, []);
   useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -318,7 +323,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
                 inert={isUnder}
                 className={cx(
                   "h-full",
-                  isUnder && "absolute inset-0",
+                  isUnder && "absolute inset-0 bg-bg",
                   under && !isUnder && "relative bg-bg shadow-float",
                   under && !isUnder && (goesUnder ? "z-31" : "z-10"),
                 )}
