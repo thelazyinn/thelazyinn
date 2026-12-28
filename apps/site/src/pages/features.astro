@@ -28,8 +28,8 @@ const groups = [
 const spend = [30, 45, 20, 60, 35, 80, 50];
 const days = ["M", "T", "W", "T", "F", "S", "S"];
 const notYet = [
-  "Automatic memory for very long stories",
-  "The Android app. It’s built, but still needs testing on real phones.",
+  "Short recaps when you come back to a story",
+  "Bookmarks, and a map of a story’s branches",
 ];
 ---
 
@@ -141,7 +141,8 @@ const notYet = [
           <li><strong>No recordings kept.</strong> And addons can’t use the microphone.</li>
         </Group>
 
-        <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once. The app shows you what it still sees.">
+        <Group id="long-stories" title="Made for stories that go on." intro="No AI can read an endless story at once, so the app remembers the oldest part for it.">
+          <li><strong>It remembers.</strong> When a story grows too long, its oldest part becomes chapters and memories. The ones that fit the moment go along with your message. You can read, change, pin or forget them.</li>
           <li><strong>A memory gauge.</strong> See how full the AI’s memory is, and what is filling it.</li>
           <li><strong>A line in the story.</strong> It marks where the AI starts reading. You decide when it moves.</li>
           <li><strong>A warning before the limit.</strong> Nothing is left out without telling you.</li>

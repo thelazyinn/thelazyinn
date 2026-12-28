@@ -247,7 +247,7 @@ Core features ship natively out of the box, AI services are added to the app its
 - [ ] Director’s note (OOC whisper)
 - [ ] Story bookmarks & chapters
 - [ ] Global full-text search
-- [ ] Group-chat participant bubble colors
+- [x] Group-chat participant bubble colors
 - [ ] Theme background pictures
 - [ ] Command palette & shortcut sheet
 
@@ -256,7 +256,7 @@ Core features ship natively out of the box, AI services are added to the app its
 <details>
 <summary><strong>Story intelligence, memory & creation</strong></summary>
 
-- [ ] Automatic long-story memory
+- [x] Automatic long-story memory
 - [ ] Long-term character memory
 - [ ] "Previously on…" story recaps
 - [ ] Multi-model swipe & compare

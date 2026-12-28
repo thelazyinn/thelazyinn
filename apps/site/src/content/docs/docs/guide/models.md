@@ -19,7 +19,7 @@ Models under **Recommended** are ones we tried in the app ourselves. They are a 
 ## Stories
 
 - **Main model** writes every reply. You can choose another for one story in its [side panel](/docs/guide/story-panel), or for one character in a group.
-- **Helper model** does small jobs and helps addons. Without one, the main model does them.
+- **Helper model** does small jobs, writes the [memories](/docs/guide/memory) of long stories and helps addons. Without one, the main model does them. For memories, the app asks you first.
 - **Decision model** only picks between choices: who speaks next, how a new story is set up, whether a card is NSFW, and which moments get a picture. These models are very fast and cheap. OpenRouter and NanoGPT have them. Without one, the helper model decides.
 
 ## Small jobs

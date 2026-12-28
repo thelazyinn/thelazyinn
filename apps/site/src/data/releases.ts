@@ -13,12 +13,79 @@ export interface Release {
 
 export const releases: readonly Release[] = [
   {
+    id: "v0-5-0",
+    name: "0.5.0",
+    date: "2026-12-28",
+    dateLabel: "28 December 2026",
+    tag: "v0.5.0",
+    note: "The newest release",
+    lead: "Talk with your characters out loud, let long stories be remembered, and take the inn along on an iPhone.",
+    big: [
+      [
+        "Talk with a story out loud.",
+        "Voice mode fills the screen: you speak, and the characters answer in their own voices, with a narrator if you like. Tap to cut in, and the story keeps only what you heard. Turn on background sounds and there is rain on the roof, a fire, or a door that slams at the right word.",
+      ],
+      [
+        "Stories that remember.",
+        "When a story grows too long for the AI to read whole, its oldest part is written down as chapters and memories, and the ones that fit the moment go along with your next message. Open the ring in the message box to read, change, pin or forget them. It is on for every story and costs a little, so choose a cheap helper model for it.",
+      ],
+      [
+        "On iPhone and iPad.",
+        "The inn now has an app there too, with the same features as on Android. You install it with SideStore or AltStore, and the guide shows how.",
+      ],
+      [
+        "Hear it, or say it.",
+        "Have replies read by one voice, or performed by a narrator and the characters. Speak your messages instead of typing them. You choose the services, and they stay off until you do.",
+      ],
+      [
+        "One place for every model.",
+        "Settings, Models has the AI for stories, pictures, voice and small jobs, with recommended models and what each one costs. Google Vertex AI, ElevenLabs and ComfyUI are new, and other services can do more than before.",
+      ],
+      [
+        "Better pictures.",
+        "Each description is written the way your painter likes it, and portraits go along with models that take them, so faces stay the same. A small model can decide which moments deserve a picture.",
+      ],
+      [
+        "Groups that talk to each other.",
+        "Several characters can answer before it is your turn. Everyone has a soft color of their own, which you can change.",
+      ],
+      [
+        "A new look on phones and tablets.",
+        "Frosted bars, a floating menu, larger text and buttons made for thumbs. Novel now reads like a page of a book, and Tavern Script like a play. Everything opens, closes and glides in one calm way, on the computer too.",
+      ],
+      [
+        "An easier start.",
+        "New here? The app opens on your stories, with three characters to begin with and a short tour if you want it. Been here before? Take the tour from Settings, About.",
+      ],
+      [
+        "The Mood Tracker takes over from the RPG tools.",
+        "It follows how the characters feel as the story goes on. Turn it on under Addons. The dice and trackers that came with the app are gone.",
+      ],
+    ],
+    small: [
+      "New story from here, in a message’s menu, copies a story up to that message, so you can take it somewhere else.",
+      "Lorebooks and preset import are part of the app now, not addons. Your lorebooks stay as they were.",
+      "A new story sets up the default preset from its characters, shows what it chose, and lets you undo it.",
+      "Each new card is read once by a small model. NSFW cards are blurred while mature content is off, and sexual scenes stay off when someone in the story is under 18. You can turn the check off.",
+      "Addons open beside the story on a computer, and share one strip above the message box on a phone.",
+      "Keep texts you use often under Settings, Writing.",
+      "Four ways for new text to come in, under Settings, Appearance.",
+      "Every part of the app has a guide on our website, one press away.",
+      "Running out of credit, a daily limit or a key without permission each get a message that says what to do.",
+      "The AI now reads up to 100,000 tokens of a story at first, where it was 200,000. You can change that for each story.",
+      "If you sync, update all your devices. A connection you add in this version waits on an older one until it is updated.",
+      "For addon authors: SDK 0.5 can ask for a decision, a picture or a reading. A few older hooks are gone, and an addon that needs them is turned off with the reason.",
+    ],
+    heads:
+      "ElevenLabs and ComfyUI were built from their documentation and not yet tried with the real services. If something doesn’t work there, tell us. Voices, pictures and memories are made with your own key, so your service charges you for them.",
+  },
+  {
     id: "v0-4-0",
     name: "0.4.0",
     date: "2026-12-24",
     dateLabel: "24 December 2026",
     tag: "v0.4.0",
-    note: "The newest release",
+    note: "Released",
     lead: "Sync is simpler and steadier: sign in to your storage on a new device, and your stories arrive.",
     big: [
       [
