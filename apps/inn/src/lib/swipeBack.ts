@@ -12,7 +12,6 @@ const EDGE_PX = 28;
 /** How far the page below starts to the left, as in `inn-page-return`. */
 const UNDER_SHARE = 0.28;
 const FLICK = 0.45;
-const CORNER_PX = 32;
 
 const hasDrafts = () => window.lazyinnHasDrafts?.() === true;
 
@@ -29,64 +28,28 @@ declare global {
     /** The iPhone app reports its edge gesture here, in pixels and pixels per millisecond. */
     __innSwipeBack?: (phase: Phase, distance: number, speed: number) => void;
     /**
-     * The Android app reports its back gesture here. `progress` runs from 0 to 1, `side` is 1 from
-     * the left edge and -1 from the right. Android decides when it is finished, and then calls
-     * `__innHandleBack`, as it does for the back button.
+     * The Android app reports its back gesture here. `distance` is in pixels from the edge it came
+     * from, left or right. Android decides when it is finished, and then calls `__innHandleBack`,
+     * as it does for the back button.
      */
-    __innBackGesture?: (phase: "start" | "move" | "cancel", progress: number, side: number) => void;
+    __innBackGesture?: (phase: "start" | "move" | "cancel", distance: number) => void;
   }
 }
 
-type Styles = Partial<
-  Record<"translate" | "scale" | "opacity" | "borderRadius" | "overflow" | "filter", string>
->;
+type Styles = Partial<Record<"translate" | "opacity", string>>;
 type Pose = { over: Styles; under: Styles };
-/** How the two pages stand: `at` a share of the way back, and once the one on top has `gone`. */
-type Look = { at: (share: number) => Pose; gone: () => Pose };
 
-const slide: Look = {
-  at: (share) => ({
-    over: { translate: `${share * window.innerWidth}px` },
+/** Where both pages stand a `share` of the way back. To the left would look like opening a page. */
+export function slide(share: number): Pose {
+  const width = window.innerWidth;
+  return {
+    over: { translate: `${share * width}px` },
     under: {
-      translate: `${-(1 - share) * UNDER_SHARE * window.innerWidth}px`,
+      translate: `${-(1 - share) * UNDER_SHARE * width}px`,
       opacity: String(0.6 + 0.4 * share),
     },
-  }),
-  gone: () => slide.at(1),
-};
-
-/** Android's numbers for a page: down to 90 %, and aside until 8 px are left. `side` is where to. */
-export const shrink = (side: number): Look => {
-  const aside = () => side * (window.innerWidth / 20 - 8);
-  return {
-    at: (progress) => {
-      // The curve Android asks for, (0, 0, 0, 1).
-      const time = Math.cbrt(progress);
-      const share = time * time * (3 - 2 * time);
-      return {
-        over: {
-          translate: `${share * aside()}px`,
-          scale: String(1 - 0.1 * share),
-          opacity: "1",
-          borderRadius: `${share * CORNER_PX}px`,
-          overflow: "clip",
-        },
-        // Darker, or two pages of one color would have no edge between them.
-        under: { filter: `brightness(${0.7 + 0.1 * share})` },
-      };
-    },
-    gone: () => ({
-      over: {
-        translate: `${3 * aside()}px`,
-        scale: "0.85",
-        opacity: "0",
-        borderRadius: `${CORNER_PX}px`,
-        overflow: "clip",
-      },
-      under: { filter: "brightness(1)" },
-    }),
   };
-};
+}
 
 /**
  * Lets the page on top follow a finger. The page it goes back to is drawn below it meanwhile, so
@@ -94,7 +57,6 @@ export const shrink = (side: number): Look => {
  */
 function createSwipe() {
   let swipe: "dragging" | "plain" | undefined;
-  let look = slide;
   let isSettling = false;
 
   const pages = (pose: Pose): [HTMLElement, Styles][] => {
@@ -108,10 +70,10 @@ function createSwipe() {
   };
   const place = (share: number) => {
     if (swipe !== "dragging") return;
-    for (const [element, styles] of pages(look.at(share))) Object.assign(element.style, styles);
+    for (const [element, styles] of pages(slide(share))) Object.assign(element.style, styles);
   };
   const clear = () => {
-    for (const [element, styles] of pages(look.at(0))) {
+    for (const [element, styles] of pages(slide(0))) {
       for (const name of Object.keys(styles)) element.style[name as keyof Styles] = "";
     }
   };
@@ -121,7 +83,7 @@ function createSwipe() {
     const { duration, easing } = timing("leave");
     const left = isBack ? 1 - share : share;
     const options = { duration: Math.max(120, duration * left), easing, fill: "forwards" } as const;
-    const moves = pages(isBack ? look.gone() : look.at(0)).map(([element, styles]) =>
+    const moves = pages(slide(isBack ? 1 : 0)).map(([element, styles]) =>
       element.animate(styles, options),
     );
     await Promise.allSettled(moves.map((move) => move.finished));
@@ -133,17 +95,16 @@ function createSwipe() {
     isSettling = false;
   };
 
-  const start = (next: Look) => {
+  const start = () => {
     if (isSettling) return;
-    look = next;
-    const from = parsePlace(window.location.hash);
-    const target = backFrom(from);
+    const here = parsePlace(window.location.hash);
+    const target = backFrom(here);
     const hasOnTop = isCovered();
     // There is nothing below a main page.
     if (!target && !hasOnTop) return;
     // What lies on top closes, and unsaved changes are asked about, once the finger is up.
     const isWide = window.matchMedia("(min-width: 768px)").matches;
-    const isTalking = from.tab === "story" && from.rest[1] === "voice";
+    const isTalking = here.tab === "story" && here.rest[1] === "voice";
     const isPlain = hasOnTop || isWide || isTalking || hasDrafts();
     swipe = isPlain ? "plain" : "dragging";
     if (target && !isPlain) swipeLayers.show(target);
@@ -172,7 +133,7 @@ export function installSwipeBack(): () => void {
   const onSwipe: Window["__innSwipeBack"] = (phase, reported, speed) => {
     const width = window.innerWidth;
     const distance = Math.min(width, Math.max(0, reported));
-    if (phase === "start") swipe.start(slide);
+    if (phase === "start") swipe.start();
     if (phase === "start" || phase === "move") swipe.place(distance / width);
     else swipe.finish(distance / width, phase === "end" && isFinished(distance, speed, width));
   };
@@ -204,16 +165,16 @@ export function installSwipeBack(): () => void {
   };
 }
 
-/** Lets a page shrink under Android's back gesture, from either edge. */
+/** Lets a page follow Android's back gesture, from either edge. */
 export function installBackGesture(): () => void {
   const swipe = createSwipe();
   let last = 0;
-  const onGesture: Window["__innBackGesture"] = (phase, progress, side) => {
-    if (phase === "start") swipe.start(shrink(side));
+  const onGesture: Window["__innBackGesture"] = (phase, distance) => {
+    if (phase === "start") swipe.start();
     if (phase === "cancel") {
       swipe.finish(last, false);
     } else {
-      last = Math.min(1, Math.max(0, progress));
+      last = Math.min(1, Math.max(0, distance / window.innerWidth));
       swipe.place(last);
     }
   };

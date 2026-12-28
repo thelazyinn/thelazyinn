@@ -8,7 +8,7 @@ import {
   turnOf,
   watchPlace,
 } from "../src/lib/nav";
-import { isFinished, shrink } from "../src/lib/swipeBack";
+import { isFinished, slide } from "../src/lib/swipeBack";
 
 const turn = (from: string, to: string, before?: string) =>
   turnOf(parsePlace(from), parsePlace(to), before === undefined ? undefined : parsePlace(before));
@@ -123,13 +123,13 @@ describe("finishing a swipe", () => {
   });
 });
 
-describe("Android's back gesture", () => {
+describe("the pages of a swipe", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shrinks the page to 90 % and moves it away from the finger's edge", () => {
+  it("move to the right on the way back", () => {
     vi.stubGlobal("window", { innerWidth: 400 });
-    expect(shrink(1).at(0).over).toMatchObject({ translate: "0px", scale: "1" });
-    expect(shrink(1).at(1).over).toMatchObject({ translate: "12px", scale: "0.9" });
-    expect(shrink(-1).at(1).over).toMatchObject({ translate: "-12px", scale: "0.9" });
+    const { over, under } = slide(0.5);
+    expect(Number.parseFloat(over.translate ?? "")).toBeCloseTo(200);
+    expect(Number.parseFloat(under.translate ?? "")).toBeCloseTo(-56);
   });
 });

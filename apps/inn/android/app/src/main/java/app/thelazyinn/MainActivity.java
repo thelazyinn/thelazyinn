@@ -8,6 +8,8 @@ import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private float backStartX;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(InnUpdaterPlugin.class);
@@ -20,6 +22,7 @@ public class MainActivity extends BridgeActivity {
             // Android 14 and newer tell how far the gesture is. Older ones only that it is over.
             @Override
             public void handleOnBackStarted(BackEventCompat event) {
+                backStartX = event.getTouchX();
                 report("start", event);
             }
 
@@ -30,7 +33,7 @@ public class MainActivity extends BridgeActivity {
 
             @Override
             public void handleOnBackCancelled() {
-                tellPage("cancel", 0, 0);
+                tellPage("cancel", 0);
             }
 
             @Override
@@ -43,14 +46,8 @@ public class MainActivity extends BridgeActivity {
                 webView.evaluateJavascript(
                     "(function(){ return !!(window.__innHandleBack && window.__innHandleBack()); })()",
                     result -> {
-                        if ("true".equals(result)) {
-                            return;
-                        }
-                        if (webView.canGoBack()) {
-                            webView.goBack();
-                        } else {
-                            moveTaskToBack(true);
-                        }
+                        // The page knows its own way back. The browser's history would lead in circles.
+                        if (!"true".equals(result)) moveTaskToBack(true);
                     }
                 );
             }
@@ -58,16 +55,17 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void report(String phase, BackEventCompat event) {
-        int edge = event.getSwipeEdge();
-        int side = edge == BackEventCompat.EDGE_LEFT ? 1 : edge == BackEventCompat.EDGE_RIGHT ? -1 : 0;
-        tellPage(phase, event.getProgress(), side);
+        int side = event.getSwipeEdge() == BackEventCompat.EDGE_RIGHT ? -1 : 1;
+        float distance = side * (event.getTouchX() - backStartX) / getResources().getDisplayMetrics().density;
+        // A held back button has no finger to follow.
+        tellPage(phase, Float.isNaN(distance) ? 0 : distance);
     }
 
-    private void tellPage(String phase, float progress, int side) {
+    private void tellPage(String phase, float distance) {
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView == null) return;
         webView.evaluateJavascript(
-            "window.__innBackGesture?.('" + phase + "', " + progress + ", " + side + ")",
+            "window.__innBackGesture?.('" + phase + "', " + distance + ")",
             null
         );
     }

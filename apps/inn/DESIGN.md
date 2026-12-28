@@ -109,7 +109,7 @@ Phones and tablets only. `turnOf` in `src/lib/nav.ts` decides, and the movement 
 
 In the iPhone app a swipe from the left edge pulls the page along with the finger, with the page below already there (`src/lib/swipeBack.ts`). Past the middle or with a flick it finishes, otherwise the page returns untouched. What lies on top, voice mode and unsaved changes don't follow: they close or ask once the finger is up. On a main page it does nothing.
 
-On Android 14 and newer the page shrinks to 90 % under the back gesture, from either edge, with the page below darkened behind it. The numbers are Google's for predictive back. Android decides when the gesture is finished. Older versions go back once the finger is up.
+Android 14 and newer slide the same way under the back gesture. Going back always moves to the right, also from the right edge, because moving left is how a page opens. Android decides when the gesture is finished. Older versions go back once the finger is up. We don't use Google's shrinking page, so both phones look the same.
 
 A story has no tab bar, so the bar slides along with its page there. A page that changes while a sheet is open fades. With reduced motion every page fades. A web view that can't do this (iOS before 18) changes pages at once. A new kind of page needs its depth in `depthOf`, and a case in `tests/nav.test.ts`.
 

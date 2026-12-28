@@ -323,7 +323,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
                 inert={isUnder}
                 className={cx(
                   "h-full",
-                  isUnder && "absolute inset-0 bg-bg",
+                  isUnder && "absolute inset-0",
                   under && !isUnder && "relative bg-bg shadow-float",
                   under && !isUnder && (goesUnder ? "z-31" : "z-10"),
                 )}
