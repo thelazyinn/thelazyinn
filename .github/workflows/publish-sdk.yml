@@ -58,7 +58,9 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
+          # Phones look for app updates, and AltStore for its list, in the latest release.
           gh release create "$TAG" \
+            --latest=false \
             --target "${{ github.sha }}" \
             --title "@thelazyinn/sdk v${VERSION}" \
             --generate-notes
