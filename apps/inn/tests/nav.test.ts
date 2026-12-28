@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { parsePlace, turnOf } from "../src/lib/nav";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  backFrom,
+  href,
+  leaveBySwipe,
+  parsePlace,
+  swipeLayers,
+  turnOf,
+  watchPlace,
+} from "../src/lib/nav";
+import { isFinished } from "../src/lib/swipeBack";
 
 const turn = (from: string, to: string, before?: string) =>
   turnOf(parsePlace(from), parsePlace(to), before === undefined ? undefined : parsePlace(before));
@@ -38,5 +47,78 @@ describe("how one page gives way to another", () => {
     expect(turn("#/settings/models", "#/settings/models/voice")).toBe("none");
     expect(turn("#/story/a", "#/story/a/voice")).toBe("none");
     expect(turn("#/library/characters/new", "#/library/characters/a")).toBe("none");
+  });
+});
+
+describe("going back", () => {
+  const back = (from: string) => {
+    const place = backFrom(parsePlace(from));
+    return place && href(place.tab, ...place.rest);
+  };
+
+  it("goes up one page at a time", () => {
+    expect(back("#/story/a")).toBe("#/stories");
+    expect(back("#/library/characters/a/edit")).toBe("#/library/characters/a");
+    expect(back("#/library/characters/a")).toBe("#/library/characters");
+    expect(back("#/settings/models/voice")).toBe("#/settings");
+    expect(back("#/settings/writing/texts/a")).toBe("#/settings/writing/texts");
+    expect(back("#/addons/a")).toBe("#/addons");
+  });
+
+  it("skips parts of an address that are no page", () => {
+    expect(back("#/library/presets/new/text")).toBe("#/library/presets");
+    expect(back("#/addons/a/page/b")).toBe("#/addons/a");
+  });
+
+  it("has nothing below the main pages", () => {
+    expect(back("#/")).toBeUndefined();
+    expect(back("#/library/presets")).toBeUndefined();
+    expect(back("#/settings")).toBeUndefined();
+  });
+
+  it("finishes a swipe past the middle or with a flick, unless it flicks back", () => {
+    expect(isFinished(250, 0, 400)).toBe(true);
+    expect(isFinished(150, 0, 400)).toBe(false);
+    expect(isFinished(60, 0.8, 400)).toBe(true);
+    expect(isFinished(300, -0.8, 400)).toBe(false);
+  });
+});
+
+describe("finishing a swipe", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A window that tells of a new address later, as a browser does. */
+  const openAt = (hash: string) => {
+    const page = Object.assign(new EventTarget(), {
+      location: {
+        hash,
+        replace(next: string) {
+          if (next === this.hash) return;
+          this.hash = next;
+          setTimeout(() => page.dispatchEvent(new Event("hashchange")));
+        },
+      },
+    });
+    vi.stubGlobal("window", page);
+    return page;
+  };
+
+  it("lands on the page below", async () => {
+    const page = openAt("#/library/characters/a");
+    const stop = watchPlace(() => {});
+    swipeLayers.show(parsePlace("#/library/characters"));
+    expect(await leaveBySwipe()).toBe(true);
+    expect(page.location.hash).toBe("#/library/characters");
+    stop();
+  });
+
+  it("says so when unsaved changes keep the page open", async () => {
+    const page = openAt("#/library/characters/a");
+    page.addEventListener("hashchange", () => page.location.replace("#/library/characters/a"));
+    const stop = watchPlace(() => {});
+    swipeLayers.show(parsePlace("#/library/characters"));
+    expect(await leaveBySwipe()).toBe(false);
+    expect(page.location.hash).toBe("#/library/characters/a");
+    stop();
   });
 });

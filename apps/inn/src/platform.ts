@@ -14,6 +14,8 @@ export function isWebBuild(): boolean {
   return !window.lazyinnDesktop && !Capacitor.isNativePlatform();
 }
 
+export const isIosApp = (): boolean => Capacitor.getPlatform() === "ios";
+
 /** Picks the device layer for where the app is running. */
 export function choosePlatform(): PlatformBridge {
   if (window.lazyinnDesktop) return createDesktopPlatform(window.lazyinnDesktop);

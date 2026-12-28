@@ -1,12 +1,14 @@
 import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
-import { go, href, installNativeBackHandler, type Place, usePlace } from "./lib/nav";
+import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { isHandheld } from "./lib/sizes";
+import { installSwipeBack } from "./lib/swipeBack";
 import { SHOW_SYNC } from "./lib/sync";
 import { useTheme } from "./lib/theme";
+import { isIosApp } from "./platform";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
@@ -200,6 +202,7 @@ function Background() {
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
   useEffect(() => installNativeBackHandler(), []);
+  useEffect(() => (isIosApp() ? installSwipeBack() : undefined), []);
   useEffect(() => platform.onNotificationOpened((chatId) => go("story", chatId)), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -230,16 +233,25 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const showRailMark = platform.desktop?.titleBar !== "mac";
   const isTouch = isHandheld();
   const isWide = useIsWide();
-  const hasBar = isTouch && !isWide && place.tab !== "story";
+  const { top, under } = useLayers();
+  const showsBar = (page: Place) => isTouch && !isWide && page.tab !== "story";
+  const hasBar = showsBar(place) || (under !== undefined && showsBar(under));
+  // A story has no bar, so while it is pulled aside, the bar comes along with the page below.
+  const goesUnder = hasBar && !showsBar(place);
   return (
-    <div
-      data-bar={hasBar || undefined}
-      className="relative flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row"
-    >
-      {hasBar && <div aria-hidden className="inn-bar-fade" />}
+    <div className="relative flex h-dvh flex-col-reverse bg-bg pr-[var(--inn-safe-right)] md:flex-row">
+      {hasBar && (
+        <div
+          aria-hidden
+          data-bar
+          data-goes-under={goesUnder || undefined}
+          className="inn-bar-fade"
+        />
+      )}
       {hasBar && (
         <nav
           aria-label="Main"
+          data-goes-under={goesUnder || undefined}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[var(--inn-float-bottom)]"
         >
           <div className="pointer-events-auto w-full max-w-md">
@@ -294,36 +306,58 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
           );
         })}
       </nav>
-      <main className="min-h-0 min-w-0 flex-1">
-        <Screen place={place} onReplaced={onReplaced} />
+      <main className="relative min-h-0 min-w-0 flex-1">
+        {[...(under ? [{ key: top + 1, page: under }] : []), { key: top, page: place }].map(
+          ({ key, page }) => {
+            const isUnder = key !== top;
+            return (
+              <div
+                key={key}
+                data-layer={isUnder ? "under" : "over"}
+                data-bar={showsBar(page) || undefined}
+                inert={isUnder}
+                className={cx(
+                  "h-full",
+                  isUnder && "absolute inset-0",
+                  under && !isUnder && "relative bg-bg shadow-float",
+                  under && !isUnder && (goesUnder ? "z-31" : "z-10"),
+                )}
+              >
+                <Screen place={page} onReplaced={onReplaced} />
+              </div>
+            );
+          },
+        )}
       </main>
       <Tour hasBar={hasBar} />
     </div>
   );
 }
 
-function Screen({
-  place,
-  onReplaced,
-}: {
-  place: Place;
-  onReplaced: (result: StartResult) => void;
-}) {
-  switch (place.tab) {
-    case "library":
-      return <LibraryScreen path={place.rest} />;
-    case "discover":
-      return <DiscoverScreen path={place.rest} />;
-    case "addons":
-      return <AddonsScreen path={place.rest} />;
-    case "settings":
-      return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
-    default:
-      return (
-        <StoriesScreen
-          storyId={place.tab === "story" ? place.rest[0] : undefined}
-          isTalking={place.tab === "story" && place.rest[1] === "voice"}
-        />
-      );
-  }
-}
+type ScreenProps = { place: Place; onReplaced: (result: StartResult) => void };
+
+/** Left alone while a finger pulls it aside, or the marks of its tabs would lag behind it. */
+const Screen = memo(
+  function Screen({ place, onReplaced }: ScreenProps) {
+    switch (place.tab) {
+      case "library":
+        return <LibraryScreen path={place.rest} />;
+      case "discover":
+        return <DiscoverScreen path={place.rest} />;
+      case "addons":
+        return <AddonsScreen path={place.rest} />;
+      case "settings":
+        return <SettingsScreen path={place.rest} onReplaced={onReplaced} />;
+      default:
+        return (
+          <StoriesScreen
+            storyId={place.tab === "story" ? place.rest[0] : undefined}
+            isTalking={place.tab === "story" && place.rest[1] === "voice"}
+          />
+        );
+    }
+  },
+  (before, after) =>
+    before.onReplaced === after.onReplaced &&
+    href(before.place.tab, ...before.place.rest) === href(after.place.tab, ...after.place.rest),
+);

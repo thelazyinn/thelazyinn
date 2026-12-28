@@ -14,7 +14,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ page: CAPBridgeViewController, context: Context) {}
 }
 
-final class InnViewController: CAPBridgeViewController {
+final class InnViewController: CAPBridgeViewController, UIGestureRecognizerDelegate {
     var onPageColor: ((UIColor) -> Void)?
     private var themeColor: NSKeyValueObservation?
     private var backupProblem: String?
@@ -29,8 +29,9 @@ final class InnViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(InnReplyPlugin())
         guard let webView else { return }
 
-        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(goBack))
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipeBack))
         edge.edges = .left
+        edge.delegate = self
         webView.addGestureRecognizer(edge)
 
         // What shows behind the keyboard's round corners and while the app turns.
@@ -55,12 +56,29 @@ final class InnViewController: CAPBridgeViewController {
         present(alert, animated: true)
     }
 
-    /// The page decides what "back" closes, as it does for Android's back gesture.
-    @objc private func goBack(_ swipe: UIScreenEdgePanGestureRecognizer) {
-        guard swipe.state == .ended, let webView else { return }
-        let isFar = swipe.translation(in: webView).x > webView.bounds.width / 4
-        guard isFar || swipe.velocity(in: webView).x > 500 else { return }
-        webView.evaluateJavaScript("window.__innHandleBack?.()")
+    /// The page moves itself and decides what "back" closes. It can't follow the finger alone,
+    /// because it hears of no touches while it still glides from a scroll.
+    @objc private func swipeBack(_ swipe: UIScreenEdgePanGestureRecognizer) {
+        guard let webView else { return }
+        let phase: String
+        switch swipe.state {
+        case .began: phase = "start"
+        case .changed: phase = "move"
+        case .ended: phase = "end"
+        case .cancelled, .failed: phase = "cancel"
+        default: return
+        }
+        let distance = swipe.translation(in: webView).x
+        let speed = swipe.velocity(in: webView).x / 1000
+        webView.evaluateJavaScript("window.__innSwipeBack?.('\(phase)', \(distance), \(speed))")
+    }
+
+    /// Scrolling waits until it is clear that the finger isn't going back.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        otherGestureRecognizer is UIPanGestureRecognizer
     }
 
     /// Stories, pictures and keys never leave the phone through iCloud or a computer's backup.

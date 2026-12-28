@@ -107,6 +107,8 @@ Phones and tablets only. `turnOf` in `src/lib/nav.ts` decides, and the movement 
 | Another main tab, or another story | fades, the floating bar stands still | fades |
 | Another shelf or part of the same page | nothing here, its tabs move by themselves | the same |
 
+In the iPhone app a swipe from the left edge pulls the page along with the finger, with the page below already there (`src/lib/swipeBack.ts`). Past the middle or with a flick it finishes, otherwise the page returns untouched. What lies on top, voice mode and unsaved changes don't follow: they close or ask once the finger is up. On a main page it does nothing. Android keeps its own back gesture.
+
 A story has no tab bar, so the bar slides along with its page there. A page that changes while a sheet is open fades. With reduced motion every page fades. A web view that can't do this (iOS before 18) changes pages at once. A new kind of page needs its depth in `depthOf`, and a case in `tests/nav.test.ts`.
 
 ## First steps, words and states
