@@ -39,7 +39,7 @@ Useful smaller commands:
 - `apps/inn/src`, `packages/core`, `packages/sdk` and the addons run in a browser. No Node-only imports. Device features go through `@thelazyinn/platform`.
 - `packages/sdk` is MIT and must not depend on the app. Bundled addons may import only `@thelazyinn/sdk`. `pnpm check:boundaries` enforces this.
 - Keys never reach addons, logs or backups in plain text.
-- Every package has a `README.md` and an `AGENTS.md`. Read the ones on the path to the files you change.
+- Every package has a `README.md` and an `AGENTS.md`. Read the ones on the path to the files you change. Before you change a screen, also read [apps/inn/DESIGN.md](./apps/inn/DESIGN.md).
 - Keep comments rare. Say why, not what.
 
 ## Adding an AI service

@@ -508,6 +508,77 @@
   }
 }
 
+/* Pages on phones and tablets. `lib/nav.ts` says which way they go. */
+:root[data-bar-stays] .inn-tabbar {
+  view-transition-name: inn-tabbar;
+}
+.inn-tour {
+  view-transition-name: inn-tour;
+}
+::view-transition {
+  background: var(--inn-bg);
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--inn-time-pop);
+  animation-timing-function: var(--inn-spring);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--inn-time-fade);
+  animation-timing-function: var(--inn-ease);
+}
+::view-transition-group(inn-tabbar) {
+  border-radius: 999px;
+}
+/* These stay where they are, so only the live one is drawn. */
+::view-transition-old(inn-tabbar):not(:only-child),
+::view-transition-old(inn-tour):not(:only-child) {
+  display: none;
+}
+::view-transition-new(inn-tabbar):not(:only-child),
+::view-transition-new(inn-tour):not(:only-child) {
+  animation: none;
+}
+:root:is([data-turn="forward"], [data-turn="back"])::view-transition-old(root),
+:root:is([data-turn="forward"], [data-turn="back"])::view-transition-new(root) {
+  animation: inn-page-under var(--inn-time-pop) var(--inn-spring) both;
+  box-shadow: 0 0 2rem light-dark(rgb(60 40 20 / 0.14), rgb(0 0 0 / 0.5));
+  mix-blend-mode: normal;
+}
+:root[data-turn="forward"]::view-transition-new(root) {
+  animation-name: inn-page-in;
+}
+:root[data-turn="back"]::view-transition-new(root) {
+  animation-name: inn-page-return;
+}
+:root[data-turn="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation-name: inn-page-away;
+}
+@keyframes inn-page-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes inn-page-away {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes inn-page-under {
+  to {
+    transform: translateX(-28%);
+    opacity: 0.6;
+  }
+}
+@keyframes inn-page-return {
+  from {
+    transform: translateX(-28%);
+    opacity: 0.6;
+  }
+}
+
 /* Pop-ups and sheets (compositor-only transform + opacity) */
 :is(.inn-backdrop, .inn-popover, .inn-dialog, .inn-dialog-side, .inn-drawer-popup)[data-closed] {
   pointer-events: none;

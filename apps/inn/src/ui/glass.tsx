@@ -57,7 +57,7 @@ export type BarTab = { value: string; label: string; icon: ReactNode; href: stri
 /** The floating tab bar of phones. */
 export function FloatingTabs({ tabs, current }: { tabs: readonly BarTab[]; current: string }) {
   return (
-    <Glass className="flex h-16 rounded-full border p-1">
+    <Glass className="inn-tabbar flex h-16 rounded-full border p-1">
       {tabs.map(({ value, label, icon, href }) => {
         const isCurrent = value === current;
         return (

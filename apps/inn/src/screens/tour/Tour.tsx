@@ -148,7 +148,7 @@ function Spotlight({ index, hasBar }: { index: number; hasBar: boolean }) {
   useSpotlight(step.marks, ring, card, hasBar ? 104 : 16);
   return (
     <m.div
-      className="pointer-events-none fixed inset-0 z-35 overflow-hidden"
+      className="inn-tour pointer-events-none fixed inset-0 z-35 overflow-hidden"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
