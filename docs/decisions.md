@@ -88,6 +88,14 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **An addon frame is stretched when it sees less room than it was given.** Why: Chrome's phone preview gives closed-off frames the wrong size when it pretends to have another pixel density. Real devices never need it. Electron doesn't show this, so check it in Chrome.
 - **When the person cuts in, the story keeps only what was heard.** Why: a character shouldn't remember saying what nobody heard.
 
+## First steps and movement
+
+- **There is no setup page.** The app opens on Stories, with characters to start with, and offers a tour once. Why: a form before the first story puts people off, and all of it can be done later.
+- **The tour points at the real controls, in seven steps, and never blocks them.** Someone can connect an AI while it waits, and it goes along when they open the next page by themselves. Everything else is a tip on its own page, there until it is closed. Tips are only for someone who was offered the tour, so an update doesn't bring them up. Why: people finish short tours and remember what they did themselves.
+- **The tour is our own code.** Why: it is one frame and one card, made from what the app has, and a library would bring its own look and movement.
+- **All movement uses one spring without a bounce**, with a few times named in `index.css`. Scripts read the same ones through `ui/timing.ts` and `ui/motion.tsx`. Things leave faster than they come, and what is used all the time, such as hovering, stays quick. Why: with a curve and a time for each part, the app felt like several apps. A bounce is only right after a flick of the finger.
+- **While a sheet is open, the page color behind the keyboard is darkened too.** Why: the iPhone's keyboard has round corners, and the bright page showed through them.
+
 ## Desktop releases
 
 - **Unsigned installers for now.** macOS (dmg and zip, Intel and Apple silicon) and Windows (installer). Your system will warn you about an unsigned app. Signing comes when there is a certificate.

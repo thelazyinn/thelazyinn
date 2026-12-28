@@ -247,7 +247,7 @@ function LoadedForm({
             <p className="text-sm">
               A key is saved on this device. For safety it is never shown again.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button onClick={() => setIsReplacing(true)}>Replace key</Button>
               <Button look="danger" onClick={() => void removeKey()}>
                 Remove key

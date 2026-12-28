@@ -5,6 +5,7 @@ import { href, swap } from "../../lib/nav";
 import { useTabSwipe } from "../../lib/useTabSwipe";
 import { Button, cx, TAB_BAR, Tab } from "../../ui/controls";
 import { Page } from "../../ui/layout";
+import { Tip } from "../tour/Tip";
 import { useImport } from "./Importer";
 
 const GUIDES: Record<SectionId, GuidePage> = {
@@ -70,6 +71,7 @@ export function Frame({
         <nav
           ref={navRef}
           aria-label="Library shelves"
+          data-tour="shelves"
           className={cx(TAB_BAR, "mb-6 overflow-x-auto [scrollbar-width:none]")}
         >
           {SECTIONS.map(({ id, label, short }) => {
@@ -89,6 +91,7 @@ export function Frame({
             );
           })}
         </nav>
+        {section !== "characters" && <Tip key={section} id={section} />}
         {children}
       </div>
     </Page>

@@ -6,6 +6,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, Field, Range, Segments, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { Tip } from "../tour/Tip";
 import { LANGUAGES } from "../voice/languages";
 import { TalkSettings } from "../voice/TalkSettings";
 import { DictationSettings } from "./DictationSettings";
@@ -41,18 +42,22 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   if (!settings) return <Loading />;
   if (part === "pictures")
     return (
-      <Section
-        title="Pictures"
-        guide="pictures"
-        help="A story can have its own style, in its side panel."
-      >
-        <PainterSettings />
-        {settings.picturePainter && <PictureLook />}
-      </Section>
+      <>
+        <Tip id="pictures" isUsed={settings.picturePainter !== null} />
+        <Section
+          title="Pictures"
+          guide="pictures"
+          help="A story can have its own style, in its side panel."
+        >
+          <PainterSettings />
+          {settings.picturePainter && <PictureLook />}
+        </Section>
+      </>
     );
   if (part === "voice")
     return (
       <>
+        <Tip id="voice" isUsed={settings.speechModel !== null} />
         <Section
           title="Voice"
           guide="reading-aloud"
@@ -103,25 +108,31 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   return (
     <>
       <Section title="Stories">
-        <Role
-          setting="mainModel"
-          label="Main model"
-          help="Writes every reply in your stories."
-          emptyLabel="Not chosen yet"
-        />
-        <Role
-          setting="helperModel"
-          label="Helper model"
-          help="A cheaper, faster model for small jobs and addons."
-          emptyLabel="Use the main model"
-        />
-        <Role
-          setting="decisionModel"
-          label="Decision model"
-          help="Very fast and cheap, and only picks between choices: who speaks next, how a new story is set up, which moments get a picture, and which sounds you hear. OpenRouter and NanoGPT have them."
-          ability="decisions"
-          emptyLabel="Use the helper model"
-        />
+        <div data-tour="main-model" className="rounded-control">
+          <Role
+            setting="mainModel"
+            label="Main model"
+            help="Writes every reply in your stories."
+            emptyLabel="Not chosen yet"
+          />
+        </div>
+        <div data-tour="helper-model" className="rounded-control">
+          <Role
+            setting="helperModel"
+            label="Helper model"
+            help="A cheaper, faster model for small jobs and addons."
+            emptyLabel="Use the main model"
+          />
+        </div>
+        <div data-tour="decision-model" className="rounded-control">
+          <Role
+            setting="decisionModel"
+            label="Decision model"
+            help="Very fast and cheap, and only picks between choices: who speaks next, how a new story is set up, which moments get a picture, and which sounds you hear. OpenRouter and NanoGPT have them."
+            ability="decisions"
+            emptyLabel="Use the helper model"
+          />
+        </div>
       </Section>
       <Section
         title="Small jobs"

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../../ui/controls";
 import { Glass } from "../../ui/glass";
-import { settle } from "../../ui/motion";
+import { fade, settle } from "../../ui/motion";
 import type { MenuItem } from "../../ui/overlays";
 
 export type Held = { element: HTMLElement; rect: DOMRect; alignEnd: boolean };
@@ -93,7 +93,7 @@ export function HoldMenu({
         aria-label="Close"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.18 }}
+        transition={fade}
         className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
         // The finger that opened this is still down; its release must not close it.
         onClick={() => performance.now() - openedAt.current > 450 && onClose()}

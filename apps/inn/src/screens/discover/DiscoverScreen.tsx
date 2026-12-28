@@ -10,6 +10,7 @@ import { Sheet, useFeedback } from "../../ui/overlays";
 import { useAddonList } from "../addons/addonStore";
 import { useInstaller } from "../addons/Installer";
 import { isMatureCard } from "../library/logic";
+import { Tip } from "../tour/Tip";
 import { DiscoverDetail } from "./DiscoverDetail";
 import { type CardData, type CardLayout, ItemCard } from "./ItemCard";
 import {
@@ -399,6 +400,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
   return (
     <Page title="Discover" guide="discover" isWide>
       <div {...swipe} className="min-h-[60dvh]">
+        <Tip id="discover" />
         <form
           className="mb-6 flex flex-col gap-4"
           onSubmit={(event) => {

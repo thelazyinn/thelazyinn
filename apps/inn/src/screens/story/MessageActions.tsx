@@ -241,7 +241,7 @@ export function MessageActions({
   return (
     <div
       className={cx(
-        "inline-flex items-center gap-0.5 opacity-75 transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100",
+        "inline-flex items-center gap-0.5 opacity-75 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100",
         isInRow
           ? "[@media(hover:none)]:opacity-75"
           : "[@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",

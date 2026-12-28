@@ -135,10 +135,7 @@ function FoldableBlock({
         className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left transition-colors hover:text-primary"
       >
         <ChevronRight
-          className={cx(
-            "size-4 shrink-0 text-muted transition-transform duration-150",
-            isOpen && "rotate-90",
-          )}
+          className={cx("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-90")}
           aria-hidden
         />
         <span className="min-w-0 flex-1">

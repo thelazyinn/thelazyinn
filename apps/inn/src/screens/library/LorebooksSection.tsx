@@ -59,7 +59,7 @@ function LorebookList() {
               <li key={book.id}>
                 <a
                   href={href("library", "lorebooks", book.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-150 hover:border-primary active:bg-accent touch:p-4"
+                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
                 >
                   <BookText className="size-5 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">

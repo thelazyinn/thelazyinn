@@ -102,7 +102,7 @@ export function Glance({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Popover.Root open={isOpen} onOpenChange={setOpen}>
-        <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-button border border-hairline bg-card px-2.5 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[background-color,transform] duration-150 hover:bg-accent active:scale-95 data-[popup-open]:bg-accent [&_svg]:size-3.5">
+        <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-button border border-hairline bg-card px-2.5 font-sans text-xs font-medium text-text shadow-[var(--shadow-float)] transition-[background-color,transform] hover:bg-accent active:scale-95 data-[popup-open]:bg-accent [&_svg]:size-3.5">
           {only ? only.icon && <AddonIcon icon={only.icon} /> : <LayoutGrid aria-hidden />}
           {only ? only.title : "Glance"}
         </Popover.Trigger>

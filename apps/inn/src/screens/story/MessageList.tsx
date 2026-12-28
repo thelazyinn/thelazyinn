@@ -201,7 +201,7 @@ export function MessageList({
           <Glass
             plain="border border-hairline bg-card/95 shadow-[var(--shadow-float)]"
             className={cx(
-              "rounded-full transition-[opacity,transform] duration-150 active:scale-95",
+              "rounded-full transition-[opacity,transform] active:scale-95",
               !isAtBottom
                 ? "pointer-events-auto opacity-100"
                 : "pointer-events-none translate-y-1 opacity-0",

@@ -443,7 +443,7 @@ function GreetingsCarousel({
               aria-label={`Show greeting ${index + 1}`}
               onClick={() => emblaApi?.scrollTo(index)}
               className={cx(
-                "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                "h-1.5 rounded-full transition-[width,background-color]",
                 index === selected ? "w-4 bg-primary" : "w-1.5 bg-line hover:bg-muted",
               )}
             />
@@ -477,10 +477,7 @@ function Accordion({
         >
           <span className="text-sm font-semibold text-text">{title}</span>
           <ChevronDown
-            className={cx(
-              "size-4 shrink-0 text-muted transition-transform duration-150",
-              open && "rotate-180",
-            )}
+            className={cx("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")}
             aria-hidden
           />
         </button>

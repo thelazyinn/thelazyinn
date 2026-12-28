@@ -161,7 +161,7 @@ export function CastSection({
               className="mt-1.5 flex min-h-7 items-center gap-1 px-0.5 text-xs font-medium text-muted transition-colors hover:text-text"
             >
               <ChevronRight
-                className={`size-3.5 transition-transform duration-150 ${opened === member.id ? "rotate-90" : ""}`}
+                className={`size-3.5 transition-transform ${opened === member.id ? "rotate-90" : ""}`}
                 aria-hidden
               />
               Model override

@@ -191,7 +191,7 @@ function MarkSpan({
     mark.style?.tone && MARK_TONE[mark.style.tone],
     mark.style?.bold && "font-semibold",
     mark.style?.italic && "italic",
-    mark.style?.blur && "transition-[filter] duration-150",
+    mark.style?.blur && "transition-[filter]",
     isBlurred && "cursor-pointer rounded-tail bg-accent/50 px-1 blur-[5px] select-none",
     mark.onPress && "cursor-pointer underline decoration-dotted underline-offset-2",
   );

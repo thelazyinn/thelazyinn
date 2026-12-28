@@ -44,7 +44,7 @@ export function ConnectionsSection() {
   if (!connections) return <Loading />;
 
   const addButton = (
-    <Button look="primary" size="sm" onClick={() => setEditing("new")}>
+    <Button look="primary" size="sm" data-tour="connect" onClick={() => setEditing("new")}>
       <Plus aria-hidden />
       Add a connection
     </Button>

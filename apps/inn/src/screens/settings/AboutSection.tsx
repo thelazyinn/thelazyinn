@@ -1,4 +1,6 @@
+import { startTour } from "../../lib/tour";
 import { BrandLockup } from "../../ui/brand";
+import { Button } from "../../ui/controls";
 import { Section } from "../../ui/layout";
 import { UpdateCheck } from "./UpdateCheck";
 import { WhatsNewButton } from "./WhatsNew";
@@ -26,6 +28,9 @@ export function AboutSection() {
         <div className="flex flex-col items-start gap-3 border-t border-hairline pt-3">
           <UpdateCheck />
           <WhatsNewButton />
+          <Button size="sm" onClick={startTour}>
+            Take the tour
+          </Button>
         </div>
       </Section>
       <Section title="What leaves this device">

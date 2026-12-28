@@ -43,7 +43,7 @@ export function Button({
       {...rest}
       disabled={disabled || isBusy}
       className={cx(
-        "inline-flex items-center justify-center font-medium transition-[background-color,color,border-color,opacity,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
+        "inline-flex items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,border-color,opacity,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
         BUTTON_SIZES[size],
         LOOKS[look],
         className,
@@ -78,7 +78,7 @@ export function IconButton({
             aria-label={label}
             {...rest}
             className={cx(
-              "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] duration-150 hover:bg-accent/80 hover:text-text active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
+              "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] hover:bg-accent/80 hover:text-text active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
               ICON_SIZES[size],
               className,
             )}
@@ -107,7 +107,7 @@ export const TAB_BAR =
 
 const tabClass = (isCurrent: boolean) =>
   cx(
-    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] duration-150 pointer-fine:min-h-8 touch:min-h-10 touch:rounded-full touch:active:scale-[0.96]",
+    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] pointer-fine:min-h-8 touch:min-h-10 touch:rounded-full touch:active:scale-[0.96]",
     isCurrent ? "text-text" : "text-muted hover:text-text",
   );
 
@@ -144,7 +144,7 @@ export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boole
       aria-pressed={isOn}
       {...rest}
       className={cx(
-        "relative min-h-8 shrink-0 rounded-button border px-3 text-xs font-medium transition-[background-color,color,border-color,transform] duration-150 after:absolute after:inset-x-0 after:-inset-y-1.5 active:scale-[0.97] md:after:inset-y-0 touch:min-h-9.5 touch:border-transparent touch:px-4 touch:text-label",
+        "relative min-h-8 shrink-0 rounded-button border px-3 text-xs font-medium transition-[background-color,color,border-color,transform] after:absolute after:inset-x-0 after:-inset-y-1.5 active:scale-[0.97] md:after:inset-y-0 touch:min-h-9.5 touch:border-transparent touch:px-4 touch:text-label",
         isOn
           ? "border-primary/50 bg-primary/12 text-text touch:bg-primary touch:text-on-primary"
           : "border-hairline text-muted hover:bg-accent/45 hover:text-text touch:bg-fill touch:text-text",
@@ -154,7 +154,7 @@ export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boole
 }
 
 const FIELD =
-  "w-full rounded-control border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] duration-150 focus:border-primary disabled:opacity-40 pointer-fine:text-label touch:border-transparent touch:bg-fill touch:px-4 touch:focus:border-primary/60";
+  "w-full rounded-control border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] focus:border-primary disabled:opacity-40 pointer-fine:text-label touch:border-transparent touch:bg-fill touch:px-4 touch:focus:border-primary/60";
 
 export function Field({
   label,
@@ -236,9 +236,9 @@ export function Toggle({
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="group/switch inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-200 data-[checked]:bg-primary disabled:opacity-40 touch:h-8 touch:w-14 touch:bg-text/15 touch:data-[checked]:bg-primary"
+        className="group/switch inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-(--inn-time-fade) data-[checked]:bg-primary disabled:opacity-40 touch:h-8 touch:w-14 touch:bg-text/15 touch:data-[checked]:bg-primary"
       >
-        <BSwitch.Thumb className="block h-5 w-5 rounded-full bg-text shadow-xs transition-[translate,width,background-color] duration-[280ms] ease-[cubic-bezier(0.34,1.4,0.64,1)] group-active/switch:w-6.5 data-[checked]:translate-x-5 data-[checked]:bg-on-primary data-[checked]:group-active/switch:translate-x-3.5 touch:size-7 touch:bg-knob touch:shadow-md touch:group-active/switch:w-8.5 touch:data-[checked]:translate-x-6 touch:data-[checked]:bg-knob touch:data-[checked]:group-active/switch:translate-x-4.5 motion-reduce:transition-none" />
+        <BSwitch.Thumb className="block h-5 w-5 rounded-full bg-text shadow-xs transition-[translate,width,background-color] duration-(--inn-time-pop) ease-spring group-active/switch:w-6.5 data-[checked]:translate-x-5 data-[checked]:bg-on-primary data-[checked]:group-active/switch:translate-x-3.5 touch:size-7 touch:bg-knob touch:shadow-md touch:group-active/switch:w-8.5 touch:data-[checked]:translate-x-6 touch:data-[checked]:bg-knob touch:data-[checked]:group-active/switch:translate-x-4.5 motion-reduce:transition-none" />
       </BSwitch.Root>
     </div>
   );
@@ -285,7 +285,7 @@ export function Choice({
         <span className="min-w-0 flex-1 truncate">
           <BSelect.Value placeholder={placeholder} />
         </span>
-        <BSelect.Icon className="shrink-0 text-muted transition-transform duration-200 data-[popup-open]:rotate-180 motion-reduce:transition-none">
+        <BSelect.Icon className="shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring data-[popup-open]:rotate-180 motion-reduce:transition-none">
           <ChevronDown className="size-4" aria-hidden />
         </BSelect.Icon>
       </BSelect.Trigger>
@@ -369,7 +369,7 @@ export function Range({
           <BSlider.Indicator className="rounded-full bg-primary" />
           <BSlider.Thumb
             aria-label={label}
-            className="size-4.5 rounded-full border-2 border-primary bg-bg shadow-xs transition-[scale] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-115 data-[dragging]:scale-135 motion-reduce:transition-none touch:h-6 touch:w-9 touch:border-transparent touch:bg-clip-border touch:bg-knob touch:shadow-md touch:data-[dragging]:scale-115 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="size-4.5 rounded-full border-2 border-primary bg-bg shadow-xs transition-[scale] duration-(--inn-time-pop) ease-spring hover:scale-115 data-[dragging]:scale-135 motion-reduce:transition-none touch:h-6 touch:w-9 touch:border-transparent touch:bg-clip-border touch:bg-knob touch:shadow-md touch:data-[dragging]:scale-115 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
         </BSlider.Track>
       </BSlider.Control>
@@ -379,7 +379,7 @@ export function Range({
 
 const choiceClass = (isOn: boolean) =>
   cx(
-    "relative min-h-9 flex-1 whitespace-nowrap rounded-button border bg-surface px-3 text-label font-medium transition-[border-color,color,scale] duration-150 active:scale-[0.97] pointer-fine:min-h-8 touch:min-h-11 touch:border-transparent touch:bg-fill touch:px-2",
+    "relative min-h-9 flex-1 whitespace-nowrap rounded-button border bg-surface px-3 text-label font-medium transition-[border-color,color,scale] active:scale-[0.97] pointer-fine:min-h-8 touch:min-h-11 touch:border-transparent touch:bg-fill touch:px-2",
     isOn ? "z-1 border-transparent text-text" : "border-hairline text-muted hover:text-text",
   );
 

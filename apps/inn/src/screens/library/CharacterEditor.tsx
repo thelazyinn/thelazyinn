@@ -395,7 +395,7 @@ function PendingThumb({ hash, onClick }: { hash: string; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label="Use this picture"
-      className="size-16 shrink-0 overflow-hidden rounded-control border border-line bg-accent transition-[border-color,opacity] duration-150 hover:border-primary"
+      className="size-16 shrink-0 overflow-hidden rounded-control border border-line bg-accent transition-[border-color,opacity] hover:border-primary"
     >
       {url && <img src={url} alt="" className="size-full object-cover object-top" />}
     </button>

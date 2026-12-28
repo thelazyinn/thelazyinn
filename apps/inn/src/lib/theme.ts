@@ -6,7 +6,7 @@ import {
   type ThemeV1,
 } from "@thelazyinn/core";
 import { useEffect, useSyncExternalStore } from "react";
-import { toHex } from "../screens/settings/colors";
+import { mixHex, toHex } from "../screens/settings/colors";
 import { platform, useQuery } from "./engine";
 import { useSettings } from "./settings";
 import { DENSITY, screenKind, storyType } from "./sizes";
@@ -52,12 +52,40 @@ export function useDeviceIsLight(): boolean {
   return useSyncExternalStore(subscribe, () => light?.matches ?? false);
 }
 
+let page = "";
+let sheets = 0;
+
+/**
+ * iOS paints this colour outside the page, such as behind the round corners of the keyboard. It
+ * takes only a finished colour there, no color-mix().
+ */
+function paintPage() {
+  const root = getComputedStyle(document.documentElement);
+  const ink = toHex(root.getPropertyValue("--inn-scrim-ink").trim());
+  const under = toHex(page);
+  const share = Number.parseFloat(root.getPropertyValue("--inn-scrim-share")) / 100;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", sheets > 0 && ink && under ? mixHex(ink, under, share) : page);
+}
+
+/** Dims what is outside the page together with it. Returns what ends that. */
+export function dimPage(): () => void {
+  sheets += 1;
+  paintPage();
+  return () => {
+    sheets -= 1;
+    paintPage();
+  };
+}
+
 export function applyPalette(colors: ThemePalette, mode: "light" | "dark"): void {
   const root = document.documentElement;
   for (const [name, value] of Object.entries(colors))
     root.style.setProperty(`--inn-${name}`, value);
   root.dataset.mode = mode;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors.bg);
+  page = colors.bg;
+  paintPage();
   void platform.desktop
     ?.setTitleBarTheme({
       mode,

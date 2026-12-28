@@ -17,10 +17,11 @@ import {
   useStartupUpdateCheck,
 } from "./screens/settings/notices";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
-import { WelcomeScreen } from "./screens/settings/WelcomeScreen";
 import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
 import { SyncPrompts } from "./screens/sync/SyncPrompts";
+import { Invitation } from "./screens/tour/Invitation";
+import { Tour } from "./screens/tour/Tour";
 import { LazyInnIcon } from "./ui/brand";
 import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
@@ -173,9 +174,10 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
         <Background />
         <WhatsNewOnUpdate />
         {SHOW_SYNC && <SyncPrompts />}
-        {settings.finishedSetup && <AddonPanelHost />}
-        {settings.finishedSetup && <CommandPalette />}
-        {settings.finishedSetup ? <Shell onReplaced={onReplaced} /> : <WelcomeScreen />}
+        <AddonPanelHost />
+        <CommandPalette />
+        <Shell onReplaced={onReplaced} />
+        <Invitation />
       </FeedbackProvider>
     </SettingsContext>
   );
@@ -265,7 +267,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
             href={href("stories")}
             title="The LazyInn"
             aria-label="The LazyInn home"
-            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform duration-150 hover:scale-105 active:scale-95 md:flex"
+            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex"
           >
             <LazyInnIcon size={30} />
           </a>
@@ -278,7 +280,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               href={href(tab)}
               aria-current={isActive ? "page" : undefined}
               className={cx(
-                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-tiny font-medium transition-[background-color,color] duration-150 md:min-h-12 md:flex-none",
+                "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-tiny font-medium transition-[background-color,color] md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
                 isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}
@@ -295,6 +297,7 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <main className="min-h-0 min-w-0 flex-1">
         <Screen place={place} onReplaced={onReplaced} />
       </main>
+      <Tour hasBar={hasBar} />
     </div>
   );
 }

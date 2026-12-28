@@ -17,11 +17,18 @@ The Lazy Inn runs entirely on your device with no account, no cloud login, and n
 
 ## First launch
 
-When you open The Lazy Inn for the first time, you can start right away without filling out a form:
+The app opens on **Stories**, ready to use. It offers a short tour, which you can take or leave.
 
-1. **Connect an AI service** (or skip and connect one later in **Settings → Connections**). See [Connecting an AI service](/docs/guide/connecting-ai) or [Using a local model](/docs/guide/local-models).
-2. **Pick a starter character** or open your **Library** to create or import your own characters, personas, lorebooks, and presets.
-3. **Open a story and write.** You can keep a story as a simple one-on-one chat, add more characters for a group scene, or switch reading styles (**Bubbles**, **Novel**, or **Tavern Script**) in **Settings → Appearance**.
+**Take the tour** points at the real buttons, so you can set things up as you go:
+
+1. **Connect an AI service.** See [Connecting an AI service](/docs/guide/connecting-ai) or [Using a local model](/docs/guide/local-models).
+2. **Choose your models:** a main model that writes the replies, and if you like, a helper and a decision model for small jobs. See [Models](/docs/guide/models).
+3. **See your library**, and where to import a character card.
+4. **Start a story** with one of the characters on the Stories page.
+
+Leave the tour at any time, or look at another page and choose **Back to the tour**. You can take it again from **Settings → About**. After it, some pages show a short tip until you close it.
+
+To set things up by yourself, connect an AI in **Settings → Connections**, choose a main model in **Settings → Models**, and pick someone on the Stories page. If you already use the app on another device, choose **Already using it on another device?** to bring your stories over with [sync](/docs/guide/sync).
 
 ## Where things live in the app
 

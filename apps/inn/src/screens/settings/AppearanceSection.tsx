@@ -219,7 +219,7 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
                   aria-pressed={isChosen}
                   onClick={() => set({ chatStyle: option.id })}
                   className={cx(
-                    "flex flex-col rounded-card border p-2 text-left transition-[border-color,background-color] duration-150 touch:p-3 touch:pb-4",
+                    "flex flex-col rounded-card border p-2 text-left transition-[border-color,background-color] touch:p-3 touch:pb-4",
                     isChosen
                       ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
@@ -484,7 +484,7 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
                 <li
                   key={row.id}
                   className={cx(
-                    "flex flex-col rounded-card border p-2 transition-[border-color,background-color] duration-150 touch:p-3",
+                    "flex flex-col rounded-card border p-2 transition-[border-color,background-color] touch:p-3",
                     isChosen
                       ? "border-primary bg-primary/8 ring-1 ring-primary"
                       : "border-hairline bg-surface/40 hover:border-line",
@@ -624,7 +624,7 @@ function LookCard({
       aria-pressed={isChosen}
       onClick={onChoose}
       className={cx(
-        "flex min-w-0 flex-col rounded-card border p-2.5 text-left transition-[border-color,background-color] duration-150",
+        "flex min-w-0 flex-col rounded-card border p-2.5 text-left transition-[border-color,background-color]",
         children === undefined ? "touch:px-4.5 touch:py-4" : "touch:p-3.5 touch:pb-4",
         isChosen
           ? "border-primary bg-primary/8 ring-1 ring-primary"

@@ -6,6 +6,7 @@ import { useSettings } from "../../lib/settings";
 import { Button, cx, TextArea } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
 import { Sheet } from "../../ui/overlays";
+import { timing } from "../../ui/timing";
 import {
   PartSlot,
   type ResolvedMark,
@@ -73,7 +74,7 @@ function useVersionSlide(id: string) {
         },
         { opacity: 1, transform: "none", height: `${row.offsetHeight}px`, overflow: "clip" },
       ],
-      { duration: 300, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+      timing("pop"),
     );
   }, [id]);
 }
@@ -263,7 +264,7 @@ export const MessageItem = memo(function MessageItem({
           "absolute -top-2.5 right-2 flex items-center",
           !isBubbles &&
             message.versionCount > 1 &&
-            "rounded-button border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
+            "rounded-button border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
         )}
       >
         {!isBubbles && message.versionCount > 1 && !isStreaming ? (
@@ -681,7 +682,7 @@ function Peekable({
       aria-label={`Look at ${name}`}
       onClick={onPeek}
       className={cx(
-        "flex shrink-0 rounded-part transition-transform duration-200 hover:scale-105 active:scale-95",
+        "flex shrink-0 rounded-part transition-transform duration-(--inn-time-pop) ease-spring hover:scale-105 active:scale-95",
         className,
       )}
     >

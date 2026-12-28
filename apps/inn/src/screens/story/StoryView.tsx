@@ -577,7 +577,7 @@ function StoryColumn({
             aria-label={`Look at ${member.name}`}
             disabled={!member.characterId}
             onClick={() => actions.peek(member)}
-            className="rounded-tail transition-transform duration-200 enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+            className="rounded-tail transition-transform duration-(--inn-time-pop) ease-spring enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
           >
             <Portrait
               name={member.name}

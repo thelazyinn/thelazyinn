@@ -14,7 +14,6 @@ import {
 } from "../src/screens/settings/models";
 import { readShape } from "../src/screens/settings/painter";
 import { projectIn, withProject } from "../src/screens/settings/services";
-import { STARTERS } from "../src/screens/settings/starters";
 import {
   barWidth,
   buildUsageSeries,
@@ -24,7 +23,6 @@ import {
   shortDayLabel,
   sinceFor,
 } from "../src/screens/settings/usage";
-import { STEPS, stepFor } from "../src/screens/settings/welcome";
 
 describe("what the model database adds", () => {
   const model = {
@@ -279,27 +277,6 @@ describe("backup text", () => {
     ]);
     expect(formatBytes(2048)).toBe("2 KB");
     expect(formatBytes(5 * 1024 ** 2)).toBe("5 MB");
-  });
-});
-
-describe("welcome steps", () => {
-  it("continues at the connection until there is a model or it was skipped", () => {
-    expect(stepFor({ hasModel: false, skippedConnect: false })).toBe("connect");
-    expect(stepFor({ hasModel: true, skippedConnect: false })).toBe("starter");
-    expect(stepFor({ hasModel: false, skippedConnect: true })).toBe("starter");
-  });
-
-  it("has two steps", () => {
-    expect(STEPS).toHaveLength(2);
-  });
-
-  it("ships starters that are original and ready to chat", () => {
-    expect(STARTERS.length).toBeGreaterThanOrEqual(2);
-    for (const { character } of STARTERS) {
-      expect(character.name.trim()).not.toBe("");
-      expect(character.greetings.length).toBeGreaterThan(0);
-      expect(character.description).not.toBe("");
-    }
   });
 });
 

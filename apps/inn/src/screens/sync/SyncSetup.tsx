@@ -36,19 +36,13 @@ type Stage =
 /** From nothing to syncing: the storage, then a new sync or the one already in it. */
 export function SyncSetup({
   onDone,
-  onJoined,
   onCancel,
-  isJoining = false,
 }: {
   onDone: () => void;
-  /** Instead of `onDone` when this device joined a sync that was already there. */
-  onJoined?: () => void;
   /** Leaves the setup before anything is joined or started. */
-  onCancel?: () => void;
-  /** A join is already under way, as after the page was reloaded. */
-  isJoining?: boolean;
+  onCancel: () => void;
 }) {
-  const [step, setStep] = useState<Stage>(isJoining ? { name: "joined" } : { name: "storage" });
+  const [step, setStep] = useState<Stage>({ name: "storage" });
   const { data: saved } = useQuery("sync.storage", undefined);
   if (saved === undefined) return <Loading />;
   if (step.name === "storage") {
@@ -61,13 +55,11 @@ export function SyncSetup({
           saved={saved?.kind === "addon" ? null : saved}
           onDone={() => setStep({ name: "choose" })}
         />
-        {onCancel && (
-          <Actions>
-            <Button look="quiet" onClick={onCancel}>
-              Cancel
-            </Button>
-          </Actions>
-        )}
+        <Actions>
+          <Button look="quiet" onClick={onCancel}>
+            Cancel
+          </Button>
+        </Actions>
       </div>
     );
   }
@@ -75,7 +67,7 @@ export function SyncSetup({
     return <Started isLocked={step.isLocked} onDone={onDone} />;
   }
   if (step.name === "joined")
-    return <Joining onDone={onJoined ?? onDone} onLeft={() => setStep({ name: "storage" })} />;
+    return <Joining onDone={onDone} onLeft={() => setStep({ name: "storage" })} />;
   return (
     <Choose
       onBack={() => setStep({ name: "storage" })}

@@ -3,6 +3,7 @@ import { useIsWide } from "../../lib/engine";
 import { LazyInnIcon } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
 import { SidePanel } from "../../ui/motion";
+import { FirstStory, useHasNoStory } from "./FirstStory";
 import { StoryList } from "./StoryList";
 import { StoryView } from "./StoryView";
 
@@ -15,6 +16,7 @@ export function StoriesScreen({
   isTalking: boolean;
 }) {
   const isWide = useIsWide();
+  const hasNoStory = useHasNoStory();
   const [isListOpen, setListOpen] = useState(true);
 
   useEffect(() => {
@@ -52,12 +54,16 @@ export function StoriesScreen({
         {view || (
           <>
             <div className="inn-drag h-13 shrink-0" aria-hidden />
-            <div className="flex flex-1 items-center justify-center">
-              <EmptyState
-                icon={<LazyInnIcon size={26} />}
-                title="The hearth is quiet"
-                text="Pick a story from the list, or start a new chapter with someone from your library."
-              />
+            <div className="flex min-h-0 flex-1 justify-center overflow-y-auto *:my-auto">
+              {hasNoStory ? (
+                <FirstStory />
+              ) : (
+                <EmptyState
+                  icon={<LazyInnIcon size={26} />}
+                  title="The hearth is quiet"
+                  text="Pick a story from the list, or start a new chapter with someone from your library."
+                />
+              )}
             </div>
           </>
         )}

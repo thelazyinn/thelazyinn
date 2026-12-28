@@ -109,7 +109,7 @@ The passphrase that locks API keys on one device is separate.
 
 ## Setting up a new device
 
-1. On the new device, open **Settings → Sync** (or the link on the welcome screen), choose **Set up sync**, and sign in to the **same storage account** as your other device.
+1. On the new device, open **Settings → Sync** (or **Already using it on another device?** in the welcome message), choose **Set up sync**, and sign in to the **same storage account** as your other device.
 2. The app finds your sync. Give the device a name, and type the sync password if you have one.
 3. Stories and cards arrive first, and you can start reading straight away. Pictures follow.
 

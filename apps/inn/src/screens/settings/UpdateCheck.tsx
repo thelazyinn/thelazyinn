@@ -178,7 +178,7 @@ export function UpdateCheck() {
           {typeof progress?.percent === "number" && (
             <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface">
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-150"
+                className="h-full rounded-full bg-primary transition-[width]"
                 style={{ width: `${Math.max(4, Math.min(100, progress.percent))}%` }}
               />
             </div>

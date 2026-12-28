@@ -1,6 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
-
-const MOVE = { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+import { timing } from "../../ui/timing";
 
 /** Measured from the bottom left corner, which stays where it is while the box grows. */
 type Shape = { height: number; parts: Map<HTMLElement, { x: number; y: number }> };
@@ -27,7 +26,7 @@ export function useSmoothBox(ref: RefObject<HTMLElement | null>) {
     // A box that still moves goes on from what is on the screen.
     const isMoving = moves.current.some((move) => move.playState === "running");
     const shown = isMoving ? shapeOf(box) : last.current;
-    for (const move of moves.current) move.cancel();
+    for (const old of moves.current) old.cancel();
     moves.current = [];
     const now = shapeOf(box);
     last.current = now;
@@ -35,10 +34,11 @@ export function useSmoothBox(ref: RefObject<HTMLElement | null>) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const grown = now.height - shown.height;
     if (Math.abs(grown) < 1) return;
+    const move = timing("pop");
     box.dataset.growing = "";
     const main = box.animate(
       { height: [`${shown.height}px`, `${now.height}px`], marginTop: [`${grown}px`, "0px"] },
-      MOVE,
+      move,
     );
     main.onfinish = () => delete box.dataset.growing;
     moves.current = [main];
@@ -46,12 +46,12 @@ export function useSmoothBox(ref: RefObject<HTMLElement | null>) {
       const from = shown.parts.get(part);
       if (!from || (from.x === to.x && from.y === to.y)) continue;
       moves.current.push(
-        part.animate({ translate: [`${from.x - to.x}px ${from.y - to.y}px`, "0 0"] }, MOVE),
+        part.animate({ translate: [`${from.x - to.x}px ${from.y - to.y}px`, "0 0"] }, move),
       );
     }
     for (const above of box.parentElement?.children ?? []) {
       if (above === box) break;
-      moves.current.push(above.animate({ translate: [`0 ${grown}px`, "0 0"] }, MOVE));
+      moves.current.push(above.animate({ translate: [`0 ${grown}px`, "0 0"] }, move));
     }
   });
 }

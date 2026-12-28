@@ -132,7 +132,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
                 href={href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
-                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] duration-150 md:min-h-11",
+                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] md:min-h-11",
                   !isSelected && "hover:bg-accent/65 active:bg-accent",
                 )}
               >

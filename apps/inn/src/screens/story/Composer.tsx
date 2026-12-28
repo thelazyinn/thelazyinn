@@ -566,7 +566,7 @@ export function Composer({
                     type="button"
                     aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
                     title={`Writing as ${me?.name ?? "you"}`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
                   >
                     <Avatar
                       name={me?.name ?? "You"}
@@ -644,7 +644,7 @@ export function Composer({
                     isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
                   }
                   className={cx(
-                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-200 active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
                     isBusy
                       ? "bg-accent text-text hover:brightness-110"
                       : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",
@@ -652,14 +652,14 @@ export function Composer({
                 >
                   <ArrowUp
                     className={cx(
-                      "absolute size-4 transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      "absolute size-4 transition-[opacity,scale,rotate] duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
                       isBusy && "scale-0 rotate-90 opacity-0",
                     )}
                     aria-hidden
                   />
                   <Square
                     className={cx(
-                      "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-300 motion-reduce:transition-none",
+                      "absolute size-3.5 fill-current transition-[opacity,scale,rotate] duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
                       !isBusy && "scale-0 -rotate-90 opacity-0",
                     )}
                     aria-hidden

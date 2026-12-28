@@ -159,7 +159,7 @@ export function ToolPill({
         )}
         <ChevronRight
           className={cx(
-            "size-3.5 shrink-0 transition-transform duration-150",
+            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring",
             isOpen && "rotate-90",
           )}
           aria-hidden

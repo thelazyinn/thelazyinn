@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useEngineEvent } from "../../lib/engine";
 import { go } from "../../lib/nav";
-import { useSettings } from "../../lib/settings";
 import { askable, newDevices, useSync, watchSync } from "../../lib/sync";
 import { useFeedback } from "../../ui/overlays";
 import { ConflictList, laterKey } from "./ConflictSheets";
@@ -17,14 +16,11 @@ export function SyncPrompts() {
     if (code === "syncAddons") toast("Some addons couldn't start after syncing.");
     if (code === "syncReplaced") toast("Your other device's choice replaced a change made here.");
   });
-  const settings = useSettings();
-  // The welcome page shows its own progress while a device joins.
-  const isWelcome = settings !== undefined && !settings.finishedSetup;
   return (
     <>
       <NewDevice />
       <Waiting />
-      {!isWelcome && <FirstLook />}
+      <FirstLook />
     </>
   );
 }

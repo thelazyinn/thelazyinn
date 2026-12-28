@@ -8,6 +8,7 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useId,
@@ -19,6 +20,7 @@ import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import type { GuidePage } from "../lib/guidePages";
 import { isSyncOn } from "../lib/sync";
+import { dimPage } from "../lib/theme";
 import { Button, cx, IconButton } from "./controls";
 import { Guide } from "./Guide";
 import { Glass } from "./glass";
@@ -38,6 +40,7 @@ export function Sheet({
   isWide: wideModal = false,
   isTall = false,
   isDismissible = true,
+  firstFocus,
   footer,
   children,
 }: {
@@ -52,6 +55,8 @@ export function Sheet({
   isTall?: boolean;
   /** False while something has to finish: no close button, swipe, backdrop tap or Escape. */
   isDismissible?: boolean;
+  /** Has the keyboard's focus when it opens on a wide window, instead of the close button. */
+  firstFocus?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -60,6 +65,7 @@ export function Sheet({
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => setIsMounted(true), []);
   const open = isOpen && isMounted;
+  useEffect(() => (open ? dimPage() : undefined), [open]);
 
   if (!isDesktop) {
     return (
@@ -132,6 +138,7 @@ export function Sheet({
       <BDialog.Portal>
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
+          initialFocus={firstFocus}
           render={
             <Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />
           }

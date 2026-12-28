@@ -188,7 +188,7 @@ async function device(name, host, env = {}, relay = "") {
   await page.evaluate(`localStorage.setItem("inn.sync", "on");
     localStorage.setItem("inn.syncReport", "off");
     localStorage.setItem("inn.relay", ${JSON.stringify(relay)}); location.reload(); true`);
-  await page.waitForText("Connect an AI");
+  await page.waitForText("Take the tour");
   return page;
 }
 
@@ -358,6 +358,20 @@ async function setUp(page, storage, password) {
   await page.click("Done");
 }
 
+/** Gives a device a helper model of its own, so that two settings differ. */
+async function chooseHelper(page) {
+  await page.go("settings/models/stories");
+  await page.click("Helper model");
+  await page.waitForText("Remembers about");
+  await page.click("test-model");
+}
+
+/** Opens the sync setup from the question a new device asks. */
+async function joinFromStart(page) {
+  await page.click("Already using it on another device?");
+  await page.click("Set up sync");
+}
+
 /** Joins the sync in the storage. The other device takes no part in it. */
 async function joinSync(page, storage, name, password) {
   await fillStorage(page, storage);
@@ -387,7 +401,7 @@ try {
     () => account.close(),
   );
 
-  await part("s3", "sync over S3: a browser joins a desktop from the welcome screen", async () => {
+  await part("s3", "sync over S3: a browser joins a desktop when it first opens", async () => {
     const toFirst = { kind: "s3", ...(await forwarder(bucket)) };
     const toSecond = { kind: "s3", ...(await forwarder(bucket)) };
     const first = await desktop("s3-desktop");
@@ -402,7 +416,7 @@ try {
     assert.equal(isSeen, false, "the storage secret stays off the desktop page");
 
     const second = await browser("s3-web");
-    await second.click("Already using The LazyInn");
+    await joinFromStart(second);
     await joinSync(second, toSecond, "Sofa", SYNC_PASSWORD);
     await second.waitForText("Everything is on this device");
     await second.click("Done");
@@ -432,7 +446,7 @@ try {
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     await setUp(first, { kind: "webdav", ...(await forwarder(own)) });
     const second = await desktop("joining-second");
-    await second.click("Already using The LazyInn");
+    await joinFromStart(second);
     await fillStorage(second, { kind: "webdav", ...(await forwarder(own)) });
     await second.waitForText("Found your sync");
     assert.ok(!(await second.text()).includes("Sync password"));
@@ -463,6 +477,7 @@ try {
     await firstStart(first, ai, KEY);
     await sendMessage(first, ai, "Who keeps the light?", "Someone ", "patient does.");
     const story = await first.evaluate("location.hash");
+    await chooseHelper(first);
     await makeCharacter(first);
     await setUp(first, toFirst);
     const isSeen = await first.evaluate(
@@ -473,10 +488,11 @@ try {
     const second = await desktop("dav-second");
     await firstStart(second, ai, KEY);
     await sendMessage(second, ai, "Is the tide in?", "Not ", "yet.");
+    await chooseHelper(second);
     await second.go("settings/sync");
     await second.click("Set up sync");
     await joinSync(second, toSecond, "Kitchen");
-    // Both chose an AI on their own, so joining asks which to use.
+    // Both chose their models on their own, so joining asks which to use.
     await second.waitForText("Changed on two devices");
     await second.waitForText("Test service");
     await second.click("Use Study's for all", "button");
@@ -531,7 +547,7 @@ try {
       await syncNow(first);
 
       const second = await browser("relay-web");
-      await second.click("Already using The LazyInn");
+      await joinFromStart(second);
       await joinSync(second, toSecond, "Sofa", SYNC_PASSWORD);
       toSecond.cutAfter(200_000);
       await second.waitForText("Your stories are here");

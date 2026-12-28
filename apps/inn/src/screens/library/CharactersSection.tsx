@@ -65,7 +65,7 @@ function CharacterList() {
         },
       ]}
     >
-      <Button look="primary" size="sm" isBusy={isImporting}>
+      <Button look="primary" size="sm" isBusy={isImporting} data-tour="new-character">
         <Plus aria-hidden />
         New
       </Button>
@@ -189,7 +189,7 @@ function CharacterCard({
         name={name}
         hash={avatarHash}
         isBlurred={isCovered}
-        className="w-full rounded-card transition-[border-color,transform] duration-150 group-hover:border-primary/60 group-hover:-translate-y-0.5"
+        className="w-full rounded-card transition-[border-color,transform] group-hover:border-primary/60 group-hover:-translate-y-0.5"
         letterClassName="text-4xl"
       />
       <span className="min-w-0 px-0.5">

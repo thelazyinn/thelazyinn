@@ -58,8 +58,8 @@ function Option({
       disabled={disabled}
       onClick={onClick}
     >
-      <span className="break-words">{title}</span>
-      {note && <span className="text-xs font-normal text-muted">{note}</span>}
+      <span className="max-w-full whitespace-normal break-words">{title}</span>
+      {note && <span className="whitespace-normal text-xs font-normal text-muted">{note}</span>}
     </Button>
   );
 }
@@ -178,10 +178,11 @@ export function ConflictList({
                 </Button>
                 <Button
                   size="sm"
+                  className="max-w-full"
                   disabled={isBusy}
                   onClick={() => void answer([conflict], "theirs")}
                 >
-                  Use {otherName(conflict)}'s
+                  <span className="truncate">Use {otherName(conflict)}'s</span>
                 </Button>
               </div>
             </li>

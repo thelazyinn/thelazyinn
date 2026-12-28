@@ -294,7 +294,7 @@ function SnapHint({ stage, side, width }: { stage: Rect; side: Side; width: numb
         left: side === "left" ? stage.x + 16 : stage.x + stage.width - 16 - wide,
       }}
       className={cx(
-        "fixed z-30 rounded-card border border-dashed border-primary/60 bg-primary/8 transition-opacity duration-150",
+        "fixed z-30 rounded-card border border-dashed border-primary/60 bg-primary/8 transition-opacity",
         isShown ? "opacity-100" : "opacity-0",
       )}
     />

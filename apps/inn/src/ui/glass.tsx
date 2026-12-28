@@ -66,7 +66,7 @@ export function FloatingTabs({ tabs, current }: { tabs: readonly BarTab[]; curre
             href={href}
             aria-current={isCurrent ? "page" : undefined}
             className={cx(
-              "relative isolate flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-tiny font-medium transition-[color,scale] duration-200 ease-out active:scale-92 [&_svg]:size-6",
+              "relative isolate flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-tiny font-medium transition-[color,scale] active:scale-92 [&_svg]:size-6",
               isCurrent ? "text-primary [&_svg]:fill-primary/15" : "text-text",
             )}
           >

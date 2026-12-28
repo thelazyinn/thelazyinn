@@ -178,7 +178,7 @@ export function AddonStrip({
           id={bodyId}
           inert={!isOpen}
           className={cx(
-            "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+            "grid transition-[grid-template-rows] duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
             isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
           )}
         >
@@ -289,7 +289,7 @@ export function AddonStrip({
           >
             <ChevronUp
               className={cx(
-                "transition-transform duration-200 motion-reduce:transition-none",
+                "transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
                 isOpen && "rotate-180",
               )}
             />

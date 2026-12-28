@@ -1,6 +1,7 @@
 import { AnimatePresence, domMax, LazyMotion, MotionConfig, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { ReactNode } from "react";
+import { isHandheld } from "../lib/sizes";
 import { cx } from "./controls";
 
 /** Wraps the app in lazy-loaded motion features while respecting prefers-reduced-motion. */
@@ -14,8 +15,17 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
-/** For anything that slides or settles into place without having been thrown. */
-export const settle = { type: "spring", duration: 0.35, bounce: 0 } as const;
+/** The spring of index.css, for anything that slides or settles into place without being thrown. */
+export const settle = {
+  type: "spring",
+  visualDuration: typeof window !== "undefined" && isHandheld() ? 0.38 : 0.29,
+  bounce: 0,
+} as const;
+
+/** Appearing and vanishing without a movement, like `--inn-time-fade` of index.css. */
+export const fade = {
+  duration: typeof window !== "undefined" && isHandheld() ? 0.26 : 0.2,
+} as const;
 
 /** Shared-element sliding pill indicator for tabs and segmented controls. */
 export function SlidingPill({ layoutId, className }: { layoutId: string; className?: string }) {
@@ -83,7 +93,7 @@ export function SlidingNumber({ value, className }: { value: number; className?:
         key={value}
         initial={{ y: -6, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+        transition={settle}
         className="inline-block"
       >
         {value}

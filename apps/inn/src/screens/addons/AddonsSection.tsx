@@ -5,6 +5,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, cx, IconButton, Toggle } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { Tip } from "../tour/Tip";
 import { type AddonInfo, useAddonList } from "./addonStore";
 import { useInstaller } from "./Installer";
 import { moveId, STATUS_TEXT } from "./words";
@@ -130,6 +131,7 @@ export function AddonsList({
   const ids = (list ?? []).map((a) => a.id);
   return (
     <div>
+      <Tip id="addons" />
       <div className="mb-4 flex flex-wrap gap-2">
         <Button look="soft" onClick={() => installer.openLink()}>
           <Link2 className="size-4" aria-hidden /> From a link

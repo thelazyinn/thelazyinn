@@ -364,7 +364,7 @@ function Reference({
       onClick={onToggle}
       aria-label={`${reference.name}, ${isOn ? "used" : "left out"}`}
       className={cx(
-        "flex min-h-12 items-center gap-2 rounded-control border py-1 pr-3 pl-1 text-xs font-medium transition-[background-color,color,border-color] duration-150 disabled:opacity-40",
+        "flex min-h-12 items-center gap-2 rounded-control border py-1 pr-3 pl-1 text-xs font-medium transition-[background-color,color,border-color] disabled:opacity-40",
         isOn
           ? "border-primary/50 bg-primary/12 text-text"
           : "border-hairline text-muted hover:bg-accent/45 hover:text-text",
@@ -372,7 +372,7 @@ function Reference({
     >
       <span
         className={cx(
-          "size-10 shrink-0 overflow-hidden rounded-part bg-accent transition-opacity duration-150",
+          "size-10 shrink-0 overflow-hidden rounded-part bg-accent transition-opacity",
           !isOn && "opacity-40",
         )}
       >

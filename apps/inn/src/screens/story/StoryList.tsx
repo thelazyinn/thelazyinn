@@ -1,7 +1,7 @@
 import type { ChatSummary } from "@thelazyinn/core";
 import { Archive, FolderCog, MoreHorizontal, Pin, Search, Split, SquarePen, X } from "lucide-react";
 import { useState } from "react";
-import { useEngineEvent, useQuery } from "../../lib/engine";
+import { useEngineEvent, useIsWide, useQuery } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
 import { askable, useSync } from "../../lib/sync";
 import { BrandLockup } from "../../ui/brand";
@@ -11,6 +11,7 @@ import { Island } from "../../ui/glass";
 import { Avatar, EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { SlidingPill } from "../../ui/motion";
 import { Menu } from "../../ui/overlays";
+import { FirstStory, useHasNoStory } from "./FirstStory";
 import { FoldersSheet } from "./FoldersSheet";
 import { formatWhen, plainPreview } from "./format";
 import { useDebounced, useLatest } from "./hooks";
@@ -26,6 +27,8 @@ export function StoryList({ activeId }: { activeId?: string }) {
   const [limit, setLimit] = useState(PAGE);
   const [isNew, setNew] = useState(false);
   const [isFolders, setFolders] = useState(false);
+  const isWide = useIsWide();
+  const hasNoStory = useHasNoStory();
   const words = useDebounced(query.trim(), 250);
   const menu = useStoryMenu((id) => id === activeId && swap());
 
@@ -45,6 +48,8 @@ export function StoryList({ activeId }: { activeId?: string }) {
   });
 
   const shown = useLatest(list.data);
+  // Beside an open list, the wide side of the page holds it.
+  const isFirst = hasNoStory && !isWide && filter.kind === "all";
   const choose = (next: Filter) => {
     setFilter(next);
     setLimit(PAGE);
@@ -80,6 +85,7 @@ export function StoryList({ activeId }: { activeId?: string }) {
             <IconButton
               label="New story"
               size="sm"
+              data-tour="new-story"
               className="bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary"
               onClick={() => setNew(true)}
             >
@@ -138,7 +144,8 @@ export function StoryList({ activeId }: { activeId?: string }) {
             {list.error && !shown && (
               <ErrorState error={list.error} onRetry={() => void list.reload()} />
             )}
-            {shown?.chats.length === 0 && (
+            {isFirst && <FirstStory />}
+            {shown?.chats.length === 0 && !isFirst && (
               <EmptyState
                 title={filter.kind === "archived" ? "Nothing archived" : "No stories yet"}
                 text={
@@ -207,7 +214,7 @@ function StoryRow({
         href={storyHref(chat.id)}
         aria-current={isActive ? "page" : undefined}
         className={cx(
-          "flex min-h-14.5 items-center gap-2.5 rounded-control py-2 pr-9 pl-2 transition-[background-color] duration-150",
+          "flex min-h-14.5 items-center gap-2.5 rounded-control py-2 pr-9 pl-2 transition-[background-color]",
           !isActive && "hover:bg-accent/55 active:bg-accent",
         )}
       >
@@ -238,7 +245,7 @@ function StoryRow({
           </span>
         </span>
       </a>
-      <div className="absolute top-1/2 right-1.5 -translate-y-1/2 md:opacity-0 md:transition-opacity md:duration-150 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100">
+      <div className="absolute top-1/2 right-1.5 -translate-y-1/2 md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:has-[[data-popup-open]]:opacity-100">
         <Menu items={items}>
           <IconButton label={`More for ${chat.title}`} size="xs">
             <MoreHorizontal />
