@@ -1,0 +1,222 @@
+---
+import { SITE } from "../site";
+import atlas from "./art/atlas.json";
+import "./landing.css";
+import Paper from "./Paper.astro";
+import Shelf from "./Shelf.astro";
+
+interface Props {
+  /** Starts at the bookshelf in the last room instead of the front door. */
+  shelf?: boolean;
+  title: string;
+  description: string;
+  path: string;
+}
+const { shelf = false, title, description, path } = Astro.props;
+const stills = import.meta.glob<string>("./art/*-still.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const rooms = [
+  {
+    name: "door",
+    label: "Front door",
+    title: "It’s late. Come in out of the rain.",
+    text: "The Lazy Inn is a free, open-source app for writing stories and roleplaying with AI characters. You don’t need an account.",
+  },
+  {
+    name: "hallway",
+    label: "Hallway",
+    title: "Every way stays open.",
+    text: "Ask for another reply, or go back to any message and write a new path from there. Every version is kept.",
+  },
+  {
+    name: "common",
+    label: "Common room",
+    title: "Stories you can hear.",
+    text: "Talk out loud, and characters answer in their own voices. You can cut in. Turn on sounds, and rain falls or a door slams at the right word.",
+  },
+  {
+    name: "library",
+    label: "Library",
+    title: "It remembers the first page.",
+    text: "As a story grows, its older parts become chapters and memories. Read them, change them, pin the ones that matter or let them go.",
+  },
+  {
+    name: "supper",
+    label: "Supper table",
+    title: "Room for everyone.",
+    text: "Put several characters in one story. They answer each other, then leave you room to speak. Each can have their own voice, color and AI model.",
+  },
+  {
+    name: "studio",
+    label: "Studio",
+    title: "Paint the scene you’re in.",
+    text: "Turn any moment into a picture, and change the description before it’s painted. You can paint your characters’ portraits too.",
+  },
+  {
+    name: "bedroom",
+    label: "Bedroom",
+    title: "Your stories stay yours.",
+    text: "They’re saved on your device. You choose the AI your words are sent to, or run one on your own computer. Sync is optional, through storage you own.",
+  },
+  {
+    name: "morning",
+    label: "Morning, and the bookshelf",
+    title: shelf ? "Pick a book." : "Take any room.",
+    text: shelf
+      ? "Everything the app does is on this shelf, and all of it comes with the app, free."
+      : "For Mac, Windows, Android, iPhone, iPad and the browser. The app is free. Some AI services charge for what you use.",
+  },
+];
+---
+
+<Paper title={title} description={description} path={path} wall={shelf ? "#f6cf83" : "#2b4263"}>
+  <Fragment slot="tools">
+        <button class="sound" type="button" data-sound aria-pressed="false" aria-label="Sound" hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path class="horn" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"></path>
+            <path class="waves" d="M15.5 9q2.5 3 0 6M18.5 6.5q4.5 5.5 0 11"></path>
+            <path class="cross" d="m16 9.5 5 5M21 9.5l-5 5"></path>
+          </svg>
+        </button>
+  </Fragment>
+  {shelf && <Shelf first />}
+      <div id="book" style={`--rooms:${rooms.length}`}>
+        {rooms.map((room, i) => <i class="stop" id={room.name} style={`--i:${i}`} />)}
+        <div id="stage">
+          <span class="sill" aria-hidden="true"></span>
+          <canvas aria-hidden="true"></canvas>
+          {
+            rooms.map((room, i) => {
+              const Heading = i || shelf ? "h2" : "h1";
+              return (
+                <section
+                  class="words"
+                  data-room={room.name}
+                  aria-label={room.label}
+                  style={`--paint:${atlas.rooms[i]?.paint}`}
+                >
+                  <Heading>{room.title}</Heading>
+                  <p>{room.text}</p>
+                  {(i === 0 || i === rooms.length - 1) && (
+                    <div class="ways">
+                      <a class="paper" href={SITE.download} data-download>
+                        Download the app
+                      </a>
+                      <a class="paper pale" href={SITE.web}>
+                        Open in the browser
+                      </a>
+                    </div>
+                  )}
+                  {i === rooms.length - 1 && (
+                    <p class="more">
+                      <a href="/features#story">Browse every feature</a>, <a href="/docs/addons/quickstart">make an addon</a> or{" "}
+                      <a href={SITE.repo}>read the code</a>.
+                    </p>
+                  )}
+                  <p class="note" data-hint aria-live="polite" />
+                  <img
+                    class="still"
+                    src={stills[`./art/${room.name}-still.webp`]}
+                    alt=""
+                    width="1200"
+                    height="675"
+                    loading="lazy"
+                  />
+                </section>
+              );
+            })
+          }
+          <div class="bubble" data-bubble aria-hidden="true" hidden><span></span><span class="unwritten"></span></div>
+          <p class="unseen" data-spoken role="status"></p>
+          <button class="listen up" type="button" data-listen hidden>Listen to the rain?</button>
+          <span class="tag" data-mat aria-hidden="true"><span>Scroll to come in</span></span>
+          <button class="sign forth" type="button" data-forth>Go in</button>
+          <button class="sign back" type="button" data-back hidden>Go back</button>
+          <button class="sign forth" type="button" data-aside hidden>All features</button>
+          <span class="tag" data-plaque aria-hidden="true"><span></span></span>
+          <nav class="rooms" data-rooms aria-label="Rooms">
+            {
+              rooms.map((room) => (
+                <a href={`#${room.name}`}>
+                  <span>{room.label}</span>
+                </a>
+              ))
+            }
+          </nav>
+        </div>
+      </div>
+  {!shelf && <Shelf />}
+    <script>
+      import atlas from "./art/atlas.json";
+      import { Inn } from "./inn";
+      import { openShelf } from "./shelf";
+      import { onSound, toggleSound } from "./sound";
+
+      const listen = document.querySelector<HTMLButtonElement>("[data-listen]");
+      const sound = document.querySelector<HTMLButtonElement>("[data-sound]");
+      if (listen && sound) {
+        listen.hidden = false;
+        sound.hidden = false;
+        sound.addEventListener("click", toggleSound);
+        onSound((on) => {
+          sound.setAttribute("aria-pressed", String(on));
+          listen.hidden = true;
+        });
+      }
+
+      const book = document.querySelector<HTMLElement>("#book");
+      const stage = document.querySelector<HTMLElement>("#stage");
+      if (book && stage) {
+        const tint = document.querySelector('meta[name="theme-color"]');
+        stage.addEventListener("room", (event) => {
+          const name = (event as CustomEvent<string>).detail;
+          tint?.setAttribute("content", atlas.rooms.find((room) => room.name === name)?.paint ?? "#2b4263");
+          listen?.classList.toggle("up", name === "door");
+        });
+        const inn = new Inn(book, stage);
+        const last = inn.rooms.length - 1;
+        if (location.pathname.startsWith("/features")) {
+          inn.toShelf();
+          inn.begin(last);
+        }
+        openShelf(inn);
+        // Command, Control and Shift open the link somewhere else, as on any page.
+        const elsewhere = (event: Event) =>
+          event instanceof MouseEvent && (event.metaKey || event.ctrlKey || event.shiftKey);
+        for (const link of document.querySelectorAll('header a[href="/features"], footer a[href="/features"]')) {
+          link.addEventListener("click", (event) => {
+            if (elsewhere(event)) return;
+            event.preventDefault();
+            inn.toShelf();
+            inn.go(last);
+          });
+        }
+        for (const [i, link] of stage.querySelectorAll("[data-rooms] a").entries()) {
+          link.addEventListener("click", (event) => {
+            if (elsewhere(event)) return;
+            event.preventDefault();
+            inn.go(i);
+          });
+        }
+      }
+
+      const { userAgent, maxTouchPoints } = navigator;
+      const device = /Android/i.test(userAgent)
+        ? "Android"
+        : /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+          ? /iPhone|iPod/.test(userAgent)
+            ? "iPhone"
+            : "iPad"
+          : /Windows/i.test(userAgent)
+            ? "Windows"
+            : /Macintosh/i.test(userAgent)
+              ? "Mac"
+              : "";
+      if (device) {
+        for (const link of document.querySelectorAll("[data-download]")) link.textContent = `Download for ${device}`;
+      }
+    </script>
+</Paper>

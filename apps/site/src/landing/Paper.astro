@@ -1,0 +1,73 @@
+---
+import "@fontsource-variable/nunito-sans";
+import "@fontsource/caprasimo";
+import caprasimo from "@fontsource/caprasimo/files/caprasimo-latin-400-normal.woff2?url";
+import nunito from "@fontsource-variable/nunito-sans/files/nunito-sans-latin-wght-normal.woff2?url";
+import BrandIcon from "../components/BrandIcon.astro";
+import Wordmark from "../components/Wordmark.astro";
+import { FOOTER, NAV, SITE } from "../site";
+import door from "./art/door-still.webp?url";
+import "./paper.css";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  /** The colour of the wall. */
+  wall: string;
+  /** The wallpaper of a plainer page, as a CSS image. */
+  print?: string;
+}
+const { title, description, path, wall, print } = Astro.props;
+const address = new URL(path, SITE.url).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="preload" href={caprasimo} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={nunito} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content={wall} />
+    <meta name="color-scheme" content="light" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={new URL(door, SITE.url).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script is:inline>document.documentElement.classList.add("js");</script>
+  </head>
+  <body class:list={[{ page: print }]} style={`--wall:${wall};${print ? `--print:${print}` : ""}`}>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header>
+      <a class="brand" href="/" aria-label="The Lazy Inn, home" translate="no">
+        <BrandIcon size={26} />
+        <Wordmark class="wordmark" />
+      </a>
+      <nav aria-label="Main">
+        {NAV.map((item) => <a href={item.href}>{item.label}</a>)}
+      </nav>
+      <div class="tools">
+        <slot name="tools" />
+        <a class="paper small" href={SITE.download}>Download</a>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer>
+      <nav aria-label="Footer">
+        {FOOTER.map((item) => <a href={item.href}>{item.label}</a>)}
+      </nav>
+      <p>
+        © {new Date().getFullYear()} <span translate="no">The&nbsp;Lazy&nbsp;Inn</span>. Free and open source. For adults, 18 and over.
+      </p>
+    </footer>
+  </body>
+</html>

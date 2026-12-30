@@ -1,685 +1,376 @@
 ---
-import Icon from "../components/Icon.astro";
-import Ornament from "../components/Ornament.astro";
 import PlatformIcon from "../components/PlatformIcon.astro";
-import Base from "../layouts/Base.astro";
+import keys from "../landing/art/page-keys.webp?url";
+import Paper from "../landing/Paper.astro";
+import { wallpaper } from "../landing/wallpaper";
 import { HAS_IPHONE_APP, RELEASE_TAG, RELEASE_URL, releaseAsset, SITE } from "../site";
 
 const v = SITE.version;
-const FILES = {
-  macArmDmg: releaseAsset(`TheLazyInn-${v}-mac-arm64.dmg`),
+const file = {
+  macArm: releaseAsset(`TheLazyInn-${v}-mac-arm64.dmg`),
   macArmZip: releaseAsset(`TheLazyInn-${v}-mac-arm64.zip`),
-  macIntelDmg: releaseAsset(`TheLazyInn-${v}-mac-x64.dmg`),
+  macIntel: releaseAsset(`TheLazyInn-${v}-mac-x64.dmg`),
   macIntelZip: releaseAsset(`TheLazyInn-${v}-mac-x64.zip`),
-  winExe: releaseAsset(`TheLazyInn-${v}-win-x64.exe`),
-  androidApk: releaseAsset(`TheLazyInn-${v}-android.apk`),
-  iosIpa: releaseAsset(`TheLazyInn-${v}-ios-unsigned.ipa`),
+  windows: releaseAsset(`TheLazyInn-${v}-win-x64.exe`),
+  android: releaseAsset(`TheLazyInn-${v}-android.apk`),
+  iphone: releaseAsset(`TheLazyInn-${v}-ios-unsigned.ipa`),
   checksums: releaseAsset("SHA256SUMS.txt"),
 } as const;
-const SIDESTORE = `sidestore://source?url=${encodeURIComponent(SITE.iphoneSource)}`;
+const sidestore = `sidestore://source?url=${encodeURIComponent(SITE.iphoneSource)}`;
+
+const web = { label: "Open in the browser", href: SITE.web };
+const platforms = [
+  {
+    id: "macos",
+    icon: "apple",
+    name: "Mac",
+    needs: "macOS 12 or newer. Choose Apple silicon for an M1 or later, or Intel for an older Mac.",
+    help: "mac-help",
+    links: [
+      { label: "Apple silicon", href: file.macArm, arch: "arm" },
+      { label: "Intel", href: file.macIntel, arch: "x86" },
+    ],
+    more: [
+      { label: "Apple silicon .zip", href: file.macArmZip },
+      { label: "Intel .zip", href: file.macIntelZip },
+    ],
+  },
+  {
+    id: "windows",
+    icon: "windows",
+    name: "Windows",
+    needs: "Windows 10 or 11, 64-bit. This is an early build.",
+    help: "windows-help",
+    links: [{ label: "Installer", href: file.windows }],
+  },
+  {
+    id: "android",
+    icon: "android",
+    name: "Android",
+    needs: "Android 8 or newer. You install the file yourself, not from the Play Store.",
+    help: "android-help",
+    links: [{ label: "App file (.apk)", href: file.android }],
+  },
+  ...(HAS_IPHONE_APP
+    ? [
+        {
+          id: "ios",
+          icon: "apple",
+          name: "iPhone and iPad",
+          needs:
+            "iOS 16 or newer, through SideStore or AltStore. With a free Apple ID the app has to be renewed every 7 days, and both tools can do that for you.",
+          help: "ios-help",
+          links: [{ label: "Add to SideStore", href: sidestore }],
+          more: [{ label: "App file (.ipa)", href: file.iphone }],
+        },
+      ]
+    : []),
+  {
+    id: "web",
+    icon: "globe",
+    name: "Browser",
+    needs:
+      "Any modern browser, on Linux too. You can install it like an app, and stories are saved in that browser.",
+    help: "web-help",
+    links: [web],
+  },
+] as const;
 ---
 
-<Base
-  title="Download — The Lazy Inn"
-  description="Download The Lazy Inn for macOS, Windows, Android, iPhone and iPad, or open it straight in your browser. Free, open source, and local-first."
+<Paper
+  title="Download The Lazy Inn"
+  description="Download The Lazy Inn for Mac, Windows, Android, iPhone and iPad, or open it in your browser. Free and open source, with no account."
   path="/download"
+  {...wallpaper("morning")}
 >
-  <section class="section bloom dl-hero">
-    <div class="wrap">
-      <div class="head">
-        <h1 class="h1">Download <span translate="no">The&nbsp;Lazy&nbsp;Inn</span></h1>
-        <p class="lead muted">
-          Free, open source, and local-first. Everything stays on your device — no account needed.
-        </p>
-        <p class="small muted version-line">
-          Current release: <a href={RELEASE_URL} class="text-link mono">{RELEASE_TAG}</a> ·
-          <a href={FILES.checksums} class="text-link">SHA-256 checksums</a> ·
-          <a href={SITE.releases} class="text-link">All releases</a>
-        </p>
+  <div class="top">
+    <div>
+      <h1>Pick up your key.</h1>
+      <p class="lead">
+        <span translate="no">The&nbsp;Lazy&nbsp;Inn</span> is free and open source. You don’t need an account, and your stories are saved on your device.
+      </p>
+      <div class="on" data-pick>
+        <a class="paper" href="#all">See every download</a>
+        <a class="paper pale" href={SITE.web}>Open in the browser</a>
       </div>
-
-      <div class="sheet rec" data-rec>
-        <div class="rec-panel" data-rec-panel="default">
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="globe" size={22} /></span>
-            <div>
-              <h2 class="rec-title">Choose your device</h2>
-              <p class="small muted">
-                Pick an installer below for macOS, Windows, or Android — or open the app directly in your browser.
-              </p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href="#all-downloads">
-              <Icon name="download" />
-              See all downloads
-            </a>
-            <a class="btn" href={SITE.web}>Open in the browser</a>
-          </div>
-        </div>
-
-        <div class="rec-panel" data-rec-panel="macos" hidden>
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="apple" size={22} /></span>
-            <div>
-              <h2 class="rec-title" data-mac-title>Recommended for macOS</h2>
-              <p class="small muted" data-mac-hint>
-                Pick Apple Silicon for M1–M4 Macs, or Intel for older Macs. Both open as a standard disk image.
-              </p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href={FILES.macArmDmg} data-mac-arm>
-              <Icon name="download" />
-              Download for Apple Silicon (.dmg)
-            </a>
-            <a class="btn" href={FILES.macIntelDmg} data-mac-intel>
-              <Icon name="download" />
-              Intel Mac (.dmg)
-            </a>
-            <a class="btn" href={SITE.web}>Open in the browser</a>
-          </div>
-        </div>
-
-        <div class="rec-panel" data-rec-panel="windows" hidden>
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="windows" size={20} /></span>
-            <div>
-              <h2 class="rec-title">Recommended for Windows</h2>
-              <p class="small muted">
-                64-bit Windows installer ({RELEASE_TAG}). Early build — if SmartScreen warns you, see the install help below.
-              </p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href={FILES.winExe}>
-              <Icon name="download" />
-              Download for Windows (.exe)
-            </a>
-            <a class="btn" href={SITE.web}>Open in the browser</a>
-          </div>
-        </div>
-
-        <div class="rec-panel" data-rec-panel="android" hidden>
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="android" size={24} /></span>
-            <div>
-              <h2 class="rec-title">Recommended for Android</h2>
-              <p class="small muted">
-                Signed APK ({RELEASE_TAG}) with sandboxed addons. Android will ask you to allow installing from your browser or Google Play Protect.
-              </p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href={FILES.androidApk}>
-              <Icon name="download" />
-              Download APK ({RELEASE_TAG})
-            </a>
-            <a class="btn" href={SITE.web}>Open in the browser</a>
-          </div>
-        </div>
-
-        <div class="rec-panel" data-rec-panel="ios" hidden>
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="apple" size={22} /></span>
-            <div>
-              <h2 class="rec-title">Recommended for iPhone &amp; iPad</h2>
-              {HAS_IPHONE_APP ? (
-                <p class="small muted">
-                  Install it with SideStore or AltStore, which also bring you new versions. With a free Apple ID, Apple makes you renew the app every 7 days, and both tools do that for you. New to this? <a class="text-link" href="/docs/guide/iphone">Read the steps</a>.
-                </p>
-              ) : (
-                <p class="small muted">
-                  Use the browser app directly — tap Share → Add to Home Screen for a full-screen app icon, and keep regular backups.
-                </p>
-              )}
-            </div>
-          </div>
-          {HAS_IPHONE_APP ? (
-            <Fragment>
-              <div class="btn-row">
-                <a class="btn btn-primary" href={SIDESTORE}>
-                  <Icon name="download" />
-                  Add to SideStore
-                </a>
-                <a class="btn" href={FILES.iosIpa}>Download the .ipa</a>
-                <a class="btn" href={SITE.web}>Open in the browser</a>
-              </div>
-              <p class="small muted source">
-                For AltStore, or by hand, add this source: <code>{SITE.iphoneSource}</code>
-              </p>
-            </Fragment>
-          ) : (
-            <div class="btn-row">
-              <a class="btn btn-primary" href={SITE.web}>Open in the browser</a>
-              <a class="btn" href="#all-downloads">Other platforms</a>
-            </div>
-          )}
-        </div>
-
-        <div class="rec-panel" data-rec-panel="linux" hidden>
-          <div class="rec-head">
-            <span class="rec-badge"><PlatformIcon name="globe" size={22} /></span>
-            <div>
-              <h2 class="rec-title">Recommended for Linux</h2>
-              <p class="small muted">
-                Use the installable web app in your browser, or build the desktop app from source on GitHub.
-              </p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-primary" href={SITE.web}>Open in the browser</a>
-            <a class="btn" href={SITE.repo}>Build from source</a>
-          </div>
-        </div>
-      </div>
+      <p class="fine">
+        Version {v}. <a href={RELEASE_URL}>What’s in it</a>, <a href={SITE.releases}>older versions</a>.
+      </p>
     </div>
-  </section>
+    <img src={keys} alt="" width="560" height="470" />
+  </div>
 
-  <Ornament />
-
-  <section class="section" id="all-downloads">
-    <div class="wrap">
-      <div class="head">
-        <h2>All platforms</h2>
-        <p class="muted">
-          Every build for <span class="mono">{RELEASE_TAG}</span> is packaged straight from our public GitHub workflow.
-        </p>
-      </div>
-
-      <ul class="terms platforms">
-        <li data-platform="macos">
-          <div class="plat-name">
-            <span class="plat-icon"><PlatformIcon name="apple" size={22} /></span>
-            <div>
-              <strong>macOS</strong>
-              <span class="pill" data-here hidden>This device</span>
-              <p class="small muted">macOS 12 and newer · Apple Silicon &amp; Intel</p>
-            </div>
+  <h2 id="all">Every download</h2>
+  <ul class="keys">
+    {
+      platforms.map((one) => (
+        <li class="key" data-platform={one.id}>
+          <span class="mark">
+            <PlatformIcon name={one.icon} size={30} />
+          </span>
+          <div>
+            <h3>
+              {one.name} <span class="yours" data-yours hidden>This device</span>
+            </h3>
+            <p>{one.needs}</p>
+            <p class="fine">
+              <a href={`#${one.help}`}>How to install it</a>
+              {"more" in one && one.more.map((link) => <a href={link.href}>{link.label}</a>)}
+            </p>
           </div>
-          <div class="plat-links">
-            <div class="link-group">
-              <span class="small muted">Apple Silicon (M1–M4)</span>
-              <div class="dl-actions">
-                <a class="btn btn-sm btn-primary" href={FILES.macArmDmg}>
-                  <Icon name="download" />
-                  .dmg
-                </a>
-                <a class="btn btn-sm" href={FILES.macArmZip}>.zip</a>
-              </div>
-            </div>
-            <div class="link-group">
-              <span class="small muted">Intel Mac</span>
-              <div class="dl-actions">
-                <a class="btn btn-sm" href={FILES.macIntelDmg}>
-                  <Icon name="download" />
-                  .dmg
-                </a>
-                <a class="btn btn-sm" href={FILES.macIntelZip}>.zip</a>
-              </div>
-            </div>
+          <div class="on">
+            {one.links.map((link) => (
+              <a class="paper" href={link.href} data-arch={"arch" in link ? link.arch : undefined}>
+                {link.label}
+              </a>
+            ))}
           </div>
         </li>
+      ))
+    }
+  </ul>
 
-        <li data-platform="windows">
-          <div class="plat-name">
-            <span class="plat-icon"><PlatformIcon name="windows" size={20} /></span>
-            <div>
-              <strong>Windows</strong>
-              <span class="pill" data-here hidden>This device</span>
-              <p class="small muted">Windows 10 &amp; 11 · 64-bit installer (early build)</p>
-            </div>
-          </div>
-          <div class="plat-links">
-            <div class="link-group">
-              <span class="small muted">x64 installer</span>
-              <div class="dl-actions">
-                <a class="btn btn-sm btn-primary" href={FILES.winExe}>
-                  <Icon name="download" />
-                  .exe
-                </a>
-              </div>
-            </div>
-          </div>
-        </li>
-
-        <li data-platform="android">
-          <div class="plat-name">
-            <span class="plat-icon"><PlatformIcon name="android" size={24} /></span>
-            <div>
-              <strong>Android</strong>
-              <span class="pill" data-here hidden>This device</span>
-              <p class="small muted">Android 8 and newer · release-signed APK</p>
-            </div>
-          </div>
-          <div class="plat-links">
-            <div class="link-group">
-              <span class="small muted">Direct APK</span>
-              <div class="dl-actions">
-                <a class="btn btn-sm btn-primary" href={FILES.androidApk}>
-                  <Icon name="download" />
-                  .apk
-                </a>
-              </div>
-            </div>
-          </div>
-        </li>
-
-        {HAS_IPHONE_APP && (
-          <li data-platform="ios">
-            <div class="plat-name">
-              <span class="plat-icon"><PlatformIcon name="apple" size={22} /></span>
-              <div>
-                <strong>iPhone &amp; iPad</strong>
-                <span class="pill" data-here hidden>This device</span>
-                <p class="small muted">iOS 16 and newer · with AltStore or SideStore</p>
-              </div>
-            </div>
-            <div class="plat-links">
-              <div class="link-group">
-                <span class="small muted">Source: <code class="source-address">{SITE.iphoneSource}</code></span>
-                <div class="dl-actions">
-                  <a class="btn btn-sm btn-primary" href={SIDESTORE}>Add to SideStore</a>
-                  <a class="btn btn-sm" href={FILES.iosIpa}>
-                    <Icon name="download" />
-                    .ipa
-                  </a>
-                </div>
-              </div>
-            </div>
-          </li>
-        )}
-
-        <li data-platform="web">
-          <div class="plat-name">
-            <span class="plat-icon"><PlatformIcon name="globe" size={22} /></span>
-            <div>
-              <strong>{HAS_IPHONE_APP ? "Browser (Web & Linux)" : "Browser (Web, iPhone, iPad & Linux)"}</strong>
-              <span class="pill" data-here hidden>This device</span>
-              <p class="small muted">Installable PWA · runs locally in your browser with no account</p>
-            </div>
-          </div>
-          <div class="plat-links">
-            <div class="link-group">
-              <span class="small muted">web.thelazyinn.app</span>
-              <div class="dl-actions">
-                <a class="btn btn-sm" href={SITE.web}>Open in the browser</a>
-              </div>
-            </div>
-          </div>
-        </li>
-      </ul>
-    </div>
-  </section>
-
-  <Ornament />
-
-  <section class="section" id="install-help">
-    <div class="wrap">
-      <div class="head">
-        <h2>Install help &amp; FAQ</h2>
-        <p class="muted">
-          Because we publish directly from GitHub without app-store gatekeepers or paid certificates yet, your device may occasionally ask you to confirm an install.
-        </p>
-      </div>
-
-      <div class="faq">
-        <details class="faq-item" data-faq="macos">
-          <summary>
-            <span class="faq-lead"><PlatformIcon name="apple" size={18} /> macOS: install steps &amp; optional warning help</span>
-            <Icon class="faq-chev" name="chevron-right" />
-          </summary>
-          <div class="faq-body">
-            <ol>
-              <li>Open the downloaded <code>.dmg</code> file and drag <strong>The LazyInn</strong> into <strong>Applications</strong>.</li>
-              <li>Open it from Applications. Most installs launch straight away.</li>
-            </ol>
-            <p class="small muted">
-              <strong>Optional — only if macOS blocks the first launch:</strong> open <strong>System Settings → Privacy &amp; Security</strong>, scroll down to the security notice, and click <strong>Open Anyway</strong>. You can also clear the quarantine flag once in Terminal:
-            </p>
-            <pre><code>xattr -dr com.apple.quarantine "/Applications/The LazyInn.app"</code></pre>
-          </div>
+  <section class="card help" aria-labelledby="help">
+    <h2 id="help">If your device asks questions</h2>
+    <p class="lead">
+      The app comes straight from GitHub, not from an app store, and the installers aren’t signed yet. So your device may want you to confirm.
+    </p>
+    <details id="mac-help">
+      <summary>Mac</summary>
+      <ol>
+        <li>Open the <code>.dmg</code> file and drag <strong>The LazyInn</strong> into <strong>Applications</strong>.</li>
+        <li>Open it from Applications.</li>
+        <li>If macOS blocks it, open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>. Scroll down and choose <strong>Open Anyway</strong>.</li>
+      </ol>
+      <p>If you prefer Terminal, this does the same:</p>
+      <pre><code>xattr -dr com.apple.quarantine "/Applications/The LazyInn.app"</code></pre>
+    </details>
+    <details id="windows-help">
+      <summary>Windows</summary>
+      <ol>
+        <li>Run the <code>.exe</code> file.</li>
+        <li>If you see “Windows protected your PC”, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+      </ol>
+    </details>
+    <details id="android-help">
+      <summary>Android</summary>
+      <ol>
+        <li>Tap the <code>.apk</code> file in your downloads.</li>
+        <li>If Android asks, allow your browser or Files app to install apps, then go back.</li>
+        <li>If Play Protect warns you, choose <strong>More details</strong>, then <strong>Install anyway</strong>.</li>
+      </ol>
+    </details>
+    {
+      HAS_IPHONE_APP && (
+        <details id="ios-help">
+          <summary>iPhone and iPad</summary>
+          <p>
+            Install SideStore or AltStore first, then add the app. The guide has <a href="/docs/guide/iphone">every step</a>.
+          </p>
+          <p>
+            To add the source by hand, use <code>{SITE.iphoneSource}</code>
+          </p>
         </details>
-
-        <details class="faq-item" data-faq="android">
-          <summary>
-            <span class="faq-lead"><PlatformIcon name="android" size={20} /> Android: sideloading &amp; Google Play Protect</span>
-            <Icon class="faq-chev" name="chevron-right" />
-          </summary>
-          <div class="faq-body">
-            <ol>
-              <li>Tap the downloaded <code>.apk</code> file from your browser downloads or Files app.</li>
-              <li>If Android asks for permission to install unknown apps from that browser/Files app, allow it and return to the install screen.</li>
-              <li>Because the APK is distributed directly from GitHub rather than the Play Store, <strong>Google Play Protect</strong> may show a warning. Tap <strong>More details → Install anyway</strong> to complete installation.</li>
-            </ol>
-            <p class="small muted">
-              Every APK is signed with our release key and its checksum is published in <a href={FILES.checksums} class="text-link">SHA256SUMS.txt</a> so you can verify the file matches the public CI build.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item" data-faq="windows">
-          <summary>
-            <span class="faq-lead"><PlatformIcon name="windows" size={16} /> Windows: SmartScreen prompt</span>
-            <Icon class="faq-chev" name="chevron-right" />
-          </summary>
-          <div class="faq-body">
-            <ol>
-              <li>Run the downloaded <code>.exe</code> installer.</li>
-              <li>If Windows Defender SmartScreen says <em>“Windows protected your PC”</em>, click <strong>More info</strong> and then <strong>Run anyway</strong>.</li>
-            </ol>
-            <p class="small muted">
-              Windows builds are unsigned while the app is early. You can inspect the exact workflow that built the installer in our <a href={SITE.repo} class="text-link">public GitHub repository</a>.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item" data-faq="ios">
-          <summary>
-            <span class="faq-lead"><PlatformIcon name="globe" size={18} /> iPhone, iPad &amp; browser storage tips</span>
-            <Icon class="faq-chev" name="chevron-right" />
-          </summary>
-          <div class="faq-body">
-            <p>
-              {HAS_IPHONE_APP && <Fragment>There is an <a href="/docs/guide/iphone" class="text-link">iPhone and iPad app</a>. Without it, open</Fragment>}{!HAS_IPHONE_APP && "Open"} <a href={SITE.web} class="text-link">web.thelazyinn.app</a> in Safari (or any modern browser). On iPhone and iPad, tap <strong>Share → Add to Home Screen</strong> so it opens full-screen like a native app.
-            </p>
-            <p class="small muted">
-              Safari can clear website storage if a site isn't opened for seven days, so export a backup file occasionally from <strong>Settings → Backup and sync</strong>.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span class="faq-lead"><Icon name="page" /> How to verify a download with SHA-256</span>
-            <Icon class="faq-chev" name="chevron-right" />
-          </summary>
-          <div class="faq-body">
-            <p>
-              Compare your downloaded file's hash against <a href={FILES.checksums} class="text-link">SHA256SUMS.txt</a> from the <a href={RELEASE_URL} class="text-link">{RELEASE_TAG} release</a>:
-            </p>
-            <pre><code>shasum -a 256 TheLazyInn-{v}-mac-arm64.dmg</code></pre>
-            <p class="small muted">On Windows PowerShell: <code>Get-FileHash TheLazyInn-{v}-win-x64.exe -Algorithm SHA256</code></p>
-          </div>
-        </details>
-      </div>
-    </div>
+      )
+    }
+    <details id="web-help">
+      <summary>Browser</summary>
+      <p>
+        On an iPhone or iPad, open <a href={SITE.web}>web.thelazyinn.app</a> in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+      </p>
+      <p>
+        Safari can clear what a website saved if you don’t open it for seven days. Make a backup now and then in <strong>Settings</strong>, under <strong>Backup and sync</strong>.
+      </p>
+    </details>
+    <details id="check-help">
+      <summary>Check that a file is the real one</summary>
+      <p>
+        Compare its fingerprint with the one in <a href={file.checksums}>SHA256SUMS.txt</a>, from the <a href={RELEASE_URL}>{RELEASE_TAG} release</a>. On a Mac:
+      </p>
+      <pre><code>shasum -a 256 TheLazyInn-{v}-mac-arm64.dmg</code></pre>
+      <p>In Windows PowerShell:</p>
+      <pre><code>Get-FileHash TheLazyInn-{v}-win-x64.exe -Algorithm SHA256</code></pre>
+    </details>
   </section>
 
   <script>
-    type Detected = "macos" | "windows" | "android" | "ios" | "linux";
-    const ua = navigator.userAgent;
-    const platform = navigator.platform || "";
-
-    const detect = (): Detected => {
-      if (/Android/i.test(ua)) return "android";
-      if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) {
-        return "ios";
-      }
-      if (/Win/i.test(platform) || /Windows/i.test(ua)) return "windows";
-      if (/Mac/i.test(platform) || /Macintosh|Mac OS X/i.test(ua)) return "macos";
-      return "linux";
-    };
-
-    const detected = detect();
-    const rec = document.querySelector<HTMLElement>("[data-rec]");
-    if (rec) {
-      for (const panel of rec.querySelectorAll<HTMLElement>("[data-rec-panel]")) {
-        panel.hidden = panel.dataset.recPanel !== detected;
-      }
-    }
-
-    const matchRow =
-      document.querySelector<HTMLElement>(`[data-platform="${detected}"]`) ??
-      document.querySelector<HTMLElement>('[data-platform="web"]');
-    if (matchRow) {
-      matchRow.classList.add("is-current");
-      matchRow.querySelector<HTMLElement>("[data-here]")?.removeAttribute("hidden");
-    }
-
-    const matchFaq = document.querySelector<HTMLDetailsElement>(`details[data-faq="${detected}"]`);
-    if (matchFaq && detected !== "macos") {
-      matchFaq.open = true;
-    }
-
-    if (detected === "macos") {
-      const nav = navigator as Navigator & {
-        userAgentData?: {
-          getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }>;
-        };
+    const { userAgent, maxTouchPoints } = navigator;
+    const id = /Android/i.test(userAgent)
+      ? "android"
+      : /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+        ? "ios"
+        : /Windows/i.test(userAgent)
+          ? "windows"
+          : /Macintosh/i.test(userAgent)
+            ? "macos"
+            : "web";
+    const mine = document.querySelector<HTMLElement>(`[data-platform="${id}"]`);
+    const pick = document.querySelector<HTMLElement>("[data-pick]");
+    if (mine && pick) {
+      mine.classList.add("mine");
+      mine.querySelector("[data-yours]")?.removeAttribute("hidden");
+      const names: Record<string, string> = {
+        macos: "Download for Mac, ",
+        windows: "Download for Windows",
+        android: "Download for Android",
       };
-      nav.userAgentData
+      const links = [...mine.querySelectorAll<HTMLAnchorElement>(".on a")].map((link) => {
+        const copy = link.cloneNode(true) as HTMLAnchorElement;
+        const name = names[id];
+        if (id === "macos") copy.textContent = `${name}${link.textContent?.trim()}`;
+        else if (name) copy.textContent = name;
+        return copy;
+      });
+      const browser = pick.lastElementChild;
+      pick.replaceChildren(...links);
+      if (browser && id !== "web") pick.append(browser);
+      const show = (arch: string) => {
+        for (const link of links) {
+          if (link.dataset.arch) link.classList.toggle("pale", link.dataset.arch !== arch);
+        }
+      };
+      // Most Macs in use are Apple silicon, and Chrome can say for sure.
+      show("arm");
+      const hints = (
+        navigator as Navigator & {
+          userAgentData?: { getHighEntropyValues?: (names: string[]) => Promise<{ architecture?: string }> };
+        }
+      ).userAgentData;
+      hints
         ?.getHighEntropyValues?.(["architecture"])
-        .then(({ architecture }) => {
-          const armBtn = document.querySelector<HTMLAnchorElement>("[data-mac-arm]");
-          const intelBtn = document.querySelector<HTMLAnchorElement>("[data-mac-intel]");
-          const title = document.querySelector<HTMLElement>("[data-mac-title]");
-          if (!armBtn || !intelBtn) return;
-          if (architecture === "x86") {
-            armBtn.classList.remove("btn-primary");
-            intelBtn.classList.add("btn-primary");
-            if (title) title.textContent = "Recommended for Intel Mac";
-          } else if (architecture === "arm") {
-            if (title) title.textContent = "Recommended for Apple Silicon Mac";
-          }
-        })
+        .then(({ architecture }) => architecture && show(architecture))
         .catch(() => undefined);
     }
+    const unfold = () => {
+      const asked = location.hash ? document.querySelector(location.hash) : null;
+      if (asked instanceof HTMLDetailsElement) asked.open = true;
+    };
+    addEventListener("hashchange", unfold);
+    unfold();
   </script>
-</Base>
+</Paper>
 
 <style>
-  .dl-hero {
-    padding-top: clamp(3.5rem, 8vw, 5.5rem);
-  }
-  .dl-hero .h1 {
-    font-size: clamp(2.25rem, 6vw, 3.75rem);
-  }
-  .version-line {
-    margin-top: 0.75rem;
-  }
-  .mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-  .text-link {
-    color: var(--inn-primary);
-    text-underline-offset: 3px;
-  }
-  .text-link:hover {
-    text-decoration-thickness: 2px;
-  }
-
-  .rec {
-    margin-top: 2rem;
-    padding: clamp(1.25rem, 3vw, 2rem);
-    border-radius: var(--r-lg);
-    background: color-mix(in oklab, var(--inn-card) 86%, var(--inn-bg));
-    border: 1px solid color-mix(in oklab, var(--inn-primary) 26%, var(--inn-line));
-    box-shadow: var(--shadow-float);
-  }
-  .rec-panel {
+  .top {
     display: grid;
-    gap: 1.25rem;
+    grid-template-columns: 1.25fr 1fr;
+    align-items: center;
+    gap: 2rem 3rem;
+    margin-bottom: 3.5rem;
   }
-  .rec-head {
-    display: flex;
-    align-items: flex-start;
+  .top > div > * + * {
+    margin-top: 1.375rem;
+  }
+  .top img {
+    width: 100%;
+    height: auto;
+  }
+  .fine {
+    font-size: 1rem;
+  }
+  .keys {
+    display: grid;
     gap: 1rem;
+    margin: 1.5rem 0 4.5rem;
+    padding: 0;
+    list-style: none;
   }
-  .rec-badge {
+  /* Each row is a paper key tag: a cut corner and a hole on the left. */
+  .key {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1.25rem 1.75rem;
+    padding: 1.5rem 1.75rem 1.5rem 2.25rem;
+    background: var(--cream);
+    clip-path: polygon(1.75rem 0, 60% 0.8%, 99.7% 0, 100% 97%, 48% 100%, 1.75rem 99%, 0 70%, 0 30%);
+  }
+  .key.mine {
+    background: #fff;
+  }
+  .mark {
     display: grid;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--r-md);
-    background: color-mix(in oklab, var(--inn-primary) 15%, var(--inn-bg));
-    border: 1px solid color-mix(in oklab, var(--inn-primary) 35%, transparent);
-    color: var(--inn-primary);
-    flex: none;
+    width: 3.75rem;
+    height: 3.75rem;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    background: var(--amber);
   }
-  .rec-title {
-    margin: 0 0 0.25rem;
-    font: 500 clamp(1.25rem, 2.5vw, 1.6rem) / 1.25 var(--font-display);
-    font-style: normal;
-  }
-
-  .source code,
-  .source-address {
-    padding: 0.15em 0.4em;
-    border-radius: 4px;
-    background: color-mix(in oklab, var(--inn-text) 9%, var(--inn-card));
-    color: var(--inn-text);
-    overflow-wrap: anywhere;
-    user-select: all;
-    -webkit-user-select: all;
-  }
-
-  .platforms {
-    margin-top: 2rem;
-    list-style: none;
-    padding: 0;
-  }
-  .platforms li {
+  h3 {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 1.25rem 2rem;
-    padding: 1.35rem 0;
-    border-top: 1px solid var(--inn-line);
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    font: 400 1.625rem / 1.15 var(--display);
   }
-  .platforms li:last-child {
-    border-bottom: 1px solid var(--inn-line);
+  .yours {
+    padding: 0.25rem 0.75rem;
+    background: #2f7a76;
+    color: var(--cream);
+    font: 800 0.875rem / 1.3 "Nunito Sans Variable", system-ui, sans-serif;
+    clip-path: var(--cut);
   }
-  .platforms li.is-current {
-    padding-inline: 1rem;
-    margin-inline: -1rem;
-    border-radius: var(--r-md);
-    background: color-mix(in oklab, var(--inn-primary) 7%, transparent);
+  .key p {
+    max-width: 58ch;
+    margin-top: 0.375rem;
   }
-  .plat-name {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.9rem;
-    min-width: min(18rem, 100%);
-  }
-  .plat-name strong {
-    font: 600 1.0625rem / 1.3 var(--font-ui);
-    color: var(--inn-text);
-  }
-  .plat-name p {
-    margin: 0.2rem 0 0;
-  }
-  .plat-icon {
-    display: grid;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--r-sm);
-    background: color-mix(in oklab, var(--inn-text) 7%, var(--inn-card));
-    border: 1px solid var(--inn-line);
-    color: var(--inn-text);
-    flex: none;
-  }
-  .pill {
+  .key .fine a {
     display: inline-block;
-    margin-left: 0.5rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--inn-primary) 18%, transparent);
-    border: 1px solid color-mix(in oklab, var(--inn-primary) 40%, transparent);
-    color: var(--inn-primary);
-    font: 500 0.75rem / 1.4 var(--font-ui);
-    vertical-align: middle;
+    margin-right: 1.25rem;
+    padding-block: 0.25rem;
   }
-  .plat-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 1.75rem;
-    align-items: center;
+  .help .lead {
+    margin: 1rem 0 1.5rem;
   }
-  .link-group {
-    display: grid;
-    gap: 0.35rem;
+  details {
+    border-top: 3px solid #e2cb9d;
+    scroll-margin-top: 1.5rem;
   }
-  .dl-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .dl-actions .btn {
-    gap: 0.4rem;
-  }
-
-  .faq {
-    margin-top: 1.75rem;
-    display: grid;
-    border-top: 1px solid var(--inn-line);
-  }
-  .faq-item {
-    border-bottom: 1px solid var(--inn-line);
-  }
-  .faq-item summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1.1rem 0;
+  summary {
+    padding: 1rem 0;
+    font: 400 1.375rem / 1.2 var(--display);
     cursor: pointer;
-    list-style: none;
-    font: 500 1rem / 1.4 var(--font-ui);
-    color: var(--inn-text);
-    touch-action: manipulation;
   }
-  .faq-item summary::-webkit-details-marker {
-    display: none;
-  }
-  .faq-lead {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-  }
-  .faq-chev {
-    color: var(--inn-narration);
-    transition: transform 180ms var(--ease-out);
-  }
-  .faq-item[open] .faq-chev {
-    transform: rotate(90deg);
-  }
-  .faq-body {
-    padding: 0 0 1.25rem 1.85rem;
-    display: grid;
-    gap: 0.75rem;
+  details > :not(summary) {
     max-width: 62ch;
+    margin: 0 0 1rem;
   }
-  .faq-body ol {
-    margin: 0;
-    padding-left: 1.25rem;
-    display: grid;
-    gap: 0.4rem;
+  ol {
+    padding-left: 1.5rem;
   }
-  .faq-body p {
-    margin: 0;
+  li + li {
+    margin-top: 0.375rem;
   }
-  .faq-body code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.875em;
-    padding: 0.1em 0.35em;
-    border-radius: 4px;
-    background: color-mix(in oklab, var(--inn-text) 9%, var(--inn-card));
-  }
-  .faq-body pre {
-    margin: 0;
-    padding: 0.75rem 1rem;
-    border-radius: var(--r-sm);
-    background: var(--inn-card);
-    border: 1px solid var(--inn-line);
+  pre {
+    padding: 0.875rem 1.125rem;
     overflow-x: auto;
+    background: var(--ink);
+    color: var(--cream);
   }
-  .faq-body pre code {
-    padding: 0;
-    background: none;
-    font-size: 0.85rem;
+  pre code {
+    overflow-wrap: normal;
+  }
+  @media (max-width: 52rem) {
+    .top {
+      grid-template-columns: 1fr;
+    }
+    .top img {
+      max-width: 20rem;
+    }
+    .key {
+      grid-template-columns: auto 1fr;
+      padding-left: 1.5rem;
+      clip-path: polygon(0 1%, 50% 0, 100% 1%, 99.6% 99%, 52% 100%, 0.4% 99%);
+    }
+    .key .on {
+      grid-column: 1 / -1;
+    }
+    .mark {
+      align-self: start;
+      width: 3rem;
+      height: 3rem;
+    }
   }
 </style>
