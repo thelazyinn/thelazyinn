@@ -1,6 +1,7 @@
-name: Build the iPhone and iPad app
+name: Build the iPhone, iPad and Mac apps
 
-# Runs inside a release, or alone to get a test build that is published nowhere.
+# Runs inside a release, or alone to get a test build that is published nowhere. One job builds
+# both, because GitHub has few Mac machines and each job waits for its own.
 on:
   workflow_call:
   workflow_dispatch:
@@ -9,9 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  ios:
+  apple:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +29,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @thelazyinn/inn... build
-      - name: Build, check and pack (unsigned)
+      - name: Build, check and pack the iPhone app (unsigned)
         run: node apps/inn/ios/build-ipa.mjs
 
       - uses: actions/upload-artifact@v4
@@ -37,4 +38,19 @@ jobs:
           path: |
             apps/inn/release/TheLazyInn-*-ios-unsigned.ipa
             apps/inn/release/altstore.json
+          if-no-files-found: error
+
+      - name: Package the Mac app (unsigned)
+        working-directory: apps/inn
+        run: pnpm exec electron-builder --mac dmg zip --arm64 --x64 --config electron-builder.yml --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-macos
+          path: |
+            apps/inn/release/*.dmg
+            apps/inn/release/*.zip
+            apps/inn/release/*.blockmap
           if-no-files-found: error
