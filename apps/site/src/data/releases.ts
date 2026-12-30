@@ -13,12 +13,56 @@ export interface Release {
 
 export const releases: readonly Release[] = [
   {
+    id: "v0-5-1",
+    name: "0.5.1",
+    date: "2026-12-30",
+    dateLabel: "30 December 2026",
+    tag: "v0.5.1",
+    note: "The newest release",
+    lead: "Let the AI help you decide who you are, take back a deleted message, and find everything a little sooner.",
+    big: [
+      [
+        "Personas with AI.",
+        "Say who you want to be in a few words, with up to four pictures if you like, or play a character from your library. Refine the text afterwards, and look at the old one before you use the new one. Nothing is kept until you save.",
+      ],
+      [
+        "Sound on iPhone, put right.",
+        "Voices, backgrounds and effects are started again together after the microphone and when you come back to the app, and no player is left standing in the Dynamic Island. If the sound can’t be brought back, the app says so.",
+      ],
+      [
+        "Steadier on phones.",
+        "The top bar stays where it is when the keyboard opens on an iPhone, and a message you send no longer disappears for a moment. Sheets open faster and follow your finger.",
+      ],
+      [
+        "Undo, and More.",
+        "A deleted message can be put back for a while. On touch screens every message has a More button, and a right-click or a long press opens the same menu.",
+      ],
+      [
+        "One place for each thing.",
+        "Voice has its own page in Settings, backup and sync sit together, and a story has one Memory and one Writing section.",
+      ],
+      [
+        "A softer look.",
+        "Two new typefaces, gentler colors for spoken lines, clearer dark cards and small drawings.",
+      ],
+    ],
+    small: [
+      "Send a first message without an AI and the app offers to connect one. The reply comes once that is done.",
+      "The app asks before text you typed in a sheet is lost.",
+      "Looking at a reply’s other versions and writing a new one are separate buttons now.",
+      "The Mac app has a real menu bar, and Cmd+K finds every settings page.",
+      "Buttons are easier to hit, hints are easier to read, and the text follows the text size of your device.",
+      "With reduced motion on, less of the app moves.",
+      "A field low on a page moves into view when the keyboard would cover it.",
+    ],
+  },
+  {
     id: "v0-5-0",
     name: "0.5.0",
     date: "2026-12-28",
     dateLabel: "28 December 2026",
     tag: "v0.5.0",
-    note: "The newest release",
+    note: "Released",
     lead: "Talk with your characters out loud, let long stories be remembered, and take the inn along on an iPhone.",
     big: [
       [
