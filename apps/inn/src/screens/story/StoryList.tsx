@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useEngineEvent, useIsWide, useQuery } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
 import { askable, useSync } from "../../lib/sync";
+import { BrandLockup } from "../../ui/brand";
 import { Button, Chip, cx, IconButton, TextInput } from "../../ui/controls";
 import { Guide } from "../../ui/Guide";
 import { Island } from "../../ui/glass";
@@ -89,7 +90,15 @@ export function StoryList({
       <header className="inn-drag shrink-0 pt-[var(--inn-safe-top)] max-md:pr-[var(--inn-win-controls-right)] max-md:pl-[var(--inn-mac-controls-left)]">
         <div className="flex min-h-13 items-center gap-1 px-3.5 touch:min-h-15 touch:px-4">
           <Title className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">
-            Stories
+            {isWide ? (
+              "Stories"
+            ) : (
+              // The bar below already says Stories, and nothing else here says whose app it is.
+              <>
+                <BrandLockup iconSize={22} wordmarkClass="h-4.5" className="align-middle" />
+                <span className="sr-only">Stories</span>
+              </>
+            )}
           </Title>
           <Island className="-mr-0.5">
             <Guide

@@ -168,13 +168,13 @@ The project file for the `concentric` design skill. It says what the design shou
 
 - **Phone:** floating bar with five tabs, always visible, no search tab. Sheets fit their content or fill the bottom. Back closes what is on top first, then goes up a page.
 - **Tablet:** a strip on the left when 768 or wider, with the story and its list side by side.
-- **Computer:** a narrow strip by default. **Target:** a button widens it into a full sidebar of 220 to 280px, and the choice is remembered.
+- **Computer:** a narrow strip with an icon and a name for each page. It does not widen; the owner tried that and prefers the strip.
 - **Sheets and dialogs:** one at a time. Only an alert may open on top. **Target:** a picker opened from a sheet replaces what the sheet shows, with a way back.
 - **Unsaved text (Target):** closing a form by swiping, tapping outside, Escape or Cancel asks first when something was typed.
 - **Alerts:** only for things that can't be undone or need a decision. The full name of what is deleted is readable, on up to two lines. Two buttons, no close icon, and screen readers announce them as alerts.
 - **Computer details panel:** closed at first. **Title bar:** part of the window on Mac and Windows, with room kept for the window buttons.
 - **Keys:** `Cmd/Ctrl+K` search, `Cmd/Ctrl+,` settings, `Cmd/Ctrl+B` story list, `Cmd/Ctrl+\` details.
-- **Logo:** never in an app bar. **Target:** it leaves the Stories header.
+- **Logo:** the logo with the app's name is in two places: at the top of Stories on phones, where the bar below already says Stories, and above the hearth on computers and tablets while no story is open. Nowhere else in a bar with a title, and never twice on one screen.
 - **Web:** `viewport-fit=cover`, `dvh` heights and safe areas.
 - **Website:** one header, section links on the features page, and a simple footer row. At most two buttons per section.
 - **Right to left:** not planned.

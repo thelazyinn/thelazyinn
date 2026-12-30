@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useIsWide } from "../../lib/engine";
+import { BrandLockup } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
 import { SidePanel } from "../../ui/motion";
 import { FirstStory, useHasNoStory } from "./FirstStory";
@@ -56,7 +57,8 @@ export function StoriesScreen({
         {view || (
           <>
             <div className="inn-drag h-13 shrink-0" aria-hidden />
-            <div className="flex min-h-0 flex-1 justify-center overflow-y-auto *:my-auto">
+            <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-6 before:my-auto after:my-auto">
+              <BrandLockup iconSize={44} wordmarkClass="h-7.5" className="shrink-0 gap-3" />
               {hasNoStory ? (
                 <FirstStory />
               ) : (
