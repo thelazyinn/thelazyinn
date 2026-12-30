@@ -41,7 +41,7 @@ export function openShelf(inn: Inn): void {
     if (link?.hash && link.origin === location.origin && open(link.hash.slice(1)))
       event.preventDefault();
   });
-  const asked = () => open(decodeURIComponent(location.hash.slice(1)));
+  const asked = () => open(location.hash.slice(1));
   addEventListener("hashchange", asked);
   // The browser moves the focus to the top of the page once it has loaded, so ask again then.
   if (asked()) addEventListener("load", () => requestAnimationFrame(asked), { once: true });

@@ -209,9 +209,12 @@ const setScene = () => {
 
 const settle = () => {
   if (!audio) return;
-  if (muted || away) void audio.suspend();
-  else void audio.resume().then(setScene, () => undefined);
-  if (muted || away) clearTimeout(timer);
+  if (muted || away) {
+    // Or the rest of the line would be heard later, with nobody writing.
+    stopWriting();
+    clearTimeout(timer);
+    void audio.suspend();
+  } else void audio.resume().then(setScene, () => undefined);
 };
 
 /** Has to be called from a touch, a click or a key, or the browser says no. */

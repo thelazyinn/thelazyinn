@@ -282,6 +282,12 @@ canvas {
 .js .listen:not(.up) {
   visibility: hidden;
 }
+/* Only where the garden has room for it. The header's sound button is always there. */
+@media (min-width: 75rem) and (min-aspect-ratio: 3 / 2) {
+  .js .listen {
+    display: block;
+  }
+}
 .bubble {
   position: absolute;
   z-index: 4;
@@ -595,10 +601,6 @@ html:has(dialog[open]) {
   }
   .js .words:has(.told) > p:not(.note) {
     display: none;
-  }
-  .js .listen {
-    right: 1rem;
-    bottom: calc(100lvh - 47svh + var(--under));
   }
 }
 @media (max-aspect-ratio: 95 / 100) and (max-height: 38rem) {

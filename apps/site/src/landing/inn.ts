@@ -388,7 +388,7 @@ export class Inn {
     }
     const touch = () => {
       this.touched = performance.now();
-      this.wake();
+      if (this.visible) this.wake();
     };
     addEventListener("scroll", () => this.follow(), { passive: true });
     addEventListener("pointermove", touch, { passive: true });
@@ -469,6 +469,8 @@ export class Inn {
   }
 
   say(thing: Thing, text: string): void {
+    // Somebody may still have a line to say when you have already left their room.
+    if (thing.room.index !== this.current) return;
     this.speaking = thing;
     this.spoken.textContent = text;
     this.unwritten.textContent = text;
@@ -1173,7 +1175,11 @@ export class Inn {
       (this.kind === "wide" ||
         Math.abs(on.middle[0] - this.facing(room)) * this.unit < this.width / 2);
     if (calm.matches) {
-      for (const tag of room.tags) tag.element.classList.toggle("up", room.open && ready(tag));
+      // No coming and going: one tag stays out until its thing is used.
+      const last = room.tags[room.turn];
+      const out = last && ready(last) ? last : room.tags.find(ready);
+      if (out) room.turn = room.tags.indexOf(out);
+      for (const tag of room.tags) tag.element.classList.toggle("up", room.open && tag === out);
       return;
     }
     const current = room.tags[room.turn];

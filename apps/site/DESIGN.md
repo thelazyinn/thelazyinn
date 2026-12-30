@@ -14,7 +14,7 @@ Every page except the docs is part of a paper pop-up book, drawn with thick ink 
 - **Words arrive with the pencil.** A speech bubble is written letter by letter in time with its sound. No writing sound without writing.
 - **The bookshelf.** The last room holds every feature, one book for each group, with the words in `src/data/features.ts`. A book opens as a spread over the room and has its own address.
 - **Plainer pages** (`/download`, `/changelog`, `/privacy`, `/terms`) use the same paper, and a room's wall colour and wallpaper, with no canvas. Download and Changelog have one still picture. Privacy and Terms have none.
-- **Light to run.** No live SVG filters or CSS animations: paper, shadows and wobble are baked into pictures, one canvas draws them, a resting room redraws six times a second, and it stops when hidden or left alone. Check idle CPU after changing the engine.
+- **Light to run.** No live SVG filters and no CSS animation that keeps running (a tag popping out and a book opening each play once): paper, shadows and wobble are baked into pictures, one canvas draws them, a resting room redraws six times a second, and it stops when hidden or left alone. Check idle CPU after changing the engine.
 - **For everybody.** Every thing is a real button, and Enter does what dragging does. Reduced motion cuts between rooms. Without scripts, each room is a section with a still picture.
 - **Files.** `art/draw.mjs` (drawings), `art/bake.mjs` (makes the pictures, needs Chrome), `src/landing/rooms.ts` (what things do and say), `inn.ts` (the engine), `sound.ts`, `landing.css`.
 

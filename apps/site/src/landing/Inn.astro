@@ -183,8 +183,12 @@ const rooms = [
           inn.begin(last);
         }
         openShelf(inn);
+        // Command, Control and Shift open the link somewhere else, as on any page.
+        const elsewhere = (event: Event) =>
+          event instanceof MouseEvent && (event.metaKey || event.ctrlKey || event.shiftKey);
         for (const link of document.querySelectorAll('header a[href="/features"], footer a[href="/features"]')) {
           link.addEventListener("click", (event) => {
+            if (elsewhere(event)) return;
             event.preventDefault();
             inn.toShelf();
             inn.go(last);
@@ -192,6 +196,7 @@ const rooms = [
         }
         for (const [i, link] of stage.querySelectorAll("[data-rooms] a").entries()) {
           link.addEventListener("click", (event) => {
+            if (elsewhere(event)) return;
             event.preventDefault();
             inn.go(i);
           });
