@@ -12,7 +12,7 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const PAD = 26;
 const SCALE = 2;
 const WIDE = { box: [-70, -70, 1740, 1200], scale: 1.6 };
-const TALL = { box: [250, -760, 1300, 1900], scale: 1.3 };
+const TALL = { box: [250, -760, 1300, 2080], scale: 1.3 };
 /** Second states, left out of the still picture of a room. */
 const SECOND =
   /Up$|Down$|Off$|Sing$|Hung$|^flameB|^view(Wood|Peak)|^paint|^note|^steam|^pop$|^cap$/;

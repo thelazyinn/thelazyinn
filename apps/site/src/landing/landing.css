@@ -59,8 +59,10 @@ canvas {
 
 .js #book {
   --stay: 1.55;
+  /* An iPhone also shows the page behind its floating browser bar, below what it calls the full height. */
+  --under: 0px;
   position: relative;
-  height: calc((var(--rooms) - 1) * var(--stay) * 100svh + 100svh);
+  height: calc((var(--rooms) - 1) * var(--stay) * 100svh + 100lvh + var(--under));
 }
 .js .stop {
   position: absolute;
@@ -70,9 +72,21 @@ canvas {
 .js #stage {
   position: sticky;
   top: 0;
-  height: 100svh;
+  /* As tall as the screen gets, so more floor shows when a phone's browser bar slides away. */
+  height: calc(100lvh + var(--under));
   overflow: hidden;
   background: #2b4263;
+}
+@media (hover: none) {
+  .js #book {
+    --under: 5rem;
+  }
+}
+/* Marks where the screen ends while the bar is there. The rooms are laid out down to here. */
+.js .sill {
+  position: absolute;
+  top: 100svh;
+  visibility: hidden;
 }
 .js canvas {
   position: absolute;
@@ -245,7 +259,7 @@ canvas {
   position: absolute;
   z-index: 2;
   right: clamp(1rem, 6vw, 6rem);
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  bottom: calc(100lvh - 100svh + var(--under) + 1.25rem);
   min-height: 2.75rem;
   padding: 0.4375rem 1rem;
   border: 0;
@@ -567,7 +581,7 @@ html:has(dialog[open]) {
   }
   .js .listen {
     right: 1rem;
-    bottom: 53svh;
+    bottom: calc(100lvh - 47svh + var(--under));
   }
 }
 @media (prefers-reduced-motion: reduce) {

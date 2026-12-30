@@ -1,5 +1,5 @@
 {
-  "views": { "wide": [-70, -70, 1740, 1200], "tall": [250, -760, 1300, 1900] },
+  "views": { "wide": [-70, -70, 1740, 1200], "tall": [250, -760, 1300, 2080] },
   "rooms": [
     { "name": "door", "paint": "#2b4263", "door": "gable" },
     { "name": "hallway", "paint": "#eab352", "door": "arch" },

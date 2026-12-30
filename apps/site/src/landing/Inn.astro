@@ -86,6 +86,7 @@ const rooms = [
       <div id="book" style={`--rooms:${rooms.length}`}>
         {rooms.map((room, i) => <i class="stop" id={room.name} style={`--i:${i}`} />)}
         <div id="stage">
+          <span class="sill" aria-hidden="true"></span>
           <canvas aria-hidden="true"></canvas>
           {
             rooms.map((room, i) => {

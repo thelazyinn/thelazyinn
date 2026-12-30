@@ -305,6 +305,7 @@ export class Inn {
   private readonly links: HTMLAnchorElement[];
   private readonly forth: HTMLElement;
   private readonly back: HTMLElement;
+  private readonly sill: HTMLElement;
   private readonly mat: HTMLElement;
   private readonly aside: HTMLElement;
   private readonly plaque: HTMLElement;
@@ -356,6 +357,7 @@ export class Inn {
     this.spoken = stage.querySelector("[data-spoken]") as HTMLElement;
     this.forth = stage.querySelector("[data-forth]") as HTMLElement;
     this.back = stage.querySelector("[data-back]") as HTMLElement;
+    this.sill = stage.querySelector(".sill") as HTMLElement;
     this.mat = stage.querySelector("[data-mat]") as HTMLElement;
     this.aside = stage.querySelector("[data-aside]") as HTMLElement;
     this.plaque = stage.querySelector("[data-plaque]") as HTMLElement;
@@ -512,7 +514,9 @@ export class Inn {
     if (!clientWidth || !clientHeight) return;
     this.width = clientWidth;
     this.height = clientHeight;
-    const tall = clientWidth / clientHeight < 0.95;
+    // The rooms keep their size and place when the browser bar comes and goes.
+    const shown = this.sill.offsetTop || clientHeight;
+    const tall = clientWidth / shown < 0.95;
     const kind = tall ? "tall" : "wide";
     if (kind !== this.kind) {
       this.kind = kind;
@@ -531,10 +535,10 @@ export class Inn {
     canvas.width = Math.round(clientWidth * this.density);
     canvas.height = Math.round(clientHeight * this.density);
     this.unit = tall
-      ? Math.max((clientHeight * 0.64) / 900, clientWidth / 1050)
-      : Math.max(clientWidth / 1600, clientHeight / 900);
+      ? Math.max((shown * 0.64) / 900, clientWidth / 1050)
+      : Math.max(clientWidth / 1600, shown / 900);
     this.left = (clientWidth - 1600 * this.unit) / 2;
-    this.top = clientHeight - 900 * this.unit;
+    this.top = shown - 900 * this.unit;
     this.clear();
     this.follow();
   }
