@@ -123,7 +123,9 @@ export function ModelSheet({
   const [chosen, setChosen] = useState(preferred ?? value?.connectionId);
   const [query, setQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const connectionId = chosen ?? connections?.[0]?.id;
+  // The one to start with may be for something else, such as a service with only voices.
+  const listed = connections?.find((row) => row.id === chosen) ?? connections?.[0];
+  const connectionId = listed?.id;
   const { data: models, error: modelsError } = useQuery(
     "models.list",
     connectionId ? { connectionId, ability } : null,

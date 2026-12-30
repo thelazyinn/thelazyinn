@@ -5,7 +5,15 @@ import { cx } from "../../ui/controls";
 import { useFeedback } from "../../ui/overlays";
 import { STARTERS, type Starter } from "./starters";
 
-async function begin(starter: Starter): Promise<string> {
+/** What was chosen for the story beside who is in it. */
+export type StoryOptions = {
+  folderId?: string | null;
+  personaId?: string | null;
+  /** Null starts with an empty page. */
+  greeting?: null;
+};
+
+async function begin(starter: Starter, options: StoryOptions): Promise<string> {
   const mine = (await ask("characters.list")).find(
     ({ name, tags }) => name === starter.character.name && tags.includes("starter"),
   );
@@ -20,15 +28,17 @@ async function begin(starter: Starter): Promise<string> {
     });
     characterId = made.id;
   }
-  return (await ask("chats.create", { characterIds: [characterId] })).id;
+  return (await ask("chats.create", { characterIds: [characterId], ...options })).id;
 }
 
 /** The people who come with the app. Choosing one begins a story with them. */
 export function StarterList({
   starters = STARTERS,
+  options = {},
   onStarted,
 }: {
   starters?: readonly Starter[];
+  options?: StoryOptions;
   onStarted?: () => void;
 }) {
   const { attempt } = useFeedback();
@@ -39,7 +49,7 @@ export function StarterList({
     if (isStarting.current) return;
     isStarting.current = true;
     setChosen(starter.key);
-    const isDone = await attempt(async () => go("story", await begin(starter)));
+    const isDone = await attempt(async () => go("story", await begin(starter, options)));
     isStarting.current = false;
     setChosen(undefined);
     if (isDone) onStarted?.();

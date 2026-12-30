@@ -77,7 +77,7 @@ export function PresetControls({
           >
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
               <ChevronRight
-                className="size-4 shrink-0 text-muted transition group-open:rotate-90"
+                className="size-4 shrink-0 text-muted transition group-open:rotate-90 motion-reduce:transition-none"
                 aria-hidden
               />
               <span className="min-w-0 flex-1">

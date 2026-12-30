@@ -23,7 +23,6 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Frosted glass is a plain backdrop blur, only on what floats.** Why: glass that bends what is behind it was built and measured, and halved the frame rate on a 120 Hz phone while sheets opened and tabs changed.
 - **Corners come in named sizes**: `part`, `button`, `control`, `card`, `panel`, `sheet` and `box`, plus `tail` for the small corner of a bubble. A computer has small ones, 6 to 16, and phones have round ones with capsule buttons. Only the message box, what floats above it and voice mode are round on both. Why: at mouse size, round buttons, tabs and fields all turn into the same pill. Tailwind's own sizes are switched off. Nested corners run parallel: the inner one is the outer one less the space between them. Why: there were fourteen sizes, and alike things had different ones.
 - **Tabs and choices look different.** Tabs are a track with a raised piece, choices are separate buttons with the chosen one outlined. Why: drawn alike, nobody could tell whether a press shows something or changes a setting.
-- **The iPhone's own text size isn't followed.** The app has text sizes and densities of its own, the same on every device. Why: two settings for one thing would multiply.
 - **How the app looks is written down in `apps/inn/DESIGN.md`.** Decisions are here, what to use when is there.
 
 ## Data

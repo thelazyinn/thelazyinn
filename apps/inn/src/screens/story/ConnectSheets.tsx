@@ -5,6 +5,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Sheet, useFeedback } from "../../ui/overlays";
 import { ConnectionForm } from "../settings/ConnectionForm";
 import { ModelSheet } from "../settings/ModelPicker";
+import type { StoryMeta } from "./useStory";
 
 export type Fixing = {
   step: "connect" | "model";
@@ -16,12 +17,14 @@ export type Fixing = {
 export function ConnectSheets({
   chatId,
   model,
+  cast,
   fixing,
   onChange,
 }: {
   chatId: string;
   /** The story's own model. */
   model: ModelRef | null;
+  cast: StoryMeta["cast"];
   fixing: Fixing | undefined;
   onChange: (fixing: Fixing | undefined) => void;
 }) {
@@ -30,11 +33,16 @@ export function ConnectSheets({
   const [connectionId, setConnectionId] = useState<string>();
   const [opens, setOpens] = useState(0);
 
+  // A character with a model of their own goes on using it, whatever the story has.
+  const speaker = cast.find((one) => one.id === fixing?.failed?.participantId && one.model);
+
   const pick = async (next: ModelRef | null) => {
     const failed = fixing?.failed;
     onChange(undefined);
     await attempt(async () => {
-      if (next && (model || settings?.mainModel)) {
+      if (speaker) {
+        await ask("cast.update", { chatId, id: speaker.id, model: next });
+      } else if (next && (model || settings?.mainModel)) {
         await ask("chats.update", { id: chatId, model: next });
       } else if (next) {
         await saveSettings({ mainModel: next });
@@ -67,9 +75,11 @@ export function ConnectSheets({
       <ModelSheet
         key={opens}
         isOpen={fixing?.step === "model"}
-        value={model}
+        value={speaker?.model ?? model}
         connectionId={connectionId}
-        emptyLabel={settings?.mainModel ? "Use my main model" : undefined}
+        emptyLabel={
+          speaker ? "Same as the story" : settings?.mainModel ? "Use my main model" : undefined
+        }
         ability="text"
         onClose={() => onChange(undefined)}
         onPick={(next) => void pick(next)}

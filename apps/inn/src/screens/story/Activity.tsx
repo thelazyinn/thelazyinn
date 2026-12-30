@@ -150,7 +150,7 @@ export function Activity({
         {failed > 0 && <span className="shrink-0 font-medium text-danger">· {failed} failed</span>}
         <ChevronRight
           className={cx(
-            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring",
+            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
             isOpen && "rotate-90",
           )}
           aria-hidden

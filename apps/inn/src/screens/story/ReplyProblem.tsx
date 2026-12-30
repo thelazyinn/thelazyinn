@@ -36,7 +36,8 @@ export function ReplyProblem({
   const connections = useQuery("connections.list", isWithoutModel ? undefined : null, [
     "connections",
   ]);
-  const needsConnection = isWithoutModel && connections.data?.length === 0;
+  const needsConnection =
+    isWithoutModel && connections.data?.some((row) => row.can.includes("text")) === false;
   const fix = action && action in fixes && !needsConnection ? action : undefined;
   return (
     <div

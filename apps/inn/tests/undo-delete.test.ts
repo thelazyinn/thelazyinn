@@ -117,3 +117,33 @@ it("asks and deletes at once where nothing can be written down", async () => {
   await deleteWithUndo(one, setUp().feedback);
   expect(ask).toHaveBeenCalledExactlyOnceWith("messages.delete", one);
 });
+
+it("puts back a message whose Undo is pressed while another one is deleted for good", async () => {
+  const two = { chatId: "a", messageId: "c" };
+  const first = setUp();
+  const second = setUp();
+  await deleteWithUndo(one, first.feedback);
+  await deleteWithUndo(two, second.feedback);
+  let finish = () => {};
+  ask.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+  first.notice.gone();
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(3));
+  second.notice.undo();
+  finish();
+  await vi.waitFor(() => expect(left()).toEqual([]));
+  expect(ask).toHaveBeenCalledWith("messages.restore", two);
+  expect(ask).not.toHaveBeenCalledWith("messages.delete", two);
+});
+
+it("offers no Undo when the story went on before the message was gone", async () => {
+  const { feedback } = setUp();
+  let finish = () => {};
+  ask.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+  const deleting = deleteWithUndo(one, feedback);
+  const ending = endUndo("a");
+  finish();
+  await Promise.all([deleting, ending]);
+  expect(feedback.toast).not.toHaveBeenCalled();
+  expect(left()).toEqual([]);
+  expect(ask).toHaveBeenLastCalledWith("messages.delete", one);
+});

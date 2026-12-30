@@ -16,7 +16,7 @@ Exact values live in the code, so change them there: colors, sizes, corners and 
 | | Phone | Tablet | Computer |
 | :--- | :--- | :--- | :--- |
 | Told apart by | touch, shorter side under 600 | touch, 600 and up | a mouse |
-| Main pages | floating bar with five tabs | rail on the left when 768 or wider | rail on the left, which widens to show names beside the icons |
+| Main pages | floating bar with five tabs | rail on the left when 768 or wider | rail on the left |
 | Story and its list | one at a time | side by side when 768 or wider | side by side, the list folds with `Cmd+B` |
 | Story details | bottom sheet | sheet, docked from 1024 | docked from 1024, closed at first, `Cmd+\` |
 | Pages change with | a slide or a fade | a fade | no movement |

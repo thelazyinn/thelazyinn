@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useQuery } from "../lib/engine";
-import { go } from "../lib/nav";
+import { go, isCovered } from "../lib/nav";
 import { useSettings } from "../lib/settings";
 import { startTour } from "../lib/tour";
 import { cx } from "../ui/controls";
@@ -51,6 +51,8 @@ export function CommandPalette() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen((was) => {
+          // It could lead away from a sheet that holds typed text.
+          if (!was && isCovered()) return was;
           const next = !was;
           if (next) {
             setQuery("");

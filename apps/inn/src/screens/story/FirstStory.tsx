@@ -19,7 +19,7 @@ export function FirstStory() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-2 py-6">
       <div className="flex flex-col items-center text-center">
         <Drawing name="hearth" className="mb-2 h-24" />
-        <h2 className="font-reading text-lg font-semibold tracking-tight">
+        <h2 className="font-reading text-xl font-semibold tracking-tight">
           Meet someone at the inn
         </h2>
         <p className="mt-1 text-sm text-muted text-pretty">

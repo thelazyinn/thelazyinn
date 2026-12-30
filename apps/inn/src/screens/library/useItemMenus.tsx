@@ -60,6 +60,7 @@ export function useCopy() {
         const { id: _id, avatarHash, ...fields } = await ask("characters.get", { id });
         const made = await ask("characters.save", {
           ...fields,
+          copyFromId: id,
           name: copyName(fields.name),
           avatar: await pictureOf(avatarHash),
         });

@@ -114,21 +114,23 @@ function MoveSheet({ story, onClose }: { story?: StoryRef; onClose: () => void }
   const { attempt } = useFeedback();
   const folders = useQuery("folders.list", story ? undefined : null, ["folders"]);
   const [name, setName] = useState("");
+  const close = () => {
+    setName("");
+    onClose();
+  };
   const move = async (folderId: string | null) => {
-    if (story && (await attempt(() => ask("chats.update", { id: story.id, folderId })))) onClose();
+    if (story && (await attempt(() => ask("chats.update", { id: story.id, folderId })))) close();
   };
   const moveToNew = async () => {
     const isMade = await attempt(async () => {
       const { id } = await ask("folders.save", { name: name.trim() });
       if (story) await ask("chats.update", { id: story.id, folderId: id });
     });
-    if (!isMade) return;
-    setName("");
-    onClose();
+    if (isMade) close();
   };
   const options = [{ id: null, name: "No folder" }, ...(folders.data ?? [])];
   return (
-    <Sheet isOpen={story !== undefined} onClose={onClose} title="Move to folder">
+    <Sheet isOpen={story !== undefined} onClose={close} title="Move to folder" asksFirst>
       {folders.error && <p className="text-sm text-danger">Couldn't load your folders.</p>}
       <ul className="flex flex-col gap-1">
         {options.map((folder) => {

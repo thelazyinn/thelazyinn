@@ -376,7 +376,13 @@ export function StoryView({
           onReplacing={setReplacing}
           onInspect={() => setInspecting(true)}
         />
-        <ConnectSheets chatId={chatId} model={meta.model} fixing={fixing} onChange={setFixing} />
+        <ConnectSheets
+          chatId={chatId}
+          model={meta.model}
+          cast={meta.cast}
+          fixing={fixing}
+          onChange={setFixing}
+        />
         <CharacterPeek member={peeked} isOpen={isPeeking} onClose={() => setPeeking(false)} />
         <MissingLooksSheet
           key={missingLooks?.messageId}

@@ -9,7 +9,7 @@ import { useFolderMenu } from "./useFolderMenu";
 /** Every folder that stories sit in, and a place to make one. */
 export function FoldersSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   return (
-    <Sheet isOpen={isOpen} onClose={onClose} title="Folders">
+    <Sheet isOpen={isOpen} onClose={onClose} title="Folders" asksFirst>
       <Folders />
     </Sheet>
   );

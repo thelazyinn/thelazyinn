@@ -226,6 +226,17 @@ describe("a turn", () => {
     expect(await texts()).toEqual(before.slice(0, -1));
   });
 
+  it("puts a deleted note back where it stood", async () => {
+    const { engine } = await connected();
+    const chatId = await tale(engine, "Mara");
+    for (const text of ["A", "B", "C"]) await engine.request("notes.save", { chatId, text });
+    const notes = async () => (await engine.request("chats.open", { id: chatId })).notes;
+    const id = (await notes())[0]?.id ?? "";
+    const place = await engine.request("notes.delete", { chatId, id });
+    await engine.request("notes.save", { chatId, text: "A", place });
+    expect((await notes()).map(({ text }) => text)).toEqual(["A", "B", "C"]);
+  });
+
   it("keeps the user's message when the request fails, and leaves no empty reply", async () => {
     const { engine, ai } = await connected();
     const chatId = await tale(engine, "Mara");

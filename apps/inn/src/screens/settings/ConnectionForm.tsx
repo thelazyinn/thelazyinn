@@ -6,7 +6,7 @@ import { describeError, type ErrorText } from "../../lib/errors";
 import { openGuide, openPage } from "../../lib/guides";
 import { Button, Chip, Choice, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
-import { CancelButton, useFeedback } from "../../ui/overlays";
+import { CancelButton, useFeedback, useKeepsText } from "../../ui/overlays";
 import { ABILITY_LABELS, abilityWords, findServices } from "./abilities";
 import {
   CUSTOM,
@@ -66,6 +66,8 @@ function LoadedForm({
   const [problem, setProblem] = useState<ErrorText>();
   const [missing, setMissing] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
+  const [hasLeftText, setHasLeftText] = useState(false);
+  useKeepsText(serviceId === null && hasLeftText);
   const isShown = useRef(true);
   useEffect(() => {
     isShown.current = true;
@@ -96,6 +98,13 @@ function LoadedForm({
     setBaseUrl(next.baseUrl);
     setProtocol(next.protocol);
     setUsesKey(next.usesKey);
+  };
+
+  const showServices = () => {
+    setHasLeftText(
+      key.trim() !== "" || name !== (service?.name ?? "") || baseUrl !== (service?.baseUrl ?? ""),
+    );
+    setServiceId(null);
   };
 
   const submit = async (event: FormEvent) => {
@@ -210,7 +219,7 @@ function LoadedForm({
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
       {!existing && !savedId && (
-        <Button look="quiet" size="sm" className="self-start" onClick={() => setServiceId(null)}>
+        <Button look="quiet" size="sm" className="self-start" onClick={showServices}>
           <ChevronLeft aria-hidden />
           All services
         </Button>

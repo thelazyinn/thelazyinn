@@ -40,13 +40,17 @@ function NoteRow({ chatId, note }: { chatId: string; note: StoryMeta["notes"][nu
   const { attempt, toast } = useFeedback();
   const [text, setText] = useState(note.text);
   const remove = async () => {
-    if (!(await attempt(() => ask("notes.delete", { chatId, id: note.id })))) return;
+    let place: { sortOrder: number; createdAt: number } | undefined;
+    const isGone = await attempt(async () => {
+      place = await ask("notes.delete", { chatId, id: note.id });
+    });
+    if (!isGone) return;
     toast("Note deleted", {
       action: {
         label: "Undo",
         onPress: () =>
           void attempt(() =>
-            ask("notes.save", { chatId, text: note.text, isEnabled: note.isEnabled }),
+            ask("notes.save", { chatId, text: note.text, isEnabled: note.isEnabled, place }),
           ),
       },
     });

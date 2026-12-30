@@ -9,7 +9,7 @@ import { ErrorState, Loading, Portrait } from "../../ui/layout";
 import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { useImporter } from "../library/Importer";
 import { PersonaSheet } from "../library/PersonaSheet";
-import { StarterList } from "./StarterList";
+import { StarterList, type StoryOptions } from "./StarterList";
 import { STARTERS } from "./starters";
 import { matchQuery } from "./triggers";
 
@@ -48,14 +48,17 @@ export function NewStorySheet({
   const toggle = (id: string) =>
     setChosen((all) => (all.includes(id) ? all.filter((one) => one !== id) : [...all, id]));
 
+  const options: StoryOptions = {
+    folderId,
+    ...(start === "blank" && { greeting: null }),
+    ...(persona !== DEFAULT && { personaId: persona === NONE ? null : persona }),
+  };
   const create = async () => {
     setBusy(true);
     const done = await attempt(async () => {
       const { id } = await ask("chats.create", {
         characterIds: chosen,
-        folderId,
-        ...(start === "blank" && { greeting: null }),
-        ...(persona !== DEFAULT && { personaId: persona === NONE ? null : persona }),
+        ...options,
       });
       go("story", id);
     });
@@ -221,7 +224,7 @@ export function NewStorySheet({
       {characters.data && characters.data.length <= STARTERS.length && starters.length > 0 && (
         <section className="mt-5 first:mt-0">
           <h3 className="mb-2 text-label font-medium">Or begin with someone from the inn</h3>
-          <StarterList starters={starters} onStarted={onClose} />
+          <StarterList starters={starters} options={options} onStarted={onClose} />
         </section>
       )}
       {characters.data?.length === 0 && <div className="mt-4 first:mt-0">{others}</div>}

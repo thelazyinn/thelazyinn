@@ -93,8 +93,16 @@ export async function connect(url) {
     if (message.error) entry.reject(new Error(message.error.message));
     else entry.resolve(message.result);
   };
+  // A window that closes never answers what it was still asked.
+  let isClosed = false;
+  socket.onclose = () => {
+    isClosed = true;
+    for (const { reject } of pending.values()) reject(new Error("The window closed"));
+    pending.clear();
+  };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (isClosed) return reject(new Error("The window closed"));
       const id = next++;
       pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));

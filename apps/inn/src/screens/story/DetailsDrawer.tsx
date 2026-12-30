@@ -114,7 +114,10 @@ function FoldableBlock({
         className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left transition-colors hover:text-primary"
       >
         <ChevronRight
-          className={cx("size-4 shrink-0 text-muted transition-transform", isOpen && "rotate-90")}
+          className={cx(
+            "size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none",
+            isOpen && "rotate-90",
+          )}
           aria-hidden
         />
         <div className="min-w-0 flex-1">
@@ -769,7 +772,10 @@ function TitleField({ chatId, title }: { chatId: string; title: string }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           onBlur={save}
-          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+          onKeyDown={(event) => {
+            // Enter also picks a word where an input method offers several.
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+          }}
         />
       )}
     </Field>

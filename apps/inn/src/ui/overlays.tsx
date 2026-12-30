@@ -44,7 +44,9 @@ export const LOSE_CHANGES = {
 function useTyped() {
   const before = useRef(new Map<HTMLInputElement | HTMLTextAreaElement, string>());
   const forget = useCallback(() => before.current.clear(), []);
+  const keeps = useRef(false);
   return {
+    keeps,
     onFocusCapture: ({ target }: FocusEvent) => {
       const isField =
         target instanceof HTMLTextAreaElement ||
@@ -53,6 +55,7 @@ function useTyped() {
       if (isField && !before.current.has(target)) before.current.set(target, target.value);
     },
     hasTyped: () =>
+      keeps.current ||
       [...before.current].some(([field, value]) => field.isConnected && field.value !== value),
     forget,
   };
@@ -73,6 +76,19 @@ const SheetHost = createContext<{
 } | null>(null);
 
 const SheetLeave = createContext<() => void>(() => {});
+const SheetKeeps = createContext<RefObject<boolean> | null>(null);
+
+/** Tells the sheet that a form in it still holds typed text whose fields aren't on screen. */
+export function useKeepsText(keeps: boolean): void {
+  const holder = useContext(SheetKeeps);
+  useEffect(() => {
+    if (!holder || !keeps) return;
+    holder.current = true;
+    return () => {
+      holder.current = false;
+    };
+  }, [holder, keeps]);
+}
 
 /** The Cancel button of a sheet. Like every other way out, it asks when typed text would be lost. */
 export function CancelButton({
@@ -136,7 +152,7 @@ function SheetPage({
   const { confirm } = useFeedback();
   const titleId = useId();
   const back = useRef<HTMLButtonElement>(null);
-  const { hasTyped, forget, onFocusCapture } = useTyped();
+  const { hasTyped, keeps, forget, onFocusCapture } = useTyped();
   const losesText = () => asksFirst && (isChanged || hasTyped());
   const leave = () => {
     if (!isDismissible) return;
@@ -176,34 +192,36 @@ function SheetPage({
   if (!isOpen || !host?.element) return null;
   return createPortal(
     <SheetLeave value={leave}>
-      <section
-        ref={section}
-        aria-labelledby={titleId}
-        data-sheet-page
-        onFocusCapture={onFocusCapture}
-        className="inn-sheet-page flex min-h-0 flex-1 flex-col"
-      >
-        <header className="flex items-center gap-1.5 py-2 pr-4 pl-2 md:border-b md:border-hairline md:py-3">
-          {isDismissible && (
-            <IconButton ref={back} label="Back" size="sm" onClick={leave}>
-              <ArrowLeft />
-            </IconButton>
+      <SheetKeeps value={keeps}>
+        <section
+          ref={section}
+          aria-labelledby={titleId}
+          data-sheet-page
+          onFocusCapture={onFocusCapture}
+          className="inn-sheet-page flex min-h-0 flex-1 flex-col"
+        >
+          <header className="flex items-center gap-1.5 py-2 pr-4 pl-2 md:border-b md:border-hairline md:py-3">
+            {isDismissible && (
+              <IconButton ref={back} label="Back" size="sm" onClick={leave}>
+                <ArrowLeft />
+              </IconButton>
+            )}
+            <h2 id={titleId} className={SHEET_TITLE}>
+              {title}
+            </h2>
+            {guide && <Guide page={guide} about={title} />}
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5 md:px-6 md:py-4">
+            {description && <p className="mb-4 text-sm text-muted">{description}</p>}
+            {children}
+          </div>
+          {footer && (
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12 touch:max-md:[&>button]:flex-1">
+              {footer}
+            </footer>
           )}
-          <h2 id={titleId} className={SHEET_TITLE}>
-            {title}
-          </h2>
-          {guide && <Guide page={guide} about={title} />}
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5 md:px-6 md:py-4">
-          {description && <p className="mb-4 text-sm text-muted">{description}</p>}
-          {children}
-        </div>
-        {footer && (
-          <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12 touch:max-md:[&>button]:flex-1">
-            {footer}
-          </footer>
-        )}
-      </section>
+        </section>
+      </SheetKeeps>
     </SheetLeave>,
     host.element,
   );
@@ -240,7 +258,7 @@ function RootSheet({
   useEffect(() => (open ? dimPage() : undefined), [open]);
 
   const feedback = useContext(FeedbackContext);
-  const { hasTyped, forget, onFocusCapture } = useTyped();
+  const { hasTyped, keeps, forget, onFocusCapture } = useTyped();
   useEffect(() => {
     if (!open) forget();
   }, [open, forget]);
@@ -301,42 +319,44 @@ function RootSheet({
                 onFocusCapture={onFocusCapture}
               >
                 <SheetLeave value={cancel}>
-                  <SheetHost value={host}>
-                    <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-                      {isDismissible && (
-                        <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
-                      )}
-                    </div>
-                    <div className={main}>
-                      <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-3 touch:pl-5">
-                        <BDrawer.Title className={SHEET_TITLE}>{title}</BDrawer.Title>
-                        {guide && <Guide page={guide} about={title} />}
+                  <SheetKeeps value={keeps}>
+                    <SheetHost value={host}>
+                      <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
                         {isDismissible && (
-                          <BDrawer.Close
-                            render={
-                              <IconButton label="Close" size="sm">
-                                <X />
-                              </IconButton>
-                            }
-                          />
+                          <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
                         )}
-                      </header>
-                      <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
-                        {description && (
-                          <BDrawer.Description className="mb-4 text-sm text-muted">
-                            {description}
-                          </BDrawer.Description>
+                      </div>
+                      <div className={main}>
+                        <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-3 touch:pl-5">
+                          <BDrawer.Title className={SHEET_TITLE}>{title}</BDrawer.Title>
+                          {guide && <Guide page={guide} about={title} />}
+                          {isDismissible && (
+                            <BDrawer.Close
+                              render={
+                                <IconButton label="Close" size="sm">
+                                  <X />
+                                </IconButton>
+                              }
+                            />
+                          )}
+                        </header>
+                        <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
+                          {description && (
+                            <BDrawer.Description className="mb-4 text-sm text-muted">
+                              {description}
+                            </BDrawer.Description>
+                          )}
+                          {children}
+                        </BDrawer.Content>
+                        {footer && (
+                          <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
+                            {footer}
+                          </footer>
                         )}
-                        {children}
-                      </BDrawer.Content>
-                      {footer && (
-                        <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
-                          {footer}
-                        </footer>
-                      )}
-                    </div>
-                    <div ref={setElement} className="contents" />
-                  </SheetHost>
+                      </div>
+                      <div ref={setElement} className="contents" />
+                    </SheetHost>
+                  </SheetKeeps>
                 </SheetLeave>
               </BDrawer.Popup>
             </BDrawer.Viewport>
@@ -368,37 +388,39 @@ function RootSheet({
           onFocusCapture={onFocusCapture}
         >
           <SheetLeave value={cancel}>
-            <SheetHost value={host}>
-              <div className={main}>
-                <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
-                  <BDialog.Title className={SHEET_TITLE}>{title}</BDialog.Title>
-                  {guide && <Guide page={guide} about={title} />}
-                  {isDismissible && (
-                    <BDialog.Close
-                      render={
-                        <IconButton label="Close" size="sm">
-                          <X />
-                        </IconButton>
-                      }
-                    />
+            <SheetKeeps value={keeps}>
+              <SheetHost value={host}>
+                <div className={main}>
+                  <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
+                    <BDialog.Title className={SHEET_TITLE}>{title}</BDialog.Title>
+                    {guide && <Guide page={guide} about={title} />}
+                    {isDismissible && (
+                      <BDialog.Close
+                        render={
+                          <IconButton label="Close" size="sm">
+                            <X />
+                          </IconButton>
+                        }
+                      />
+                    )}
+                  </header>
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+                    {description && (
+                      <BDialog.Description className="mb-4 text-sm text-muted">
+                        {description}
+                      </BDialog.Description>
+                    )}
+                    {children}
+                  </div>
+                  {footer && (
+                    <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
+                      {footer}
+                    </footer>
                   )}
-                </header>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-                  {description && (
-                    <BDialog.Description className="mb-4 text-sm text-muted">
-                      {description}
-                    </BDialog.Description>
-                  )}
-                  {children}
                 </div>
-                {footer && (
-                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
-                    {footer}
-                  </footer>
-                )}
-              </div>
-              <div ref={setElement} className="contents" />
-            </SheetHost>
+                <div ref={setElement} className="contents" />
+              </SheetHost>
+            </SheetKeeps>
           </SheetLeave>
         </BDialog.Popup>
       </BDialog.Portal>
@@ -736,6 +758,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     return {
       confirm: (next) =>
         new Promise((resolve) => {
+          // One that takes the place of another answers it with no.
+          answer.current?.(false);
           answer.current = resolve;
           const everywhere = next.isShared && isSyncOn();
           setQuestion(

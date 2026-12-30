@@ -326,6 +326,18 @@ try {
     };
     const sheets = () => page.evaluate("document.querySelectorAll('[role=dialog]').length");
     const inside = () => page.evaluate("document.querySelectorAll('[data-sheet-page]').length");
+    // Leaves the form that the step before left open.
+    await page.go("stories");
+    await waitUntil("the old form to go", async () => (await sheets()) === 0);
+    await page.go("settings/connections");
+    await page.click("Add a connection");
+    await page.click("Custom address");
+    await page.type("Key", KEY);
+    await page.click("All services");
+    await page.click("Cancel", "[role=dialog] button");
+    await page.click("Discard changes");
+    await waitUntil("the sheet to close", async () => (await sheets()) === 0);
+
     await page.go("stories/new");
     await page.click("New persona");
     await waitUntil("the name to have the focus", () =>

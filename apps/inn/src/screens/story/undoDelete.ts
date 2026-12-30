@@ -6,9 +6,18 @@ type Message = { chatId: string; messageId: string };
 /** `isBack` when Undo was pressed, and the story was too busy to put it back at once. */
 type Deleted = Message & { isBack?: true };
 
+type Waiting = {
+  chatId: string;
+  /** Settles once the message is deleted, or couldn't be. */
+  begun: Promise<unknown>;
+  /** The story went on before the notice was there. */
+  isEnded?: true;
+  close: () => void;
+};
+
 const KEY = "inn.deleted";
 /** Those whose Undo is still on screen, with what takes it away. */
-const waiting = new Map<string, { chatId: string; close: () => void }>();
+const waiting = new Map<string, Waiting>();
 
 export const DELETE_FOR_GOOD = {
   title: "Delete this message?",
@@ -53,12 +62,15 @@ export async function deleteWithUndo(
     await attempt(() => ask("messages.delete", { chatId, messageId }));
     return;
   }
-  waiting.set(messageId, { chatId, close: () => {} });
-  if (!(await attempt(() => ask("messages.delete", { chatId, messageId, canUndo: true })))) {
+  const begun = attempt(() => ask("messages.delete", { chatId, messageId, canUndo: true }));
+  const one: Waiting = { chatId, begun, close: () => {} };
+  waiting.set(messageId, one);
+  if (!(await begun)) {
     waiting.delete(messageId);
     return forget(messageId);
   }
-  const close = toast("Message deleted", {
+  if (one.isEnded) return;
+  one.close = toast("Message deleted", {
     action: {
       label: "Undo",
       onPress: () => {
@@ -78,7 +90,6 @@ export async function deleteWithUndo(
       if (waiting.delete(messageId)) void finishDeleting();
     },
   });
-  waiting.set(messageId, { chatId, close });
 }
 
 let last: Promise<void> = Promise.resolve();
@@ -86,8 +97,11 @@ let last: Promise<void> = Promise.resolve();
 /** Deletes for good what can't be undone any more, and puts back what was undone. */
 function finishDeleting(): Promise<void> {
   last = last.then(async () => {
-    for (const { chatId, messageId, isBack } of read()) {
-      if (waiting.has(messageId)) continue;
+    for (const { messageId } of read()) {
+      // Read again each time, because Undo can be pressed while another one is deleted.
+      const one = read().find((next) => next.messageId === messageId);
+      if (!one || waiting.has(messageId)) continue;
+      const { chatId, isBack } = one;
       try {
         await ask(isBack ? "messages.restore" : "messages.delete", { chatId, messageId });
       } catch (error) {
@@ -108,9 +122,11 @@ function finishDeleting(): Promise<void> {
 export async function endUndo(chatId: string): Promise<void> {
   const ended = [...waiting].filter(([, one]) => one.chatId === chatId);
   if (ended.length === 0) return;
-  for (const [messageId, { close }] of ended) {
+  for (const [, one] of ended) one.isEnded = true;
+  await Promise.all(ended.map(([, { begun }]) => begun));
+  for (const [messageId, one] of ended) {
     waiting.delete(messageId);
-    close();
+    one.close();
   }
   await finishDeleting();
 }

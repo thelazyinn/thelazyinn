@@ -58,7 +58,7 @@ function PersonaList() {
     const shown = data.filter((one) => matchesQuery(query, one.name, one.description));
     body = (
       <>
-        {data.length > 5 && (
+        {(data.length > 5 || query !== "") && (
           <div className="mb-3 flex">
             <SearchBox value={query} onChange={setQuery} label="Search personas" />
           </div>
