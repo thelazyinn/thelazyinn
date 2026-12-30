@@ -1,5 +1,8 @@
 import type { HeardSound, SoundLevel, TalkCue } from "@thelazyinn/core";
 
+import type { SoundLostError } from "../../lib/phoneSpeakers";
+import type { OpenSpeaker, Speaker } from "../../lib/speaker";
+
 /** What the background makes room for. */
 export type Room = "open" | "voice" | "microphone";
 
@@ -26,7 +29,7 @@ const LET_GO = 0.25;
 type Bed = { gain: GainNode; source?: AudioBufferSourceNode };
 type Effect = { gain: GainNode; source: AudioBufferSourceNode };
 type Deps = {
-  open: () => AudioContext;
+  open: OpenSpeaker;
   /** The recording of a background sound. */
   load: (id: string) => Promise<Blob | null>;
 };
@@ -50,7 +53,14 @@ function roomOf(audio: AudioContext): AudioBuffer {
 /** What is heard around the voices: backgrounds that go on, and one effect at a time. */
 export function createScape({ open, load }: Deps) {
   let parts:
-    | { audio: AudioContext; beds: GainNode; duck: GainNode; effects: GainNode; echo: AudioNode }
+    | {
+        speaker: Speaker;
+        audio: AudioContext;
+        beds: GainNode;
+        duck: GainNode;
+        effects: GainNode;
+        echo: AudioNode;
+      }
     | undefined;
   let isClosed = false;
   let isPaused = false;
@@ -67,14 +77,23 @@ export function createScape({ open, load }: Deps) {
     param.setTargetAtTime(to, now, seconds / 3);
   };
 
+  /** Laid again when the scene is set the next time. */
+  const lost = (error: SoundLostError) => {
+    parts = undefined;
+    playing = undefined;
+    beds.clear();
+    console.warn("The background sound stopped", error);
+  };
+
   const start = () => {
     if (parts) return parts;
-    const audio = open();
+    const speaker = open(undefined, lost);
+    const audio = speaker.context;
     const out = audio.createDynamicsCompressor();
     out.threshold.value = -6;
     out.ratio.value = 8;
     out.attack.value = 0.003;
-    out.connect(audio.destination);
+    out.connect(speaker.out);
     const into = (target: AudioNode, loud: number) => {
       const gain = audio.createGain();
       gain.gain.value = loud;
@@ -87,8 +106,9 @@ export function createScape({ open, load }: Deps) {
     echo.buffer = roomOf(audio);
     echo.connect(effects);
     const duck = into(backgrounds, ROOMS[room].loud);
-    parts = { audio, beds: backgrounds, duck, effects, echo };
-    if (isPaused) void audio.suspend();
+    parts = { speaker, audio, beds: backgrounds, duck, effects, echo };
+    if (isPaused) speaker.rest();
+    else speaker.wake();
     return parts;
   };
 
@@ -193,15 +213,15 @@ export function createScape({ open, load }: Deps) {
     /** Browsers start sound only after a tap, so it gets ready in one when it will be needed. */
     unlock(isNeeded: boolean) {
       if (isNeeded && !isClosed) start();
-      if (!isPaused) void parts?.audio.resume();
+      if (!isPaused) parts?.speaker.wake();
     },
     pause() {
       isPaused = true;
-      void parts?.audio.suspend();
+      parts?.speaker.rest();
     },
     resume() {
       isPaused = false;
-      void parts?.audio.resume();
+      parts?.speaker.wake();
     },
     enter() {
       isClosed = false;
@@ -215,7 +235,7 @@ export function createScape({ open, load }: Deps) {
       parts = undefined;
       playing = undefined;
       beds.clear();
-      setTimeout(() => void old.audio.close(), LET_GO * 2_000);
+      setTimeout(() => old.speaker.close(), LET_GO * 2_000);
     },
   };
 }

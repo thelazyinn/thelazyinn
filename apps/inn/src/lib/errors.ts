@@ -1,4 +1,5 @@
 import { EngineError, type EngineErrorCode, type EngineErrorData } from "@thelazyinn/core";
+import { SoundLostError } from "./phoneSpeakers";
 
 export type ErrorAction =
   | "connections"
@@ -240,6 +241,13 @@ const OWN_WORDS = new Set<EngineErrorCode>([
 
 /** Plain words for any error, whether thrown or saved with a message. */
 export function describeError(error: unknown): ErrorText {
+  if (error instanceof SoundLostError) {
+    return {
+      title: "The sound stopped",
+      help: "The phone took the sound away from the app, perhaps for a call or another app. Try again.",
+      action: "retry",
+    };
+  }
   const data =
     typeof error === "object" && error !== null && "code" in error
       ? (error as EngineErrorData)

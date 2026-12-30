@@ -1,5 +1,6 @@
 import type { Sound } from "@thelazyinn/core";
 import { describe, expect, it, vi } from "vitest";
+import { plainSpeaker } from "../src/lib/speaker";
 import { createPlayer } from "../src/screens/voice/playerStore";
 import { createSamples } from "../src/screens/voice/samples";
 
@@ -79,7 +80,7 @@ describe("samples", () => {
 describe("the player", () => {
   it("plays stretches one after another and ends by itself", async () => {
     const { context, started } = fakeAudio();
-    const player = createPlayer({ open: () => context, onError: () => {} });
+    const player = createPlayer({ open: () => plainSpeaker(context), onError: () => {} });
     void player.play("m1", async () => streamOf([sound(1), sound(2)]));
     expect(player.state()).toEqual({ id: "m1", phase: "loading" });
     await vi.waitFor(() => expect(started).toHaveLength(2));
@@ -92,7 +93,7 @@ describe("the player", () => {
 
   it("asks for more only when little is left to hear", async () => {
     const { context, started } = fakeAudio();
-    const player = createPlayer({ open: () => context, onError: () => {} });
+    const player = createPlayer({ open: () => plainSpeaker(context), onError: () => {} });
     const asked = vi.fn();
     void player.play("m1", async () => streamOf([sound(50), sound(1)], asked));
     await vi.waitFor(() => expect(started).toHaveLength(1));
@@ -105,7 +106,10 @@ describe("the player", () => {
   it("stops the one before when another starts, and tells about failures", async () => {
     const { context, started } = fakeAudio();
     const problems: unknown[] = [];
-    const player = createPlayer({ open: () => context, onError: (error) => problems.push(error) });
+    const player = createPlayer({
+      open: () => plainSpeaker(context),
+      onError: (error) => problems.push(error),
+    });
     void player.play("m1", async () => streamOf([sound(50)]));
     await vi.waitFor(() => expect(started).toHaveLength(1));
     await player.play("m2", async () => {
@@ -117,7 +121,7 @@ describe("the player", () => {
 
   it("knows which line is heard, however many short ones wait behind it", async () => {
     const { context, started } = fakeAudio();
-    const player = createPlayer({ open: () => context, onError: () => {} });
+    const player = createPlayer({ open: () => plainSpeaker(context), onError: () => {} });
     const lines = Array.from({ length: 8 }, () => sound(2));
     void player.play("m1", async () => streamOf([...lines]));
     await vi.waitFor(() => expect(started).toHaveLength(8));
@@ -131,7 +135,7 @@ describe("the player", () => {
   it("plays what it has before it tells about a failure", async () => {
     const { context, started } = fakeAudio();
     const onError = vi.fn();
-    const player = createPlayer({ open: () => context, onError });
+    const player = createPlayer({ open: () => plainSpeaker(context), onError });
     const first = sound(10);
     const asked = vi.fn();
     void player.play(

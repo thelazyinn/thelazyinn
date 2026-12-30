@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { plainSpeaker } from "../src/lib/speaker";
 import { createScape } from "../src/screens/voice/scapePlayer";
 
 /** Just enough of the browser's sound to see which sounds start and stop. */
@@ -42,7 +43,7 @@ function setUp(load: (id: string) => Promise<Blob | null> = async () => new Blob
       return source;
     },
   };
-  const open = vi.fn(() => context as unknown as AudioContext);
+  const open = vi.fn(() => plainSpeaker(context as unknown as AudioContext));
   return { scape: createScape({ open, load }), sources, open };
 }
 const door = { id: "door", file: new Blob(["x"]) };

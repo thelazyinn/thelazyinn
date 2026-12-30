@@ -1,3 +1,4 @@
+import { openSpeaker, type Speaker } from "../../lib/speaker";
 import type { Moment } from "./talkStore";
 
 type Note = {
@@ -42,6 +43,8 @@ const SOUNDS: Record<Moment, readonly Note[]> = {
   ],
 };
 const VOLUME = 0.2;
+/** The longest of them, with its echo. */
+const OVER_AFTER = 4_000;
 
 /** The taps that go with them, in milliseconds on, off, on. */
 export const TAPS: Record<Moment, number[]> = {
@@ -73,10 +76,14 @@ function roomFor(context: AudioContext): ConvolverNode {
 }
 
 export function createTalkSounds() {
-  let context: AudioContext | undefined;
+  let speaker: Speaker | undefined;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
   let into: GainNode | undefined;
   const open = () => {
-    context = new AudioContext();
+    speaker = openSpeaker(undefined, () => {
+      speaker = undefined;
+    });
+    const { context, out } = speaker;
     const soften = context.createBiquadFilter();
     soften.type = "lowpass";
     soften.frequency.value = 1100;
@@ -87,15 +94,17 @@ export function createTalkSounds() {
     const far = context.createGain();
     far.gain.value = 0.55;
     into.connect(soften);
-    soften.connect(context.destination);
-    soften.connect(room).connect(far).connect(context.destination);
-    return context;
+    soften.connect(out);
+    soften.connect(room).connect(far).connect(out);
+    return speaker;
   };
   return {
     play(moment: Moment) {
-      const audio = context ?? open();
+      const { context: audio, wake, idle } = speaker ?? open();
       if (!into) return;
-      void audio.resume();
+      wake();
+      clearTimeout(quiet);
+      quiet = setTimeout(idle, OVER_AFTER);
       for (const { from, to, at = 0, rise, fade, loud } of SOUNDS[moment]) {
         const start = audio.currentTime + 0.01 + at;
         const end = start + rise + fade;
@@ -121,8 +130,9 @@ export function createTalkSounds() {
       }
     },
     close() {
-      void context?.close();
-      context = undefined;
+      clearTimeout(quiet);
+      speaker?.close();
+      speaker = undefined;
     },
   };
 }
