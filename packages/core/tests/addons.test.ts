@@ -1722,10 +1722,16 @@ describe("step 1 review fixes", () => {
     await engine.request("turn.undo", { chatId });
     await expect.poll(() => log.includes("message.deleted:user")).toBe(true);
     log.length = 0;
+    const messageId = msgs[0]?.id ?? "";
+    await engine.request("messages.delete", { chatId, messageId, canUndo: true });
+    await expect.poll(() => log).toEqual(["message.deleted:user"]);
+    // Deleted for good once Undo is gone, which isn't a second message.
+    await engine.request("messages.delete", { chatId, messageId });
     await runCmd(engine, "book", chatId);
     await expect
       .poll(() => log.filter((x) => x.startsWith("library")))
       .toEqual(["library.changed:addon"]);
+    expect(log.filter((x) => x.startsWith("message.deleted"))).toHaveLength(1);
   });
 
   it("keeps a tool's own name in events and saved calls when two addons share a name", async () => {

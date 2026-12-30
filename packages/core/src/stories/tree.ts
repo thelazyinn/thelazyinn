@@ -521,7 +521,13 @@ export async function deleteMessage(
 ): Promise<string | null> {
   const tree = await StoryTree.load(store, chatId);
   const row = tree.get(messageId);
-  if (row.isDeleted) return tree.currentLeafId;
+  if (row.isDeleted) {
+    // Deleted with the original kept: this time it goes as well.
+    const kept =
+      !options.keepOriginal &&
+      (await store.one("SELECT 1 FROM message_originals WHERE messageId = ?", [messageId]));
+    if (!kept) return tree.currentLeafId;
+  }
   const msgRow = await store.one<{ partsJson: string; status: MessageStatus }>(
     "SELECT partsJson, status FROM messages WHERE id = ?",
     [messageId],
