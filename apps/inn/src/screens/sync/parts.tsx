@@ -33,7 +33,7 @@ export function ProgressBar({ value, label }: { value?: number; label: string })
     >
       <div
         className={cx(
-          "h-full rounded-full bg-primary transition-[width] duration-300",
+          "h-full rounded-full bg-primary transition-[width]",
           !isKnown && "w-1/3 motion-safe:animate-pulse",
         )}
         style={isKnown ? { width: `${Math.max(3, Math.round(value * 100))}%` } : undefined}

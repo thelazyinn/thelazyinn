@@ -64,7 +64,7 @@ export function StarterList({
             disabled={chosen !== undefined}
             onClick={() => void start(starter)}
             className={cx(
-              "flex w-full items-center gap-3 rounded-card border border-hairline bg-card p-2 pr-3 text-left transition-[background-color,opacity,scale] hover:bg-accent/55 active:scale-[0.98]",
+              "flex w-full items-center gap-3 rounded-card border border-hairline bg-card p-2 pr-3 text-left transition-[background-color,opacity,scale] hover:bg-accent/55 active:scale-[0.97]",
               chosen !== undefined && chosen !== starter.key && "opacity-40",
             )}
           >

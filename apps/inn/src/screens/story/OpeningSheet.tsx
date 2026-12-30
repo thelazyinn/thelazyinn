@@ -3,7 +3,7 @@ import { LoaderCircle, RefreshCw, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { ask } from "../../lib/engine";
 import { Button, Field, TextArea, TextInput } from "../../ui/controls";
-import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { Problem } from "../pictures/PictureSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 
@@ -21,8 +21,11 @@ export function OpeningSheet({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  if (!isOpen) return null;
-  return <Open chatId={chatId} cast={cast} hasExisting={hasExisting} onClose={onClose} />;
+  return (
+    <SheetPresence>
+      {isOpen && <Open chatId={chatId} cast={cast} hasExisting={hasExisting} onClose={onClose} />}
+    </SheetPresence>
+  );
 }
 
 function Open({

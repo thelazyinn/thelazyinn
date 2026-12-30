@@ -16,7 +16,7 @@ import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, IconButton, Toggle } from "../../ui/controls";
 import { Badge, ListRow } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
-import { Menu, useFeedback } from "../../ui/overlays";
+import { Menu, SheetPresence, useFeedback } from "../../ui/overlays";
 import { SearchBox, useExport } from "./common";
 import { Frame, type Route } from "./Frame";
 import { matchesQuery } from "./logic";
@@ -168,7 +168,9 @@ function PresetPage({ id }: { id: string }) {
         </Menu>
       }
     >
-      {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
+      <SheetPresence>
+        {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
+      </SheetPresence>
       <div className="mb-5 flex flex-col gap-2 px-1">
         {preset.description && (
           <p className="text-label leading-normal text-muted">{preset.description}</p>

@@ -1,5 +1,5 @@
 import { joinLooks, splitLooks } from "@thelazyinn/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Field, TextArea } from "../../ui/controls";
 import { MAX_LOOKS } from "../library/logic";
 import { DraftLooks } from "./PortraitTools";
@@ -12,11 +12,14 @@ export function LooksFields({
   description,
   looks,
   onChange,
+  tools,
 }: {
   name: string;
   description: string;
   looks: string;
   onChange: (looks: string) => void;
+  /** More buttons under the fields. */
+  tools?: ReactNode;
 }) {
   // Kept as typed, because joining and splitting trims the space somebody has just typed.
   const [typed, setTyped] = useState({ looks, ...splitLooks(looks) });
@@ -53,7 +56,10 @@ export function LooksFields({
           />
         )}
       </Field>
-      <DraftLooks name={name} description={description} onDrafted={onChange} />
+      <div className="flex flex-wrap justify-end gap-1">
+        {tools}
+        <DraftLooks name={name} description={description} onDrafted={onChange} />
+      </div>
     </div>
   );
 }

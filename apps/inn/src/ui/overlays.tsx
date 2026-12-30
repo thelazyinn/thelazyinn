@@ -108,6 +108,42 @@ export function CancelButton({
   );
 }
 
+/**
+ * The latest value from while something was open. What it shows often goes the moment it is told to
+ * close, and it would empty and change size on its way out.
+ */
+export function useWhileOpen<T>(isOpen: boolean, value: T): T {
+  const kept = useRef(value);
+  if (isOpen) kept.current = value;
+  return kept.current;
+}
+
+/** Set while a sheet that is only drawn when it is open leaves the screen. */
+const SheetLeaving = createContext<(() => void) | null>(null);
+
+/**
+ * For a sheet that starts afresh each time, so it is only drawn while it is open. Keeps it until it
+ * has slid away.
+ */
+export function SheetPresence({ children }: { children: ReactNode }) {
+  const isHere = Boolean(children);
+  const kept = useWhileOpen(isHere, children);
+  const [state, setState] = useState({ isHere, isGone: !isHere, opened: 0 });
+  if (state.isHere !== isHere) {
+    setState({ isHere, isGone: false, opened: state.opened + Number(isHere) });
+  }
+  const gone = useCallback(
+    () => setState((now) => (now.isHere ? now : { ...now, isGone: true })),
+    [],
+  );
+  if (!isHere && state.isGone) return null;
+  return (
+    <SheetLeaving key={state.opened} value={isHere ? null : gone}>
+      {kept}
+    </SheetLeaving>
+  );
+}
+
 type SheetProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -189,7 +225,9 @@ function SheetPage({
       });
     };
   }, [isOpen, add, firstFocus, forget]);
-  if (!isOpen || !host?.element) return null;
+  const leaving = useContext(SheetLeaving);
+  useEffect(() => leaving?.(), [leaving]);
+  if (!isOpen || leaving || !host?.element) return null;
   return createPortal(
     <SheetLeave value={leave}>
       <SheetKeeps value={keeps}>
@@ -235,11 +273,8 @@ const SHEET_TITLE =
  * awareness via Base UI Drawer), centered modal or right drawer on wide windows.
  */
 function RootSheet({
-  isOpen,
+  isOpen: wantsOpen,
   onClose,
-  title,
-  description,
-  guide,
   side = false,
   isWide: wideModal = false,
   isTall = false,
@@ -247,9 +282,11 @@ function RootSheet({
   firstFocus,
   asksFirst = false,
   isChanged = false,
-  footer,
-  children,
+  ...contents
 }: SheetProps) {
+  const leaving = useContext(SheetLeaving);
+  const isOpen = wantsOpen && !leaving;
+  const { title, description, guide, footer, children } = useWhileOpen(isOpen, contents);
   const isDesktop = useIsWide();
   // A sheet that mounts already open would otherwise skip its entry animation.
   const [isMounted, setIsMounted] = useState(false);
@@ -297,6 +334,7 @@ function RootSheet({
       <BDrawer.Root
         open={open}
         onOpenChange={(open, details) => !open && leave(details.reason)}
+        onOpenChangeComplete={(open) => !open && leaving?.()}
         swipeDirection="down"
       >
         <BDrawer.VirtualKeyboardProvider>
@@ -317,44 +355,49 @@ function RootSheet({
                     : "max-h-[90dvh] touch:mx-2 touch:mb-[var(--inn-sheet-gap)] touch:w-[calc(100%-1rem)] touch:rounded-sheet touch:border touch:pb-0",
                 )}
                 onFocusCapture={onFocusCapture}
+                onTouchStartCapture={(event) => {
+                  event.currentTarget.dataset.held = "";
+                }}
               >
                 <SheetLeave value={cancel}>
                   <SheetKeeps value={keeps}>
                     <SheetHost value={host}>
-                      <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-                        {isDismissible && (
-                          <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
-                        )}
-                      </div>
-                      <div className={main}>
-                        <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-3 touch:pl-5">
-                          <BDrawer.Title className={SHEET_TITLE}>{title}</BDrawer.Title>
-                          {guide && <Guide page={guide} about={title} />}
+                      <SheetLeaving value={null}>
+                        <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
                           {isDismissible && (
-                            <BDrawer.Close
-                              render={
-                                <IconButton label="Close" size="sm">
-                                  <X />
-                                </IconButton>
-                              }
-                            />
+                            <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
                           )}
-                        </header>
-                        <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
-                          {description && (
-                            <BDrawer.Description className="mb-4 text-sm text-muted">
-                              {description}
-                            </BDrawer.Description>
+                        </div>
+                        <div className={main}>
+                          <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-3 touch:pl-5">
+                            <BDrawer.Title className={SHEET_TITLE}>{title}</BDrawer.Title>
+                            {guide && <Guide page={guide} about={title} />}
+                            {isDismissible && (
+                              <BDrawer.Close
+                                render={
+                                  <IconButton label="Close" size="sm">
+                                    <X />
+                                  </IconButton>
+                                }
+                              />
+                            )}
+                          </header>
+                          <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
+                            {description && (
+                              <BDrawer.Description className="mb-4 text-sm text-muted">
+                                {description}
+                              </BDrawer.Description>
+                            )}
+                            {children}
+                          </BDrawer.Content>
+                          {footer && (
+                            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
+                              {footer}
+                            </footer>
                           )}
-                          {children}
-                        </BDrawer.Content>
-                        {footer && (
-                          <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
-                            {footer}
-                          </footer>
-                        )}
-                      </div>
-                      <div ref={setElement} className="contents" />
+                        </div>
+                        <div ref={setElement} className="contents" />
+                      </SheetLeaving>
                     </SheetHost>
                   </SheetKeeps>
                 </SheetLeave>
@@ -367,7 +410,11 @@ function RootSheet({
   }
 
   return (
-    <BDialog.Root open={open} onOpenChange={(next, details) => !next && leave(details.reason)}>
+    <BDialog.Root
+      open={open}
+      onOpenChange={(next, details) => !next && leave(details.reason)}
+      onOpenChangeComplete={(next) => !next && leaving?.()}
+    >
       <BDialog.Portal>
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
@@ -390,35 +437,37 @@ function RootSheet({
           <SheetLeave value={cancel}>
             <SheetKeeps value={keeps}>
               <SheetHost value={host}>
-                <div className={main}>
-                  <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
-                    <BDialog.Title className={SHEET_TITLE}>{title}</BDialog.Title>
-                    {guide && <Guide page={guide} about={title} />}
-                    {isDismissible && (
-                      <BDialog.Close
-                        render={
-                          <IconButton label="Close" size="sm">
-                            <X />
-                          </IconButton>
-                        }
-                      />
+                <SheetLeaving value={null}>
+                  <div className={main}>
+                    <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
+                      <BDialog.Title className={SHEET_TITLE}>{title}</BDialog.Title>
+                      {guide && <Guide page={guide} about={title} />}
+                      {isDismissible && (
+                        <BDialog.Close
+                          render={
+                            <IconButton label="Close" size="sm">
+                              <X />
+                            </IconButton>
+                          }
+                        />
+                      )}
+                    </header>
+                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+                      {description && (
+                        <BDialog.Description className="mb-4 text-sm text-muted">
+                          {description}
+                        </BDialog.Description>
+                      )}
+                      {children}
+                    </div>
+                    {footer && (
+                      <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
+                        {footer}
+                      </footer>
                     )}
-                  </header>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-                    {description && (
-                      <BDialog.Description className="mb-4 text-sm text-muted">
-                        {description}
-                      </BDialog.Description>
-                    )}
-                    {children}
                   </div>
-                  {footer && (
-                    <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
-                      {footer}
-                    </footer>
-                  )}
-                </div>
-                <div ref={setElement} className="contents" />
+                  <div ref={setElement} className="contents" />
+                </SheetLeaving>
               </SheetHost>
             </SheetKeeps>
           </SheetLeave>
@@ -465,7 +514,7 @@ function MenuList({ items }: { items: readonly MenuItem[] }) {
   return (
     <BMenu.Popup
       render={<Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />}
-      className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-card p-1 outline-none touch:min-w-60 touch:p-1.5"
+      className="inn-holdable inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-card p-1 outline-none touch:min-w-60 touch:p-1.5"
     >
       {menuGroups(items).map((group, index) => (
         <BMenu.Group key={group[0]?.label}>

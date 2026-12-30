@@ -6,11 +6,11 @@ import type {
   RewritableField,
 } from "@thelazyinn/core";
 import { AlertTriangle, LoaderCircle, RefreshCw, Sparkles, Wand2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, TextArea, Toggle } from "../../ui/controls";
-import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { Problem } from "../pictures/PictureSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 import { copyName } from "./logic";
@@ -71,8 +71,11 @@ export function CleanupSheet({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  if (!isOpen) return null;
-  return <OpenCleanup character={character} onClose={onClose} />;
+  return (
+    <SheetPresence>
+      {isOpen && <OpenCleanup character={character} onClose={onClose} />}
+    </SheetPresence>
+  );
 }
 
 function OpenCleanup({ character, onClose }: { character: Character; onClose: () => void }) {
@@ -201,18 +204,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
           />
         </div>
 
-        {isRunning && (
-          <p
-            role="status"
-            className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
-          >
-            <LoaderCircle
-              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-              aria-hidden
-            />
-            Tidying up {character.name}…
-          </p>
-        )}
+        {isRunning && <WritingNote>Tidying up {character.name}…</WritingNote>}
 
         {!isRunning && error !== undefined && <Problem error={error} />}
 
@@ -305,6 +297,68 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
   );
 }
 
+/** Says that the AI is at work. */
+export function WritingNote({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
+    >
+      <LoaderCircle
+        className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+        aria-hidden
+      />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** What the AI wrote, to change by hand, with a look at what it replaces. */
+export function OldAndNew({
+  label,
+  original,
+  value,
+  onChange,
+  isDisabled,
+  showsOriginal,
+  onShowOriginal,
+}: {
+  label: string;
+  original: string;
+  value: string;
+  onChange: (value: string) => void;
+  isDisabled: boolean;
+  showsOriginal: boolean;
+  onShowOriginal: (shows: boolean) => void;
+}) {
+  const name = label.toLowerCase();
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-label font-medium text-text">
+          {showsOriginal ? `Original ${name}` : `New ${name}`}
+        </span>
+        <Button size="xs" look="quiet" onClick={() => onShowOriginal(!showsOriginal)}>
+          {showsOriginal ? "Show new" : "Show original"}
+        </Button>
+      </div>
+      {showsOriginal ? (
+        <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-control border border-hairline bg-surface/65 p-3 font-sans text-label leading-relaxed text-muted touch:p-4">
+          {original || "(empty)"}
+        </pre>
+      ) : (
+        <TextArea
+          aria-label={`New ${name}`}
+          rows={7}
+          disabled={isDisabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </>
+  );
+}
+
 /** Rewrites one field of a character card with the helper model, letting the user apply or save as a copy. */
 export function RewriteSheet({
   character,
@@ -315,8 +369,11 @@ export function RewriteSheet({
   field: RewritableField | undefined;
   onClose: () => void;
 }) {
-  if (!field) return null;
-  return <OpenRewrite character={character} field={field} onClose={onClose} />;
+  return (
+    <SheetPresence>
+      {field && <OpenRewrite character={character} field={field} onClose={onClose} />}
+    </SheetPresence>
+  );
 }
 
 function OpenRewrite({
@@ -483,44 +540,21 @@ function OpenRewrite({
           />
         )}
 
-        {isBusy && (
-          <p
-            role="status"
-            className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
-          >
-            <LoaderCircle
-              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-              aria-hidden
-            />
-            Writing a new {label.toLowerCase()}…
-          </p>
-        )}
+        {isBusy && <WritingNote>Writing a new {label.toLowerCase()}…</WritingNote>}
 
         {!isBusy && error !== undefined && <Problem error={error} />}
 
         {hasDraft && (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-label font-medium text-text">
-                {showOriginal ? `Original ${label.toLowerCase()}` : `New ${label.toLowerCase()}`}
-              </span>
-              <Button size="xs" look="quiet" onClick={() => setShowOriginal((v) => !v)}>
-                {showOriginal ? "Show new" : "Show original"}
-              </Button>
-            </div>
-            {showOriginal ? (
-              <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-control border border-hairline bg-surface/65 p-3 font-sans text-label leading-relaxed text-muted touch:p-4">
-                {character[field] || "(empty)"}
-              </pre>
-            ) : (
-              <TextArea
-                aria-label={`New ${label.toLowerCase()}`}
-                rows={7}
-                disabled={isBusy || isSaving}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            )}
+            <OldAndNew
+              label={label}
+              original={character[field]}
+              value={draft}
+              onChange={setDraft}
+              isDisabled={isBusy || isSaving}
+              showsOriginal={showOriginal}
+              onShowOriginal={setShowOriginal}
+            />
             {!showOriginal && isScenario && updateGreeting && draftGreeting !== undefined && (
               <Field label="Updated opening greeting">
                 {(id) => (

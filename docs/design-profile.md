@@ -138,7 +138,7 @@ The project file for the `concentric` design skill. It says what the design shou
 - **Character:** calm, and it can always be interrupted.
 - **Curve:** `cubic-bezier(0.32, 0.72, 0, 1)`, no bounce.
 - **Small delights (Target):** a slight bounce only in friendly moments, such as the welcome or a finished picture. Never on menus, tabs, sheets or pages.
-- **Times, computer / touch in ms:** quick 160/220, fade 200/260, leave 280/380, pop 400/520, sheet 540/680.
+- **Times, computer / touch in ms:** quick 160/220, fade 200/260, leave 280/280, pop 340/380, sheet 400/460.
 - **Pages:** slide on phones, fade on tablets, none on computers. **Sheets:** rise from the bottom on phones.
 - **Reduced motion:** pages and sheets change at once or fade, nothing bounces, loops stop completely, and the page never scrolls by itself with a glide.
 - **Vibration:** light, and people can turn it off.

@@ -5,7 +5,7 @@ import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { Button, Choice, Segments, TextInput } from "../../ui/controls";
 import { ONE_NAME } from "../../ui/ListRow";
-import { ErrorState, Loading, Portrait } from "../../ui/layout";
+import { ErrorState, Portrait } from "../../ui/layout";
 import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { useImporter } from "../library/Importer";
 import { PersonaSheet } from "../library/PersonaSheet";
@@ -29,6 +29,7 @@ export function NewStorySheet({
   const showMature = useSettings()?.showMatureContent === true;
   const characters = useQuery("characters.list", isOpen ? undefined : null, ["characters"]);
   const personas = useQuery("personas.list", isOpen ? undefined : null, ["personas"]);
+  const isReady = !characters.isLoading && !personas.isLoading;
   const { attempt } = useFeedback();
   const [chosen, setChosen] = useState<string[]>([]);
   const [find, setFind] = useState("");
@@ -95,7 +96,7 @@ export function NewStorySheet({
 
   return (
     <Sheet
-      isOpen={isOpen}
+      isOpen={isOpen && isReady}
       onClose={onClose}
       title="New story"
       footer={
@@ -112,7 +113,6 @@ export function NewStorySheet({
         </>
       }
     >
-      {characters.isLoading && <Loading />}
       {characters.error && (
         <ErrorState error={characters.error} onRetry={() => void characters.reload()} />
       )}

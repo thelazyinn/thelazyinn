@@ -19,7 +19,7 @@ import { go, isCovered } from "../lib/nav";
 import { useSettings } from "../lib/settings";
 import { startTour } from "../lib/tour";
 import { cx } from "../ui/controls";
-import { useFeedback } from "../ui/overlays";
+import { useFeedback, useWhileOpen } from "../ui/overlays";
 
 import { ALL_SECTIONS } from "./settings/SettingsScreen";
 
@@ -194,6 +194,7 @@ export function CommandPalette() {
       .slice(0, 14);
   }, [entries, query]);
 
+  const list = useWhileOpen(open, filtered);
   const current = Math.min(active, Math.max(0, filtered.length - 1));
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -238,7 +239,7 @@ export function CommandPalette() {
             </kbd>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-            {filtered.length === 0 ? (
+            {list.length === 0 ? (
               <p className="px-3 py-8 text-center text-label text-muted">No matches found.</p>
             ) : (
               <div
@@ -246,7 +247,7 @@ export function CommandPalette() {
                 aria-label="Quick switcher results"
                 className="flex flex-col gap-0.5"
               >
-                {filtered.map((entry, index) => (
+                {list.map((entry, index) => (
                   <button
                     key={entry.id}
                     type="button"

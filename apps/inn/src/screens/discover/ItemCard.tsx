@@ -70,7 +70,7 @@ export function ItemCard({ card, layout = "grid" }: { card: CardData; layout?: C
             aria-label={`${label} ${card.name}`}
             title={label}
             className={cx(
-              "absolute right-2 bottom-2 z-10 inline-flex size-8 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-button border shadow-[var(--shadow-float)] transition-[background-color,color,border-color,transform] active:scale-90 disabled:active:scale-100",
+              "absolute right-2 bottom-2 z-10 inline-flex size-8 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-button border shadow-[var(--shadow-float)] transition-[background-color,color,border-color,transform] active:scale-95 disabled:active:scale-100",
               card.mark === "installed"
                 ? "border-primary/30 bg-card text-primary"
                 : "border-hairline bg-card text-text hover:border-primary/50 hover:bg-card hover:text-primary",

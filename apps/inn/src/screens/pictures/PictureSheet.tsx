@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, useEngineEvent, usePicture } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { Button, cx, Field, Segments, TextArea } from "../../ui/controls";
-import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { SIZES, type Stage, setReference, stageText } from "./logic";
 
 export type PortraitDraft = {
@@ -59,8 +59,11 @@ export function PictureSheet({
   onClose: () => void;
   onPicked?: (picture: Blob) => void;
 }) {
-  if (!isOpen) return null;
-  return <Open target={target} onClose={onClose} onPicked={onPicked} />;
+  return (
+    <SheetPresence>
+      {isOpen && <Open target={target} onClose={onClose} onPicked={onPicked} />}
+    </SheetPresence>
+  );
 }
 
 function Open({

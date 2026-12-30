@@ -107,8 +107,10 @@
   /* All movement uses these. What moves follows the spring, which settles without a bounce. */
   --inn-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --inn-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --inn-time-sheet: 540ms;
-  --inn-time-pop: 400ms;
+  /* Goes on from a finger that let go, so it starts moving at once. */
+  --inn-release: cubic-bezier(0.32, 0.72, 0, 1);
+  --inn-time-sheet: 400ms;
+  --inn-time-pop: 340ms;
   --inn-time-leave: 280ms;
   --inn-time-fade: 200ms;
   --inn-time-quick: 160ms;
@@ -210,7 +212,7 @@
 /* Hands and longer reading distance: about what iPhone and Android use for the same things. */
 @media (pointer: coarse) {
   :root {
-    --inn-time-sheet: 680ms;
+    --inn-time-sheet: 460ms;
     --inn-time-pop: 380ms;
     --inn-time-leave: 280ms;
     --inn-time-fade: 260ms;
@@ -521,7 +523,6 @@
   from {
     opacity: 0;
     top: 0.55em;
-    filter: blur(2px);
   }
 }
 @keyframes inn-reveal-ink {
@@ -718,6 +719,9 @@
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
   transition: transform var(--inn-time-sheet) var(--inn-spring);
 }
+.inn-drawer-popup[data-held] {
+  transition: transform var(--inn-time-pop) var(--inn-release);
+}
 .inn-drawer-popup[data-swiping] {
   transition: none;
 }
@@ -728,6 +732,10 @@
 .inn-dialog-side[data-ending-style],
 .inn-drawer-popup[data-ending-style] {
   transition-duration: var(--inn-time-leave);
+}
+/* Base UI sets the strength from 0.1 after a fast flick to 1 after a slow one. */
+.inn-drawer-popup[data-swipe-dismiss][data-ending-style] {
+  transition-duration: calc(var(--inn-time-leave) * max(0.5, var(--drawer-swipe-strength, 1)));
 }
 
 .inn-toast {
@@ -742,6 +750,7 @@
 .inn-toast[data-ending-style] {
   opacity: 0;
   transform: translateY(-16px) scale(0.96);
+  transition-duration: var(--inn-time-fade), var(--inn-time-leave);
 }
 
 .inn-addon-window {
@@ -979,6 +988,9 @@
 }
 
 @media (hover: none) {
+  /* A long press would select a control's label, on top of what the press does. */
+  :is(button, summary, label, nav, a[href^="#"]),
+  :is([role="button"], [role="tab"], [role="switch"], [role="menu"], [role="listbox"]),
   .inn-holdable {
     -webkit-user-select: none;
     user-select: none;
@@ -1072,7 +1084,7 @@
   border-radius: 999px;
 }
 .inn-check:active {
-  scale: 0.85;
+  scale: 0.95;
 }
 .inn-check:focus-visible {
   outline: 2px solid var(--inn-primary);
@@ -1307,6 +1319,15 @@
 @keyframes inn-waits {
   50% {
     translate: 0 3px;
+  }
+}
+/* Only shows when something takes longer than usual. */
+.inn-late {
+  animation: inn-late var(--inn-time-fade) 0.8s backwards;
+}
+@keyframes inn-late {
+  from {
+    opacity: 0;
   }
 }
 .inn-said {

@@ -25,7 +25,7 @@ import { screenKind, storyType, useDeviceText, usualStoryType } from "../../lib/
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
 import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
-import { Menu, useFeedback } from "../../ui/overlays";
+import { Menu, SheetPresence, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
@@ -509,7 +509,9 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
           </div>
         </div>
       </Section>
-      {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
+      <SheetPresence>
+        {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
+      </SheetPresence>
     </>
   );
 }

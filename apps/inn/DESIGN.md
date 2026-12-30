@@ -109,8 +109,10 @@ One spring that settles without a bounce, and five times. Phones and tablets are
 
 - In classes use `duration-(--inn-time-…)` with `ease-spring`, in scripts `timing()`, in Motion `settle` and `fade`.
 - Only `transform`, `translate` and `opacity` move. Blur never does.
+- What a finger lets go of goes on at its speed (`--inn-release`, `letGo()`).
 - A sent message leaves the text box and travels to its place in the story.
-- The story and the message box glide along with the keyboard. That one follows the phone's keyboard, not our times.
+- The story and the message box glide along with the keyboard, and the top bar stays where it is. That one follows the phone's keyboard, not our times.
+- A sent message never leaves the story again, not even while it is being saved.
 
 ### From page to page
 

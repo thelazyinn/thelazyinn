@@ -1,5 +1,6 @@
 import { type CastMember, type ChatStyle, type StoredMessage, withoutCues } from "@thelazyinn/core";
 import type { Action, Look, View } from "@thelazyinn/sdk";
+import { AnimatePresence } from "motion/react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
@@ -651,14 +652,16 @@ export const MessageItem = memo(function MessageItem({
       >
         {rendered}
       </PartSlot>
-      {held && (
-        <HoldMenu
-          held={held}
-          items={readyItems(menuItems)}
-          onSelectText={plainText ? () => setSelecting(true) : undefined}
-          onClose={closeHold}
-        />
-      )}
+      <AnimatePresence>
+        {held && (
+          <HoldMenu
+            held={held}
+            items={readyItems(menuItems)}
+            onSelectText={plainText ? () => setSelecting(true) : undefined}
+            onClose={closeHold}
+          />
+        )}
+      </AnimatePresence>
       <Sheet isOpen={isSelecting} onClose={() => setSelecting(false)} title="Select text">
         <p className="select-text whitespace-pre-wrap break-words font-reading text-base leading-relaxed [-webkit-user-select:text]">
           {plainText}

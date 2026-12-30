@@ -2,21 +2,21 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { Button, IconButton, TextInput } from "../../ui/controls";
-import { ErrorState, Loading } from "../../ui/layout";
+import { ErrorState } from "../../ui/layout";
 import { HoldForMenu, Menu, Sheet, useFeedback } from "../../ui/overlays";
 import { useFolderMenu } from "./useFolderMenu";
 
 /** Every folder that stories sit in, and a place to make one. */
 export function FoldersSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const folders = useQuery("folders.list", isOpen ? undefined : null, ["folders"]);
   return (
-    <Sheet isOpen={isOpen} onClose={onClose} title="Folders" asksFirst>
-      <Folders />
+    <Sheet isOpen={isOpen && !folders.isLoading} onClose={onClose} title="Folders" asksFirst>
+      <Folders folders={folders} />
     </Sheet>
   );
 }
 
-function Folders() {
-  const folders = useQuery("folders.list", undefined, ["folders"]);
+function Folders({ folders }: { folders: ReturnType<typeof useQuery<"folders.list">> }) {
   const { attempt } = useFeedback();
   const [name, setName] = useState("");
   const menu = useFolderMenu();
@@ -42,7 +42,6 @@ function Folders() {
           <Plus className="size-4" aria-hidden /> Add
         </Button>
       </form>
-      {folders.isLoading && <Loading />}
       {folders.error && <ErrorState error={folders.error} onRetry={() => void folders.reload()} />}
       {folders.data?.length === 0 && (
         <p className="text-label leading-normal text-muted">
