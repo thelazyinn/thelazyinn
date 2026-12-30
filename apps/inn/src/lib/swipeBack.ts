@@ -12,6 +12,9 @@ const EDGE_PX = 28;
 /** How far the page below starts to the left, as in `inn-page-return`. */
 const UNDER_SHARE = 0.28;
 const FLICK = 0.45;
+const SHORTEST_MS = 120;
+/** How much faster than its average a page may start. */
+const QUICK_START = 2.25;
 
 const hasDrafts = () => window.lazyinnHasDrafts?.() === true;
 
@@ -19,6 +22,21 @@ const hasDrafts = () => window.lazyinnHasDrafts?.() === true;
 export function isFinished(distance: number, speed: number, width: number): boolean {
   if (Math.abs(speed) > FLICK) return speed > 0;
   return distance > width / 2;
+}
+
+/**
+ * How a page goes on once the finger lets go: as fast as the finger was, then slower. `speed` is in
+ * pixels per millisecond towards where it goes, `left` the pixels still to go.
+ */
+export function letGo(
+  speed: number,
+  left: number,
+  full: number,
+): { duration: number; easing: string } {
+  const duration =
+    speed > 0 ? Math.min(full, Math.max(SHORTEST_MS, (left * QUICK_START) / speed)) : full;
+  const slope = left > 0 ? Math.min(QUICK_START, Math.max(1, (speed * duration) / left)) : 1;
+  return { duration, easing: `cubic-bezier(0.32, ${(0.32 * slope).toFixed(3)}, 0.2, 1)` };
 }
 
 type Phase = "start" | "move" | "end" | "cancel";
@@ -57,7 +75,9 @@ export function slide(share: number): Pose {
  */
 function createSwipe() {
   let swipe: "dragging" | "plain" | undefined;
-  let isSettling = false;
+  let settling: Animation[] | undefined;
+  /** A finger that came down while a page was still settling, with where it is now. */
+  let waiting: number | undefined;
 
   const pages = (pose: Pose): [HTMLElement, Styles][] => {
     const over = document.querySelector<HTMLElement>('[data-layer="over"]');
@@ -69,6 +89,7 @@ function createSwipe() {
     ];
   };
   const place = (share: number) => {
+    if (waiting !== undefined) waiting = share;
     if (swipe !== "dragging") return;
     for (const [element, styles] of pages(slide(share))) Object.assign(element.style, styles);
   };
@@ -78,25 +99,37 @@ function createSwipe() {
     }
   };
 
-  const settle = async (share: number, isBack: boolean) => {
-    isSettling = true;
-    const { duration, easing } = timing("leave");
+  const settle = async (share: number, isBack: boolean, speed: number) => {
     const left = isBack ? 1 - share : share;
-    const options = { duration: Math.max(120, duration * left), easing, fill: "forwards" } as const;
+    const full = Math.max(SHORTEST_MS, timing("leave").duration * left);
+    const options = {
+      ...letGo(isBack ? speed : -speed, left * window.innerWidth, full),
+      fill: "forwards",
+    } as const;
     const moves = pages(slide(isBack ? 1 : 0)).map(([element, styles]) =>
       element.animate(styles, options),
     );
+    settling = moves;
     await Promise.allSettled(moves.map((move) => move.finished));
     clear();
     if (isBack) await leaveBySwipe();
     else swipeLayers.drop();
     for (const move of moves) move.cancel();
     clear();
-    isSettling = false;
+    settling = undefined;
+    if (waiting === undefined) return;
+    const now = waiting;
+    waiting = undefined;
+    start();
+    place(now);
   };
 
   const start = () => {
-    if (isSettling) return;
+    if (settling) {
+      waiting = 0;
+      for (const move of settling) move.finish();
+      return;
+    }
     const here = parsePlace(window.location.hash);
     const target = backFrom(here);
     const hasOnTop = isCovered();
@@ -110,7 +143,8 @@ function createSwipe() {
     if (target && !isPlain) swipeLayers.show(target);
   };
 
-  const finish = (share: number, isBack: boolean) => {
+  const finish = (share: number, isBack: boolean, speed = 0) => {
+    waiting = undefined;
     const done = swipe;
     swipe = undefined;
     if (!done) return;
@@ -118,13 +152,13 @@ function createSwipe() {
       if (isBack) handleNativeBack();
     } else if (isBack && hasDrafts()) {
       // Something was typed, or dictated, while the finger moved.
-      void settle(share, false).then(handleNativeBack);
+      void settle(share, false, speed).then(handleNativeBack);
     } else {
-      void settle(share, isBack);
+      void settle(share, isBack, speed);
     }
   };
 
-  return { start, place, finish, state: () => (isSettling ? "settling" : swipe) };
+  return { start, place, finish, state: () => (settling ? "settling" : swipe) };
 }
 
 /** Lets a page follow the finger from an iPhone's left edge. */
@@ -135,7 +169,8 @@ export function installSwipeBack(): () => void {
     const distance = Math.min(width, Math.max(0, reported));
     if (phase === "start") swipe.start();
     if (phase === "start" || phase === "move") swipe.place(distance / width);
-    else swipe.finish(distance / width, phase === "end" && isFinished(distance, speed, width));
+    else
+      swipe.finish(distance / width, phase === "end" && isFinished(distance, speed, width), speed);
   };
 
   // An open sheet claims every move for being dragged down, and iOS then gives up its own gesture.
@@ -169,19 +204,26 @@ export function installSwipeBack(): () => void {
 export function installBackGesture(): () => void {
   const swipe = createSwipe();
   let last = 0;
+  let lastAt = 0;
+  let speed = 0;
   const onGesture: Window["__innBackGesture"] = (phase, distance) => {
     if (phase === "start") swipe.start();
     if (phase === "cancel") {
-      swipe.finish(last, false);
+      swipe.finish(last, false, speed);
     } else {
-      last = Math.min(1, Math.max(0, distance / window.innerWidth));
+      const share = Math.min(1, Math.max(0, distance / window.innerWidth));
+      const now = performance.now();
+      if (phase === "start") speed = 0;
+      else if (now > lastAt) speed = ((share - last) * window.innerWidth) / (now - lastAt);
+      last = share;
+      lastAt = now;
       swipe.place(last);
     }
   };
   const onBack = (): boolean => {
     const state = swipe.state();
     if (state === undefined) return handleNativeBack();
-    if (state !== "settling") swipe.finish(last, true);
+    if (state !== "settling") swipe.finish(last, true, speed);
     return true;
   };
 

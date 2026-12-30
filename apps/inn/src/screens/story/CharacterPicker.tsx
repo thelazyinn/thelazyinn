@@ -5,7 +5,7 @@ import { href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { TextInput } from "../../ui/controls";
 import { ONE_NAME } from "../../ui/ListRow";
-import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
+import { EmptyState, ErrorState, Portrait } from "../../ui/layout";
 import { Sheet } from "../../ui/overlays";
 import { matchQuery } from "./triggers";
 
@@ -39,8 +39,12 @@ export function CharacterPicker({
     [characters.data, find, hidden],
   );
   return (
-    <Sheet isOpen={isOpen} onClose={onClose} title={title} description={description}>
-      {characters.isLoading && <Loading />}
+    <Sheet
+      isOpen={isOpen && !characters.isLoading}
+      onClose={onClose}
+      title={title}
+      description={description}
+    >
       {characters.error && (
         <ErrorState error={characters.error} onRetry={() => void characters.reload()} />
       )}

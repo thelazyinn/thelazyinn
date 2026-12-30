@@ -165,7 +165,7 @@ export function CastSection({
               className="mt-1.5 flex min-h-7 touch:min-h-11 items-center gap-1 px-0.5 text-xs font-medium text-muted transition-colors hover:text-text"
             >
               <ChevronRight
-                className={`size-3.5 transition-transform motion-reduce:transition-none ${opened === member.id ? "rotate-90" : ""}`}
+                className={`size-3.5 transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none ${opened === member.id ? "rotate-90" : ""}`}
                 aria-hidden
               />
               A model of their own

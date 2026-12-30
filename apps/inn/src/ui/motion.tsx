@@ -1,6 +1,6 @@
 import { AnimatePresence, domMax, LazyMotion, MotionConfig, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { isHandheld } from "../lib/sizes";
 import { cx } from "./controls";
 
@@ -15,10 +15,13 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
-/** The spring of index.css, for anything that slides or settles into place without being thrown. */
+/**
+ * The spring of index.css, for anything that slides or settles into place without being thrown.
+ * Motion counts to where a spring looks settled, about two thirds of `--inn-time-pop`.
+ */
 export const settle = {
   type: "spring",
-  visualDuration: typeof window !== "undefined" && isHandheld() ? 0.38 : 0.29,
+  visualDuration: typeof window !== "undefined" && isHandheld() ? 0.25 : 0.225,
   bounce: 0,
 } as const;
 
@@ -87,11 +90,14 @@ export function SidePanel({
 
 /** Subtle vertical slide transition when a small counter (like swipe 1 / 3) changes. */
 export function SlidingNumber({ value, className }: { value: number; className?: string }) {
+  const [shown, setShown] = useState({ value, from: -6 });
+  // A higher number comes in from below, as when counting on.
+  if (shown.value !== value) setShown({ value, from: value > shown.value ? 6 : -6 });
   return (
     <span className={cx("inline-block overflow-hidden align-bottom tabular-nums", className)}>
       <m.span
         key={value}
-        initial={{ y: -6, opacity: 0 }}
+        initial={{ y: shown.from, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={settle}
         className="inline-block"

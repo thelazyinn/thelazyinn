@@ -239,7 +239,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
                 className="flex min-h-14 w-full items-center gap-2 px-4 py-2 text-left"
               >
                 <ChevronRight
-                  className={`size-4 shrink-0 text-muted transition motion-reduce:transition-none ${isOpen ? "rotate-90" : ""}`}
+                  className={`size-4 shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none ${isOpen ? "rotate-90" : ""}`}
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1">

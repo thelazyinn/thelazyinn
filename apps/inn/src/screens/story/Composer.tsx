@@ -648,7 +648,7 @@ export function Composer({
                     isBusy ? void attempt(() => ask("turn.stop", { chatId })) : void send()
                   }
                   className={cx(
-                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] active:scale-90 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
+                    "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] active:scale-95 disabled:opacity-35 disabled:active:scale-100 pointer-fine:size-8 touch:size-10",
                     isBusy
                       ? "bg-accent text-text hover:brightness-110"
                       : "bg-primary text-on-primary shadow-[inset_0_1px_0_oklch(1_0_0/0.18)]",

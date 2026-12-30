@@ -457,7 +457,7 @@ function Accordion({
           <span className="text-sm font-semibold text-text">{title}</span>
           <ChevronDown
             className={cx(
-              "size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none",
+              "size-4 shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
               open && "rotate-180",
             )}
             aria-hidden

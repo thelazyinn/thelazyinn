@@ -5,7 +5,7 @@ import { go } from "../../lib/nav";
 import { isSyncOn } from "../../lib/sync";
 import { Button, Field, IconButton, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { openAddonFrame, openAddonPanel } from "./AddonPanels";
 import { AddonSettings } from "./AddonSettings";
 import { statusOf } from "./AddonsSection";
@@ -348,13 +348,15 @@ export function AddonDetail({ addonId }: { addonId: string }) {
           This addon comes with the app. You can turn it off above.
         </p>
       )}
-      {removingDeps && (
-        <RemoveSheet
-          addon={addon}
-          dependents={removingDeps}
-          onClose={() => setRemovingDeps(null)}
-        />
-      )}
+      <SheetPresence>
+        {removingDeps && (
+          <RemoveSheet
+            addon={addon}
+            dependents={removingDeps}
+            onClose={() => setRemovingDeps(null)}
+          />
+        )}
+      </SheetPresence>
       {installer.dialogs}
     </div>
   );

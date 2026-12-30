@@ -287,6 +287,90 @@ describe("card cleanup and optimization flag", () => {
   });
 });
 
+describe("personas written with AI", () => {
+  const lastText = (ai: { requests: { body: unknown }[] }) =>
+    JSON.stringify(ai.requests.at(-1)?.body);
+
+  it("writes one from a few words, without saving it", async () => {
+    const { engine, ai } = await connected();
+    ai.next([
+      JSON.stringify({
+        name: "Rowan Vale",
+        nickname: "Row",
+        description: "{{char}} mends boats and {{ char }} owes money.",
+        looks: "Tall.\nUsually wears: a tarred coat",
+      }),
+    ]);
+    const draft = await engine.request("personas.draft", {
+      name: "",
+      details: "a boat mender in debt",
+      characterId: null,
+      pictures: [],
+      model: null,
+    });
+    expect(draft).toEqual({
+      name: "Rowan Vale",
+      nickname: "Row",
+      description: "{{user}} mends boats and {{user}} owes money.",
+      looks: "Tall.\nUsually wears: a tarred coat",
+    });
+    expect(lastText(ai)).toContain("a boat mender in debt");
+    expect(await engine.request("personas.list", undefined)).toHaveLength(0);
+  });
+
+  it("starts from a character without its greetings and scenario, and leaves the card alone", async () => {
+    const { engine, ai } = await connected();
+    const { id } = await engine.request(
+      "characters.save",
+      person("Wren", {
+        description: "{{char}} keeps bees.",
+        scenario: "SCENE_NOT_SENT",
+        greetings: ["GREETING_NOT_SENT"],
+      }),
+    );
+    const before = await engine.request("characters.get", { id });
+    ai.next([JSON.stringify({ name: "", description: "{{user}} keeps bees.", looks: "" })]);
+    const draft = await engine.request("personas.draft", {
+      name: "",
+      details: "make her older",
+      characterId: id,
+      pictures: [],
+      model: null,
+    });
+    expect(draft.name).toBe("Wren");
+    expect(draft.description).toBe("{{user}} keeps bees.");
+    expect(lastText(ai)).toContain("{{char}} keeps bees.");
+    expect(lastText(ai)).toContain("make her older");
+    expect(lastText(ai)).not.toContain("NOT_SENT");
+    expect(await engine.request("characters.get", { id })).toEqual(before);
+  });
+
+  it("asks for something to go on, and says when the answer is of no use", async () => {
+    const { engine, ai } = await connected();
+    const empty = { name: " ", details: "", characterId: null, pictures: [], model: null };
+    await expect(engine.request("personas.draft", empty)).rejects.toMatchObject({
+      code: "INVALID",
+    });
+    ai.next(["no json here"]);
+    await expect(engine.request("personas.draft", { ...empty, name: "Ada" })).rejects.toMatchObject(
+      { code: "PICTURE_WRITER_FAILED" },
+    );
+  });
+
+  it("rewrites a field of a persona that isn't saved yet", async () => {
+    const { engine, ai } = await connected();
+    ai.next([JSON.stringify({ value: "{{char}} is a retired sailor." })]);
+    const { value } = await engine.request("personas.rewriteField", {
+      persona: { name: "Ada", description: "{{user}} is a sailor.", looks: "Grey eyes" },
+      field: "description",
+      instruction: "retired",
+      model: null,
+    });
+    expect(value).toBe("{{user}} is a retired sailor.");
+    expect(lastText(ai)).toContain("Grey eyes");
+  });
+});
+
 describe("story openings", () => {
   it("drafts an opening through the story preset with all present characters and omits the old greeting", async () => {
     const { engine, ai } = await connected();

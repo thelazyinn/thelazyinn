@@ -78,7 +78,7 @@ export function IconButton({
             aria-label={label}
             {...rest}
             className={cx(
-              "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] hover:bg-accent/80 hover:text-text active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
+              "inline-flex shrink-0 items-center justify-center text-muted transition-[background-color,color,opacity,transform] hover:bg-accent/80 hover:text-text active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
               ICON_SIZES[size],
               className,
             )}
@@ -107,7 +107,7 @@ export const TAB_BAR =
 
 const tabClass = (isCurrent: boolean) =>
   cx(
-    "relative flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] pointer-fine:min-h-8 touch:rounded-full touch:active:scale-[0.96]",
+    "relative flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] pointer-fine:min-h-8 touch:rounded-full touch:active:scale-[0.97]",
     isCurrent ? "text-text" : "text-muted hover:text-text",
   );
 

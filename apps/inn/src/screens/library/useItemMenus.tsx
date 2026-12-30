@@ -49,11 +49,12 @@ export function useRemove() {
   };
 }
 
+export const pictureOf = async (hash: string | null) =>
+  hash ? await ask("files.get", { hash }) : undefined;
+
 /** Copies something in the library and opens the copy. */
 export function useCopy() {
   const { attempt } = useFeedback();
-  const pictureOf = async (hash: string | null) =>
-    hash ? await ask("files.get", { hash }) : undefined;
   return {
     character: (id: string) =>
       attempt(async () => {

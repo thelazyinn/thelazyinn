@@ -18,7 +18,7 @@ import {
   startupCleanup,
   systemClock,
 } from "../db/store.js";
-import { cleanupCharacter, rewriteCharacterField } from "../library/assist.js";
+import { cleanupCharacter, rewriteCharacterField, rewritePersonaField } from "../library/assist.js";
 import { storeFile } from "../library/characters.js";
 import { Lore, takeOverLoreAddon } from "../lore/lore.js";
 import { PatternRunner, type PatternWorker } from "../lore/patterns.js";
@@ -414,6 +414,15 @@ export function createEngine(options: EngineOptions) {
     "personas.list": (_: undefined) => on().library.personas(),
     "personas.save": (input: Parameters<Library["savePersona"]>[0]) =>
       on().library.savePersona(input),
+    "personas.draft": async (
+      input: Parameters<PictureStudio["draftPersona"]>[0] & { characterId: string | null },
+    ) =>
+      on().studio.draftPersona(
+        input,
+        input.characterId ? await on().library.character(input.characterId) : undefined,
+      ),
+    "personas.rewriteField": (input: Parameters<typeof rewritePersonaField>[1]) =>
+      rewritePersonaField(on(), input),
     "personas.delete": (input: { id: string }) => on().library.deletePersona(input.id),
     "presets.list": (_: undefined) => on().library.presets(),
     "presets.get": (input: { id: string }) => on().library.preset(input.id),

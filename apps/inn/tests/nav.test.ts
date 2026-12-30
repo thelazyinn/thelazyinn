@@ -9,7 +9,7 @@ import {
   turnOf,
   watchPlace,
 } from "../src/lib/nav";
-import { isFinished, slide } from "../src/lib/swipeBack";
+import { isFinished, letGo, slide } from "../src/lib/swipeBack";
 
 const turn = (from: string, to: string, before?: string) =>
   turnOf(parsePlace(from), parsePlace(to), before === undefined ? undefined : parsePlace(before));
@@ -142,5 +142,25 @@ describe("the pages of a swipe", () => {
     const { over, under } = slide(0.5);
     expect(Number.parseFloat(over.translate ?? "")).toBeCloseTo(200);
     expect(Number.parseFloat(under.translate ?? "")).toBeCloseTo(-56);
+  });
+});
+
+describe("a page that a finger let go", () => {
+  const start = (easing: string) => {
+    const [x = 1, y = 0] = (easing.match(/[\d.]+/g) ?? []).map(Number);
+    return y / x;
+  };
+
+  it("goes on at the finger's speed, within reason", () => {
+    const { duration, easing } = letGo(1, 200, 280);
+    expect(duration).toBe(280);
+    expect((start(easing) * 200) / duration).toBeCloseTo(1, 1);
+    expect(letGo(4, 200, 280).duration).toBe(120);
+  });
+
+  it("takes its usual time after a slow finger, or one that went the other way", () => {
+    expect(letGo(0, 200, 280).duration).toBe(280);
+    expect(letGo(-2, 200, 280)).toEqual(letGo(0, 200, 280));
+    expect(letGo(1, 0, 120).easing).toContain("cubic-bezier");
   });
 });

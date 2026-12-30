@@ -115,7 +115,7 @@ function FoldableBlock({
       >
         <ChevronRight
           className={cx(
-            "size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none",
+            "size-4 shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
             isOpen && "rotate-90",
           )}
           aria-hidden

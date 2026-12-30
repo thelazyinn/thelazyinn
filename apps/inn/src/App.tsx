@@ -2,6 +2,7 @@ import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
+import { keepFieldInView } from "./lib/fieldInView";
 import { watchMenu } from "./lib/menuCommands";
 import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
@@ -218,6 +219,7 @@ function Background() {
   }, [closeToTray]);
   useEffect(() => watchDeleted(), []);
   useEffect(() => installNativeBackHandler(), []);
+  useEffect(() => keepFieldInView(), []);
   useEffect(() => {
     if (isIosApp()) return installSwipeBack();
     // After the plain handler above, whose place it takes.

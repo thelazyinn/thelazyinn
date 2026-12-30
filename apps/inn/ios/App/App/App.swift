@@ -9,9 +9,9 @@ struct CapacitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // Not `.all`: the keyboard makes the page shorter, so the message box stays in sight.
+            // Also under the keyboard: `KeyboardRoom` makes the page shorter, without sliding it.
             CapacitorView(pageColor: $pageColor)
-                .ignoresSafeArea(.container)
+                .ignoresSafeArea()
                 .background(pageColor.ignoresSafeArea())
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)

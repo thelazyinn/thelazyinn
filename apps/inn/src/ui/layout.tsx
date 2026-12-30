@@ -270,7 +270,7 @@ export function More({
     <details open={isOpen} className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-label font-medium pointer-fine:min-h-9 [&::-webkit-details-marker]:hidden">
         <ChevronRight
-          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          className="size-4 shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring group-open:rotate-90 motion-reduce:transition-none"
           aria-hidden
         />
         {label}
