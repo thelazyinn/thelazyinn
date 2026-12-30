@@ -16,7 +16,7 @@ export function Tip({ id, isUsed = false }: { id: TipId; isUsed?: boolean }) {
         aria-label={title}
         className="mb-6 flex items-start gap-3 rounded-panel bg-second/12 py-3 pr-2 pl-4"
       >
-        <Drawing name="lantern" isSmall className="-ml-1 shrink-0" />
+        <Drawing name="lantern" size="tip" className="-ml-1 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{title}</p>
           <p className="mt-0.5 text-label leading-normal text-muted text-pretty">{text}</p>

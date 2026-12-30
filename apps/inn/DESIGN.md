@@ -135,7 +135,8 @@ A story has no tab bar, so the bar slides along with its page there. A page that
 
 - No setup page. The app opens on Stories, offers a short tour once, and explains the rest with tips on the pages themselves.
 - A tip is one or two sentences, and never says tap or click, because both kinds of device read it.
-- Empty screens and tips have a small two-tone drawing from `src/ui/drawings.tsx`. Waiting shows the lantern with what is happening, or the shape of the page.
+- Empty screens, the welcome and tips have a small cut-paper drawing from `src/ui/drawings.tsx`: ink lines, a pale edge and a shadow, in the `paper` colors of the chosen look. Waiting shows the lantern with what is happening, or the shape of the page.
+- Paper stops there. Stories, settings, menus and buttons have none, because people read and work in them for hours.
 - The app is called The Lazy Inn. It never says "we".
 - Every screen needs its empty, loading, failed and very long text states.
 - Plain words. Name things by what they do for the person.

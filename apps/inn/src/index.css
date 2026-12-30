@@ -42,6 +42,11 @@
   --inn-line-strong: color-mix(in oklab, var(--inn-text) 55%, var(--inn-card));
   /* Badges, tips and drawings. Never anything that can be pressed. */
   --inn-second: oklch(0.8 0.09 150);
+  /* The cut paper of the drawings: its pale edge, its ink, and the tones between them. */
+  --inn-paper: color-mix(in oklab, var(--inn-text) 90%, var(--inn-primary));
+  --inn-paper-ink: color-mix(in oklab, var(--inn-bg) 88%, black);
+  --inn-paper-main: var(--inn-primary);
+  --inn-paper-second: var(--inn-second);
 
   /* Brand lockup colors */
   --logo-bg: var(--inn-primary);
@@ -126,6 +131,11 @@
   --inn-danger: oklch(0.5 0.19 27);
   --inn-ok: oklch(0.46 0.14 152);
   --inn-second: oklch(0.46 0.09 130);
+  --inn-paper: color-mix(in oklab, var(--inn-card) 94%, var(--inn-primary));
+  --inn-paper-ink: color-mix(in oklab, var(--inn-text) 90%, var(--inn-primary));
+  /* A light look's accents are dark enough to read as words, which is too heavy for whole sheets. */
+  --inn-paper-main: color-mix(in oklab, var(--inn-primary) 62%, white);
+  --inn-paper-second: color-mix(in oklab, var(--inn-second) 58%, white);
   --inn-sidebar: color-mix(in oklab, var(--inn-bg) 96%, black);
   --inn-surface: color-mix(in oklab, var(--inn-card) 65%, var(--inn-bg));
   --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 11%, var(--inn-card));
@@ -149,6 +159,8 @@
   }
   :root[data-mode="light"] {
     --inn-second: oklch(from var(--inn-primary) 0.46 0.09 calc(h + 80));
+    --inn-paper-main: oklch(from var(--inn-primary) 0.68 c h);
+    --inn-paper-second: oklch(from var(--inn-primary) 0.7 0.1 calc(h + 80));
   }
 }
 
@@ -322,6 +334,14 @@
   --color-text: var(--inn-text);
   --color-muted: var(--inn-narration);
   --color-second: var(--inn-second);
+  --color-paper: var(--inn-paper);
+  --color-paper-ink: var(--inn-paper-ink);
+  --color-paper-dim: color-mix(in oklab, var(--inn-paper) 78%, var(--inn-paper-ink));
+  --color-paper-main: var(--inn-paper-main);
+  --color-paper-second: var(--inn-paper-second);
+  --color-paper-wood: color-mix(in oklab, var(--inn-paper-main) 46%, var(--inn-paper-ink));
+  --color-paper-brick: color-mix(in oklab, var(--inn-paper-main) 76%, var(--inn-paper-ink));
+  --color-paper-glow: color-mix(in oklab, var(--inn-paper-main) 38%, white);
   --color-dialogue: var(--inn-dialogue);
   --color-narration: var(--inn-narration);
   --color-danger: var(--inn-danger);

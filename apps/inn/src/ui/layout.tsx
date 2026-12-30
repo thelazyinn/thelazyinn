@@ -161,7 +161,7 @@ export function Loading({
   }
   return (
     <div role="status" className="inn-loading flex flex-col items-center gap-2 py-10">
-      <Drawing name="lantern" className="h-14" />
+      <Drawing name="lantern" size="wait" />
       <span className="text-label text-muted">{label}…</span>
     </div>
   );

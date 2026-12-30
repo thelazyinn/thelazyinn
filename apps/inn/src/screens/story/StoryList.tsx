@@ -195,7 +195,7 @@ export function StoryList({
             {isFirst && <FirstStory />}
             {shown?.chats.length === 0 && !isFirst && (
               <EmptyState
-                drawing={filter.kind === "all" ? "hearth" : "shelf"}
+                drawing={filter.kind === "all" ? "letter" : "shelf"}
                 title={filter.kind === "archived" ? "Nothing archived" : "No stories yet"}
                 text={
                   filter.kind === "all"
