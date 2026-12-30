@@ -37,6 +37,19 @@ export async function firstStart(page, ai, key) {
 export async function sendMessage(page, ai, text, ...reply) {
   ai.next(reply);
   await page.type("Your message", text);
+  await page.evaluate(`(() => {
+    const log = document.querySelector('[role="log"]');
+    let isThere = false;
+    window.__lost = 0;
+    window.__watch = new MutationObserver(() => {
+      const isNow = log.textContent.includes(${JSON.stringify(text)});
+      if (isThere && !isNow) window.__lost++;
+      isThere = isNow;
+    });
+    window.__watch.observe(log, { childList: true, subtree: true, characterData: true });
+  })()`);
   await page.click("Send");
   await page.waitForText(reply.join(""));
+  const lost = await page.evaluate("window.__watch.disconnect(); window.__lost");
+  if (lost > 0) throw new Error("The sent message went away for a moment before it was saved");
 }

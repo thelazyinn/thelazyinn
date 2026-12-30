@@ -517,21 +517,30 @@ export class Chats {
     );
   }
 
+  /**
+   * With `canUndo`, `restoreMessage` can put it back until this is called once more without it,
+   * which deletes it for good.
+   */
   async deleteMessage(
-    input: { chatId: string; messageId: string },
+    input: { chatId: string; messageId: string; canUndo?: boolean },
     by: By = { kind: "user" },
   ): Promise<void> {
     this.idle(input.chatId);
+    const keepOriginal = by.kind === "addon" || input.canUndo === true;
+    const before = await this.store.one<{ isDeleted: number }>(
+      "SELECT isDeleted FROM messages WHERE id = ? AND chatId = ?",
+      [input.messageId, input.chatId],
+    );
     await this.addons?.cancelLater({
       chatId: input.chatId,
       messageId: input.messageId,
-      // The user can put back what an addon deleted.
-      markFailed: by.kind === "addon",
+      // It can still be put back.
+      markFailed: keepOriginal,
     });
-    await deleteMessage(this.store, input.chatId, input.messageId, {
-      keepOriginal: by.kind === "addon",
-    });
+    await deleteMessage(this.store, input.chatId, input.messageId, { keepOriginal });
     this.events.changed("messages", input.chatId);
+    // Addons heard of it when it was deleted with Undo.
+    if (before?.isDeleted) return;
     this.addons?.emitFeed(
       "message.deleted",
       { chatId: input.chatId, messageId: input.messageId },
@@ -735,21 +744,29 @@ export class Chats {
     return rows.map((row) => ({ ...row, isEnabled: row.isEnabled === 1 }));
   }
 
-  async saveNote(input: { chatId: string; id?: string; text: string; isEnabled?: boolean }) {
+  async saveNote(input: {
+    chatId: string;
+    id?: string;
+    text: string;
+    isEnabled?: boolean;
+    /** Where a deleted note stood, as `deleteNote` gave it. Its order is its priority. */
+    place?: { sortOrder: number; createdAt: number };
+  }) {
     const id = input.id ?? this.store.id();
     const now = this.store.now();
     await this.store.batch([
       {
         sql: `INSERT INTO chat_notes (id, chatId, text, isEnabled, sortOrder, createdAt, updatedAt)
-              VALUES (?, ?, ?, ?, (SELECT count(*) FROM chat_notes WHERE chatId = ?), ?, ?)
+              VALUES (?, ?, ?, ?, coalesce(?, (SELECT count(*) FROM chat_notes WHERE chatId = ?)), ?, ?)
               ON CONFLICT (id) DO UPDATE SET text = excluded.text, isEnabled = excluded.isEnabled, updatedAt = excluded.updatedAt`,
         params: [
           id,
           input.chatId,
           input.text,
           input.isEnabled === false ? 0 : 1,
+          input.place?.sortOrder ?? null,
           input.chatId,
-          now,
+          input.place?.createdAt ?? now,
           now,
         ],
       },
@@ -758,11 +775,20 @@ export class Chats {
     return { id };
   }
 
-  async deleteNote(input: { chatId: string; id: string }): Promise<void> {
+  /** Gives back where it stood, for putting it back. */
+  async deleteNote(input: {
+    chatId: string;
+    id: string;
+  }): Promise<{ sortOrder: number; createdAt: number } | undefined> {
+    const place = await this.store.one<{ sortOrder: number; createdAt: number }>(
+      "SELECT sortOrder, createdAt FROM chat_notes WHERE id = ? AND chatId = ?",
+      [input.id, input.chatId],
+    );
     await this.store.batch([{ sql: "DELETE FROM chat_notes WHERE id = ?", params: [input.id] }], {
       erase: true,
     });
     this.events.changed("notes", input.chatId);
+    return place;
   }
 
   private async draft(chatId: string): Promise<Draft> {

@@ -25,6 +25,7 @@ import { pictureJobs } from "../pictures/jobs";
 import { type LooksOf, MissingLooksSheet, storyPeople } from "../pictures/Looks";
 import { ModelPicker } from "../settings/ModelPicker";
 import { StoryConflict } from "../sync/ConflictSheets";
+import { Tip } from "../tour/Tip";
 import { dictation } from "../voice/dictation";
 import { ReadingPill } from "../voice/MessageReading";
 import { player, readAloud } from "../voice/player";
@@ -34,18 +35,19 @@ import { AddonTray } from "./AddonBits";
 import { ActionsContext, type StoryActions, textOf } from "./actions";
 import { CharacterPeek } from "./CharacterPeek";
 import { Composer, type Restored } from "./Composer";
+import { ConnectSheets, type Fixing } from "./ConnectSheets";
 import { castColors } from "./castColors";
-import { DetailsDrawer } from "./DetailsDrawer";
+import { DetailsDrawer, type FoldKey } from "./DetailsDrawer";
 import { useReplyHaptics } from "./haptics";
 import { useKeyboardGlide } from "./keyboardGlide";
 import { MemoryGauge } from "./MemoryGauge";
-import { MemorySheet } from "./MemorySheet";
 import { MessageList } from "./MessageList";
 import { OpeningSheet } from "./OpeningSheet";
 import { PromptInspector } from "./PromptInspector";
 import { ReplyProblem } from "./ReplyProblem";
 import { SetupNote } from "./SetupNote";
 import { TurnLine } from "./TurnLine";
+import { DELETE_FOR_GOOD, deleteWithUndo, endUndo } from "./undoDelete";
 import { useMemory } from "./useMemory";
 import { isDraftTurn, useStory } from "./useStory";
 
@@ -70,10 +72,12 @@ export function StoryView({
   const story = useStory(chatId);
   const { meta, messages, turn, outcome, sending } = story;
   const [isDetails, setDetails] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"story" | "preset">("story");
-  const [focusAddons, setFocusAddons] = useState(0);
-  const [focusVoices, setFocusVoices] = useState(0);
-  const [isMemory, setMemory] = useState(false);
+  const [focus, setFocus] = useState<{ fold: FoldKey }>();
+  const openDetails = useCallback((fold: FoldKey) => {
+    setFocus({ fold });
+    setDetails(true);
+  }, []);
+  const [fixing, setFixing] = useState<Fixing>();
   const [isInspecting, setInspecting] = useState(false);
   const [replacing, setReplacing] = useState<string>();
   const [restored, setRestored] = useState<Restored>();
@@ -171,15 +175,11 @@ export function StoryView({
         return done;
       },
       remove: async (message) => {
-        const yes = await now().confirm({
-          title: "Delete this message?",
-          text: "It's deleted for good. Any other versions of it stay.",
-          yes: "Delete message",
-          isDanger: true,
-        });
-        if (yes) {
-          run(() => ask("messages.delete", { chatId: now().chatId, messageId: message.id }));
-        }
+        const gone = { chatId: now().chatId, messageId: message.id };
+        if (!message.hasOriginal) return deleteWithUndo(gone, now());
+        // What an addon changed already keeps an original, so there is nothing to undo it with.
+        const yes = await now().confirm(DELETE_FOR_GOOD);
+        if (yes) run(() => ask("messages.delete", gone));
       },
       restore: (message) =>
         run(() => ask("messages.restore", { chatId: now().chatId, messageId: message.id })),
@@ -218,6 +218,8 @@ export function StoryView({
         }),
       fork: (message) =>
         run(async () => {
+          // A copy would keep the text of a message that is about to go for good.
+          await endUndo(now().chatId);
           const { id } = await ask("chats.fork", {
             chatId: now().chatId,
             messageId: message.id,
@@ -237,18 +239,20 @@ export function StoryView({
         const messageId = message.versionIds[index];
         if (messageId) run(() => ask("messages.select", { chatId: now().chatId, messageId }));
       },
-      fix: (action: ErrorAction) => {
+      fix: (action: ErrorAction, failed?: StoredMessage) => {
         const { chatId: id, meta: current } = now();
         if (action === "retry") return run(() => ask("turn.reply", { chatId: id }));
-        if (action === "memory") return setMemory(true);
+        if (action === "memory") return openDetails("memory");
+        if (action === "chooseModel") return setFixing({ step: "model", failed });
         if (action === "cast") {
           setReplacing(current?.cast.find((member) => member.isMissing)?.id);
         }
         setDetails(true);
       },
+      connect: (failed?: StoredMessage) => setFixing({ step: "connect", failed }),
       saveAgain: () => run(() => ask("turn.saveAgain", { chatId: now().chatId })),
     };
-  }, [chatId]);
+  }, [chatId, openDetails]);
 
   useEngineEvent("notice", (event) => {
     if (event.chatId !== chatId || event.code !== "PICTURE_FAILED") return;
@@ -258,8 +262,7 @@ export function StoryView({
   useEngineEvent("ui", (event) => {
     if (event.chatId !== chatId) return;
     if (event.kind === "openDrawer") {
-      setDrawerTab("story");
-      if (event.tab === "addons") setFocusAddons((n) => n + 1);
+      if (event.tab === "addons") setFocus({ fold: "addons" });
       setDetails(true);
     } else if (event.kind === "readAloud") {
       const isFree = !isTalking && !dictation.state();
@@ -337,16 +340,9 @@ export function StoryView({
             scrollTarget={scrollTarget}
             attempt={attempt}
             actions={actions}
-            onOpenMemory={() => setMemory(true)}
-            onOpenPreset={() => {
-              setDrawerTab("preset");
-              setDetails(true);
-            }}
-            onOpenVoices={() => {
-              setDrawerTab("story");
-              setFocusVoices((n) => n + 1);
-              setDetails(true);
-            }}
+            onOpenMemory={() => openDetails("memory")}
+            onOpenPreset={() => openDetails("writing")}
+            onOpenVoices={() => openDetails("voices")}
             takeoverProblem={takeoverProblem}
             onTakeoverProblem={setTakeoverProblem}
             restored={restored}
@@ -370,10 +366,9 @@ export function StoryView({
         <DetailsDrawer
           isOpen={isDetails}
           onClose={() => setDetails(false)}
-          tab={drawerTab}
-          onTabChange={setDrawerTab}
-          focusAddons={focusAddons}
-          focusVoices={focusVoices}
+          focus={focus}
+          memory={memory}
+          memoryError={memoryError}
           chatId={chatId}
           meta={meta}
           isBusy={isBusy}
@@ -381,14 +376,12 @@ export function StoryView({
           onReplacing={setReplacing}
           onInspect={() => setInspecting(true)}
         />
-        <MemorySheet
-          isOpen={isMemory}
-          onClose={() => setMemory(false)}
+        <ConnectSheets
           chatId={chatId}
-          meta={meta}
-          memory={memory}
-          error={memoryError}
-          onInspect={() => setInspecting(true)}
+          model={meta.model}
+          cast={meta.cast}
+          fixing={fixing}
+          onChange={setFixing}
         />
         <CharacterPeek member={peeked} isOpen={isPeeking} onClose={() => setPeeking(false)} />
         <MissingLooksSheet
@@ -577,7 +570,7 @@ function StoryColumn({
             aria-label={`Look at ${member.name}`}
             disabled={!member.characterId}
             onClick={() => actions.peek(member)}
-            className="rounded-tail transition-transform duration-(--inn-time-pop) ease-spring enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
+            className="relative rounded-tail transition-transform duration-(--inn-time-pop) after:absolute after:-inset-y-1 after:inset-x-0 touch:after:-inset-y-1.5 touch:first:after:-left-2 ease-spring enabled:hover:z-10 enabled:hover:scale-110 enabled:active:scale-95"
           >
             <Portrait
               name={member.name}
@@ -953,6 +946,7 @@ function StoryColumn({
                       </Button>
                     </div>
                   )}
+                {story.messages.length > 1 && !turn && <Tip id="messages" />}
                 {meta.setup && (meta.setup.status === "running" || story.messages.length <= 1) && (
                   <SetupNote chatId={chatId} setup={meta.setup} onChange={onOpenPreset} />
                 )}

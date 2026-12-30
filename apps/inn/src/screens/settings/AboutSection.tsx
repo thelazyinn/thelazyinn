@@ -16,8 +16,8 @@ export function AboutSection() {
           </span>
         </div>
         <p className="text-sm text-muted">
-          A warm, local-first sanctuary for roleplay and living stories with AI characters — kept
-          privately on your own device.
+          Stories you write together with AI characters, kept on your own device. An AI writes their
+          replies, so they are made up, and they can be wrong about real things.
         </p>
         <dl className="flex flex-col gap-1.5 border-t border-hairline pt-3 text-label">
           <div className="flex justify-between gap-4">

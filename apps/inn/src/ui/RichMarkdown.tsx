@@ -109,30 +109,32 @@ const PROSE_COMPONENTS: Components = {
     <q className="text-dialogue before:content-none after:content-none">{children}</q>
   ),
   h1: ({ children }) => (
-    <p className="mt-2 mb-[0.5em] text-[1.15em] leading-snug font-semibold tracking-tight first:mt-0 last:mb-0">
+    <p className="mt-2 mb-[0.5em] text-[1.15em] leading-normal font-semibold tracking-tight first:mt-0 last:mb-0">
       {children}
     </p>
   ),
   h2: ({ children }) => (
-    <p className="mt-2 mb-[0.45em] text-[1.08em] leading-snug font-semibold tracking-tight first:mt-0 last:mb-0">
+    <p className="mt-2 mb-[0.45em] text-[1.08em] leading-normal font-semibold tracking-tight first:mt-0 last:mb-0">
       {children}
     </p>
   ),
   h3: ({ children }) => (
-    <p className="mt-1.5 mb-[0.4em] leading-snug font-semibold first:mt-0 last:mb-0">{children}</p>
+    <p className="mt-1.5 mb-[0.4em] leading-normal font-semibold first:mt-0 last:mb-0">
+      {children}
+    </p>
   ),
   h4: ({ children }) => (
-    <p className="mt-1.5 mb-[0.35em] text-[0.95em] leading-snug font-semibold first:mt-0 last:mb-0">
+    <p className="mt-1.5 mb-[0.35em] text-[0.95em] leading-normal font-semibold first:mt-0 last:mb-0">
       {children}
     </p>
   ),
   h5: ({ children }) => (
-    <p className="mt-1 mb-[0.3em] text-[0.9em] leading-snug font-semibold text-muted first:mt-0 last:mb-0">
+    <p className="mt-1 mb-[0.3em] text-[0.9em] leading-normal font-semibold text-muted first:mt-0 last:mb-0">
       {children}
     </p>
   ),
   h6: ({ children }) => (
-    <p className="mt-1 mb-[0.3em] text-[0.88em] leading-snug font-medium text-muted first:mt-0 last:mb-0">
+    <p className="mt-1 mb-[0.3em] text-[0.88em] leading-normal font-medium text-muted first:mt-0 last:mb-0">
       {children}
     </p>
   ),

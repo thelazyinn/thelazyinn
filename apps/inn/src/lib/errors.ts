@@ -1,4 +1,5 @@
 import { EngineError, type EngineErrorCode, type EngineErrorData } from "@thelazyinn/core";
+import { SoundLostError } from "./phoneSpeakers";
 
 export type ErrorAction =
   | "connections"
@@ -96,7 +97,7 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
     action: "connections",
   },
   REDIRECT_BLOCKED: {
-    title: "The service sent us to another address",
+    title: "The service pointed to another address",
     help: "Your key is never sent on to another place. Check the connection's address.",
     action: "connections",
   },
@@ -213,15 +214,15 @@ const TEXT: Record<EngineErrorCode, Omit<ErrorText, "service">> = {
 /** Why a key is missing when sync is on, by what the engine found. */
 const KEY_SYNC: Record<string, Pick<ErrorText, "help" | "action">> = {
   off: {
-    help: "Key sync is off, so keys stay on the device they were typed on. Turn it on under Settings, Sync, or enter the key here.",
+    help: "Key sync is off, so keys stay on the device they were typed on. Turn it on under Settings, Backup and sync, or enter the key here.",
     action: "sync",
   },
   waiting: {
-    help: "Key sync is on, but this key hasn't arrived from your other device. Open The LazyInn there, then try again. Or enter the key here.",
+    help: "Key sync is on, but this key hasn't arrived from your other device. Open The Lazy Inn there, then try again. Or enter the key here.",
     action: "sync",
   },
   unreachable: {
-    help: "Your sync storage couldn't be reached, so the key couldn't be fetched. Check Settings, Sync, or enter the key here.",
+    help: "Your sync storage couldn't be reached, so the key couldn't be fetched. Check Settings, Backup and sync, or enter the key here.",
     action: "sync",
   },
   local: {
@@ -240,6 +241,13 @@ const OWN_WORDS = new Set<EngineErrorCode>([
 
 /** Plain words for any error, whether thrown or saved with a message. */
 export function describeError(error: unknown): ErrorText {
+  if (error instanceof SoundLostError) {
+    return {
+      title: "The sound stopped",
+      help: "The phone took the sound away from the app, perhaps for a call or another app. Try again.",
+      action: "retry",
+    };
+  }
   const data =
     typeof error === "object" && error !== null && "code" in error
       ? (error as EngineErrorData)

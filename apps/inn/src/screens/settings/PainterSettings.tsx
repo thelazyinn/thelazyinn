@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ask, platform, usePicture, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Choice, Field, TextArea, TextInput } from "../../ui/controls";
+import { More } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { SIZES } from "../pictures/logic";
 import { ModelPicker } from "./ModelPicker";
@@ -89,12 +90,9 @@ function About({
         )}
       </Field>
       {about.hasDetails && (
-        <details>
-          <summary className="min-h-10 cursor-pointer py-2 text-label font-medium">
-            What to leave out, and sizes
-          </summary>
+        <More label="What to leave out, and sizes">
           <Details key={about.kind} chosen={chosen} kind={about.kind} onChange={onChange} />
-        </details>
+        </More>
       )}
     </div>
   );
@@ -123,7 +121,7 @@ function Workflow({
     });
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-label leading-snug text-muted">
+      <p className="text-label leading-normal text-muted">
         In ComfyUI, choose Export (API) and add that file here. The app finds the places for the
         description, the size and the portraits. If it can't, write {"{{prompt}}"} and{" "}
         {"{{leaveOut}}"} in the workflow where they belong.
@@ -228,7 +226,7 @@ function TryIt() {
         <Wand2 aria-hidden />
         Paint a test picture
       </Button>
-      <p className="text-label leading-snug text-muted">This may cost a little.</p>
+      <p className="text-label leading-normal text-muted">This may cost a little.</p>
       {url && (
         <img src={url} alt="The test painting" className="max-h-80 max-w-full rounded-card" />
       )}

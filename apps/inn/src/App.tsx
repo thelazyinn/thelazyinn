@@ -2,6 +2,8 @@ import type { StartResult } from "@thelazyinn/core";
 import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
+import { keepFieldInView } from "./lib/fieldInView";
+import { watchMenu } from "./lib/menuCommands";
 import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { isHandheld } from "./lib/sizes";
@@ -11,6 +13,7 @@ import { useTheme } from "./lib/theme";
 import { isAndroidApp, isIosApp } from "./platform";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
+import { CommandPalette } from "./screens/CommandPalette";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
 import {
@@ -21,11 +24,11 @@ import {
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { watchDeleted } from "./screens/story/undoDelete";
 import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { Invitation } from "./screens/tour/Invitation";
 import { Tour } from "./screens/tour/Tour";
 import { LazyInnIcon } from "./ui/brand";
-import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
 import { FloatingTabs } from "./ui/glass";
 import { EmptyState, Loading } from "./ui/layout";
@@ -124,25 +127,26 @@ function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean
     </Button>
   );
   const again = <Button onClick={() => onStart()}>Try again</Button>;
-  const mark = <LazyInnIcon size={28} />;
   switch (state.status) {
     case "opening":
       return <Loading label="Opening the inn" />;
     case "inUse":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="The inn is open in another window"
           text="Only one window can use it at a time, so your stories stay safe."
           action={here}
         />
       );
     case "moved":
-      return <EmptyState icon={mark} title="Your inn moved to another window" action={here} />;
+      return (
+        <EmptyState drawing="lantern" title="Your inn moved to another window" action={here} />
+      );
     case "closed":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="The inn closed"
           text="Everything up to now is saved."
           action={again}
@@ -151,14 +155,19 @@ function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean
     case "tooNew":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="These stories were made with a newer version"
           text="Update the app to open them. Nothing was changed."
         />
       );
     case "failed":
       return (
-        <EmptyState icon={mark} title="The inn couldn't open" text={state.message} action={again} />
+        <EmptyState
+          drawing="lantern"
+          title="The inn couldn't open"
+          text={state.message}
+          action={again}
+        />
       );
     default:
       return null;
@@ -180,9 +189,16 @@ function Ready({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
         <CommandPalette />
         <Shell onReplaced={onReplaced} />
         <Invitation />
+        <MenuBar />
       </FeedbackProvider>
     </SettingsContext>
   );
+}
+
+/** Last, because what was chosen while the app opened runs at once, on shortcuts the screens listen for. */
+function MenuBar() {
+  useEffect(() => watchMenu(), []);
+  return null;
 }
 
 function Themed() {
@@ -201,7 +217,9 @@ function Background() {
       ?.setCloseToTray(closeToTray)
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
+  useEffect(() => watchDeleted(), []);
   useEffect(() => installNativeBackHandler(), []);
+  useEffect(() => keepFieldInView(), []);
   useEffect(() => {
     if (isIosApp()) return installSwipeBack();
     // After the plain handler above, whose place it takes.
@@ -275,16 +293,17 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <nav
         aria-label="Main"
         className={cx(
-          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[calc(86px+var(--inn-safe-left))] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
+          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
+          "md:w-[calc(86px+var(--inn-safe-left))]",
           (place.tab === "story" || isTouch) && "hidden md:flex",
         )}
       >
         {showRailMark && (
           <a
             href={href("stories")}
-            title="The LazyInn"
-            aria-label="The LazyInn home"
-            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex"
+            title="The Lazy Inn"
+            aria-label="The Lazy Inn home"
+            className="mx-auto mb-3 hidden size-10 touch:size-11 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex"
           >
             <LazyInnIcon size={30} />
           </a>
@@ -357,6 +376,7 @@ const Screen = memo(
         return (
           <StoriesScreen
             storyId={place.tab === "story" ? place.rest[0] : undefined}
+            isNew={place.tab === "stories" && place.rest[0] === "new"}
             isTalking={place.tab === "story" && place.rest[1] === "voice"}
           />
         );

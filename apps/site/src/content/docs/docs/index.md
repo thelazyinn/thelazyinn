@@ -65,7 +65,7 @@ More: [Making pictures](/docs/guide/pictures)
 
 ### Voice and dictation
 
-1. Choose a model under **Voice** or **Dictation** in **Settings → Models**.
+1. Choose a model under **Reading aloud** or **Dictation** in **Settings → Voice**.
 2. Press **Read aloud** under a reply, or the microphone in the message box.
 
 More: [Reading aloud](/docs/guide/reading-aloud) · [Dictation](/docs/guide/dictation) · [Voice mode](/docs/guide/voice-mode)
@@ -79,7 +79,7 @@ More: [Appearance](/docs/guide/appearance)
 
 ### Backup and sync
 
-1. Open **Settings → Backup** and save a backup. Keys are never in it.
+1. Open **Settings → Backup and sync** and save a backup. Keys are never in it.
 2. To move to another device, restore that file there.
 
 More: [Backups](/docs/guide/backups-and-devices) · [Syncing between devices](/docs/guide/sync)

@@ -183,7 +183,9 @@ function VoiceSheet({
               )}
             </div>
           )}
-          <p className="text-label leading-snug text-muted">Listening to a voice costs a little.</p>
+          <p className="text-label leading-normal text-muted">
+            Listening to a voice costs a little.
+          </p>
           <ul className="flex flex-col gap-1">
             {shown.map((voice) => (
               <VoiceRow

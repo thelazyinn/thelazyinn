@@ -6,7 +6,7 @@ import { href } from "../../lib/nav";
 import { SHOW_SYNC } from "../../lib/sync";
 import { Button, cx, IconButton, TextArea, TextInput } from "../../ui/controls";
 import { ErrorState, Loading } from "../../ui/layout";
-import { useFeedback } from "../../ui/overlays";
+import { LOSE_CHANGES, useFeedback } from "../../ui/overlays";
 
 type Memory = RequestResult<"memory.read">;
 type Fact = Memory["facts"][number];
@@ -27,7 +27,7 @@ export function Remembered({ chatId }: { chatId: string }) {
     return (
       <p className="text-sm text-muted">
         This story isn't remembered. When it grows too long, its oldest messages have to be left
-        out. You can turn memory on under Size and settings.
+        out. You can turn memory on under Size, further down.
       </p>
     );
   }
@@ -135,7 +135,7 @@ export function MemoryState({ chatId, state }: { chatId: string; state: Memory["
 function Chapters({ chapters }: { chapters: Memory["chapters"] }) {
   return (
     <section aria-label="Chapters">
-      <h3 className="mb-1 text-label font-medium">What happened</h3>
+      <h5 className="mb-1 text-label font-medium">What happened</h5>
       <ol className="divide-y divide-hairline">
         {chapters.map((chapter) => (
           <li key={chapter.id}>
@@ -183,8 +183,8 @@ function Facts({ chatId, facts }: { chatId: string; facts: Fact[] }) {
   return (
     <section aria-label="Memories" className="flex flex-col gap-3">
       <div>
-        <h3 className="text-label font-medium">Memories</h3>
-        <p className="mt-0.5 text-label leading-snug text-muted">
+        <h5 className="text-label font-medium">Memories</h5>
+        <p className="mt-0.5 text-label leading-normal text-muted">
           The AI gets the ones that fit the moment. Pinned ones come first and are sent every time
           there is room.
         </p>
@@ -249,6 +249,9 @@ function FactRow({ chatId, fact }: { chatId: string; fact: Fact }) {
     if (yes) await attempt(() => ask("memory.delete", { chatId, id: fact.id }));
   };
   if (draft !== undefined) {
+    const cancel = async () => {
+      if (draft === fact.fact || (await confirm(LOSE_CHANGES))) setDraft(undefined);
+    };
     const save = async () => {
       const isSaved = await attempt(() => ask("memory.save", { chatId, id: fact.id, fact: draft }));
       if (isSaved) setDraft(undefined);
@@ -262,7 +265,7 @@ function FactRow({ chatId, fact }: { chatId: string; fact: Fact }) {
           onChange={(event) => setDraft(event.target.value)}
         />
         <div className="flex justify-end gap-2">
-          <Button size="sm" look="quiet" onClick={() => setDraft(undefined)}>
+          <Button size="sm" look="quiet" onClick={() => void cancel()}>
             Cancel
           </Button>
           <Button size="sm" disabled={!draft.trim()} onClick={() => void save()}>

@@ -1,11 +1,12 @@
-import { ImagePlus, PenLine, Plus, Upload, User } from "lucide-react";
+import { ImagePlus, MoreHorizontal, PenLine, Plus, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
-import { Button, Chip } from "../../ui/controls";
+import { Button, Chip, IconButton } from "../../ui/controls";
+import { ONE_NAME } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
-import { Menu } from "../../ui/overlays";
+import { HoldForMenu, Menu, type MenuItem } from "../../ui/overlays";
 import { CharacterEditor } from "./CharacterEditor";
 import { CharacterView } from "./CharacterView";
 import { SearchBox } from "./common";
@@ -13,6 +14,7 @@ import { Frame, type Route } from "./Frame";
 import { FromPictures } from "./FromPictures";
 import { useImport } from "./Importer";
 import { filterCharacters, tagsOf } from "./logic";
+import { useCharacterMenu } from "./useItemMenus";
 
 export function CharactersSection({ id, sub }: Route) {
   if (id === "new") return <CharacterEditor />;
@@ -28,6 +30,7 @@ function CharacterList() {
   const showMature = settings?.showMatureContent === true;
   const { data, error, isLoading, reload } = useQuery("characters.list", undefined, ["characters"]);
   const [query, setQuery] = useState("");
+  const itemsOf = useCharacterMenu();
   const [tag, setTag] = useState<string | null>(null);
   const [isNsfw, setIsNsfw] = useState<boolean | null>(null);
   const tags = useMemo(
@@ -74,11 +77,11 @@ function CharacterList() {
 
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
-  else if (isLoading || !data) body = <Loading />;
+  else if (isLoading || !data) body = <Loading shape="cards" label="Finding your characters" />;
   else if (data.length === 0) {
     body = (
       <EmptyState
-        icon={<User />}
+        drawing="hearth"
         title="No characters yet"
         text="Create one from scratch, build one from pictures, or import a character card PNG or JSON file."
         action={create}
@@ -140,9 +143,12 @@ function CharacterList() {
         ) : (
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {shown.map((card) => (
-              <li key={card.id}>
-                <CharacterCard {...card} isCovered={card.isNsfw && !showMature} />
-              </li>
+              <CharacterCard
+                key={card.id}
+                {...card}
+                isCovered={card.isNsfw && !showMature}
+                items={itemsOf(card)}
+              />
             ))}
           </ul>
         )}
@@ -172,6 +178,7 @@ function CharacterCard({
   summary,
   avatarHash,
   isCovered,
+  items,
 }: {
   id: string;
   name: string;
@@ -179,30 +186,49 @@ function CharacterCard({
   avatarHash: string | null;
   /** An NSFW card while mature content is off. */
   isCovered: boolean;
+  items: readonly MenuItem[];
 }) {
-  return (
-    <a
-      href={isCovered ? href("settings", "app") : href("library", "characters", id)}
-      className="group flex flex-col gap-2 rounded-card outline-offset-4"
-    >
-      <Portrait
-        name={name}
-        hash={avatarHash}
-        isBlurred={isCovered}
-        className="w-full rounded-card transition-[border-color,transform] group-hover:border-primary/60 group-hover:-translate-y-0.5"
-        letterClassName="text-4xl"
-      />
-      <span className="min-w-0 px-0.5">
-        <span className="block truncate text-sm font-medium text-text">{name}</span>
-        {isCovered && (
-          <span className="mt-0.5 block text-xs leading-snug text-muted">
-            NSFW. Turn on mature content to open it.
+  const card = (
+    <li className="group relative">
+      <a
+        href={isCovered ? href("settings", "app") : href("library", "characters", id)}
+        className="flex flex-col gap-2 rounded-card outline-offset-4"
+      >
+        <Portrait
+          name={name}
+          hash={avatarHash}
+          isBlurred={isCovered}
+          className="w-full rounded-card transition-[border-color,transform] group-hover:border-primary/60 group-hover:-translate-y-0.5"
+          letterClassName="text-4xl"
+        />
+        <span className="min-w-0 px-0.5">
+          <span className={`block text-sm font-medium text-text ${ONE_NAME}`} title={name}>
+            {name}
           </span>
-        )}
-        {summary && !isCovered && (
-          <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted">{summary}</span>
-        )}
-      </span>
-    </a>
+          {isCovered && (
+            <span className="mt-0.5 block text-xs leading-normal text-muted">
+              NSFW. Turn on mature content to open it.
+            </span>
+          )}
+          {summary && !isCovered && (
+            <span className="mt-0.5 line-clamp-2 text-xs leading-normal text-muted">{summary}</span>
+          )}
+        </span>
+      </a>
+      {!isCovered && (
+        <div className="absolute top-2 right-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 touch:hidden">
+          <Menu items={items}>
+            <IconButton
+              label={`More for ${name}`}
+              size="sm"
+              className="border border-hairline bg-card shadow-[var(--shadow-card)]"
+            >
+              <MoreHorizontal />
+            </IconButton>
+          </Menu>
+        </div>
+      )}
+    </li>
   );
+  return isCovered ? card : <HoldForMenu items={items}>{card}</HoldForMenu>;
 }

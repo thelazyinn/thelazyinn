@@ -26,14 +26,14 @@ export function altStoreSource({ privacy, ...facts }, previous) {
     (one) => one.version !== version.version,
   );
   return {
-    name: "The LazyInn",
+    name: "The Lazy Inn",
     subtitle: "Interactive stories with AI characters",
     website: "https://thelazyinn.app",
     iconURL: "https://thelazyinn.app/app-icon.png",
     tintColor: "#F09D17",
     apps: [
       {
-        name: "The LazyInn",
+        name: "The Lazy Inn",
         bundleIdentifier: "app.thelazyinn",
         developerName: "The Lazy Inn",
         subtitle: "Interactive stories with AI characters",

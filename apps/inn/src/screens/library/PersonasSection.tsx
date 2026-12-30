@@ -1,78 +1,144 @@
 import type { Persona } from "@thelazyinn/core";
-import { Plus, Trash2, UserRound } from "lucide-react";
+import { PenLine, Plus, Trash2, Upload, UserRound, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Field, TextArea, TextInput, Toggle } from "../../ui/controls";
+import { Badge, ListRow } from "../../ui/ListRow";
 import { Avatar, EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
-import { useFeedback } from "../../ui/overlays";
+import { Menu, useFeedback } from "../../ui/overlays";
 import { LooksFields } from "../pictures/LooksFields";
 import { MakePortrait } from "../pictures/PortraitTools";
 import { VoiceField } from "../voice/VoicePicker";
-import { PictureField } from "./common";
+import { PictureField, SearchBox } from "./common";
 import { useDraft } from "./draft";
 import { Frame, type Route } from "./Frame";
 import { useImport } from "./Importer";
-import { storiesUsing } from "./logic";
+import { matchesQuery } from "./logic";
+import { RefineButton } from "./PersonaRewrite";
+import { type PersonaSource, PersonaWriter, type WrittenPersona } from "./PersonaWriter";
+import { usePersonaMenu, useRemove } from "./useItemMenus";
 
 const back = () => go("library", "personas");
 
+/** What the AI wrote, on its way to the editor. */
+let written: WrittenPersona | undefined;
+const takeWritten = () => {
+  const persona = written;
+  written = undefined;
+  return persona;
+};
+
 export function PersonasSection({ id }: Route) {
+  if (id === "with-ai") return <WritePersona from="words" title="Persona with AI" />;
+  if (id === "from-character") {
+    return <WritePersona from="character" title="Persona from a character" />;
+  }
   if (id) return <PersonaPage id={id} />;
   return <PersonaList />;
 }
 
+function WritePersona({ from, title }: { from: PersonaSource; title: string }) {
+  return (
+    <Page title={title} onBack={back}>
+      <Section>
+        <PersonaWriter
+          from={from}
+          onWritten={(persona) => {
+            written = persona;
+            go("library", "personas", "new");
+          }}
+        />
+      </Section>
+    </Page>
+  );
+}
+
 function PersonaList() {
-  const { pick } = useImport();
+  const { pick, isBusy: isImporting } = useImport();
   const settings = useSettings();
   const { data, error, isLoading, reload } = useQuery("personas.list", undefined, ["personas"]);
+  const [query, setQuery] = useState("");
+  const itemsOf = usePersonaMenu();
   const create = (
-    <Button look="primary" size="sm" onClick={() => go("library", "personas", "new")}>
-      <Plus className="size-4" aria-hidden />
-      New
-    </Button>
+    <Menu
+      items={[
+        {
+          label: "Write it yourself",
+          icon: <PenLine />,
+          hint: "A name and a few lines about you",
+          onSelect: () => go("library", "personas", "new"),
+        },
+        {
+          label: "Create with AI",
+          icon: <Wand2 />,
+          hint: "Say who you want to be, and the AI fills in the rest",
+          onSelect: () => go("library", "personas", "with-ai"),
+        },
+        {
+          label: "Start from a character",
+          icon: <UserRound />,
+          hint: "Play someone from your library, as they are or changed",
+          onSelect: () => go("library", "personas", "from-character"),
+        },
+        {
+          label: "Import persona",
+          icon: <Upload />,
+          hint: "A file you exported or got from someone",
+          isDisabled: isImporting,
+          onSelect: pick,
+        },
+      ]}
+    >
+      <Button look="primary" size="sm" isBusy={isImporting}>
+        <Plus className="size-4" aria-hidden />
+        New
+      </Button>
+    </Menu>
   );
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
-  else if (isLoading || !data) body = <Loading />;
+  else if (isLoading || !data) body = <Loading shape="rows" label="Finding your personas" />;
   else if (data.length === 0) {
     body = (
       <EmptyState
-        icon={<UserRound />}
+        drawing="letter"
         title="No personas yet"
         text="A persona is who you are in a story: a name, a few lines about you and a picture."
-        action={
-          <div className="flex gap-2">
-            {create}
-            <Button onClick={pick}>Import</Button>
-          </div>
-        }
+        action={create}
       />
     );
   } else {
+    const shown = data.filter((one) => matchesQuery(query, one.name, one.description));
     body = (
-      <ul className="flex flex-col gap-2">
-        {data.map((persona) => (
-          <li key={persona.id}>
-            <a
+      <>
+        {(data.length > 5 || query !== "") && (
+          <div className="mb-3 flex">
+            <SearchBox value={query} onChange={setQuery} label="Search personas" />
+          </div>
+        )}
+        {shown.length === 0 && <EmptyState title="No personas match" text="Try another word." />}
+        <ul className="flex flex-col gap-2">
+          {shown.map((persona) => (
+            <ListRow
+              key={persona.id}
               href={href("library", "personas", persona.id)}
-              className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
-            >
-              <Avatar name={persona.name} hash={persona.avatarHash} className="size-12" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{persona.name}</span>
-                {persona.description && (
-                  <span className="line-clamp-1 text-xs text-muted">{persona.description}</span>
-                )}
-              </span>
-              {settings?.defaultPersonaId === persona.id && (
-                <span className="rounded-part bg-accent px-2.5 py-0.5 text-xs">Default</span>
-              )}
-            </a>
-          </li>
-        ))}
-      </ul>
+              icon={
+                <Avatar
+                  name={persona.name}
+                  hash={persona.avatarHash}
+                  className="size-12 text-text"
+                />
+              }
+              title={persona.name}
+              text={persona.description}
+              badges={settings?.defaultPersonaId === persona.id && <Badge>For new stories</Badge>}
+              items={itemsOf(persona)}
+            />
+          ))}
+        </ul>
+      </>
     );
   }
   return (
@@ -128,16 +194,23 @@ type Form = {
 
 function PersonaEditor({ persona }: { persona?: Persona }) {
   const settings = useSettings();
-  const { attempt, confirm } = useFeedback();
+  const { attempt } = useFeedback();
+  const removeItem = useRemove();
   const wasDefault = !!persona && settings?.defaultPersonaId === persona.id;
-  const { form, setForm, isDirty, finish } = useDraft<Form>(`personas/${persona?.id ?? "new"}`, {
+  const [draft] = useState(() => (persona ? undefined : takeWritten()));
+  const saved: Form = {
     name: persona?.name ?? "",
     nickname: persona?.nickname ?? "",
     description: persona?.description ?? "",
     looks: persona?.looks ?? "",
     isDefault: wasDefault,
     picture: undefined,
-  });
+  };
+  const { form, setForm, isDirty, finish } = useDraft<Form>(
+    `personas/${persona?.id ?? "new"}`,
+    saved,
+    draft && { ...saved, ...draft },
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const change = (changes: Partial<Form>) => setForm((all) => ({ ...all, ...changes }));
@@ -171,23 +244,9 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
   };
 
   const remove = async () => {
-    if (!persona) return;
-    const stories = await ask("library.usedBy", { kind: "personas", id: persona.id }).catch(
-      () => 0,
-    );
-    const yes = await confirm({
-      title: `Delete ${persona.name}?`,
-      text:
-        stories > 0
-          ? `${storiesUsing(stories, "persona")} Stories keep the name and picture. This can't be undone.`
-          : "This can't be undone.",
-      yes: "Delete",
-      isShared: true,
-      isDanger: true,
-    });
-    if (!yes) return;
+    if (!persona || !(await removeItem("personas", persona))) return;
     finish();
-    if (await attempt(() => ask("personas.delete", { id: persona.id }))) back();
+    back();
   };
 
   return (
@@ -242,11 +301,21 @@ function PersonaEditor({ persona }: { persona?: Persona }) {
             />
           )}
         </Field>
+        <div className="-mt-2 flex justify-end">
+          <RefineButton
+            persona={form}
+            field="description"
+            onApply={(description) => change({ description })}
+          />
+        </div>
         <LooksFields
           name={form.name}
           description={form.description}
           looks={form.looks}
           onChange={(looks) => change({ looks })}
+          tools={
+            <RefineButton persona={form} field="looks" onApply={(looks) => change({ looks })} />
+          }
         />
         {persona && (
           <VoiceField

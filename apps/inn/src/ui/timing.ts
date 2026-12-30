@@ -12,3 +12,7 @@ export function timing(kind: "sheet" | "pop" | "leave"): { duration: number; eas
     easing: root.getPropertyValue("--inn-spring").trim() || "ease",
   };
 }
+
+/** How to scroll to something: gliding, or at once for someone who asked for less motion. */
+export const glide = (): ScrollBehavior =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

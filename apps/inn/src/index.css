@@ -1,12 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/inter/wght-italic.css";
-@import "@fontsource-variable/lora";
-@import "@fontsource-variable/lora/wght-italic.css";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/literata/wght-italic.css";
 @import "@fontsource-variable/merriweather";
 @import "@fontsource-variable/merriweather/wght-italic.css";
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
+@import "@fontsource-variable/nunito-sans";
+@import "@fontsource-variable/nunito-sans/wght-italic.css";
 @import "@fontsource-variable/outfit";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/caveat";
@@ -22,7 +22,7 @@
   --inn-accent: oklch(0.26 0.02 55);
   --inn-primary: oklch(0.76 0.16 70);
   --inn-text: oklch(0.92 0.015 75);
-  --inn-dialogue: oklch(0.84 0.12 75);
+  --inn-dialogue: oklch(0.88 0.065 85);
   --inn-narration: oklch(0.68 0.03 60);
   --inn-danger: oklch(0.7 0.17 25);
   --inn-ok: oklch(0.72 0.14 150);
@@ -38,6 +38,10 @@
   --inn-line-soft: color-mix(in oklab, var(--inn-border) 58%, transparent);
   --inn-line-hairline: color-mix(in oklab, var(--inn-text) 9%, transparent);
   --inn-bubble-who-line: var(--inn-line-hairline);
+  /* Around what a person ticks, which has to stand out by itself. */
+  --inn-line-strong: color-mix(in oklab, var(--inn-text) 55%, var(--inn-card));
+  /* Badges, tips and drawings. Never anything that can be pressed. */
+  --inn-second: oklch(0.8 0.09 150);
 
   /* Brand lockup colors */
   --logo-bg: var(--inn-primary);
@@ -45,10 +49,10 @@
   --wordmark-color: var(--inn-text);
 
   /* Dual-engine typography */
-  --inn-ui-font: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  --inn-ui-font: "Nunito Sans Variable", "Inter Variable", system-ui, sans-serif;
   --inn-ui-scale: 1;
   --inn-ui-space: 1;
-  --inn-reading: "Lora Variable", Georgia, serif;
+  --inn-reading: "Literata Variable", Georgia, serif;
   /* Every corner is one of these, or a full capsule. Nested corners run parallel: the inner one is
      the outer one less the space between them. */
   --inn-radius-tail: 4px;
@@ -103,8 +107,10 @@
   /* All movement uses these. What moves follows the spring, which settles without a bounce. */
   --inn-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --inn-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --inn-time-sheet: 540ms;
-  --inn-time-pop: 400ms;
+  /* Goes on from a finger that let go, so it starts moving at once. */
+  --inn-release: cubic-bezier(0.32, 0.72, 0, 1);
+  --inn-time-sheet: 400ms;
+  --inn-time-pop: 340ms;
   --inn-time-leave: 280ms;
   --inn-time-fade: 200ms;
   --inn-time-quick: 160ms;
@@ -119,6 +125,7 @@
 :root[data-mode="light"] {
   --inn-danger: oklch(0.5 0.19 27);
   --inn-ok: oklch(0.46 0.14 152);
+  --inn-second: oklch(0.46 0.09 130);
   --inn-sidebar: color-mix(in oklab, var(--inn-bg) 96%, black);
   --inn-surface: color-mix(in oklab, var(--inn-card) 65%, var(--inn-bg));
   --inn-bubble-user: color-mix(in oklab, var(--inn-primary) 11%, var(--inn-card));
@@ -133,6 +140,16 @@
   --inn-scrim-ink: oklch(0.2 0.02 50);
   --inn-scrim-share: 38%;
   color-scheme: light;
+}
+
+/* Older Android web views can't work out a color from another one, and keep the green above. */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --inn-second: oklch(from var(--inn-primary) 0.8 0.09 calc(h + 80));
+  }
+  :root[data-mode="light"] {
+    --inn-second: oklch(from var(--inn-primary) 0.46 0.09 calc(h + 80));
+  }
 }
 
 [data-tint] {
@@ -195,9 +212,9 @@
 /* Hands and longer reading distance: about what iPhone and Android use for the same things. */
 @media (pointer: coarse) {
   :root {
-    --inn-time-sheet: 680ms;
-    --inn-time-pop: 520ms;
-    --inn-time-leave: 380ms;
+    --inn-time-sheet: 460ms;
+    --inn-time-pop: 380ms;
+    --inn-time-leave: 280ms;
     --inn-time-fade: 260ms;
     --inn-time-quick: 220ms;
     --inn-radius-tail: 6px;
@@ -304,6 +321,7 @@
   --color-on-primary: var(--inn-bg);
   --color-text: var(--inn-text);
   --color-muted: var(--inn-narration);
+  --color-second: var(--inn-second);
   --color-dialogue: var(--inn-dialogue);
   --color-narration: var(--inn-narration);
   --color-danger: var(--inn-danger);
@@ -438,6 +456,35 @@
   }
 }
 
+/* Only for a wait long enough to notice. */
+.inn-loading {
+  animation: inn-wait 200ms 250ms backwards;
+}
+@keyframes inn-wait {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inn-flicker {
+    animation: inn-flicker 3.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+}
+@keyframes inn-flicker {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.94, 1.05);
+  }
+  70% {
+    transform: scale(1.04, 0.95);
+  }
+}
+
 /* How new words and paragraphs come in. Words never change size or place, so lines don't jump. */
 @media (prefers-reduced-motion: no-preference) {
   .inn-reveal-word,
@@ -476,7 +523,6 @@
   from {
     opacity: 0;
     top: 0.55em;
-    filter: blur(2px);
   }
 }
 @keyframes inn-reveal-ink {
@@ -651,6 +697,16 @@
   transition-duration: var(--inn-time-fade), var(--inn-time-leave);
 }
 
+.inn-sheet-page {
+  animation: inn-sheet-page var(--inn-time-pop) var(--inn-spring);
+}
+@keyframes inn-sheet-page {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
 .inn-dialog-side {
   transition: transform var(--inn-time-sheet) var(--inn-spring);
 }
@@ -663,6 +719,9 @@
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
   transition: transform var(--inn-time-sheet) var(--inn-spring);
 }
+.inn-drawer-popup[data-held] {
+  transition: transform var(--inn-time-pop) var(--inn-release);
+}
 .inn-drawer-popup[data-swiping] {
   transition: none;
 }
@@ -673,6 +732,10 @@
 .inn-dialog-side[data-ending-style],
 .inn-drawer-popup[data-ending-style] {
   transition-duration: var(--inn-time-leave);
+}
+/* Base UI sets the strength from 0.1 after a fast flick to 1 after a slow one. */
+.inn-drawer-popup[data-swipe-dismiss][data-ending-style] {
+  transition-duration: calc(var(--inn-time-leave) * max(0.5, var(--drawer-swipe-strength, 1)));
 }
 
 .inn-toast {
@@ -687,6 +750,7 @@
 .inn-toast[data-ending-style] {
   opacity: 0;
   transform: translateY(-16px) scale(0.96);
+  transition-duration: var(--inn-time-fade), var(--inn-time-leave);
 }
 
 .inn-addon-window {
@@ -924,6 +988,9 @@
 }
 
 @media (hover: none) {
+  /* A long press would select a control's label, on top of what the press does. */
+  :is(button, summary, label, nav, a[href^="#"]),
+  :is([role="button"], [role="tab"], [role="switch"], [role="menu"], [role="listbox"]),
   .inn-holdable {
     -webkit-user-select: none;
     user-select: none;
@@ -1005,7 +1072,7 @@
   flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
-  border: 1.5px solid var(--inn-line);
+  border: 1.5px solid var(--inn-line-strong);
   border-radius: var(--inn-radius-tail);
   cursor: pointer;
   transition:
@@ -1017,7 +1084,7 @@
   border-radius: 999px;
 }
 .inn-check:active {
-  scale: 0.85;
+  scale: 0.95;
 }
 .inn-check:focus-visible {
   outline: 2px solid var(--inn-primary);
@@ -1252,6 +1319,15 @@
 @keyframes inn-waits {
   50% {
     translate: 0 3px;
+  }
+}
+/* Only shows when something takes longer than usual. */
+.inn-late {
+  animation: inn-late var(--inn-time-fade) 0.8s backwards;
+}
+@keyframes inn-late {
+  from {
+    opacity: 0;
   }
 }
 .inn-said {

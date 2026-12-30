@@ -32,7 +32,7 @@ To set things up by yourself, connect an AI in **Settings → Connections**, cho
 
 ## Where things live in the app
 
-- **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story: the **Story** tab holds the cast, addons, and notes, and the **Preset** tab holds the preset’s controls). See [Writing a story](/docs/guide/writing-a-story).
+- **Stories** — your open and archived conversations, branching swipes, and per-story controls (open the right drawer inside any story: it holds the cast, the writing choices, memory, voices, pictures and addons). See [Writing a story](/docs/guide/writing-a-story).
 - **Library** — Characters, Personas, Presets, and Lorebooks. Everything can be created, edited, imported, and exported as plain files. In **Characters**, one **+ New** menu holds **Import**, **From pictures**, and **New**.
 - **Discover** — starter characters, looks, presets, lorebooks, and addons you can preview and install with one click, as a poster grid or a list.
 - **Addons** — manage the bundled **Mood Tracker** and any addons you install from a `.zip` file or GitHub link.

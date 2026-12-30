@@ -171,7 +171,7 @@ export function MissingLooksSheet({
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           Pictures come out closer when each person's looks are written down. These have none yet.
         </p>
         {people?.map((person) => {

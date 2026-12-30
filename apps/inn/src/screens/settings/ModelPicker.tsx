@@ -63,7 +63,7 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability 
         }}
         className={
           compact
-            ? "relative inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-button max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text pointer-fine:h-8 md:px-2"
+            ? "relative inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-button touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5 text-xs font-medium text-muted transition-colors hover:bg-accent/70 hover:text-text pointer-fine:h-8 md:px-2"
             : "flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line-soft bg-bg px-3 text-left text-base pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:border-transparent touch:bg-fill touch:px-4"
         }
       >
@@ -76,7 +76,7 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability 
         />
       </button>
       {opens > 0 && (
-        <Picker
+        <ModelSheet
           key={opens}
           isOpen={isOpen}
           value={value}
@@ -93,9 +93,11 @@ export function ModelPicker({ value, onChange, emptyLabel, id, compact, ability 
   );
 }
 
-function Picker({
+/** The list itself, for when something other than the picker's own button opens it. */
+export function ModelSheet({
   isOpen,
   value,
+  connectionId: preferred,
   emptyLabel,
   ability,
   onPick,
@@ -103,7 +105,10 @@ function Picker({
 }: {
   isOpen: boolean;
   value: ModelRef | null;
-  emptyLabel: string;
+  /** The connection to show first. */
+  connectionId?: string;
+  /** What choosing nothing means. Left out where a model has to be chosen. */
+  emptyLabel?: string;
   ability: Ability;
   onPick: (value: ModelRef | null) => void;
   onClose: () => void;
@@ -115,10 +120,12 @@ function Picker({
     reload,
   } = useQuery("connections.list", undefined, ["connections"]);
   const connections = allConnections?.filter((row) => row.can.includes(ability));
-  const [chosen, setChosen] = useState(value?.connectionId);
+  const [chosen, setChosen] = useState(preferred ?? value?.connectionId);
   const [query, setQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const connectionId = chosen ?? connections?.[0]?.id;
+  // The one to start with may be for something else, such as a service with only voices.
+  const listed = connections?.find((row) => row.id === chosen) ?? connections?.[0];
+  const connectionId = listed?.id;
   const { data: models, error: modelsError } = useQuery(
     "models.list",
     connectionId ? { connectionId, ability } : null,
@@ -177,15 +184,17 @@ function Picker({
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <Button
-            look="quiet"
-            className="justify-start"
-            onClick={() => onPick(null)}
-            aria-current={value === null ? "true" : undefined}
-          >
-            {value === null && <Check className="size-4 text-primary" aria-hidden />}
-            {emptyLabel}
-          </Button>
+          {emptyLabel && (
+            <Button
+              look="quiet"
+              className="justify-start"
+              onClick={() => onPick(null)}
+              aria-current={value === null ? "true" : undefined}
+            >
+              {value === null && <Check className="size-4 text-primary" aria-hidden />}
+              {emptyLabel}
+            </Button>
+          )}
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
               <Choice
@@ -296,7 +305,7 @@ function Row({
       )}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
+        <span className="block text-sm font-medium wrap-anywhere">{title}</span>
         {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
         {note && <span className="block truncate text-xs">{note}</span>}
         <span className="block text-xs text-muted">{facts.join(" · ")}</span>

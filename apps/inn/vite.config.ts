@@ -63,8 +63,8 @@ export default defineConfig(({ mode }) => ({
       manifestFilename: "manifest.webmanifest",
       includeAssets: ["apple-touch-icon.png", "favicon.ico"],
       manifest: {
-        name: "The LazyInn",
-        short_name: "The LazyInn",
+        name: "The Lazy Inn",
+        short_name: "The Lazy Inn",
         description: "Roleplay stories with AI, kept on your own device.",
         theme_color: "#181311",
         background_color: "#181311",

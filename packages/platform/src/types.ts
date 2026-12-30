@@ -216,6 +216,18 @@ export type DriveAuthRequest = {
   connectionId: string;
 };
 
+export type MenuCommand =
+  | "newStory"
+  | "newCharacter"
+  | "settings"
+  | "stories"
+  | "library"
+  | "discover"
+  | "addons"
+  | "storyList"
+  | "storyDetails"
+  | "search";
+
 export type PlatformBridge = {
   target: RuntimeTarget;
   /** Which phone app this is. */
@@ -251,6 +263,8 @@ export type PlatformBridge = {
     isFullScreen(): Promise<boolean>;
     onFullScreenChange(listener: (fullScreen: boolean) => void): () => void;
     setTitleBarTheme(theme: DesktopTitleBarTheme): Promise<void>;
+    /** What someone chose in the menu bar of a Mac. */
+    onMenuCommand(listener: (command: MenuCommand) => void): () => void;
   };
   /** The device's own tap effects, where the app can reach them. */
   haptics?: {

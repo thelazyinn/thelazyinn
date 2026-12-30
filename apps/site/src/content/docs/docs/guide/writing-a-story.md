@@ -24,7 +24,7 @@ An opening is saved as one more swipe on the first message, so you can flip back
 
 ## The side panel
 
-Press the button at the top right to open it. It holds everything that belongs to this story: the people, the model, voices, pictures, notes and lorebooks, and the preset on its own tab. See [The story side panel](/docs/guide/story-panel).
+Press the button at the top right to open it. It holds everything that belongs to this story: the people, the model, how it is written, its memory with notes and lorebooks, voices and pictures. See [The story side panel](/docs/guide/story-panel).
 
 ## The message box
 
@@ -39,7 +39,7 @@ Press the button at the top right to open it. It holds everything that belongs t
 
 ## Message menus
 
-**Copy**, **Read aloud** and **Edit** are under the newest reply, and everything else is behind **…**. On a touch screen you can also **press and hold** a message. From there you can choose **Illustrate this moment** (see [Making pictures](/docs/guide/pictures)).
+**Copy**, **Read aloud** and **Edit** are under the newest reply, and everything else is behind **…**. Older messages have **…** too. You can also right-click a message, or **press and hold** it on a touch screen, for the same list. A message you delete can be brought back with **Undo** for a few seconds. From there you can choose **Illustrate this moment** (see [Making pictures](/docs/guide/pictures)).
 
 ## Try another way without losing this one
 
@@ -55,11 +55,11 @@ Press **Read aloud** under a reply to hear it, or use the microphone in the mess
 
 ## Personas
 
-Create a new persona without leaving the story. **New persona** is in the menu on your avatar in the message box, in the cast section of the drawer, and in the new-story sheet.
+Create a new persona without leaving the story. **New persona** is in the menu on your avatar in the message box, under **People** in the side panel, and in the new-story sheet.
 
 ## Vibration
 
-Open **Settings → Appearance** and choose **Off**, **Subtle** or **Organic**.
+Open **Settings → This app** and choose **Off**, **Subtle** or **Organic**.
 
 - Taps follow the words as they appear, scaled to word length. Short words are skipped, and the taps stop when the reply ends.
 - In the Android and iPhone apps they play as native taps. On the web, the app uses the browser’s vibration support, which only some devices have.

@@ -14,7 +14,7 @@ export function NotesSection({ chatId, notes }: { chatId: string; notes: StoryMe
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-label leading-snug text-muted">
+      <p className="text-label leading-normal text-muted">
         The AI reads these with every message. Use them for things it must not forget.
       </p>
       <ul className="flex flex-col gap-3">
@@ -37,16 +37,23 @@ export function NotesSection({ chatId, notes }: { chatId: string; notes: StoryMe
 }
 
 function NoteRow({ chatId, note }: { chatId: string; note: StoryMeta["notes"][number] }) {
-  const { attempt, confirm } = useFeedback();
+  const { attempt, toast } = useFeedback();
   const [text, setText] = useState(note.text);
   const remove = async () => {
-    const yes = await confirm({
-      title: "Delete this note?",
-      text: "The AI will no longer be reminded of it.",
-      yes: "Delete note",
-      isDanger: true,
+    let place: { sortOrder: number; createdAt: number } | undefined;
+    const isGone = await attempt(async () => {
+      place = await ask("notes.delete", { chatId, id: note.id });
     });
-    if (yes) await attempt(() => ask("notes.delete", { chatId, id: note.id }));
+    if (!isGone) return;
+    toast("Note deleted", {
+      action: {
+        label: "Undo",
+        onPress: () =>
+          void attempt(() =>
+            ask("notes.save", { chatId, text: note.text, isEnabled: note.isEnabled, place }),
+          ),
+      },
+    });
   };
   return (
     <li className="rounded-control border border-line p-2 touch:p-3">
@@ -69,6 +76,7 @@ function NoteRow({ chatId, note }: { chatId: string; note: StoryMeta["notes"][nu
           />
         </div>
         <Button
+          size="sm"
           disabled={text === note.text || !text.trim()}
           onClick={() =>
             void attempt(() =>

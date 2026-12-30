@@ -22,7 +22,7 @@ const make = (
   exampleDialogue: "",
   systemPrompt: "",
   postHistoryInstructions: "",
-  creatorNotes: "Made for the lazy inn. Change anything you like.",
+  creatorNotes: "Made for The Lazy Inn. Change anything you like.",
   tags: ["starter"],
   ...fields,
 });

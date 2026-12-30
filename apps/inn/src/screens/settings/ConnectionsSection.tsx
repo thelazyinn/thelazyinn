@@ -1,5 +1,5 @@
 import type { ConnectionWithKey } from "@thelazyinn/core";
-import { Check, KeyRound, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { describeError, type ErrorText } from "../../lib/errors";
@@ -56,7 +56,7 @@ export function ConnectionsSection() {
       <Section title="AI services" help="Your story is sent only to the provider you choose.">
         {connections.length === 0 ? (
           <EmptyState
-            icon={<KeyRound />}
+            drawing="lantern"
             title="No connection yet"
             text="Add an AI service with your API key or local server to bring characters to life."
             action={addButton}
@@ -78,12 +78,13 @@ export function ConnectionsSection() {
         isOpen={editing !== undefined}
         onClose={() => setEditing(undefined)}
         title={editing === "new" ? "Add a connection" : "Edit connection"}
+        asksFirst
       >
         {editing && (
           <ConnectionForm
             existing={editing === "new" ? undefined : editing}
             onDone={(_, models) => void connected(models)}
-            onCancel={() => setEditing(undefined)}
+            canCancel
           />
         )}
       </Sheet>
@@ -181,7 +182,7 @@ function ConnectionRow({
             <span className="block">
               {isKeySync
                 ? "Key sync is on. The key comes from your other device when it next syncs, or enter it here."
-                : "Key sync is off. Turn it on in Settings, Sync to bring keys from your other device."}
+                : "Key sync is off. Turn it on in Settings, Backup and sync, to bring keys from your other device."}
             </span>
           )}
         </li>

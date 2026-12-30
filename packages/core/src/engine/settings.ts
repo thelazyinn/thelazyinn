@@ -6,10 +6,10 @@ import { SOUND_SECTIONS, type SoundSection } from "../sounds/pack.js";
 import type { Generation, ModelRef } from "./ai.js";
 
 export const READING_FONTS = [
-  "lora",
+  "literata",
   "merriweather",
+  "nunito-sans",
   "inter",
-  "plus-jakarta-sans",
   "outfit",
   "space-grotesk",
   "patrick-hand",
@@ -34,7 +34,7 @@ export const REVEAL_LOOKS = ["focus", "rise", "ink", "ember"] as const;
 export type RevealLook = (typeof REVEAL_LOOKS)[number];
 
 export const STORY_TYPOGRAPHY_BOUNDS = {
-  textSize: { min: 13, max: 24, step: 1 },
+  textSize: { min: 13, max: 36, step: 1 },
   lineHeight: { min: 0.5, max: 2, step: 0.05 },
   paragraphGap: { min: 0.25, max: 1.25, step: 0.05 },
 } as const;
@@ -196,8 +196,8 @@ const SHARED: SharedSettings = {
   defaultPersonaId: null,
   themeId: null,
   mode: "system",
-  uiFont: "plus-jakarta-sans",
-  readingFont: "lora",
+  uiFont: "nunito-sans",
+  readingFont: "literata",
   chatStyle: "bubbles",
   autoTitles: true,
   addonOrder: [],
@@ -300,6 +300,12 @@ export const jobModel = (
 
 type Row = { key: string; valueJson: string };
 
+/** Fonts that came with the app up to version 0.5, and what took their place. */
+const FONTS_BEFORE: Record<string, ReadingFont> = {
+  "plus-jakarta-sans": "nunito-sans",
+  lora: "literata",
+};
+
 export async function readSettings(store: Store): Promise<Settings> {
   const rows = [
     ...(await store.all<Row>("SELECT key, valueJson FROM settings")),
@@ -308,6 +314,10 @@ export async function readSettings(store: Store): Promise<Settings> {
   const saved = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.valueJson)]));
   // Up to version 0.4 an addon could paint.
   if (saved.picturePainter?.kind === "addon") saved.picturePainter = null;
+  for (const key of ["uiFont", "readingFont"]) {
+    saved[key] = FONTS_BEFORE[saved[key]] ?? saved[key];
+    if (saved[key] === undefined) delete saved[key];
+  }
   const all = { ...SHARED, ...DEVICE };
   return Object.fromEntries(
     Object.entries(all).map(([key, value]) => [key, key in saved ? saved[key] : value]),

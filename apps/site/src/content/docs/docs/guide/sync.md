@@ -27,13 +27,13 @@ WebDAV providers (including Koofr, pCloud, Yandex, and Jianguoyun) block cross-o
 
 Every change is saved to your storage a few seconds after you make it, on every service. A device that is open at the same moment gets it in about a second through the relay. Without the relay, open devices look for changes about every 45 seconds.
 
-Google shares one request limit across everyone using the app. If it is ever reached, Settings, Sync says that the storage asked for a short break. Your changes wait on your device and are saved a little later.
+Google shares one request limit across everyone using the app. If it is ever reached, Settings, Backup and sync says that the storage asked for a short break. Your changes wait on your device and are saved a little later.
 
 ## Setup guides
 
 ### Google Drive
 
-1. Open **Settings → Sync** and choose **Set up sync**.
+1. Open **Settings → Backup and sync** and choose **Set up sync**.
 2. Choose **Google Drive** and tap **Connect Google Drive**.
 3. Approve access to the app's own hidden folder (`drive.appdata`). The app cannot see or touch your other Drive files.
 
@@ -44,7 +44,7 @@ Google deletes the hidden app folder if you revoke the app's access from your Go
 Use an **app password** whenever your provider offers one (Koofr requires one if two-factor login is on; pCloud uses your main password).
 
 1. **Koofr (10 GB free):** open **Account → Preferences → Password → App passwords**, create a password for `lazyinn`, and use `https://app.koofr.net/dav/` as the address with your Koofr email.
-2. **InfiniCLOUD (20 GB free):** turn on **Apps Connection** in your My Page settings, copy the WebDAV URL and apps password, and enter them in **Settings → Sync**.
+2. **InfiniCLOUD (20 GB free):** turn on **Apps Connection** in your My Page settings, copy the WebDAV URL and apps password, and enter them in **Settings → Backup and sync**.
 3. Tap **Test and connect**. The app writes, lists, reads, and deletes a tiny test file right away.
 
 :::caution[Double-check your password]
@@ -95,7 +95,7 @@ A password is optional, on every storage service. When you set up sync you can t
 
 **We can't recover a forgotten password**, but any device that already syncs can set a new one.
 
-Under **Settings → Sync → Sync password** you can:
+Under **Settings → Backup and sync → Sync password** you can:
 
 - **Add one later.** Everything in your storage is saved again, locked with it, and your other devices ask for it once.
 - **Change it.** You type the current one. Your other devices carry on without doing anything.
@@ -109,19 +109,19 @@ The passphrase that locks API keys on one device is separate.
 
 ## Setting up a new device
 
-1. On the new device, open **Settings → Sync** (or **Already using it on another device?** in the welcome message), choose **Set up sync**, and sign in to the **same storage account** as your other device.
+1. On the new device, open **Settings → Backup and sync** (or **Already using it on another device?** in the welcome message), choose **Set up sync**, and sign in to the **same storage account** as your other device.
 2. The app finds your sync. Give the device a name, and type the sync password if you have one.
 3. Stories and cards arrive first, and you can start reading straight away. Pictures follow.
 
 Your other devices don't have to be open, as long as they finished saving. They show a short message that the new device joined. If you close the app halfway, it carries on from the same place.
 
-If you sign in to storage that holds no sync yet, the app says so and offers to start one there. If you expected your stories, check that it is the same account: Settings, Sync shows which Google account a device uses.
+If you sign in to storage that holds no sync yet, the app says so and offers to start one there. If you expected your stories, check that it is the same account: Settings, Backup and sync shows which Google account a device uses.
 
 If the new device already has stories, the app makes an automatic safety copy first and keeps both sets.
 
 ## API keys and addon secrets
 
-By default, API keys and addon secrets stay on the device that has them. Under **Settings → Sync → API keys and addon secrets** you can turn on **Sync API keys and addon secrets**. It is the same on every device. This needs a sync password. Keys are locked on the device that holds them, and anyone who has both your password and your storage can read them. Connections to a model on this device or your own network (Ollama, LM Studio, localhost) are never synced.
+By default, API keys and addon secrets stay on the device that has them. Under **Settings → Backup and sync → API keys and addon secrets** you can turn on **Sync API keys and addon secrets**. It is the same on every device. This needs a sync password. Keys are locked on the device that holds them, and anyone who has both your password and your storage can read them. Connections to a model on this device or your own network (Ollama, LM Studio, localhost) are never synced.
 
 When a key arrives, the app fetches that connection's model list. Turning the switch off removes the copies from your storage; keys stay on the devices that have them. Deleting a key on one device doesn't delete it on another.
 
@@ -136,14 +136,14 @@ When two devices change the same thing while offline, **the app asks you once**,
 
 ## Removing a device or losing your password
 
-- **Remove a device** in **Settings → Sync**, in the list of devices. Sync turns itself off there the next time the app is opened. The stories it has stay on it, and your other devices carry on. If it was still saving pictures, those stay only there. A device still on version 0.3 doesn't notice that it was removed: update it, or turn sync off on it.
+- **Remove a device** in **Settings → Backup and sync**, in the list of devices. Sync turns itself off there the next time the app is opened. The stories it has stay on it, and your other devices carry on. If it was still saving pictures, those stay only there. A device still on version 0.3 doesn't notice that it was removed: update it, or turn sync off on it.
 - **Lost or stolen device:** remove it, then change the password of your storage account and sign that device out there. Removing it can't erase what is already saved on it.
-- **Lost the password:** on a device that still syncs, open **Settings → Sync → Sync password** and set a new one. Your other devices stop syncing until you type it there.
+- **Lost the password:** on a device that still syncs, open **Settings → Backup and sync → Sync password** and set a new one. Your other devices stop syncing until you type it there.
 - **Lost every device and the password:** the copy in storage can't be opened. Without a password, signing in to the storage is enough to get everything back.
 
 ## The anonymous report
 
-While sync is on, the app sends a small report once a day. It holds the kind of storage, how many devices you have, a rough range of changes, the app version and the kind of device. It has no name, account, id or text. It is on by default. To turn it off, switch off **Help improve sync** while setting up sync, or later in **Settings → Sync**.
+While sync is on, the app sends a small report once a day. It holds the kind of storage, how many devices you have, a rough range of changes, the app version and the kind of device. It has no name, account, id or text. It is on by default. To turn it off, switch off **Help improve sync** while setting up sync, or later in **Settings → Backup and sync**.
 
 ## Running your own relay
 
@@ -152,5 +152,5 @@ The relay is optional. It only makes changes arrive sooner on devices that are o
 The relay lives in the standalone `relay/` folder of the open-source [knapsync](https://github.com/thelazyinn/knapsync) repository and runs on **Cloudflare Workers with Durable Objects** (using hibernatable WebSockets so idle rooms sleep on the free plan).
 
 1. Deploy `relay/` to your own Cloudflare account following `relay/README.md` (and point your own domain, such as `relay.example.com`, at it).
-2. In The Lazy Inn, open **Settings → Sync → Relay**, enter `relay.example.com`, and save.
+2. In The Lazy Inn, open **Settings → Backup and sync → Relay**, enter `relay.example.com`, and save.
 3. The relay address is stored inside the sync key when you set up sync. Every device that joins uses the same relay.

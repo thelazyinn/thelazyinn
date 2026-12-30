@@ -94,7 +94,7 @@ function AddonImage({
   const alt = picture.alt ?? "";
   if (state.failed) return <p className="text-sm text-muted">{alt || "A picture couldn't load"}</p>;
   if (!state.url)
-    return <div className="h-24 animate-pulse rounded-control bg-accent" aria-hidden />;
+    return <div className="h-24 motion-safe:animate-pulse rounded-control bg-accent" aria-hidden />;
   const shapeClass =
     shape === "square"
       ? "aspect-square w-40 object-cover"
@@ -322,7 +322,7 @@ function Node({ view, ctx }: { view: View; ctx: Context }) {
             <div
               className={cx(
                 "h-full rounded-full bg-primary",
-                view.fraction === undefined && "w-1/2 animate-pulse",
+                view.fraction === undefined && "w-1/2 motion-safe:animate-pulse",
               )}
               style={
                 view.fraction !== undefined

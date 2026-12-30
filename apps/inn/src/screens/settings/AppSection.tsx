@@ -1,12 +1,20 @@
+import type { Settings } from "@thelazyinn/core";
 import { Download, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { platform } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { Button, Toggle } from "../../ui/controls";
+import { Button, Segments, Toggle } from "../../ui/controls";
 import { Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
+import { canVibrate } from "../story/haptics";
 import { formatBytes } from "./backupText";
 import { UpdateCheck } from "./UpdateCheck";
+
+const VIBRATION_HINTS: Record<Settings["vibration"], string> = {
+  off: "Your phone stays still.",
+  subtle: "A tick when a reply starts and a tap when it's done.",
+  organic: "Light taps that follow the words as they're written.",
+};
 
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
@@ -62,6 +70,23 @@ export function AppSection() {
           onChange={(on) => set({ autoLoadCardImages: on })}
         />
       </Section>
+      {canVibrate() && (
+        <Section title="Vibration" variant="plain">
+          <div className="flex flex-col gap-2">
+            <Segments
+              label="Vibration"
+              value={settings.vibration}
+              onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "subtle", label: "Subtle" },
+                { value: "organic", label: "Organic" },
+              ]}
+            />
+            <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
+          </div>
+        </Section>
+      )}
       <Section title="Notifications">
         <Toggle
           label="Tell me when a reply is ready"
@@ -111,7 +136,7 @@ function InstallHint() {
   if (window.matchMedia("(display-mode: standalone)").matches) return null;
   return (
     <Section title="Install as an app">
-      <p className="text-label leading-snug text-muted">
+      <p className="text-label leading-normal text-muted">
         Installing gives the inn its own window and lets it open without a connection to the
         internet. Your stories stay on this device either way.
       </p>

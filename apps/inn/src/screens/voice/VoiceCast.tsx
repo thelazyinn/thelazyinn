@@ -97,7 +97,7 @@ export function VoiceCast({
           )}
         </Field>
       ))}
-      {!isTalk && <p className="text-label leading-snug text-muted">{explain(cast)}</p>}
+      {!isTalk && <p className="text-label leading-normal text-muted">{explain(cast)}</p>}
     </div>
   );
 }

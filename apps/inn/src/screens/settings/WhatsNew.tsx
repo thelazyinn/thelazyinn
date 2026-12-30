@@ -39,7 +39,7 @@ function Notes({ list }: { list: readonly Release[] }) {
               {release.dateLabel ? ` · ${release.dateLabel}` : ""}
             </h3>
           )}
-          <p className="text-base leading-snug font-medium">{release.lead}</p>
+          <p className="text-base leading-normal font-medium">{release.lead}</p>
           <ul className="flex flex-col gap-2.5">
             {release.big.map(([title, text]) => (
               <li key={title}>

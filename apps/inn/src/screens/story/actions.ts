@@ -19,7 +19,9 @@ export type StoryActions = {
   illustrate: (message: StoredMessage) => void;
   pick: (message: StoredMessage, index: number) => void;
   /** A button under an error that needs the screen to do something. */
-  fix: (action: ErrorAction) => void;
+  fix: (action: ErrorAction, failed?: StoredMessage) => void;
+  /** Connects an AI here in the story, and gets the reply that was waiting for it. */
+  connect: (failed?: StoredMessage) => void;
   saveAgain: () => void;
 };
 

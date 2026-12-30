@@ -5,13 +5,89 @@ import WebKit
 public struct CapacitorView: UIViewControllerRepresentable {
     @Binding var pageColor: Color
 
-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
+    public func makeUIViewController(context: Context) -> UIViewController {
         let page = InnViewController()
         page.onPageColor = { pageColor = Color($0) }
-        return page
+        return KeyboardRoom(page: page)
     }
 
-    public func updateUIViewController(_ page: CAPBridgeViewController, context: Context) {}
+    public func updateUIViewController(_ page: UIViewController, context: Context) {}
+}
+
+/// Ends the page above the keyboard. SwiftUI would do it too, but it slides the whole page in from
+/// below, its top bar included. Here the page gets its new height at once and moves its own parts.
+final class KeyboardRoom: UIViewController {
+    private let page: InnViewController
+    private var covered: CGFloat = 0
+    private var change = 0
+
+    init(page: InnViewController) {
+        self.page = page
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Made in code only") }
+
+    override var childForStatusBarStyle: UIViewController? { page }
+    override var childForStatusBarHidden: UIViewController? { page }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        addChild(page)
+        view.addSubview(page.view)
+        page.didMove(toParent: self)
+        view.backgroundColor = .clear
+        let center = NotificationCenter.default
+        // Its own answer to the keyboard is to scroll the whole page.
+        for name in [
+            UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification,
+            UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            center.removeObserver(page.webView as Any, name: name, object: nil)
+        }
+        center.addObserver(
+            self, selector: #selector(keyboardMoves),
+            name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fit()
+    }
+
+    private func fit() {
+        var frame = view.bounds
+        frame.size.height -= covered
+        guard page.view.frame != frame else { return }
+        UIView.performWithoutAnimation {
+            page.view.frame = frame
+            page.view.layoutIfNeeded()
+        }
+    }
+
+    @objc private func keyboardMoves(_ note: Notification) {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+            let window = view.window
+        else { return }
+        let seconds = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        let keyboard = view.convert(window.convert(end, from: window.screen.coordinateSpace), from: window)
+        // A small keyboard that floats on an iPad covers a part of the page, and doesn't push it.
+        let isDocked = keyboard.maxY >= view.bounds.maxY - 1 && keyboard.width >= view.bounds.width - 1
+        let next = isDocked ? max(0, view.bounds.maxY - keyboard.minY) : 0
+        guard next != covered || change > 0 else { return }
+        change += 1
+        let mine = change
+        // The page answers with true when it first moves its parts up, over the room that is left.
+        page.webView?.evaluateJavaScript("window.__innKeyboard?.(\(next), \(seconds * 1000)) === true") {
+            [weak self] answer, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + (answer as? Bool == true ? seconds : 0)) {
+                guard let self, self.change == mine else { return }
+                self.covered = next
+                self.fit()
+            }
+        }
+    }
 }
 
 final class InnViewController: CAPBridgeViewController, UIGestureRecognizerDelegate {
@@ -50,7 +126,7 @@ final class InnViewController: CAPBridgeViewController, UIGestureRecognizerDeleg
         let alert = UIAlertController(
             title: "Your stories may be copied to iCloud",
             message: "iPhone did not let the app keep its stories and keys out of backups. "
-                + "To be safe, turn off backup for The LazyInn in your iCloud settings. (\(problem))",
+                + "To be safe, turn off backup for The Lazy Inn in your iCloud settings. (\(problem))",
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)

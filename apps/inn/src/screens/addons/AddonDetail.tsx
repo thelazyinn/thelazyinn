@@ -5,7 +5,7 @@ import { go } from "../../lib/nav";
 import { isSyncOn } from "../../lib/sync";
 import { Button, Field, IconButton, TextInput, Toggle } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { openAddonFrame, openAddonPanel } from "./AddonPanels";
 import { AddonSettings } from "./AddonSettings";
 import { statusOf } from "./AddonsSection";
@@ -30,7 +30,7 @@ const LIMIT_FIELDS = [
 ] as const;
 
 function Limits({ addon }: { addon: AddonInfo }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [edits, setEdits] = useState<Record<string, string>>({});
   if (!addon.limits) return null;
   const shown = LIMIT_FIELDS.filter((f) =>
@@ -49,7 +49,6 @@ function Limits({ addon }: { addon: AddonInfo }) {
     );
     if (await attempt(() => ask("addons.setLimits", { id: addon.id, limits: changes }))) {
       setEdits({});
-      toast("Limits saved");
     }
   };
   return (
@@ -88,11 +87,10 @@ function RemoveSheet({
   dependents: { id: string; name: string }[];
   onClose: () => void;
 }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const remove = async (keepData: boolean) => {
     if (await attempt(() => ask("addons.remove", { id: addon.id, keepData }))) {
       onClose();
-      toast(`${addon.name} was removed`);
       go("addons");
     }
   };
@@ -178,7 +176,7 @@ export function AddonDetail({ addonId }: { addonId: string }) {
     <div>
       {hasHeader && <BackRow onBack={back} title={addon.name} />}
       <Section>
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           Version {addon.version}
           {manifest.author && ` by ${manifest.author}`}
           {manifest.license && `, ${manifest.license}`}
@@ -267,7 +265,7 @@ export function AddonDetail({ addonId }: { addonId: string }) {
           </p>
         )}
         {lines.length === 0 ? (
-          <p className="text-label leading-snug text-muted">
+          <p className="text-label leading-normal text-muted">
             Nothing beyond adding buttons and panels. It can't read your stories.
           </p>
         ) : (
@@ -346,17 +344,19 @@ export function AddonDetail({ addonId }: { addonId: string }) {
         </Section>
       )}
       {addon.isBundled && (
-        <p className="px-1 text-label leading-snug text-muted">
+        <p className="px-1 text-label leading-normal text-muted">
           This addon comes with the app. You can turn it off above.
         </p>
       )}
-      {removingDeps && (
-        <RemoveSheet
-          addon={addon}
-          dependents={removingDeps}
-          onClose={() => setRemovingDeps(null)}
-        />
-      )}
+      <SheetPresence>
+        {removingDeps && (
+          <RemoveSheet
+            addon={addon}
+            dependents={removingDeps}
+            onClose={() => setRemovingDeps(null)}
+          />
+        )}
+      </SheetPresence>
       {installer.dialogs}
     </div>
   );

@@ -9,6 +9,10 @@ export const TIPS = {
     title: "Hear your story",
     text: "One model reads messages to you, another writes down what you say. With both, you can talk with your characters out loud.",
   },
+  messages: {
+    title: "Every message can change",
+    text: "Its More button lets you edit it, delete it or start a new story from there. Holding a message opens the same list.",
+  },
   personas: {
     title: "This is you",
     text: "A persona tells characters who they are talking to. Make a few, and choose one for each story.",

@@ -3,7 +3,7 @@ import { LoaderCircle, RefreshCw, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { ask } from "../../lib/engine";
 import { Button, Field, TextArea, TextInput } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, SheetPresence, useFeedback } from "../../ui/overlays";
 import { Problem } from "../pictures/PictureSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 
@@ -21,8 +21,11 @@ export function OpeningSheet({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  if (!isOpen) return null;
-  return <Open chatId={chatId} cast={cast} hasExisting={hasExisting} onClose={onClose} />;
+  return (
+    <SheetPresence>
+      {isOpen && <Open chatId={chatId} cast={cast} hasExisting={hasExisting} onClose={onClose} />}
+    </SheetPresence>
+  );
 }
 
 function Open({
@@ -36,7 +39,7 @@ function Open({
   hasExisting: boolean;
   onClose: () => void;
 }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [idea, setIdea] = useState("");
   const [model, setModel] = useState<ModelRef | null>(null);
   const [text, setText] = useState("");
@@ -79,7 +82,6 @@ function Open({
     );
     setSaving(false);
     if (!ok) return;
-    toast("Opening added");
     onClose();
   };
 
@@ -87,14 +89,14 @@ function Open({
     <Sheet
       isOpen
       onClose={onClose}
+      asksFirst
+      isChanged={text !== ""}
       title="New opening"
       description={castNote}
       isTall
       footer={
         <>
-          <Button look="quiet" size="sm" disabled={isSaving || isDrafting} onClick={onClose}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" disabled={isSaving || isDrafting} />
           <Button
             look="primary"
             size="sm"

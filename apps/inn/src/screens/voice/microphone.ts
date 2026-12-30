@@ -1,4 +1,5 @@
 import { setSoundSession } from "../../lib/soundSession";
+import { openSpeaker, refreshSound } from "../../lib/speaker";
 import type { Microphone } from "./dictationStore";
 import { createDownsampler } from "./stretches";
 
@@ -46,11 +47,13 @@ export async function openMicrophone(
     setSoundSession("playback");
     throw new MicrophoneError(WHY[(error as Error).name] ?? "busy");
   }
-  const context = new AudioContext();
+  const speaker = openSpeaker(undefined, onLost);
+  const { context } = speaker;
   const close = () => {
     for (const track of stream.getTracks()) track.stop();
-    void context.close();
+    speaker.close();
     setSoundSession("playback");
+    refreshSound();
   };
   try {
     const address = URL.createObjectURL(new Blob([COLLECTOR], { type: "text/javascript" }));
@@ -59,6 +62,7 @@ export async function openMicrophone(
     } finally {
       URL.revokeObjectURL(address);
     }
+    speaker.wake();
     await context.resume();
     const source = context.createMediaStreamSource(stream);
     const analyser = context.createAnalyser();
@@ -70,8 +74,8 @@ export async function openMicrophone(
       onSamples(downsample(data));
     source.connect(analyser);
     source.connect(collector);
-    // Nothing runs unless it leads to the speaker. The collector itself is silent.
-    collector.connect(context.destination);
+    // Nothing runs unless it leads somewhere. The collector itself is silent.
+    collector.connect(speaker.out);
     for (const track of stream.getTracks()) track.addEventListener("ended", onLost);
     return { pitches: (out) => analyser.getByteFrequencyData(out), close };
   } catch {

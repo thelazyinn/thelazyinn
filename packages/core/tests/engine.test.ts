@@ -184,6 +184,59 @@ describe("a turn", () => {
     });
   });
 
+  it("gives settings with a font that is gone the one that took its place", async () => {
+    const { engine, platform } = await setup();
+    const store = new Store(platform.db);
+    await store.batch(
+      [
+        ["uiFont", "plus-jakarta-sans"],
+        ["readingFont", "lora"],
+      ].map(([key = "", value]) => ({
+        sql: "INSERT OR REPLACE INTO settings (key, valueJson, updatedAt) VALUES (?, ?, 1)",
+        params: [key, JSON.stringify(value)],
+      })),
+    );
+    expect(await engine.request("settings.get")).toMatchObject({
+      uiFont: "nunito-sans",
+      readingFont: "literata",
+    });
+  });
+
+  it("puts a deleted message back until it is deleted for good", async () => {
+    const { engine, ai, platform } = await connected();
+    const chatId = await tale(engine, "Mara");
+    ai.next(["The lamp went out."]);
+    await say(engine, chatId, "What happened?");
+    const texts = async () =>
+      (await engine.request("messages.page", { chatId })).messages.map(words);
+    const before = await texts();
+    const { messages } = await engine.request("messages.page", { chatId });
+    const messageId = messages.at(-1)?.id ?? "";
+
+    await engine.request("messages.delete", { chatId, messageId, canUndo: true });
+    expect(await texts()).toEqual(before.slice(0, -1));
+    await engine.request("messages.restore", { chatId, messageId });
+    expect(await texts()).toEqual(before);
+
+    await engine.request("messages.delete", { chatId, messageId, canUndo: true });
+    await engine.request("messages.delete", { chatId, messageId });
+    const store = new Store(platform.db);
+    expect(await store.all("SELECT messageId FROM message_originals")).toEqual([]);
+    await expect(engine.request("messages.restore", { chatId, messageId })).rejects.toThrow();
+    expect(await texts()).toEqual(before.slice(0, -1));
+  });
+
+  it("puts a deleted note back where it stood", async () => {
+    const { engine } = await connected();
+    const chatId = await tale(engine, "Mara");
+    for (const text of ["A", "B", "C"]) await engine.request("notes.save", { chatId, text });
+    const notes = async () => (await engine.request("chats.open", { id: chatId })).notes;
+    const id = (await notes())[0]?.id ?? "";
+    const place = await engine.request("notes.delete", { chatId, id });
+    await engine.request("notes.save", { chatId, text: "A", place });
+    expect((await notes()).map(({ text }) => text)).toEqual(["A", "B", "C"]);
+  });
+
   it("keeps the user's message when the request fails, and leaves no empty reply", async () => {
     const { engine, ai } = await connected();
     const chatId = await tale(engine, "Mara");

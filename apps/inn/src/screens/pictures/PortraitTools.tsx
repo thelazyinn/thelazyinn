@@ -75,12 +75,12 @@ export function MakePortrait({
           Make a portrait
         </Button>
         {!hasPainter ? (
-          <p className="text-xs leading-snug text-muted">
+          <p className="text-xs leading-normal text-muted">
             Choose a picture model in Settings → Models → Pictures first.
           </p>
         ) : (
           !draft && (
-            <p className="text-xs leading-snug text-muted">Uses what you've saved so far.</p>
+            <p className="text-xs leading-normal text-muted">Uses what you've saved so far.</p>
           )
         )}
       </div>

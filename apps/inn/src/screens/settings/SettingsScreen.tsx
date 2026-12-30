@@ -1,19 +1,19 @@
 import type { StartResult } from "@thelazyinn/core";
 import {
   ArchiveRestore,
+  AudioLines,
   Brain,
   Coins,
   Info,
   Palette,
   PenLine,
   Plug,
-  RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useIsWide } from "../../lib/engine";
 import type { GuidePage } from "../../lib/guidePages";
-import { go, href } from "../../lib/nav";
+import { go, href, movedTo, swap } from "../../lib/nav";
 import { SHOW_SYNC } from "../../lib/sync";
 import { cx } from "../../ui/controls";
 import { Guide } from "../../ui/Guide";
@@ -28,15 +28,16 @@ import { ConnectionsSection } from "./ConnectionsSection";
 import { ModelsSection } from "./ModelsSection";
 import { SavedTextPage } from "./SavedTexts";
 import { UsageSection } from "./UsageSection";
+import { VoiceSection } from "./VoiceSection";
 import { WritingSection } from "./WritingSection";
 
-type SectionId =
+export type SectionId =
   | "connections"
   | "models"
+  | "voice"
   | "appearance"
   | "writing"
   | "usage"
-  | "sync"
   | "backup"
   | "app"
   | "about";
@@ -46,10 +47,10 @@ const GUIDES: Record<SectionId, GuidePage> = {
   connections: "connecting-ai",
   models: "models",
   writing: "presets",
+  voice: "reading-aloud",
   usage: "usage",
   appearance: "appearance",
-  sync: "sync",
-  backup: "backups-and-devices",
+  backup: SHOW_SYNC ? "sync" : "backups-and-devices",
   app: "troubleshooting",
   about: "getting-started",
 };
@@ -67,7 +68,8 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
     items: [
       { id: "connections", label: "Connections", hint: "AI services and keys", icon: Plug },
       { id: "models", label: "Models", hint: "Every AI the app uses, in one place", icon: Brain },
-      { id: "writing", label: "Writing", hint: "Titles, saved texts, instructions", icon: PenLine },
+      { id: "writing", label: "Writing", hint: "New and long stories, saved texts", icon: PenLine },
+      { id: "voice", label: "Voice", hint: "Reading aloud, dictation, talking", icon: AudioLines },
       { id: "usage", label: "Usage", hint: "What the AI costs", icon: Coins },
     ],
   },
@@ -80,20 +82,10 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
         hint: "Themes, fonts and chat style",
         icon: Palette,
       },
-      ...(SHOW_SYNC
-        ? [
-            {
-              id: "sync" as const,
-              label: "Sync",
-              hint: "Your stories on your other devices",
-              icon: RefreshCw,
-            },
-          ]
-        : []),
       {
         id: "backup",
-        label: "Backup",
-        hint: "Save and restore everything",
+        label: SHOW_SYNC ? "Backup and sync" : "Backup",
+        hint: SHOW_SYNC ? "Keep your stories safe, on every device" : "Save and restore everything",
         icon: ArchiveRestore,
       },
       {
@@ -107,12 +99,17 @@ const GROUPS: readonly { title: string; items: readonly SectionEntry[] }[] = [
   },
 ];
 
-const ALL_SECTIONS: readonly SectionEntry[] = GROUPS.flatMap((group) => group.items);
+export const ALL_SECTIONS: readonly SectionEntry[] = GROUPS.flatMap((group) => group.items);
 type Props = { path: string[]; onReplaced: (result: StartResult) => void };
 
 export function SettingsScreen({ path, onReplaced }: Props) {
   const isWide = useIsWide();
-  const [name, ...rest] = path;
+  const moved = movedTo(path);
+  const [name, ...rest] = moved ?? path;
+  const newPlace = moved?.join("/");
+  useEffect(() => {
+    if (newPlace) swap("settings", ...newPlace.split("/"));
+  }, [newPlace]);
   const current = ALL_SECTIONS.find((section) => section.id === name);
   const shown = current ?? (isWide ? ALL_SECTIONS[0] : undefined);
 
@@ -132,7 +129,7 @@ export function SettingsScreen({ path, onReplaced }: Props) {
                 href={href("settings", id)}
                 aria-current={shown?.id === id ? "page" : undefined}
                 className={cx(
-                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] md:min-h-11",
+                  "relative flex min-h-12 items-center gap-3 rounded-control px-2.5 py-2 transition-[background-color,color] pointer-fine:min-h-11",
                   !isSelected && "hover:bg-accent/65 active:bg-accent",
                 )}
               >
@@ -214,10 +211,15 @@ function body(id: SectionId, rest: string[], onReplaced: (result: StartResult) =
       return <WritingSection part={rest[0]} />;
     case "usage":
       return <UsageSection />;
-    case "sync":
-      return <SyncSection />;
+    case "voice":
+      return <VoiceSection />;
     case "backup":
-      return <BackupSection onReplaced={onReplaced} />;
+      return (
+        <>
+          {SHOW_SYNC && <SyncSection />}
+          <BackupSection onReplaced={onReplaced} />
+        </>
+      );
     case "app":
       return <AppSection />;
     case "about":

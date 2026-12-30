@@ -159,7 +159,7 @@ export function ToolPill({
         )}
         <ChevronRight
           className={cx(
-            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring",
+            "size-3.5 shrink-0 transition-transform duration-(--inn-time-pop) ease-spring motion-reduce:transition-none",
             isOpen && "rotate-90",
           )}
           aria-hidden
@@ -168,7 +168,7 @@ export function ToolPill({
       {isBusy && progress?.fraction !== undefined && (
         <div className="mt-1 h-1.5 w-40 overflow-hidden rounded-full bg-line">
           <div
-            className="h-full rounded-full bg-primary transition-all"
+            className="h-full rounded-full bg-primary transition-[width]"
             style={{ width: `${Math.round(progress.fraction * 100)}%` }}
           />
         </div>

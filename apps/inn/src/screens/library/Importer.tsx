@@ -5,7 +5,14 @@ import { describeError } from "../../lib/errors";
 import { go } from "../../lib/nav";
 import { Button } from "../../ui/controls";
 import { Sheet, useFeedback } from "../../ui/overlays";
-import { type Choice, importAll, kindName, type Outcome, placeOf } from "./importing";
+import {
+  type Choice,
+  type ImportItem,
+  importAll,
+  kindName,
+  type Outcome,
+  placeOf,
+} from "./importing";
 
 const ACCEPT = [".png", ".json", "image/png", "application/json"];
 
@@ -20,12 +27,19 @@ export function useImport() {
   return importer;
 }
 
-export function useImporter() {
+/** `onAdded` takes what was imported. Without it, its page in the library opens. */
+export function useImporter(onAdded?: (items: ImportItem[]) => void) {
   const { attempt, toast } = useFeedback();
   const [isBusy, setIsBusy] = useState(false);
   const [same, setSame] = useState<Same>();
   const [report, setReport] = useState<Outcome[]>();
   const running = useRef(false);
+
+  const finish = (items: ImportItem[]) => {
+    const [first] = items;
+    if (onAdded) onAdded(items);
+    else if (first) go(...placeOf(first));
+  };
 
   const importFiles = async (files: { name: string; content: Blob }[]) => {
     if (files.length === 0 || running.current) return;
@@ -50,7 +64,7 @@ export function useImporter() {
             ? `Added ${kindName(first.kind)} ${first.name}`
             : `Added ${added.length} things`,
         );
-        go(...placeOf(first));
+        finish(added);
       }
     } finally {
       running.current = false;
@@ -65,10 +79,11 @@ export function useImporter() {
     same?.resolve(choice);
     setSame(undefined);
   };
-  const first = report?.flatMap((outcome) => outcome.item ?? [])[0];
+  const reported = report?.flatMap((outcome) => outcome.item ?? []) ?? [];
+  const first = reported[0];
   const closeReport = () => {
     setReport(undefined);
-    if (first) go(...placeOf(first));
+    finish(reported);
   };
 
   const dialogs: ReactNode = (
@@ -96,7 +111,7 @@ export function useImporter() {
         title="Import finished"
         footer={
           <Button look="primary" onClick={closeReport}>
-            {first ? `Open ${first.name}` : "Close"}
+            {!first ? "Close" : onAdded ? "Continue" : `Open ${first.name}`}
           </Button>
         }
       >
@@ -111,7 +126,7 @@ export function useImporter() {
                 </p>
               )}
               {outcome.item?.notes && outcome.item.notes.length > 0 && (
-                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-label leading-snug text-muted">
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-label leading-normal text-muted">
                   {outcome.item.notes.map((note) => (
                     <li key={note.text} className={note.level === "warning" ? "text-text" : ""}>
                       {note.text}

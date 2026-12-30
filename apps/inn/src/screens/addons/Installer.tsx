@@ -2,7 +2,7 @@ import type { AddonOrigin, DependencyResolver } from "@thelazyinn/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { ask, platform, type RequestResult } from "../../lib/engine";
 import { Button, TextInput, Toggle } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { fetchItemFile, fetchRegistry, type Registry, registryAddress } from "../discover/registry";
 import { reloadAddons } from "./addonStore";
 import { checkAddress, fetchBytes, LIMITS } from "./download";
@@ -246,13 +246,12 @@ export function useInstaller(): {
       <Sheet
         isOpen={link !== undefined}
         onClose={() => setLink(undefined)}
+        asksFirst
         title="Add an addon from a link"
         description="Paste the address of an addon's .zip file. It must start with https://"
         footer={
           <>
-            <Button look="quiet" onClick={() => setLink(undefined)}>
-              Cancel
-            </Button>
+            <CancelButton />
             <Button look="primary" isBusy={isBusy} disabled={!link?.trim()} onClick={fromLink}>
               Look at it
             </Button>
@@ -266,7 +265,7 @@ export function useInstaller(): {
           value={link ?? ""}
           onChange={(e) => setLink(e.target.value)}
         />
-        <p className="mt-2 text-label leading-snug text-muted">
+        <p className="mt-2 text-label leading-normal text-muted">
           In a browser, the other server has to allow this. If it doesn't, download the file and add
           it as a file.
         </p>

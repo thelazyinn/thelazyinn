@@ -59,7 +59,9 @@ export function PresetControls({
 
   if (sections.length === 0 && extraSwitches.length === 0) {
     return (
-      <p className="text-label leading-snug text-muted">This preset has no settings of its own.</p>
+      <p className="text-label leading-normal text-muted">
+        This preset has no settings of its own.
+      </p>
     );
   }
   return (
@@ -75,7 +77,7 @@ export function PresetControls({
           >
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
               <ChevronRight
-                className="size-4 shrink-0 text-muted transition group-open:rotate-90"
+                className="size-4 shrink-0 text-muted transition-transform duration-(--inn-time-pop) ease-spring group-open:rotate-90 motion-reduce:transition-none"
                 aria-hidden
               />
               <span className="min-w-0 flex-1">
@@ -88,7 +90,7 @@ export function PresetControls({
                   )}
                 </span>
                 {section.description && (
-                  <span className="block text-label leading-snug text-muted">
+                  <span className="block text-label leading-normal text-muted">
                     {section.description}
                   </span>
                 )}
@@ -177,15 +179,15 @@ export function PresetControls({
         );
       })}
       {isKeptOff && (
-        <p className="px-1 text-label leading-snug text-muted">
+        <p className="px-1 text-label leading-normal text-muted">
           Sexual scenes are off in this story, because the card or persona of {under18.join(", ")}{" "}
           reads as if someone is under 18.
         </p>
       )}
       {isAllowed && merged.nsfw === true && mature.unchecked.length > 0 && (
-        <p className="px-1 text-label leading-snug text-muted">
+        <p className="px-1 text-label leading-normal text-muted">
           Sexual scenes stay off until the app has checked {mature.unchecked.join(", ")} for age.
-          That needs card checks to be on in Settings, Models, and a model that answers.
+          That needs card checks to be on in Settings, Writing, and a model that answers.
         </p>
       )}
       {extraSwitches.length > 0 && onToggleAddon && (
@@ -251,7 +253,7 @@ function ControlView({
     </label>
   );
   const help = control.description && (
-    <p className="text-label leading-snug text-muted">{control.description}</p>
+    <p className="text-label leading-normal text-muted">{control.description}</p>
   );
   switch (control.type) {
     case "select":
@@ -423,7 +425,7 @@ function OptionRow({
       />
       <span className="min-w-0 flex-1">
         <span className="block text-label font-medium">{label}</span>
-        {hint && <span className="block text-xs leading-snug text-muted">{hint}</span>}
+        {hint && <span className="block text-xs leading-normal text-muted">{hint}</span>}
       </span>
     </label>
   );

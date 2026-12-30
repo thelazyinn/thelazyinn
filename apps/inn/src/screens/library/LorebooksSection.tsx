@@ -4,6 +4,7 @@ import { useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, Field, TextInput, Toggle } from "../../ui/controls";
+import { Badge, ListRow } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { SearchBox } from "./common";
@@ -11,6 +12,7 @@ import { Frame, type Route } from "./Frame";
 import { useImport } from "./Importer";
 import { LorebookEditor } from "./LorebookEditor";
 import { matchesQuery } from "./logic";
+import { useLorebookMenu } from "./useItemMenus";
 
 export function LorebooksSection({ id }: Route) {
   if (id) return <LorebookEditor id={id === "new" ? undefined : id} />;
@@ -21,6 +23,7 @@ function LorebookList() {
   const { pick } = useImport();
   const { data, error, isLoading, reload } = useQuery("lorebooks.list", undefined, ["lorebooks"]);
   const [query, setQuery] = useState("");
+  const itemsOf = useLorebookMenu();
   const create = (
     <Button look="primary" size="sm" onClick={() => go("library", "lorebooks", "new")}>
       <Plus className="size-4" aria-hidden />
@@ -29,11 +32,11 @@ function LorebookList() {
   );
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
-  else if (isLoading || !data) body = <Loading />;
+  else if (isLoading || !data) body = <Loading shape="rows" label="Finding your lorebooks" />;
   else if (data.length === 0) {
     body = (
       <EmptyState
-        icon={<BookText />}
+        drawing="shelf"
         title="No lorebooks yet"
         text="A lorebook holds notes about your world. They join a story when their keywords come up."
         action={
@@ -56,31 +59,20 @@ function LorebookList() {
         ) : (
           <ul className="flex flex-col gap-2">
             {shown.map((book) => (
-              <li key={book.id}>
-                <a
-                  href={href("library", "lorebooks", book.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
-                >
-                  <BookText className="size-5 shrink-0 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{book.name}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {book.entries === 1 ? "1 entry" : `${book.entries} entries`}
-                      {book.description && ` · ${book.description}`}
-                    </span>
-                  </span>
-                  {book.isGlobal && (
-                    <span className="shrink-0 rounded-part bg-accent px-2.5 py-0.5 text-xs">
-                      Used everywhere
-                    </span>
-                  )}
-                  {!book.isEnabled && (
-                    <span className="shrink-0 rounded-part border border-line px-2.5 py-0.5 text-xs text-muted">
-                      Off
-                    </span>
-                  )}
-                </a>
-              </li>
+              <ListRow
+                key={book.id}
+                href={href("library", "lorebooks", book.id)}
+                icon={<BookText />}
+                title={book.name}
+                text={`${book.entries === 1 ? "1 entry" : `${book.entries} entries`}${book.description ? ` · ${book.description}` : ""}`}
+                badges={
+                  <>
+                    {book.isGlobal && <Badge>Used everywhere</Badge>}
+                    {!book.isEnabled && <Badge isQuiet>Off</Badge>}
+                  </>
+                }
+                items={itemsOf(book)}
+              />
             ))}
           </ul>
         )}

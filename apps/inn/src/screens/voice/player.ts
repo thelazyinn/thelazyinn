@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { ask, toError } from "../../lib/engine";
+import { openSpeaker } from "../../lib/speaker";
 import { createPlayer, type Reading } from "./playerStore";
 
 type Tell = (error: unknown, id: string) => void;
@@ -8,7 +9,7 @@ let automatic = "";
 const problems = new Set<Tell>();
 
 export const player = createPlayer({
-  open: (options) => new AudioContext(options),
+  open: openSpeaker,
   onError: (error, id) => {
     if (id === automatic && toError(error).code === "NOTHING_TO_READ") return;
     for (const tell of problems) tell(error, id);

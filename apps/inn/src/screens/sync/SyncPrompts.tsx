@@ -32,7 +32,7 @@ function NewDevice() {
   useEffect(() => {
     for (const device of newDevices(info)) {
       toast(`${device.name || "A new device"} joined your sync.`, {
-        action: { label: "See devices", onPress: () => go("settings", "sync") },
+        action: { label: "See devices", onPress: () => go("settings", "backup") },
         timeout: 15_000,
       });
     }

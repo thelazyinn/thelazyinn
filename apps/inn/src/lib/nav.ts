@@ -19,6 +19,13 @@ export function parsePlace(hash: string): Place {
   return { tab, rest: rest.filter(Boolean) };
 }
 
+/** Where a settings page is now, for an address from before it moved. */
+export function movedTo([section, part]: readonly string[]): string[] | undefined {
+  if (section === "sync") return ["backup"];
+  if (part === "voice" && (section === "models" || section === "appearance")) return ["voice"];
+  return undefined;
+}
+
 export type Turn = "forward" | "back" | "fade" | "none";
 
 const mainTab = ({ tab }: Place) => (tab === "story" ? "stories" : tab);

@@ -40,11 +40,16 @@ export function useStory(chatId: string) {
     run: 0,
     isWaiting: false,
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    isSaved: false,
   });
 
   const show = useCallback((next: Page) => {
     live.current.messages = next.messages;
     setPage(next);
+    if (live.current.isSaved) {
+      live.current.isSaved = false;
+      setSending(null);
+    }
   }, []);
 
   const sync = useCallback(async () => {
@@ -73,6 +78,8 @@ export function useStory(chatId: string) {
     } catch (problem) {
       if (mine !== state.run) return;
       state.isWaiting = false;
+      state.isSaved = false;
+      setSending(null);
       setError(toError(problem));
     }
   }, [chatId, show]);
@@ -137,16 +144,19 @@ export function useStory(chatId: string) {
 
   useEngineEvent("sending", (event) => {
     if (event.chatId !== chatId) return;
-    setSending(
-      event.status === "started"
-        ? {
-            turnId: event.turnId,
-            text: event.text,
-            files: event.files,
-            participantId: event.participantId,
-          }
-        : null,
-    );
+    if (event.status === "done") {
+      // It stays until the saved message is on the page, or the story would jump back and forth.
+      live.current.isSaved = true;
+      void sync();
+      return;
+    }
+    live.current.isSaved = false;
+    setSending({
+      turnId: event.turnId,
+      text: event.text,
+      files: event.files,
+      participantId: event.participantId,
+    });
   });
 
   useEngineEvent("turn", (event) => {

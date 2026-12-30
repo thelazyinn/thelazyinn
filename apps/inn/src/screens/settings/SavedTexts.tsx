@@ -1,8 +1,9 @@
-import { Copy, MoreHorizontal, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { Button, Field, IconButton, TextArea, TextInput } from "../../ui/controls";
+import { ListRow } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading, Page, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { SearchBox } from "../library/common";
@@ -11,10 +12,34 @@ import { copyName, matchesQuery } from "../library/logic";
 
 const back = () => go("settings", "writing", "texts");
 
+type SavedText = { id: string; name: string; text: string };
+
+function useTextActions() {
+  const { attempt, confirm } = useFeedback();
+  return {
+    copyText: ({ name, text }: Omit<SavedText, "id">) =>
+      attempt(async () => {
+        const made = await ask("savedTexts.save", { name: copyName(name), text });
+        go("settings", "writing", "texts", made.id);
+      }),
+    removeText: async ({ id, name }: SavedText) => {
+      const yes = await confirm({
+        title: `Delete #${name}?`,
+        text: "This can't be undone.",
+        yes: "Delete text",
+        isShared: true,
+        isDanger: true,
+      });
+      return yes && attempt(() => ask("savedTexts.delete", { id }));
+    },
+  };
+}
+
 /** The texts a person keeps to add to a story with `#`. */
 export function SavedTexts() {
   const { data, error, isLoading, reload } = useQuery("savedTexts.list", undefined, ["savedTexts"]);
   const [query, setQuery] = useState("");
+  const { copyText, removeText } = useTextActions();
   const create = (
     <Button look="primary" size="sm" onClick={() => go("settings", "writing", "texts", "new")}>
       <Plus className="size-4" aria-hidden />
@@ -23,11 +48,11 @@ export function SavedTexts() {
   );
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
-  else if (isLoading || !data) body = <Loading />;
+  else if (isLoading || !data) body = <Loading shape="rows" label="Finding your texts" />;
   else if (data.length === 0) {
     body = (
       <EmptyState
-        icon={<NotebookPen />}
+        drawing="letter"
         title="No saved texts yet"
         text="Keep a greeting, a scene or a rule you type again and again."
         action={create}
@@ -46,15 +71,26 @@ export function SavedTexts() {
         ) : (
           <ul className="flex flex-col gap-2">
             {shown.map((one) => (
-              <li key={one.id}>
-                <a
-                  href={href("settings", "writing", "texts", one.id)}
-                  className="flex min-h-16 flex-col justify-center rounded-card border border-line bg-card px-4 py-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent"
-                >
-                  <span className="truncate text-sm font-medium">#{one.name}</span>
-                  <span className="line-clamp-2 text-xs text-muted">{one.text}</span>
-                </a>
-              </li>
+              <ListRow
+                key={one.id}
+                href={href("settings", "writing", "texts", one.id)}
+                title={`#${one.name}`}
+                text={one.text}
+                items={[
+                  {
+                    label: "Make a copy",
+                    icon: <Copy />,
+                    onSelect: () => void copyText(one),
+                  },
+                  "line",
+                  {
+                    label: "Delete text…",
+                    icon: <Trash2 />,
+                    isDanger: true,
+                    onSelect: () => void removeText(one),
+                  },
+                ]}
+              />
             ))}
           </ul>
         )}
@@ -103,8 +139,9 @@ export function SavedTextPage({ id }: { id: string }) {
   return <TextEditor saved={found} />;
 }
 
-function TextEditor({ saved }: { saved?: { id: string; name: string; text: string } }) {
-  const { attempt, confirm, toast } = useFeedback();
+function TextEditor({ saved }: { saved?: SavedText }) {
+  const { attempt } = useFeedback();
+  const { copyText, removeText } = useTextActions();
   const { form, setForm, isDirty, finish } = useDraft(`texts/${saved?.id ?? "new"}`, {
     name: saved?.name ?? "",
     text: saved?.text ?? "",
@@ -125,26 +162,14 @@ function TextEditor({ saved }: { saved?: { id: string; name: string; text: strin
     back();
   };
 
-  const copy = () =>
-    attempt(async () => {
-      const made = await ask("savedTexts.save", { name: copyName(form.name), text: form.text });
-      finish();
-      toast("Made a copy");
-      go("settings", "writing", "texts", made.id);
-    });
+  const copy = async () => {
+    if (await copyText(form)) finish();
+  };
 
   const remove = async () => {
-    if (!saved) return;
-    const yes = await confirm({
-      title: `Delete #${saved.name}?`,
-      text: "This can't be undone.",
-      yes: "Delete",
-      isShared: true,
-      isDanger: true,
-    });
-    if (!yes) return;
+    if (!saved || !(await removeText(saved))) return;
     finish();
-    if (await attempt(() => ask("savedTexts.delete", { id: saved.id }))) back();
+    back();
   };
 
   return (
@@ -162,7 +187,7 @@ function TextEditor({ saved }: { saved?: { id: string; name: string; text: strin
                 { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
                 "line",
                 {
-                  label: "Delete",
+                  label: "Delete text…",
                   icon: <Trash2 />,
                   isDanger: true,
                   onSelect: () => void remove(),

@@ -167,7 +167,7 @@ export function StoryPictures(story: Story) {
   if (!settings) return null;
   if (!settings.picturePainter) {
     return (
-      <p className="text-label leading-snug text-muted">
+      <p className="text-label leading-normal text-muted">
         <a className="text-primary underline" href={href("settings", "models", "pictures")}>
           Choose who paints in Settings
         </a>{" "}

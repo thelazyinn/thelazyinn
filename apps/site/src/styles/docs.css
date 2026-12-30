@@ -1,10 +1,10 @@
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/lora";
-@import "@fontsource-variable/lora/wght-italic.css";
+@import "@fontsource-variable/nunito-sans";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/literata/wght-italic.css";
 
 :root {
-  --font-ui: "Plus Jakarta Sans Variable", system-ui, sans-serif;
-  --font-read: "Lora Variable", Georgia, "Times New Roman", serif;
+  --font-ui: "Nunito Sans Variable", system-ui, sans-serif;
+  --font-read: "Literata Variable", Georgia, "Times New Roman", serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --r-sm: 0.5rem;
   --r-md: 0.875rem;
@@ -164,7 +164,7 @@ mobile-starlight-toc .toggle {
   font-size: 0.78125rem;
 }
 
-/* Clean, unified Plus Jakarta Sans typography and grouping rhythm. */
+/* Clean, unified Nunito Sans typography and grouping rhythm. */
 .content-panel h1,
 .sl-markdown-content {
   font-family: var(--font-ui);
@@ -246,6 +246,17 @@ mobile-starlight-toc .toggle {
   margin-block: 1rem;
   border-collapse: collapse;
 }
+/* On a narrow screen a cell keeps a readable width, and the table scrolls sideways. */
+@media (max-width: 43.99rem) {
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    display: block;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+    min-width: 9rem;
+  }
+}
 @media (min-width: 44rem) {
   .sl-markdown-content table:not(:where(.not-content *)) {
     display: table;
@@ -319,6 +330,8 @@ mobile-starlight-toc .toggle {
 
 /* Restyle Starlight's mobile drawer toggle so it matches the quiet dark header instead of a white circle. */
 button.sl-menu-button {
+  align-items: center;
+  justify-content: center;
   border-radius: var(--r-sm);
   padding: 0.45rem;
   background-color: transparent;
@@ -447,5 +460,36 @@ site-search dialog {
   *::before,
   *::after {
     scroll-behavior: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --sl-menu-button-size: 2.75rem;
+  }
+  .inn-docs-header .brand,
+  mobile-starlight-toc nav a,
+  .sidebar-content a,
+  .sidebar-content summary {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .sidebar-content a {
+    display: flex;
+  }
+  site-search button[data-open-modal] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .inn-docs-header .looks {
+    gap: 0.75rem;
+  }
+  .inn-docs-header .look {
+    position: relative;
+  }
+  .inn-docs-header .look::after {
+    content: "";
+    position: absolute;
+    inset: -0.3125rem;
   }
 }

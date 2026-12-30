@@ -5,6 +5,7 @@ import { href, swap } from "../../lib/nav";
 import { useTabSwipe } from "../../lib/useTabSwipe";
 import { Button, cx, TAB_BAR, Tab } from "../../ui/controls";
 import { Page } from "../../ui/layout";
+import { glide } from "../../ui/timing";
 import { Tip } from "../tour/Tip";
 import { useImport } from "./Importer";
 
@@ -45,7 +46,7 @@ export function Frame({
     const active = navRef.current?.querySelector<HTMLElement>(
       `[data-tab="${CSS.escape(section)}"]`,
     );
-    active?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    active?.scrollIntoView({ behavior: glide(), block: "nearest", inline: "nearest" });
   }, [section]);
 
   return (

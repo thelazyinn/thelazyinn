@@ -55,7 +55,9 @@ export function TidySheet({
       description="Your AI sorts the switches into a few clear groups and gives them plain names. You get a copy, and this preset stays as it is."
       footer={
         <Button look="primary" onClick={() => void run()} disabled={isRunning}>
-          {isRunning && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+          {isRunning && (
+            <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          )}
           {isRunning ? "Tidying…" : "Tidy up"}
         </Button>
       }
@@ -66,7 +68,7 @@ export function TidySheet({
             <ModelPicker id={field} value={model} onChange={setModel} emptyLabel="Main model" />
           )}
         </Field>
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           This sends the whole preset to your AI service, up to three times. It can cost money.
           Check the copy before you use it, since the AI may have moved or renamed switches.
         </p>

@@ -143,7 +143,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
         </Field>
       </Section>
       <h2 className="mb-1 px-1 text-label font-semibold text-text">Text blocks</h2>
-      <p className="mb-2 px-1 text-label leading-snug text-muted">
+      <p className="mb-2 px-1 text-label leading-normal text-muted">
         Sent to the AI from top to bottom. Use {"{{char}}"} and {"{{user}}"} for the names.
       </p>
       <ul className="mb-4 flex flex-col gap-3">
@@ -161,7 +161,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
                   await confirm({
                     title: `Delete ${block.name || "this block"}?`,
                     text: "It is removed when you save.",
-                    yes: "Delete",
+                    yes: "Delete block",
                     isDanger: true,
                   })
                 ) {
@@ -197,7 +197,7 @@ function Editor({ id, initial, back }: { id?: string; initial: PresetV1; back: (
           Everything else (JSON)
         </summary>
         <div className="flex flex-col gap-3 px-3.5 pb-3.5">
-          <p className="text-label leading-snug text-muted">
+          <p className="text-label leading-normal text-muted">
             Settings, conditions and the order of everything. For people who know the format.
           </p>
           <TextArea
@@ -263,7 +263,7 @@ function BlockCard({
           <Trash2 />
         </IconButton>
       </div>
-      <p className="text-label leading-snug text-muted">{when}</p>
+      <p className="text-label leading-normal text-muted">{when}</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="min-w-[12rem] flex-1">
           <Toggle label="On" checked={isOn} onChange={(on) => onChange({ enabled: on })} />

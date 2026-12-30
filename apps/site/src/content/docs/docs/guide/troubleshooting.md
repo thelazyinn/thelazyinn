@@ -23,22 +23,22 @@ Windows builds are not yet Authenticode-signed, so Microsoft Defender SmartScree
 
 ## Android “Install unknown apps” prompt during in-app updates
 
-When you tap **Update app** in **Settings → About** on Android for the first time, Android requires permission for The LazyInn to launch its package installer.
+When you tap **Update app** in **Settings → About** on Android for the first time, Android requires permission for The Lazy Inn to launch its package installer.
 
-1. The app opens Android’s **Install unknown apps** setting for The LazyInn.
+1. The app opens Android’s **Install unknown apps** setting for The Lazy Inn.
 2. Turn on **Allow from this source**.
-3. Return to The LazyInn and tap **Update app** again—the signed APK will download, verify its SHA-256 checksum, and open Android’s **Update app?** prompt.
+3. Return to The Lazy Inn and tap **Update app** again—the signed APK will download, verify its SHA-256 checksum, and open Android’s **Update app?** prompt.
 
 ## The iPhone app doesn’t open any more
 
-With a free Apple ID, an app installed through AltStore or SideStore runs for 7 days and then has to be renewed. Open AltStore or SideStore and refresh **The LazyInn**. Your stories are still there. Don’t delete the app, because that deletes them. See [The iPhone and iPad app](/docs/guide/iphone).
+With a free Apple ID, an app installed through AltStore or SideStore runs for 7 days and then has to be renewed. Open AltStore or SideStore and refresh **The Lazy Inn**. Your stories are still there. Don’t delete the app, because that deletes them. See [The iPhone and iPad app](/docs/guide/iphone).
 
 ## Local model won’t connect
 
 - **Check the server is running** and listening on the right port (`11434` for Ollama, `1234` for LM Studio, `5001` for KoboldCpp).
 - **Check the `/v1` suffix:** Ollama, LM Studio, and KoboldCpp use OpenAI-compatible URLs ending in `/v1` (e.g. `http://localhost:11434/v1`).
 - **On the web app (`web.thelazyinn.app`):** make sure CORS is enabled on your local server (`OLLAMA_ORIGINS="https://web.thelazyinn.app"` for Ollama, or **Enable CORS** in LM Studio). Browsers also block plain `http://192.168.x.x` LAN addresses from HTTPS pages—use the desktop or phone app for LAN servers.
-- **From a phone to a desktop on the same Wi-Fi:** on iPhone, allow **Local Network** for The LazyInn in the iPhone’s Settings. Make sure your model server is bound to `0.0.0.0` (not `127.0.0.1`) and your desktop firewall allows the port.
+- **From a phone to a desktop on the same Wi-Fi:** on iPhone, allow **Local Network** for The Lazy Inn in the iPhone’s Settings. Make sure your model server is bound to `0.0.0.0` (not `127.0.0.1`) and your desktop firewall allows the port.
 
 ## Web app says another tab is using the database
 
@@ -67,10 +67,10 @@ In **Settings → Connections → Your keys are locked**, click **I forgot it**.
 
 ## Reading aloud or dictation doesn’t work
 
-- **No microphone in the message box:** choose a model in **Settings → Models → Voice** first.
+- **No microphone in the message box:** choose a model in **Settings → Voice** first.
 - **The microphone is blocked:** allow it for The Lazy Inn in your browser’s or device’s settings, then try again.
 - **Nothing was heard:** check that the right microphone is chosen in your system’s settings.
-- **A performed reading fails:** press **Read it simply**, or choose a stronger model under **Writing the script** in **Settings → Models → Voice**.
+- **A performed reading fails:** press **Read it simply**, or choose a stronger model under **Writing the script** in **Settings → Voice**.
 
 ## A picture in a card shows a placeholder
 

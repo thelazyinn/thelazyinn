@@ -100,7 +100,7 @@ export function SoundSettings() {
             chosen={settings.soundSections}
             onChange={(soundSections) => void save({ soundSections })}
           />
-          <p className="-mt-1 text-label leading-snug text-muted">
+          <p className="-mt-1 text-label leading-normal text-muted">
             Each story gets the kinds that fit it, and you can change them there. Basic sounds such
             as weather, steps and doors are always there.
           </p>
@@ -221,7 +221,7 @@ function KeptSounds({ settings }: { settings: Settings }) {
   const share = progress && progress.total > 0 ? progress.done / progress.total : 0;
   return (
     <div className="flex flex-col gap-2">
-      <p role="status" className="text-label leading-snug text-muted tabular-nums">
+      <p role="status" className="text-label leading-normal text-muted tabular-nums">
         {isDownloading
           ? `Downloading, ${Math.round(share * 100)}%`
           : isWhole
