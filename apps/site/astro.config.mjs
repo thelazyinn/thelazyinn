@@ -20,7 +20,6 @@ export default defineConfig({
         Header: "./src/components/docs/Header.astro",
         MobileMenuFooter: "./src/components/docs/MobileMenuFooter.astro",
         ThemeProvider: "./src/components/docs/ThemeProvider.astro",
-        ThemeSelect: "./src/components/docs/ThemeSelect.astro",
       },
       sidebar: [
         { label: "Overview", slug: "docs" },

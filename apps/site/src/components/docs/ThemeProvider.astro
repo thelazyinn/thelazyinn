@@ -1,69 +1,38 @@
 ---
-import { DEFAULT_CSS, THEME_CSS, THEMES } from "../../data/themes";
+// Light or dark, for the docs only. It follows the device until somebody presses the button in the header.
+import { wallpaper } from "../../landing/wallpaper";
 
-const slugs = JSON.stringify(THEMES.map((theme) => theme.slug));
-const fallback = JSON.stringify(THEMES[0]?.slug ?? "hearthside");
-const early = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem("inn-theme")}catch(e){}if(${slugs}.indexOf(t)<0)t=${fallback};d.dataset.theme=t})();`;
+const { wall, print } = wallpaper("common");
 ---
 
-<style is:inline set:html={`${DEFAULT_CSS}\n${THEME_CSS}`}></style>
-<script is:inline set:html={early}></script>
+<style is:inline set:html={`:root{--wall:${wall};--print:${print}}`}></style>
+<script is:inline>
+  (() => {
+    let saved;
+    try {
+      saved = localStorage.getItem("inn-theme");
+    } catch {}
+    const device = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.dataset.theme = saved === "light" || saved === "dark" ? saved : device;
+  })();
+</script>
 <script>
   const root = document.documentElement;
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  const syncThemeColor = () => {
-    if (!themeColor || !pixel) return;
-    pixel.clearRect(0, 0, 1, 1);
-    pixel.fillStyle = getComputedStyle(root).getPropertyValue("--inn-bg");
-    pixel.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0] = pixel.getImageData(0, 0, 1, 1).data;
-    themeColor.setAttribute("content", `rgb(${r} ${g} ${b})`);
+  const button = document.querySelector<HTMLButtonElement>("[data-light]");
+  const bar = document.querySelector('meta[name="theme-color"]');
+  const show = () => {
+    button?.setAttribute("aria-pressed", String(root.dataset.theme === "light"));
+    bar?.setAttribute("content", getComputedStyle(root).getPropertyValue("--inn-bg").trim());
   };
-  syncThemeColor();
-
-  const looks = document.querySelectorAll<HTMLButtonElement>("[data-look]");
-  const showLook = () => {
-    for (const button of looks) {
-      button.setAttribute("aria-pressed", String(button.dataset.look === root.dataset.theme));
+  show();
+  button?.addEventListener("click", () => {
+    const next = root.dataset.theme === "light" ? "dark" : "light";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("inn-theme", next);
+    } catch {
+      // The choice still holds until the page closes.
     }
-  };
-  showLook();
-  for (const button of looks) {
-    button.addEventListener("click", () => {
-      const slug = button.dataset.look;
-      if (!slug) return;
-      root.dataset.theme = slug;
-      try {
-        localStorage.setItem("inn-theme", slug);
-      } catch {
-        // Choice stays active for this visit.
-      }
-      showLook();
-      syncThemeColor();
-    });
-  }
-
-  const menus = [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")];
-  for (const menu of menus) {
-    menu.addEventListener("toggle", () => {
-      if (!menu.open) return;
-      for (const other of menus) if (other !== menu) other.open = false;
-    });
-    menu.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !menu.open) return;
-      menu.open = false;
-      menu.querySelector("summary")?.focus();
-    });
-    menu.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest("a")) menu.open = false;
-    });
-  }
-  document.addEventListener("pointerdown", (event) => {
-    for (const menu of menus) {
-      if (menu.open && event.target instanceof Node && !menu.contains(event.target)) {
-        menu.open = false;
-      }
-    }
+    show();
   });
 </script>

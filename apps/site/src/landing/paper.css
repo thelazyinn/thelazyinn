@@ -286,12 +286,6 @@ footer p {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
-.paper.kraft {
-  background: #efdcb6;
-}
-.paper.kraft:hover {
-  background: #e8c48c;
-}
 code {
   font:
     600 0.92em / 1.5 ui-monospace,

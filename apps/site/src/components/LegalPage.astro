@@ -1,5 +1,6 @@
 ---
-import Base from "../layouts/Base.astro";
+import Paper from "../landing/Paper.astro";
+import { wallpaper } from "../landing/wallpaper";
 
 export interface LegalPoint {
   lead?: string;
@@ -17,6 +18,8 @@ interface Props {
   title: string;
   description: string;
   path: string;
+  /** The room whose wall the page hangs on. */
+  room: string;
   heading: string;
   lead: string;
   effectiveDate: string;
@@ -30,6 +33,7 @@ const {
   title,
   description,
   path,
+  room,
   heading,
   lead,
   effectiveDate,
@@ -40,113 +44,94 @@ const {
 } = Astro.props;
 ---
 
-<Base title={title} description={description} path={path}>
-  <div class="field">
-    <div class="wrap">
-      <header class="top stack" style="--gap: 1.25rem">
-        <h1>{heading}</h1>
-        <p class="lead">{lead}</p>
-        <p class="label muted meta">
-          <span>
-            Effective <time datetime={effectiveDate}>{effectiveLabel}</time>
-          </span>
-          <span aria-hidden="true">·</span>
-          <a class="link" href={otherHref}>{otherLabel}</a>
-        </p>
-      </header>
-
-      <div class="sections">
-        {
-          sections.map((section) => (
-            <section class="legal-section" id={section.id} aria-labelledby={`${section.id}-title`}>
-              <div class="aside">
-                <h2 id={`${section.id}-title`}>{section.title}</h2>
-              </div>
-              <div class="body stack" style="--gap: 1rem">
-                {section.paragraphs?.map((paragraph) => <p>{paragraph}</p>)}
-                {section.points && section.points.length > 0 ? (
-                  <ul class="points">
-                    {section.points.map((point) => (
-                      <li>
-                        {point.lead ? <strong>{point.lead} </strong> : null}
-                        {point.text}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            </section>
-          ))
-        }
-      </div>
-    </div>
+<Paper title={title} description={description} path={path} {...wallpaper(room)}>
+  <div class="top">
+    <h1>{heading}</h1>
+    <p class="lead">{lead}</p>
+    <p class="meta">
+      <span>Effective <time datetime={effectiveDate}>{effectiveLabel}</time></span>
+      <a href={otherHref}>{otherLabel}</a>
+    </p>
   </div>
-</Base>
+
+  <div class="card">
+    {
+      sections.map((section) => (
+        <section id={section.id} aria-labelledby={`${section.id}-title`}>
+          <h2 id={`${section.id}-title`}>{section.title}</h2>
+          <div class="body">
+            {section.paragraphs?.map((paragraph) => <p>{paragraph}</p>)}
+            {section.points && section.points.length > 0 ? (
+              <ul>
+                {section.points.map((point) => (
+                  <li>
+                    {point.lead ? <strong>{point.lead} </strong> : null}
+                    {point.text}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+</Paper>
 
 <style>
-  .field {
-    overflow-x: clip;
-    background:
-      radial-gradient(
-        36rem 26rem at 16% 12%,
-        color-mix(in oklab, var(--bloom) 13%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        34rem 24rem at 86% 60%,
-        color-mix(in oklab, var(--inn-primary) 8%, transparent),
-        transparent 70%
-      );
-  }
   .top {
-    padding-block: clamp(3.5rem, 8vw, 6rem) clamp(1.5rem, 3vw, 2.5rem);
-    max-width: 46rem;
+    margin-bottom: 3rem;
+    color: var(--cream);
+  }
+  .top .lead {
+    margin-top: 1.25rem;
   }
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
     align-items: center;
+    gap: 0.25rem 1.5rem;
+    margin-top: 1.25rem;
+    font-size: 1rem;
   }
-  .sections {
-    padding-bottom: clamp(3rem, 8vw, 6rem);
+  .meta a {
+    padding-block: 0.5rem;
   }
-  .legal-section {
+  section {
     display: grid;
-    gap: 1.25rem;
-    padding-block: clamp(1.75rem, 4.5vw, 3rem);
-    border-top: 1px solid var(--inn-hair);
-    scroll-margin-top: calc(var(--header) + 1rem);
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1rem 3rem;
+    scroll-margin-top: 1.5rem;
   }
-  .aside h2 {
-    font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  section + section {
+    margin-top: 2.5rem;
+    padding-top: 2.5rem;
+    border-top: 3px solid #efdcb6;
+  }
+  .card h2 {
+    font-size: clamp(1.5rem, 2.4vw, 1.875rem);
   }
   .body {
-    min-width: 0;
-    max-width: 44rem;
-    color: color-mix(in oklab, var(--inn-text) 88%, var(--inn-bg));
+    max-width: 66ch;
+    line-height: 1.6;
+    overflow-wrap: break-word;
   }
-  .points {
-    display: grid;
-    gap: 0.625rem;
+  .body > * + * {
+    margin-top: 1rem;
+  }
+  ul {
+    margin: 0;
     padding-left: 1.25rem;
-    list-style: disc;
   }
-  .points li::marker {
-    color: var(--inn-primary);
+  li + li {
+    margin-top: 0.75rem;
   }
-  .points strong {
-    color: var(--inn-text);
+  li strong {
+    font-weight: 800;
   }
-  @media (min-width: 56rem) {
-    .legal-section {
-      grid-template-columns: 16rem minmax(0, 1fr);
-      gap: clamp(2.5rem, 6vw, 5rem);
-      align-items: start;
-    }
-    .aside {
-      position: sticky;
-      top: calc(var(--header) + 2rem);
+  @media (max-width: 52rem) {
+    section {
+      grid-template-columns: 1fr;
     }
   }
 </style>
