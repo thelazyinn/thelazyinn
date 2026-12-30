@@ -70,7 +70,7 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 
 - **AI services are adapters in the app, not addons.** Every service has its own quirks, and a key must never reach an addon. Anyone can add a service with a pull request. Why: a painter or voice from an addon could never use the app's own models, settings and usage page.
 - **Addons add what the app doesn't have.** They no longer replace memory, sync, pictures or tools, and the app depends on none of them. Lorebooks and preset import moved into the engine.
-- **All models are chosen on one screen**, one row for each job. Why: they used to be spread over several pages.
+- **A subject has one page.** Models for writing and pictures are under Models, with the main one first and the small jobs below it. Everything that speaks or listens, its models too, is under Voice. In a story, what the AI remembers, notes and lorebooks are one Memory section, and the model and preset one Writing section. Why: one subject used to live in three or four places. `movedTo` in `lib/nav.ts` leads old addresses to the new ones.
 - **A small model tunes a story once, at the start.** Why: tuning along the way feeds on itself; a sad scene gets marked sad and then gets sadder.
 - **A performed reading is checked against the message**, line by line, and refused if anything was made up.
 - **Dictation goes to the service the user chose**, in pieces cut at pauses, and never sends a message by itself. Voice mode can, when the person turns that on.
@@ -100,6 +100,11 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Pages slide and fade on phones, with the browser's own view transitions.** What is opened slides in and slides away again, main tabs fade, and a computer has no movement between pages. Why: a page that just swapped felt broken next to everything else that glides. The browser moves a picture of the old page, so two pages never have to be alive at once. Where a web view can't do it, pages change at once.
 - **The swipe back is our own on phones, and draws the page below while the finger moves.** Letting go early leaves the page on top as it was, with its scroll position, its half-typed message and a reply that is still coming. Why: WebKit's own swipe goes by the browser's history instead of the app's pages, and shows an old picture of them. A finished library wanted to own every page. iOS tracks the finger and tells the page, because a page that still glides from a scroll hears of no touches. Android reports its back gesture the same way. The page slides on both, instead of shrinking as Google suggests, so the app looks the same on every phone.
 - **While a sheet is open, the page color behind the keyboard is darkened too.** Why: the iPhone's keyboard has round corners, and the bright page showed through them.
+
+- **What can be put back is done at once and offers Undo.** A deleted message, note or archived story comes back from the notice. Only what can't be put back asks first. Why: a question before every small step gets answered without reading. A deleted message is written down on the device first (`undoDelete.ts`), so it is still removed for good when the app closes before the notice does. Undo ends when the story goes on or is copied, because the message would come back on another branch, or stay behind in the copy.
+- **A sheet asks before typed text is lost**, whichever way it is closed (`asksFirst`). Why: a swipe down closes a sheet on a phone, and that happens by accident.
+- **Nunito Sans and Literata are the app's two typefaces**, on the website too. Why: both were made for reading on screens, and together they are warmer than the ones before. A story set to a typeface that is gone uses its follower (`FONTS_BEFORE`).
+- **Text starts from the size set on the device**, and the app's own setting comes on top. Why: someone who needs large text has already said so once.
 
 ## Desktop releases
 
