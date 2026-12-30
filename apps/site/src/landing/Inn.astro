@@ -202,7 +202,9 @@ const rooms = [
       const device = /Android/i.test(userAgent)
         ? "Android"
         : /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
-          ? "iPhone and iPad"
+          ? /iPhone|iPod/.test(userAgent)
+            ? "iPhone"
+            : "iPad"
           : /Windows/i.test(userAgent)
             ? "Windows"
             : /Macintosh/i.test(userAgent)

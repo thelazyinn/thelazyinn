@@ -11,8 +11,8 @@ const OUT = new URL("../src/landing/art/", import.meta.url).pathname;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PAD = 26;
 const SCALE = 2;
-const WIDE = { box: [-70, -70, 1740, 1200], scale: 1.6 };
-const TALL = { box: [250, -760, 1300, 2080], scale: 1.3 };
+const WIDE = { box: [-70, -70, 1740, 1500], scale: 1.6 };
+const TALL = { box: [230, -1250, 1465, 2680], scale: 1.15 };
 /** Second states, left out of the still picture of a room. */
 const SECOND =
   /Up$|Down$|Off$|Sing$|Hung$|^flameB|^view(Wood|Peak)|^paint|^note|^steam|^pop$|^cap$/;
@@ -31,13 +31,13 @@ const wall = (room, { box, scale }) => {
   const hole = room.door ? DOORS[room.door] : "";
   const [pw, ph, tile] = room.pattern;
   // Drawn past the edges, so neither the torn edge nor its shadow shows at the sides of the page.
-  const all = "M-300-1000H2000V1400H-300Z";
+  const all = "M-300-1500H2000V1600H-300Z";
   // The wallpaper fades where the words lie: on the left of a wide wall, across the top of a tall one.
   const [cx, cy, rx, ry] = box[3] > box[2] ? [900, -330, 1100, 420] : [330, 270, 460, 300];
   return svg(
     box,
     scale,
-    `<defs><radialGradient id="soft" gradientUnits="userSpaceOnUse" r="1" gradientTransform="translate(${cx} ${cy}) scale(${rx} ${ry})"><stop offset=".6" stop-color="#444"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="quiet" maskUnits="userSpaceOnUse" x="-300" y="-1000" width="2300" height="2400"><path stroke="none" fill="url(#soft)" d="${all}"/></mask><pattern id="pat" width="${pw}" height="${ph}" patternUnits="userSpaceOnUse">${tile}</pattern><clipPath id="hole"><path clip-rule="evenodd" d="${all}${hole}"/></clipPath></defs><g clip-path="url(#hole)"><path class="n" fill="${room.paint}" d="${all}"/><path class="n" fill="url(#pat)" mask="url(#quiet)" d="M-300-1000H2000V760H-300Z"/>${room.back}<path fill="${room.floor}" d="M-120 760H1720V1400H-120Z"/>${room.front}</g>${
+    `<defs><radialGradient id="soft" gradientUnits="userSpaceOnUse" r="1" gradientTransform="translate(${cx} ${cy}) scale(${rx} ${ry})"><stop offset=".6" stop-color="#444"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="quiet" maskUnits="userSpaceOnUse" x="-300" y="-1500" width="2300" height="3100"><path stroke="none" fill="url(#soft)" d="${all}"/></mask><pattern id="pat" width="${pw}" height="${ph}" patternUnits="userSpaceOnUse">${tile}</pattern><clipPath id="hole"><path clip-rule="evenodd" d="${all}${hole}"/></clipPath></defs><g clip-path="url(#hole)"><path class="n" fill="${room.paint}" d="${all}"/><path class="n" fill="url(#pat)" mask="url(#quiet)" d="M-300-1500H2000V760H-300Z"/>${room.back}<path fill="${room.floor}" d="M-120 760H1720V1600H-120Z"/>${room.front}</g>${
       hole
         ? `<path stroke="${C.cream}" stroke-width="22" d="${hole}"/><path d="${hole}" transform="translate(800 560) scale(1.055) translate(-800 -560)"/>`
         : ""
@@ -140,7 +140,8 @@ async function chrome() {
         rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         resolve();
       });
-      child.kill();
+      socket.close();
+      child.kill("SIGKILL");
     });
   return { run, close };
 }

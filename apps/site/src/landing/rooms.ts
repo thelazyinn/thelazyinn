@@ -386,6 +386,7 @@ export const ROOMS: RoomSpec[] = [
   {
     name: "library",
     focus: 1200,
+    top: 78,
     tags: [
       { on: "tome", text: "I fell off" },
       { on: "book", text: "Psst. I remember you" },

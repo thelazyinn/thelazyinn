@@ -231,7 +231,7 @@ export const ROOMS = [
       130,
       `<g class="t" stroke="#c98527" opacity=".8"><path d="M30 60V34M30 48c-12 0-14-10-14-14 10 0 14 6 14 14ZM30 42c12 0 14-10 14-14-10 0-14 6-14 14Z"/><path d="M85 125V99M85 113c-12 0-14-10-14-14 10 0 14 6 14 14ZM85 107c12 0 14-10 14-14-10 0-14 6-14 14Z"/></g>`,
     ],
-    back: `${skirting("#f6dca4")}${move(182, -60, 1, frame(576, 300, 84, 110, view("wood", 588, 312, 60, 86)))}<path stroke-width="7" d="M940 70v42M940 112h0"/><path ${f("glow")} d="M906 150q0-40 34-40t34 40Z"/><path class="t" d="M900 150h80"/>`,
+    back: `${skirting("#f6dca4")}${move(182, -60, 1, frame(576, 300, 84, 110, view("wood", 588, 312, 60, 86)))}`,
     front: boards("ink") + runner("teal", "amber"),
     art: {
       table: [
@@ -306,7 +306,7 @@ export const ROOMS = [
       80,
       `<path class="t" stroke="#4d9690" opacity=".7" d="M40 8L72 40 40 72 8 40Z"/>`,
     ],
-    back: `<path ${f("#8a4f35")} d="M-90 744H1700V770H-90Z"/><path ${f("dark")} d="M-90-10H1700V34H-90Z"/><path ${f("dark")} d="M480 34l-46 60V34ZM1010 34l46 60V34Z"/><path ${f("dark")} d="M936 226h150v170H936Z"/><path fill="#22344f" d="M950 240h122v142H950Z"/><path ${f("pine")} d="M950 382v-30q30-26 62-6 30-22 60 0v36Z"/><path ${f("cream")} d="M920 396h182v16H920Z"/><path stroke-width="7" d="M910 212h202"/>${move(192, -10, 1, frame(560, 190, 96, 96, `<path ${f("amber")} d="M590 246q-10-30 18-32 30 4 18 32-8 12-18 12t-18-12Z"/>`, "amber"))}`,
+    back: `<path ${f("#8a4f35")} d="M-90 744H1700V770H-90Z"/><path ${f("dark")} d="M936 226h150v170H936Z"/><path fill="#22344f" d="M950 240h122v142H950Z"/><path ${f("pine")} d="M950 382v-30q30-26 62-6 30-22 60 0v36Z"/><path ${f("cream")} d="M920 396h182v16H920Z"/><path stroke-width="7" d="M910 212h202"/>${move(192, -10, 1, frame(560, 190, 96, 96, `<path ${f("amber")} d="M590 246q-10-30 18-32 30 4 18 32-8 12-18 12t-18-12Z"/>`, "amber"))}`,
     front: `${boards("ink")}<ellipse ${f("brick")} cx="800" cy="836" rx="330" ry="44"/><ellipse class="t" stroke="${C.cream}" cx="800" cy="836" rx="290" ry="33"/>`,
     art: {
       curtains: [

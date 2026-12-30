@@ -246,6 +246,13 @@ canvas {
   background: var(--cream);
   clip-path: polygon(100% 9%, 17% 3%, 0 50%, 15% 96%, 99% 92%);
 }
+.js .sign.brick {
+  background: #b0432a;
+  color: var(--cream);
+}
+.js .sign.brick:hover {
+  background: #c24c31;
+}
 .sign:hover {
   background: #ffbf5a;
 }
@@ -447,7 +454,6 @@ html:has(dialog[open]) {
   border: 0;
   overflow: visible;
   background: none;
-  perspective: 120rem;
 }
 .spread::backdrop {
   background: rgb(26 15 22 / 0.62);
@@ -470,8 +476,10 @@ html:has(dialog[open]) {
 }
 .spread .right {
   grid-area: right;
-  padding-top: 4.5rem;
-  border-left: 3px solid #d9bd8b;
+  padding-top: 0;
+  /* A margin that stays put, so the text never runs under the button. */
+  border-top: 4.5rem solid var(--cream);
+  box-shadow: inset 3px 0 #d9bd8b;
   clip-path: polygon(0 0.4%, 38% 0, 99.6% 0.7%, 100% 52%, 99.5% 99.2%, 47% 100%, 0 99.5%);
 }
 .spread .index {
@@ -505,16 +513,16 @@ html:has(dialog[open]) {
   font-size: 0.9375rem;
   font-weight: 800;
 }
-.spread[open] .pages {
+.spread[open] {
   animation: open-book 560ms;
 }
 @keyframes open-book {
   0% {
-    transform: rotateX(48deg) rotateZ(-5deg) scale(0.3);
+    transform: perspective(120rem) rotateX(48deg) rotateZ(-5deg) scale(0.3);
     animation-timing-function: steps(4);
   }
   60% {
-    transform: rotateX(-7deg) rotateZ(1.2deg) scale(1.03);
+    transform: perspective(120rem) rotateX(-7deg) rotateZ(1.2deg) scale(1.03);
     animation-timing-function: steps(3);
   }
 }
@@ -522,6 +530,8 @@ html:has(dialog[open]) {
 @media (max-width: 52rem) {
   .spread {
     height: 88svh;
+    padding-top: 4.25rem;
+    background: var(--cream);
   }
   .spread .pages {
     display: block;
@@ -533,11 +543,12 @@ html:has(dialog[open]) {
     overflow: visible;
   }
   .spread .left {
-    padding-top: 1.5rem;
+    padding-top: 0;
   }
   .spread .right {
     padding-top: 0.5rem;
     border: 0;
+    box-shadow: none;
     clip-path: none;
   }
   .spread .index {
@@ -572,11 +583,17 @@ html:has(dialog[open]) {
   }
   .js .paper:not(.small) {
     min-height: 2.75rem;
-    padding-inline: 0.8125rem;
-    font-size: 0.9375rem;
+    padding-inline: 0.6875rem;
+    font-size: clamp(0.875rem, 3.75vw, 0.9375rem);
+  }
+  .js .words .ways {
+    gap: 0.5rem;
   }
   .js .rooms,
   .js .words .more {
+    display: none;
+  }
+  .js .words:has(.told) > p:not(.note) {
     display: none;
   }
   .js .listen {
@@ -584,12 +601,67 @@ html:has(dialog[open]) {
     bottom: calc(100lvh - 47svh + var(--under));
   }
 }
+@media (max-aspect-ratio: 95 / 100) and (max-height: 38rem) {
+  .words h1,
+  .words h2 {
+    font-size: 1.75rem;
+  }
+  .js .words p {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .js .words > * + * {
+    margin-top: 0.5rem;
+  }
+}
+/* A phone on its side: the words are on a sheet of paper, because the furniture is right behind them. */
+@media (min-aspect-ratio: 95 / 100) and (max-height: 31rem) {
+  /* Held sideways, the browser's bar is at the top. */
+  .js #book {
+    --under: 0px;
+  }
+  .js .words {
+    top: calc(max(0.5rem, env(safe-area-inset-top)) + 3.5rem);
+    left: max(0.75rem, env(safe-area-inset-left));
+    width: calc(35vw - max(0.75rem, env(safe-area-inset-left)));
+    padding: 0.875rem 1rem 1rem;
+    background: var(--cream);
+    color: var(--ink);
+    clip-path: polygon(0.6% 1%, 48% 0, 99.4% 1.2%, 100% 98.6%, 52% 100%, 0 99%);
+  }
+  .js .words > * + * {
+    margin-top: 0.5rem;
+  }
+  .words h1,
+  .words h2 {
+    font-size: 1.375rem;
+  }
+  .js .words p {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .js .words .paper {
+    min-height: 2.5rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .js .words .paper.pale {
+    background: #efdcb6;
+  }
+  .spread .emblem {
+    display: none;
+  }
+  .js .rooms,
+  .js .words .more {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .tag > span {
     transition: none;
   }
   .tag.up > span,
-  .spread[open] .pages {
+  .spread[open] {
     animation: none;
   }
 }

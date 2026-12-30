@@ -212,6 +212,27 @@ footer p {
     display: none;
   }
 }
+@media (max-width: 23rem) {
+  header {
+    gap: 0.25rem;
+    padding-left: 0.75rem;
+  }
+  .wordmark {
+    width: 6rem;
+  }
+  .tools {
+    gap: 0.125rem;
+  }
+  header .paper.small {
+    padding-inline: 0.75rem;
+  }
+}
+@media (min-aspect-ratio: 95 / 100) and (max-height: 31rem) {
+  header {
+    top: max(0.5rem, env(safe-area-inset-top));
+    padding-block: 0.125rem;
+  }
+}
 
 /* The plainer pages. */
 .page {
@@ -248,14 +269,14 @@ footer p {
   background: var(--cream);
   color: var(--ink);
   clip-path: polygon(
-    0.3% 0.8%,
+    0.3% 6px,
     31% 0,
-    64% 0.7%,
+    64% 5px,
     99.7% 0,
     100% 48%,
-    99.6% 99.4%,
+    99.6% calc(100% - 5px),
     58% 100%,
-    27% 99.3%,
+    27% calc(100% - 6px),
     0 100%,
     0.4% 52%
   );

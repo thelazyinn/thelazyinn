@@ -62,6 +62,8 @@ export type RoomSpec = {
   name: string;
   /** The middle of what matters here, for screens too narrow to show the whole room. */
   focus: number;
+  /** Where its tallest furniture ends, for fitting it under the words on a narrow screen. */
+  top?: number;
   things: ThingSpec[];
   /** Where the signs hang on the door frame: across, for going back and going in, and down. */
   signs?: readonly [number, number, number];
@@ -87,6 +89,8 @@ const EASE = {
   line: (t: number) => t,
 };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** The same phones as in landing.css. */
+const sideways = matchMedia("(min-aspect-ratio: 95 / 100) and (max-height: 31rem)");
 
 export class Thing {
   x = 0;
@@ -157,6 +161,7 @@ export class Room {
   wall: ImageBitmap | undefined;
   sheet: ImageBitmap | undefined;
   loading = false;
+  misses = 0;
   open = false;
   dark = 0;
   /** What a narrow screen looks at now, and where that is heading. */
@@ -251,7 +256,6 @@ export class Room {
     if (!this.hint) return;
     this.hint.textContent = text;
     this.hint.classList.add("told");
-    this.inn.clear(this);
   }
   /** Paints a round dab at a spot in the room, and says how much of the canvas is covered. */
   dab(thing: Thing, x: number, y: number, radius: number): number {
@@ -321,6 +325,8 @@ export class Inn {
   private density = 1;
   private unit = 1;
   private left = 0;
+  /** How far in the words' sheet of paper reaches on a phone held sideways. */
+  private gutter = 0;
   private top = 0;
   /** How far the walk has got, in rooms, and where the scroll wants it to be. */
   private at = 0;
@@ -396,7 +402,9 @@ export class Inn {
       touch();
     });
     calm.addEventListener("change", touch);
-    new ResizeObserver(() => this.measure()).observe(stage);
+    const sizes = new ResizeObserver(() => this.measure());
+    sizes.observe(stage);
+    for (const room of this.rooms) sizes.observe(room.words);
     new IntersectionObserver(([entry]) => {
       this.visible = entry?.isIntersecting ?? true;
       setAway(document.hidden || !this.visible);
@@ -512,6 +520,7 @@ export class Inn {
   private measure(): void {
     const { clientWidth, clientHeight } = this.stage;
     if (!clientWidth || !clientHeight) return;
+    const resized = clientWidth !== this.width || clientHeight !== this.height;
     this.width = clientWidth;
     this.height = clientHeight;
     // The rooms keep their size and place when the browser bar comes and goes.
@@ -524,6 +533,7 @@ export class Inn {
         room.wall?.close();
         room.wall = undefined;
       }
+      this.gather();
     }
     // Four megapixels is as sharp as paper needs to be, and keeps big screens cool.
     this.density = Math.min(
@@ -532,14 +542,30 @@ export class Inn {
       Math.sqrt(4_200_000 / (clientWidth * clientHeight)),
     );
     const { canvas } = this.ctx;
-    canvas.width = Math.round(clientWidth * this.density);
-    canvas.height = Math.round(clientHeight * this.density);
+    // Setting a canvas's size wipes it, even to the same size.
+    if (resized) {
+      canvas.width = Math.round(clientWidth * this.density);
+      canvas.height = Math.round(clientHeight * this.density);
+    }
+    // On a narrow screen the furniture shrinks a little when the words and signs above it need the room.
+    const top = document.querySelector("header");
+    const header = top ? top.offsetTop + top.offsetHeight : 0;
+    let fit = 0.64;
+    for (const room of this.rooms) {
+      // A note takes the paragraph's place, so it must not make the room jump.
+      if (!tall) room.foot = header;
+      else if (!room.words.querySelector(".told") || resized)
+        room.foot = room.words.offsetTop + room.words.offsetHeight;
+      const free = (shown - room.foot - 60) / (900 - (room.spec.top ?? 130));
+      if (tall && room.index > 0) fit = Math.min(fit, (free * 900) / shown);
+    }
     this.unit = tall
-      ? Math.max((shown * 0.64) / 900, clientWidth / 1050)
+      ? Math.max((shown * fit) / 900, clientWidth / 1150)
       : Math.max(clientWidth / 1600, shown / 900);
     this.left = (clientWidth - 1600 * this.unit) / 2;
+    const words = this.rooms[0]?.words;
+    this.gutter = words && sideways.matches ? words.offsetLeft + words.offsetWidth : 0;
     this.top = shown - 900 * this.unit;
-    this.clear();
     this.follow();
   }
 
@@ -548,6 +574,21 @@ export class Inn {
     const length = this.book.offsetHeight - this.stage.offsetHeight;
     this.want = clamp((scrollY - this.book.offsetTop) / length) * (this.rooms.length - 1);
     this.wake();
+  }
+
+  /** Has the rooms around you ready, and lets go of the rest. */
+  private gather(): void {
+    for (const room of this.rooms) {
+      const away = room.index - this.current;
+      if (away >= -1 && away <= 2) void this.load(room);
+      else if (!room.loading) {
+        // Pictures of far rooms go back to the browser's cache, so memory stays small.
+        room.wall?.close();
+        room.sheet?.close();
+        room.wall = undefined;
+        room.sheet = undefined;
+      }
+    }
   }
 
   private async load(room: Room): Promise<void> {
@@ -568,15 +609,22 @@ export class Inn {
         room.sheet ?? get(room.spec.name),
       ]);
       room.sheet = sheet;
-      if (kind === this.kind) room.wall = wall;
-      else wall.close();
+      room.wall = wall;
+      room.misses = 0;
     } catch (error) {
-      // The words stay readable on the room's plain colour, and coming back tries again.
+      // The words stay readable on the room's plain colour until a later try works.
       console.error("A room could not be drawn", error);
-    } finally {
-      room.loading = false;
-      this.wake();
+      room.misses += 1;
+      if (room.misses < 6) window.setTimeout(() => this.gather(), 500 * 2 ** room.misses);
     }
+    room.loading = false;
+    if (kind !== this.kind) {
+      // The phone was turned while this was on its way.
+      room.wall?.close();
+      room.wall = undefined;
+      this.gather();
+    }
+    this.wake();
   }
   private shared: ImageBitmap | undefined;
 
@@ -635,31 +683,16 @@ export class Inn {
       if (i === index) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
-    for (const one of this.rooms) {
-      const away = one.index - index;
-      if (away >= -1 && away <= 2) void this.load(one);
-      else if (!one.loading) {
-        // Pictures of far rooms go back to the browser's cache, so memory stays small.
-        one.wall?.close();
-        one.sheet?.close();
-        one.wall = undefined;
-        one.sheet = undefined;
-      }
-    }
-    this.clear(room);
+    this.gather();
     // A sign with nowhere to lead goes away, and hands a keyboard over to the other one.
     const { activeElement } = document;
     this.forth.hidden = index === this.rooms.length - 1;
+    this.forth.classList.toggle("brick", index === 1);
     this.back.hidden = index === 0;
     if (this.forth.hidden && activeElement === this.forth) this.back.focus({ preventScroll: true });
     if (this.back.hidden && activeElement === this.back) this.forth.focus({ preventScroll: true });
     if (left) left.hinting = false;
     if (room?.open) room.hintDue = performance.now() + 1200;
-  }
-
-  /** Remembers where a room's words end, so tags keep off them on a narrow screen. */
-  clear(room = this.rooms[this.current]): void {
-    if (room) room.foot = this.kind === "tall" ? room.words.offsetTop + room.words.offsetHeight : 0;
   }
 
   /** The furniture stands up from the page, once, when you first step in. */
@@ -751,6 +784,13 @@ export class Inn {
     this.placeButtons(pan, here + walk - this.current, into, now);
   }
 
+  /** Where a narrow screen looks in a room, without looking past the end of its walls. */
+  private facing(room: Room): number {
+    const [x = 0, , w = 0] = atlas.views.tall;
+    const half = this.width / 2 / this.unit;
+    return clamp(room.look, x + half, x + w - half);
+  }
+
   /** On a narrow screen the view slides over to what matters, then back to the door. */
   private pan(here: number, into: number): number {
     const room = this.rooms[here];
@@ -760,7 +800,7 @@ export class Inn {
       ? 1
       : smooth(clamp(into / 0.08 + (here === 0 ? 1 : 0))) *
         smooth(clamp((STAY + 0.02 - into) / 0.12));
-    return -(room.look - 800) * this.unit * share;
+    return -(this.facing(room) - 800) * this.unit * share;
   }
 
   private project(z: number, q: number, pan: number): void {
@@ -814,7 +854,7 @@ export class Inn {
     if (room.raining && !room.spec.rain?.box && q < 0.5) {
       this.project(0.4, Math.min(q, 0.3), pan);
       ctx.globalAlpha = clamp(1 - q * 3) * 0.75;
-      this.drawRain([-100, -760, 1800, 1700], time, 62);
+      this.drawRain([-100, -760, 1800, 2160], time, 78);
     }
     ctx.globalAlpha = 1;
     // Rooms further in are dimmer, and so is one with its lamp off.
@@ -1024,7 +1064,7 @@ export class Inn {
     const lying = spec.drag?.lying;
     const [middle] = thing.middle;
     const [low, high] = [-this.left / this.unit + 60, (this.width - this.left) / this.unit - 60];
-    const shift = this.kind === "tall" ? room.look - 800 : 0;
+    const shift = this.kind === "tall" ? this.facing(room) - 800 : 0;
     const x = clamp(middle, low + shift, high + shift);
     if (lying) {
       const box = SHEETS[room.spec.name]?.[lying]?.box ?? [0, 0, 0, 0];
@@ -1103,17 +1143,24 @@ export class Inn {
     q: number,
     pan: number,
     foot = 0,
+    still = false,
+    start = this.gutter,
   ): void {
-    const { x, y, scale, solid } = this.seen(...spot, q, pan);
+    // A phone's signs keep their place under the words, which grow a little as you leave.
+    const { x, y, scale } = this.seen(...spot, still ? 0 : q, pan);
+    const { solid } = this.seen(...spot, q, pan);
+    const under = still ? foot * (1 + clamp(q) * 0.5) : foot;
     // How far it has to shift to stay on the screen when nobody is walking.
     const rest = this.seen(...spot, 0, pan);
     const half = element.offsetWidth / 2 + 8;
     const edge = this.width - half - (this.kind === "wide" ? 40 : 0);
-    const dx = (clamp(rest.x, half, edge) - rest.x) * scale;
-    const dy = (Math.max(rest.y, foot + element.offsetHeight + 8) - rest.y) * scale;
+    const dx = (clamp(rest.x, start + half, edge) - rest.x) * scale;
+    const dy = (Math.max(rest.y, under + element.offsetHeight + 8) - rest.y) * scale;
     element.style.transform = `translate(${(x + dx).toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
-    element.style.opacity = solid.toFixed(2);
-    element.style.visibility = solid < 0.05 ? "hidden" : "";
+    // Gone early in a walk, before it grows over the words or out of proportion.
+    const clear = Math.min(solid, clamp(1 - q * 3.5));
+    element.style.opacity = clear.toFixed(2);
+    element.style.visibility = clear < 0.05 ? "hidden" : "";
   }
 
   /** One tag at a time comes out, waits to be noticed, and makes room for the next. */
@@ -1123,7 +1170,8 @@ export class Inn {
       !on.held &&
       this.speaking !== on &&
       (!after || room.notes.has(after)) &&
-      (this.kind === "wide" || Math.abs(on.middle[0] - room.look) * this.unit < this.width / 2);
+      (this.kind === "wide" ||
+        Math.abs(on.middle[0] - this.facing(room)) * this.unit < this.width / 2);
     if (calm.matches) {
       for (const tag of room.tags) tag.element.classList.toggle("up", room.open && ready(tag));
       return;
@@ -1170,27 +1218,50 @@ export class Inn {
       return [thing.middle[0], y + h - h * thing.size + thing.y - 8, thing.spec.z];
     };
     this.showTags(room, now);
-    for (const { on, element } of room.tags) {
-      this.pin(element, above(on), q, pan, room.foot);
-      if (on.spec.hinged && this.ajar(into) > 0.05) element.style.visibility = "hidden";
-    }
     const [back, forth, down] = room.spec.signs ?? [664, 936, 486];
     const tall = this.kind === "tall";
     // A phone looks past the door, so inside, the signs hang at the two edges of what it shows.
     const inside = tall && this.current > 0;
+    // On a small door the sign is large, so it hangs beside the frame and leaves the knocker free.
+    const beside = tall ? Math.max(forth, 905 + this.forth.offsetWidth / 2 / this.unit) : forth;
     const edge = (this.width / 2 / this.unit) * 0.98;
+    const middle = CENTER[0] - pan / this.unit;
     if (!this.forth.hidden)
       this.pin(
         this.forth,
-        inside ? [room.look + edge, 18, 0] : [forth, down, 0],
+        inside ? [middle + edge, 18, 0] : [beside, down, 0],
         q,
         pan,
         room.foot,
+        inside,
       );
     if (!this.back.hidden)
-      this.pin(this.back, inside ? [room.look - edge, 18, 0] : [back, down, 0], q, pan, room.foot);
+      this.pin(
+        this.back,
+        inside ? [middle - edge, 18, 0] : [back, down, 0],
+        q,
+        pan,
+        room.foot,
+        inside,
+      );
+    // Held sideways there is little height, so a tag level with "Go in" starts to the right of it.
+    const beyond = (tag: HTMLElement, spot: readonly [number, number, number]): number => {
+      if (!this.gutter || this.forth.hidden) return this.gutter;
+      const at = this.seen(...spot, 0, pan);
+      const sign = this.seen(beside, down, 0, 0, pan);
+      const y = Math.max(at.y, room.foot + tag.offsetHeight + 8);
+      const level = y > sign.y - this.forth.offsetHeight && y - tag.offsetHeight < sign.y;
+      const right = sign.x + this.forth.offsetWidth / 2;
+      return level && at.x + tag.offsetWidth / 2 > sign.x && at.x - tag.offsetWidth / 2 < right
+        ? right
+        : this.gutter;
+    };
+    for (const { on, element } of room.tags) {
+      this.pin(element, above(on), q, pan, room.foot, false, beyond(element, above(on)));
+      if (on.spec.hinged && this.ajar(into) > 0.05) element.style.visibility = "hidden";
+    }
     this.aside.hidden = !tall || room !== this.shelf;
-    if (!this.aside.hidden) this.pin(this.aside, [room.look + edge, 18, 0], q, pan, room.foot);
+    if (!this.aside.hidden) this.pin(this.aside, [middle + edge, 18, 0], q, pan, room.foot, true);
     this.plaque.classList.toggle("up", this.titled?.room === room);
     if (this.titled) {
       const name = this.plaque.firstElementChild;
