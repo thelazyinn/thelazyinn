@@ -8,7 +8,6 @@ import { Menu, useFeedback } from "../../ui/overlays";
 import { SearchBox, useExport } from "./common";
 import { useDraft } from "./draft";
 import { EntryEditor } from "./EntryEditor";
-import { storiesUsing } from "./logic";
 import {
   emptyEntry,
   emptyLorebook,
@@ -17,6 +16,7 @@ import {
   type LorebookForm,
   lorebookToForm,
 } from "./lorebookLogic";
+import { useRemove } from "./useItemMenus";
 
 const back = () => go("library", "lorebooks");
 
@@ -42,6 +42,7 @@ export function LorebookEditor({ id }: { id?: string }) {
 function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
   const { form, setForm, isDirty, finish } = useDraft(`lorebooks/${id ?? "new"}`, initial);
   const { attempt, confirm } = useFeedback();
+  const removeItem = useRemove();
   const exportItem = useExport();
   const [isSaving, setIsSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -72,24 +73,21 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
 
   const remove = async () => {
     if (!id) return;
-    const stories = await ask("library.usedBy", { kind: "lorebooks", id }).catch(() => 0);
-    const yes = await confirm({
-      title: `Delete ${initial.name}?`,
-      text: `${stories > 0 ? `${storiesUsing(stories, "lorebook")} ` : ""}Its ${initial.entries.length} entries go with it. This can't be undone.`,
-      yes: "Delete",
-      isShared: true,
-      isDanger: true,
-    });
-    if (!yes) return;
+    const isGone = await removeItem(
+      "lorebooks",
+      { id, name: initial.name },
+      `Its ${initial.entries.length} entries go with it. `,
+    );
+    if (!isGone) return;
     finish();
-    if (await attempt(() => ask("lorebooks.delete", { id }))) back();
+    back();
   };
 
   const removeEntry = async (uid: string, name: string) => {
     const yes = await confirm({
       title: `Delete ${name || "this entry"}?`,
       text: "It is removed when you save.",
-      yes: "Delete",
+      yes: "Delete entry",
       isDanger: true,
     });
     if (yes) change({ entries: form.entries.filter((entry) => entry.uid !== uid) });
@@ -123,7 +121,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
                 },
                 "line",
                 {
-                  label: "Delete",
+                  label: "Delete lorebook…",
                   icon: <Trash2 />,
                   isDanger: true,
                   onSelect: () => void remove(),
@@ -138,7 +136,7 @@ function Editor({ id, initial }: { id?: string; initial: LorebookForm }) {
         </>
       }
     >
-      <p className="mb-4 px-1 text-label leading-snug text-muted">
+      <p className="mb-4 px-1 text-label leading-normal text-muted">
         The AI gets an entry when the story mentions one of its words. You can turn lorebooks off
         for all stories under your list of lorebooks, or for one story in its details.
       </p>
@@ -367,7 +365,7 @@ function Picker({
         ) : !items ? (
           <Loading />
         ) : items.length === 0 ? (
-          <p className="py-2 text-label leading-snug text-muted">{empty}</p>
+          <p className="py-2 text-label leading-normal text-muted">{empty}</p>
         ) : (
           items.map((item) => (
             <Toggle

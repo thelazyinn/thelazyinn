@@ -6,7 +6,7 @@ import { describeError, type ErrorText } from "../../lib/errors";
 import { openGuide, openPage } from "../../lib/guides";
 import { Button, Chip, Choice, Field, TextInput, Toggle } from "../../ui/controls";
 import { Loading } from "../../ui/layout";
-import { useFeedback } from "../../ui/overlays";
+import { CancelButton, useFeedback } from "../../ui/overlays";
 import { ABILITY_LABELS, abilityWords, findServices } from "./abilities";
 import {
   CUSTOM,
@@ -21,7 +21,7 @@ import {
 export function ConnectionForm(props: {
   existing?: ConnectionWithKey;
   onDone: (id: string, models: number) => void;
-  onCancel?: () => void;
+  canCancel?: boolean;
 }) {
   const { data: services } = useQuery("connections.services", undefined);
   if (!services) return <Loading />;
@@ -46,12 +46,12 @@ const originOf = (address: string) =>
 function LoadedForm({
   existing,
   onDone,
-  onCancel,
+  canCancel,
   services,
 }: {
   existing?: ConnectionWithKey;
   onDone: (id: string, models: number) => void;
-  onCancel?: () => void;
+  canCancel?: boolean;
   services: readonly Service[];
 }) {
   const { attempt, confirm } = useFeedback();
@@ -204,7 +204,7 @@ function LoadedForm({
   );
 
   if (serviceId === null) {
-    return <ServiceList services={services} onPick={choose} onCancel={onCancel} />;
+    return <ServiceList services={services} onPick={choose} canCancel={canCancel} />;
   }
 
   return (
@@ -229,7 +229,7 @@ function LoadedForm({
             </details>
           )}
       {serviceId === VERTEX && !hasKey && (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           This key takes a few more steps than most.{" "}
           <button
             type="button"
@@ -306,9 +306,9 @@ function LoadedForm({
       )}
       {isLocal && <LocalNotes serviceId={serviceId} />}
       {service?.isUntried && (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           This one was built from {service.name}'s documentation and hasn't been tried with the real
-          one yet. If something doesn't work, please tell us.
+          one yet. If something doesn't work, please report it on GitHub.
         </p>
       )}
       {problem && (
@@ -321,11 +321,7 @@ function LoadedForm({
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        {onCancel && (
-          <Button look="quiet" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+        {canCancel && <CancelButton />}
         <Button type="submit" look="primary" isBusy={isBusy}>
           {isBusy ? "Connecting…" : existing || savedId ? "Save and connect" : "Connect"}
         </Button>
@@ -337,11 +333,11 @@ function LoadedForm({
 function ServiceList({
   services,
   onPick,
-  onCancel,
+  canCancel,
 }: {
   services: readonly Service[];
   onPick: (id: string) => void;
-  onCancel?: () => void;
+  canCancel?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [ability, setAbility] = useState<Ability | null>(null);
@@ -396,10 +392,10 @@ function ServiceList({
           />
         </li>
       </ul>
-      {onCancel && (
-        <Button look="quiet" className="self-end" onClick={onCancel}>
-          Cancel
-        </Button>
+      {canCancel && (
+        <div className="self-end">
+          <CancelButton />
+        </div>
       )}
     </div>
   );

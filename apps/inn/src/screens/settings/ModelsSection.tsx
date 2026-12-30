@@ -3,19 +3,15 @@ import { RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { Button, Choice, Field, Range, Segments, TextInput, Toggle } from "../../ui/controls";
+import { Button, Field, Range, Segments, TextInput } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { useFeedback } from "../../ui/overlays";
 import { Tip } from "../tour/Tip";
-import { LANGUAGES } from "../voice/languages";
-import { TalkSettings } from "../voice/TalkSettings";
-import { DictationSettings } from "./DictationSettings";
 import { ModelPicker } from "./ModelPicker";
 import { formatCount } from "./models";
 import { PageTabs } from "./PageTabs";
 import { PainterSettings } from "./PainterSettings";
 import { PictureLook } from "./PictureLook";
-import { ReaderSettings } from "./ReaderSettings";
 
 const DEFAULT_TEMP = 1;
 const DEFAULT_TOKENS = 1000;
@@ -23,7 +19,6 @@ const DEFAULT_TOKENS = 1000;
 const PARTS = [
   { value: "stories", label: "Stories" },
   { value: "pictures", label: "Pictures" },
-  { value: "voice", label: "Voice" },
   { value: "tuning", label: "Tuning" },
 ] as const;
 
@@ -37,7 +32,6 @@ export function ModelsSection({ part }: { part: string | undefined }) {
 
 function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   const settings = useSettings();
-  const { attempt } = useFeedback();
   const [other, setOther] = useState<ModelRef | null>();
   if (!settings) return <Loading />;
   if (part === "pictures")
@@ -51,30 +45,6 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
         >
           <PainterSettings />
           {settings.picturePainter && <PictureLook />}
-        </Section>
-      </>
-    );
-  if (part === "voice")
-    return (
-      <>
-        <Tip id="voice" isUsed={settings.speechModel !== null} />
-        <Section
-          title="Voice"
-          guide="reading-aloud"
-          help="A story can have its own way, in its side panel."
-        >
-          {(settings.speechModel || settings.dictationModel) && <LanguageField />}
-          <ReaderSettings />
-        </Section>
-        <Section title="Dictation" guide="dictation">
-          <DictationSettings />
-        </Section>
-        <Section
-          title="Voice mode"
-          guide="voice-mode"
-          help="Talk with the people of a story out loud. Open it with the wave button in the message box."
-        >
-          <TalkSettings />
         </Section>
       </>
     );
@@ -98,7 +68,7 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
         {target ? (
           <ModelSettings key={`${target.connectionId}:${target.modelId}`} target={target} />
         ) : (
-          <p className="text-label leading-snug text-muted">
+          <p className="text-label leading-normal text-muted">
             Choose a model to change its settings.
           </p>
         )}
@@ -107,7 +77,7 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
   }
   return (
     <>
-      <Section title="Stories">
+      <Section title="Who writes your stories">
         <div data-tour="main-model" className="rounded-control">
           <Role
             setting="mainModel"
@@ -116,6 +86,11 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
             emptyLabel="Not chosen yet"
           />
         </div>
+      </Section>
+      <Section
+        title="Models for small jobs"
+        help="You can leave all of these as they are. The helper model does whatever has no model of its own."
+      >
         <div data-tour="helper-model" className="rounded-control">
           <Role
             setting="helperModel"
@@ -133,11 +108,6 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
             emptyLabel="Use the helper model"
           />
         </div>
-      </Section>
-      <Section
-        title="Small jobs"
-        help="The helper model does these. Choose another where you want one."
-      >
         <Role setting="titleModel" label="Naming stories" emptyLabel="Use the helper model" />
         <Role
           setting="tidyModel"
@@ -150,66 +120,14 @@ function ModelsPart({ part }: { part: (typeof PARTS)[number]["value"] }) {
           help="Reads the story and writes what to paint."
           emptyLabel="Use the helper model"
         />
-      </Section>
-      <Section title="Long stories" guide="memory">
-        <Toggle
-          label="Remember long stories"
-          help="When a story grows too long for the AI to read whole, its oldest part is kept as chapters and memories, and the ones that matter are brought up again. A story can have its own way, in its memory."
-          checked={settings.rememberStories}
-          onChange={(rememberStories) => void attempt(() => saveSettings({ rememberStories }))}
-        />
-        {settings.rememberStories && (
-          <Role
-            setting="memoryModel"
-            label="Writing memories"
-            help="It reads the story once, in parts. Without a helper model, the story's own model does this, after the app has asked you."
-            emptyLabel="Use the helper model"
-          />
-        )}
-      </Section>
-      <Section title="New characters">
-        <Toggle
-          label="Check cards for NSFW and age"
-          help="When you add or edit a character or persona, a small model reads it once and notes whether it is NSFW and whether someone in it is under 18. It uses the decision model, else the helper model, else the main model. Sexual scenes stay off in stories with anyone who hasn't been checked."
-          checked={settings.checkCards}
-          onChange={(checkCards) => void attempt(() => saveSettings({ checkCards }))}
-        />
-      </Section>
-      <Section title="New stories">
-        <Toggle
-          label="Set stories up from the card"
-          help="When a story starts, the AI reads the card, the scenario and the greeting once, and sets things like genre, mood and tense in the default preset. With mature content on, that can include the NSFW section when the card clearly asks for it and everyone is an adult. You see what it chose and can change it. Settings you chose yourself stay as they are."
-          checked={settings.setUpStories}
-          onChange={(setUpStories) => void attempt(() => saveSettings({ setUpStories }))}
+        <Role
+          setting="memoryModel"
+          label="Writing memories"
+          help="It reads a long story once, in parts. Without a helper model, the story's own model does this, after the app has asked you."
+          emptyLabel="Use the helper model"
         />
       </Section>
     </>
-  );
-}
-
-const FIND_OUT = "auto";
-
-function LanguageField() {
-  const settings = useSettings();
-  const { attempt } = useFeedback();
-  return (
-    <Field
-      label="Language"
-      help="What you hear and speak, for reading aloud and for dictation. Voices in this language come first, and the app picks from them."
-    >
-      {(id) => (
-        <Choice
-          id={id}
-          value={settings?.voiceLanguage ?? FIND_OUT}
-          options={[{ value: FIND_OUT, label: "Find out by itself" }, ...LANGUAGES]}
-          onChange={(language) =>
-            void attempt(() =>
-              saveSettings({ voiceLanguage: language === FIND_OUT ? null : language }),
-            )
-          }
-        />
-      )}
-    </Field>
   );
 }
 
@@ -272,7 +190,7 @@ function Setting({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-label font-medium text-text">{label}</p>
-          <p className="mt-0.5 text-label leading-snug text-muted">{help}</p>
+          <p className="mt-0.5 text-label leading-normal text-muted">{help}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {valueText && (
@@ -349,7 +267,7 @@ function ModelForm({
           outputPrice: number(outputPrice),
         }),
       });
-      toast("Model settings saved");
+      toast("Saved for this model");
     });
 
   return (

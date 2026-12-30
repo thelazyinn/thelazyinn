@@ -14,14 +14,16 @@ import { ask, useQuery } from "../../lib/engine";
 import { go, href } from "../../lib/nav";
 import { saveSettings, useSettings } from "../../lib/settings";
 import { Button, IconButton, Toggle } from "../../ui/controls";
+import { Badge, ListRow } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { SearchBox, useExport } from "./common";
 import { Frame, type Route } from "./Frame";
-import { copyName, matchesQuery, storiesUsing } from "./logic";
+import { matchesQuery } from "./logic";
 import { PresetControls } from "./PresetControls";
 import { PresetTextEditor } from "./PresetTextEditor";
 import { TidySheet } from "./TidySheet";
+import { useCopy, usePresetMenu, useRemove } from "./useItemMenus";
 
 const back = () => go("library", "presets");
 
@@ -35,6 +37,7 @@ function PresetList() {
   const settings = useSettings();
   const { data, error, isLoading, reload } = useQuery("presets.list", undefined, ["presets"]);
   const [query, setQuery] = useState("");
+  const itemsOf = usePresetMenu();
 
   const create = (
     <Button look="primary" size="sm" onClick={() => go("library", "presets", "new", "text")}>
@@ -45,7 +48,7 @@ function PresetList() {
 
   let body = null;
   if (error) body = <ErrorState error={error} onRetry={reload} />;
-  else if (isLoading || !data) body = <Loading />;
+  else if (isLoading || !data) body = <Loading shape="rows" label="Finding your presets" />;
   else {
     const shown = data.filter((preset) => matchesQuery(query, preset.name, preset.description));
     body = (
@@ -58,22 +61,20 @@ function PresetList() {
         ) : (
           <ul className="flex flex-col gap-2">
             {shown.map((preset) => (
-              <li key={preset.id}>
-                <a
-                  href={href("library", "presets", preset.id)}
-                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-card p-3 shadow-[var(--shadow-card)] transition-[background-color,border-color] hover:border-primary active:bg-accent touch:p-4"
-                >
-                  <SlidersHorizontal className="size-5 shrink-0 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{preset.name}</span>
-                    {preset.description && (
-                      <span className="line-clamp-2 text-xs text-muted">{preset.description}</span>
-                    )}
-                  </span>
-                  {preset.isBuiltIn && <Badge>Built in</Badge>}
-                  {settings?.defaultPresetId === preset.id && <Badge>Default</Badge>}
-                </a>
-              </li>
+              <ListRow
+                key={preset.id}
+                href={href("library", "presets", preset.id)}
+                icon={<SlidersHorizontal />}
+                title={preset.name}
+                text={preset.description}
+                badges={
+                  <>
+                    {settings?.defaultPresetId === preset.id && <Badge>For new stories</Badge>}
+                    {preset.isBuiltIn && <Badge isQuiet>Built in</Badge>}
+                  </>
+                }
+                items={itemsOf(preset)}
+              />
             ))}
           </ul>
         )}
@@ -87,17 +88,16 @@ function PresetList() {
   );
 }
 
-const Badge = ({ children }: { children: string }) => (
-  <span className="shrink-0 rounded-part bg-accent px-2.5 py-0.5 text-xs">{children}</span>
-);
-
 function PresetPage({ id }: { id: string }) {
   const settings = useSettings();
   const { data, error, reload } = useQuery("presets.layered", { presetId: id }, [
     "presets",
     "addons",
   ]);
-  const { attempt, confirm, toast } = useFeedback();
+  const { attempt, toast } = useFeedback();
+  const removeItem = useRemove();
+  const copy = () => void copyItem.preset(id);
+  const copyItem = useCopy();
   const exportItem = useExport();
   const [isTidying, setTidying] = useState(false);
   const [values, setValues] = useState<{ id: string; values: Record<string, unknown> }>();
@@ -126,28 +126,8 @@ function PresetPage({ id }: { id: string }) {
     return !controlIds.has(base);
   });
 
-  const copy = () =>
-    attempt(async () => {
-      const made = await ask("presets.save", {
-        preset: { ...preset, name: copyName(preset.name) },
-      });
-      toast("Made a copy");
-      go("library", "presets", made.id);
-    });
-
   const remove = async () => {
-    const stories = await ask("library.usedBy", { kind: "presets", id }).catch(() => 0);
-    const yes = await confirm({
-      title: `Delete ${preset.name}?`,
-      text:
-        stories > 0
-          ? `${storiesUsing(stories, "preset")} Stories that use it go back to the standard one. This can't be undone.`
-          : "This can't be undone.",
-      yes: "Delete",
-      isShared: true,
-      isDanger: true,
-    });
-    if (yes && (await attempt(() => ask("presets.delete", { id })))) back();
+    if (await removeItem("presets", { id, name: preset.name })) back();
   };
 
   return (
@@ -162,7 +142,7 @@ function PresetPage({ id }: { id: string }) {
               icon: <Pencil />,
               onSelect: () => go("library", "presets", id, "text"),
             },
-            { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
+            { label: "Make a copy", icon: <Copy />, onSelect: copy },
             !isBuiltIn && {
               label: "Tidy up with AI",
               icon: <Sparkles />,
@@ -175,7 +155,7 @@ function PresetPage({ id }: { id: string }) {
             },
             !isBuiltIn && "line",
             !isBuiltIn && {
-              label: "Delete",
+              label: "Delete preset…",
               icon: <Trash2 />,
               isDanger: true,
               onSelect: () => void remove(),
@@ -191,9 +171,9 @@ function PresetPage({ id }: { id: string }) {
       {isTidying && <TidySheet id={id} name={preset.name} onClose={() => setTidying(false)} />}
       <div className="mb-5 flex flex-col gap-2 px-1">
         {preset.description && (
-          <p className="text-label leading-snug text-muted">{preset.description}</p>
+          <p className="text-label leading-normal text-muted">{preset.description}</p>
         )}
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           {isBuiltIn ? "Built in. " : ""}
           {[preset.author && `By ${preset.author}`, preset.version && `Version ${preset.version}`]
             .filter(Boolean)
@@ -252,7 +232,7 @@ function PresetPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <p className="mt-2 px-1 text-label leading-snug text-muted">
+      <p className="mt-2 px-1 text-label leading-normal text-muted">
         New stories begin with these settings.
       </p>
       {isBuiltIn ? (

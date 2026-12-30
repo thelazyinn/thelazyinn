@@ -12,11 +12,12 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
-import { go } from "../../lib/nav";
 import { Button, Choice, cx, IconButton } from "../../ui/controls";
+import { ONE_NAME } from "../../ui/ListRow";
 import { Portrait } from "../../ui/layout";
 import { Unfold } from "../../ui/motion";
 import { Menu, useFeedback } from "../../ui/overlays";
+import { PersonaSheet } from "../library/PersonaSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 import { CharacterPicker } from "./CharacterPicker";
 import { castColors, isGroup } from "./castColors";
@@ -41,6 +42,7 @@ export function CastSection({
   const { attempt, confirm } = useFeedback();
   const personas = useQuery("personas.list", undefined, ["personas"]);
   const [isAdding, setAdding] = useState(false);
+  const [isNewPersona, setNewPersona] = useState(false);
   const [opened, setOpened] = useState<string>();
   const people = meta.cast.filter((member) => member.kind === "ai" && !member.hasLeft);
   const [coloring, setColoring] = useState<string>();
@@ -56,9 +58,9 @@ export function CastSection({
   };
   const remove = async (member: CastMember) => {
     const yes = await confirm({
-      title: `Take ${member.name} out of the story?`,
+      title: `Remove ${member.name} from the story?`,
       text: "What they already said stays in the story. You can add them again later.",
-      yes: "Take out",
+      yes: "Remove from story",
       isDanger: true,
     });
     if (yes) await attempt(() => ask("cast.remove", { chatId, id: member.id }));
@@ -80,7 +82,9 @@ export function CastSection({
                 letterClassName="text-xs"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-text">{member.name}</p>
+                <p className={cx("text-sm font-medium text-text", ONE_NAME)} title={member.name}>
+                  {member.name}
+                </p>
                 {member.isMissing && (
                   <p className="text-xs text-danger">Deleted from your library</p>
                 )}
@@ -99,7 +103,7 @@ export function CastSection({
                   aria-expanded={coloring === member.id}
                   data-tint={colors.get(member.id)}
                   onClick={() => setColoring(coloring === member.id ? undefined : member.id)}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-button transition-colors hover:bg-accent/55 max-md:size-11"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-button transition-colors hover:bg-accent/55 touch:size-11"
                 >
                   <Dot isPlain={!colors.has(member.id)} />
                 </button>
@@ -133,7 +137,7 @@ export function CastSection({
                   },
                   "line",
                   {
-                    label: "Remove from story",
+                    label: "Remove from story…",
                     icon: <UserMinus />,
                     isDanger: true,
                     isDisabled: isBusy,
@@ -158,13 +162,13 @@ export function CastSection({
               type="button"
               aria-expanded={opened === member.id}
               onClick={() => setOpened(opened === member.id ? undefined : member.id)}
-              className="mt-1.5 flex min-h-7 items-center gap-1 px-0.5 text-xs font-medium text-muted transition-colors hover:text-text"
+              className="mt-1.5 flex min-h-7 touch:min-h-11 items-center gap-1 px-0.5 text-xs font-medium text-muted transition-colors hover:text-text"
             >
               <ChevronRight
                 className={`size-3.5 transition-transform ${opened === member.id ? "rotate-90" : ""}`}
                 aria-hidden
               />
-              Model override
+              A model of their own
             </button>
             {opened === member.id && (
               <div className="mt-1.5">
@@ -188,7 +192,7 @@ export function CastSection({
       <div className="flex flex-col gap-1.5 pt-1">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted">You are</span>
-          <Button look="quiet" size="xs" onClick={() => go("library", "personas", "new")}>
+          <Button look="quiet" size="xs" onClick={() => setNewPersona(true)}>
             <Plus aria-hidden />
             New persona
           </Button>
@@ -207,6 +211,14 @@ export function CastSection({
           ]}
         />
       </div>
+      <PersonaSheet
+        isOpen={isNewPersona}
+        onClose={() => setNewPersona(false)}
+        onMade={(personaId) => {
+          setNewPersona(false);
+          void attempt(() => ask("cast.setPersona", { chatId, personaId }));
+        }}
+      />
       <CharacterPicker
         isOpen={isAdding}
         title="Add a character"
@@ -266,7 +278,7 @@ function Colors({
           aria-pressed={member.color === color}
           data-tint={color === "none" ? undefined : color}
           onClick={() => onPick(color)}
-          className="flex size-7 items-center justify-center rounded-full border border-transparent transition-colors hover:bg-accent/55 aria-pressed:border-primary max-md:size-10"
+          className="flex size-7 items-center justify-center rounded-full border border-transparent transition-colors hover:bg-accent/55 aria-pressed:border-primary touch:size-11"
         >
           <Dot isPlain={color === "none"} />
         </button>

@@ -96,7 +96,7 @@ export function UpdateCheck() {
         });
         if (status === "permission-requested") {
           setPhase("permission");
-          toast("Allow installing updates from The LazyInn, then tap Update app again.");
+          toast("Allow installing updates from The Lazy Inn, then choose Update app again.");
         } else {
           setPhase("opened");
         }
@@ -201,16 +201,16 @@ export function UpdateCheck() {
       {found && phase === "opened" && (
         <p role="status" className="text-sm text-text">
           {found.mode === "android-apk"
-            ? `Version ${found.version} downloaded and verified — follow Android's install prompt to finish.`
+            ? `Version ${found.version} is downloaded and checked. Follow Android's install prompt to finish.`
             : found.assetName?.endsWith(".dmg")
-              ? `Opened ${found.assetName} — drag The LazyInn into Applications to finish updating.`
+              ? `Opened ${found.assetName}. Drag The Lazy Inn into Applications to finish updating.`
               : `Opened installer for v${found.version}.`}
         </p>
       )}
 
       {found && phase === "permission" && (
         <p role="status" className="text-sm text-muted">
-          Enable “Install unknown apps” for The LazyInn in Android settings, then tap Update app
+          Enable “Install unknown apps” for The Lazy Inn in Android settings, then choose Update app
           again.
         </p>
       )}
@@ -227,7 +227,7 @@ export function UpdateCheck() {
           </button>
           {platform.phone === "ios" && (
             <span className="mt-1 block text-muted">
-              If you added our source to AltStore or SideStore, update it there.
+              If you added the app's source to AltStore or SideStore, update it there.
             </span>
           )}
         </p>

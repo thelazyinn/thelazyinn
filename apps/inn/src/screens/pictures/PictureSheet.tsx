@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, useEngineEvent, usePicture } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { Button, cx, Field, Segments, TextArea } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { SIZES, type Stage, setReference, stageText } from "./logic";
 
 export type PortraitDraft = {
@@ -72,7 +72,7 @@ function Open({
   onClose: () => void;
   onPicked?: (picture: Blob) => void;
 }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [phase, setPhase] = useState<Phase>({ kind: "drafting" });
   const [draft, setDraft] = useState<Draft>(NOTHING);
   const [stage, setStage] = useState<Stage>();
@@ -163,7 +163,6 @@ function Open({
       } else {
         onPicked?.(await ask("files.get", { hash: made.hash }));
       }
-      toast("Picture set");
       onClose();
     });
 
@@ -183,9 +182,7 @@ function Open({
       </>
     ) : (
       <>
-        <Button look="quiet" size="sm" disabled={phase.kind === "painting"} onClick={onClose}>
-          Cancel
-        </Button>
+        <CancelButton size="sm" disabled={phase.kind === "painting"} />
         <Button size="sm" disabled={isBusy} onClick={() => void write()}>
           <RefreshCw aria-hidden />
           Write it again
@@ -210,6 +207,7 @@ function Open({
     <Sheet
       isOpen
       onClose={onClose}
+      asksFirst
       title={isPortrait ? "Make a portrait" : "Illustrate this moment"}
       isTall
       footer={footer}
@@ -290,7 +288,10 @@ function Working({ text }: { text: string }) {
       role="status"
       className="flex items-center gap-2 rounded-control bg-surface px-3 py-2.5 text-label text-muted touch:px-4 touch:py-3"
     >
-      <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+      <LoaderCircle
+        className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+        aria-hidden
+      />
       {text}
     </p>
   );
@@ -304,7 +305,7 @@ export function Problem({ error, children }: { error: unknown; children?: React.
       className="flex flex-col gap-2 rounded-control border border-danger/45 px-3 py-2.5 touch:px-4 touch:py-3"
     >
       <p className="text-sm font-medium">{title}</p>
-      {help && <p className="text-label leading-snug text-muted">{help}</p>}
+      {help && <p className="text-label leading-normal text-muted">{help}</p>}
       {service && <p className="text-xs break-words text-muted">{service}</p>}
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
@@ -337,7 +338,7 @@ export function References({
           );
         })}
       </div>
-      <p className="text-label leading-snug text-muted">
+      <p className="text-label leading-normal text-muted">
         Tap one to leave it out. Painters that can't use pictures ignore these.
       </p>
     </fieldset>
@@ -393,7 +394,7 @@ function Result({ hash }: { hash: string }) {
     />
   ) : (
     <div
-      className="mx-auto aspect-2/3 w-[12rem] animate-pulse rounded-card bg-accent"
+      className="mx-auto aspect-2/3 w-[12rem] motion-safe:animate-pulse rounded-card bg-accent"
       aria-hidden
     />
   );

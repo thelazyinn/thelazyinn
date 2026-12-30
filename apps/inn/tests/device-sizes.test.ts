@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DENSITY, kindOf, STORY_USUAL, storyType } from "../src/lib/sizes";
+import { DENSITY, kindOf, STORY_USUAL, storyType, textScaleOf } from "../src/lib/sizes";
 
 it("tells phones, tablets and computers apart, whichever way they are held", () => {
   expect(kindOf({ isTouch: true, width: 402, height: 874 })).toBe("phone");
@@ -25,4 +25,13 @@ it("makes each density step change both words and spaces, on every device", () =
       expect(relaxed[part]).toBeGreaterThan(usual[part]);
     }
   }
+});
+
+it("starts story text from the size set on the device, and leaves a picked size alone", () => {
+  const none = { textSize: null, lineHeight: null, paragraphGap: null };
+  const large = textScaleOf(24, 16);
+  expect(large).toBeGreaterThan(1);
+  expect(textScaleOf(16, 16)).toBe(1);
+  expect(storyType(none, "phone", large).textSize).toBeGreaterThan(STORY_USUAL.phone.textSize);
+  expect(storyType({ ...none, textSize: 15 }, "phone", large).textSize).toBe(15);
 });

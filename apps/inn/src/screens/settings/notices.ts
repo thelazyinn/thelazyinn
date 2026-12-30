@@ -54,7 +54,8 @@ export function useStartupUpdateCheck(): void {
     if (!wanted || checked || !platform.desktop) return;
     checked = true;
     platform.desktop.checkForUpdate().then(
-      (found) => found && toast(`Version ${found.version} is ready. Open Settings, App to get it.`),
+      (found) =>
+        found && toast(`Version ${found.version} is ready. Open Settings, About to get it.`),
       (error) => console.warn("Couldn't check for updates", error),
     );
   }, [wanted, toast]);

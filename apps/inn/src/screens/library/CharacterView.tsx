@@ -27,13 +27,15 @@ import { RichMarkdown, resolvePreviewMacros } from "../../ui/RichMarkdown";
 import { LooksPanel } from "../pictures/Looks";
 import { CleanupSheet, RewriteSheet } from "./CardAssistSheets";
 import { useExport } from "./common";
-import { copyName, storiesUsing } from "./logic";
+import { useCopy, useRemove } from "./useItemMenus";
 
 const back = () => go("library", "characters");
 
 export function CharacterView({ id }: { id: string }) {
   const { data: character, error, reload } = useQuery("characters.get", { id }, ["characters"]);
-  const { attempt, confirm, toast } = useFeedback();
+  const { attempt } = useFeedback();
+  const removeItem = useRemove();
+  const copyItem = useCopy();
   const exportItem = useExport();
   const [showRaw, setShowRaw] = useState(false);
   const [isCleaning, setCleaning] = useState(false);
@@ -60,36 +62,8 @@ export function CharacterView({ id }: { id: string }) {
       go("story", story);
     });
 
-  const copy = () =>
-    attempt(async () => {
-      const avatar = character.avatarHash
-        ? await ask("files.get", { hash: character.avatarHash })
-        : undefined;
-      const { id: _id, avatarHash: _hash, ...fields } = character;
-      const made = await ask("characters.save", {
-        ...fields,
-        name: copyName(character.name),
-        avatar,
-      });
-      toast("Made a copy");
-      go("library", "characters", made.id);
-    });
-
   const remove = async () => {
-    const stories = await ask("library.usedBy", { kind: "characters", id }).catch(() => 0);
-    const yes = await confirm({
-      title: `Delete ${character.name}?`,
-      text:
-        stories > 0
-          ? `${storiesUsing(stories, "character")} Stories with them stay readable, but you'll need to choose someone else before the next reply. This can't be undone.`
-          : "This can't be undone.",
-      yes: "Delete",
-      isShared: true,
-      isDanger: true,
-    });
-    if (!yes) return;
-    const done = await attempt(() => ask("characters.delete", { id }));
-    if (done) back();
+    if (await removeItem("characters", character)) back();
   };
 
   const displayName = character.nickname?.trim() || character.name;
@@ -124,7 +98,7 @@ export function CharacterView({ id }: { id: string }) {
                 icon: <Sparkles />,
                 onSelect: () => setCleaning(true),
               },
-              { label: "Make a copy", icon: <Copy />, onSelect: () => void copy() },
+              { label: "Make a copy", icon: <Copy />, onSelect: () => void copyItem.character(id) },
               "line",
               ...(character.avatarHash
                 ? [
@@ -141,7 +115,12 @@ export function CharacterView({ id }: { id: string }) {
                 onSelect: () => void exportItem("characters", id, "json"),
               },
               "line",
-              { label: "Delete", icon: <Trash2 />, isDanger: true, onSelect: () => void remove() },
+              {
+                label: "Delete character…",
+                icon: <Trash2 />,
+                isDanger: true,
+                onSelect: () => void remove(),
+              },
             ]}
           >
             <IconButton label="More" size="sm">

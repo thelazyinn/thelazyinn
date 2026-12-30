@@ -1,30 +1,38 @@
 import { Dialog as BDialog } from "@base-ui/react/dialog";
 import {
+  ArchiveRestore,
   Compass,
+  KeyRound,
   Library,
+  Map as MapIcon,
   MessageCircle,
-  Palette,
   Plus,
   Puzzle,
   Search,
   Settings,
   UserRound,
+  UserRoundPlus,
 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ask, useQuery } from "../lib/engine";
 import { go } from "../lib/nav";
 import { useSettings } from "../lib/settings";
-import { cx } from "./controls";
-import { useFeedback } from "./overlays";
+import { startTour } from "../lib/tour";
+import { cx } from "../ui/controls";
+import { useFeedback } from "../ui/overlays";
+
+import { ALL_SECTIONS } from "./settings/SettingsScreen";
 
 type Entry = {
   id: string;
-  group: "Actions" | "Stories" | "Characters" | "Navigation";
+  group: "Actions" | "Stories" | "Characters" | "Pages" | "Settings";
   label: string;
   hint?: string;
   icon: ReactNode;
   run: () => void;
 };
+
+const startsWith = (entry: Entry, q: string) => Number(entry.label.toLowerCase().startsWith(q));
 
 /** Cmd+K / Ctrl+K quick switcher for jumping to stories, characters, or screens. */
 export function CommandPalette() {
@@ -63,52 +71,71 @@ export function CommandPalette() {
     };
     const base: Entry[] = [
       {
+        id: "act-new-story",
+        group: "Actions",
+        label: "New story",
+        icon: <Plus className="size-4" />,
+        run: close(() => go("stories", "new")),
+      },
+      {
         id: "act-new-char",
         group: "Actions",
-        label: "Create new character",
-        hint: "Library",
-        icon: <Plus className="size-4" />,
+        label: "New character",
+        icon: <UserRoundPlus className="size-4" />,
         run: close(() => go("library", "characters", "new")),
       },
       {
-        id: "act-appearance",
+        id: "act-connect",
         group: "Actions",
-        label: "Customize appearance & chat style",
-        hint: "Settings → Appearance",
-        icon: <Palette className="size-4" />,
-        run: close(() => go("settings", "appearance")),
+        label: "Connect an AI",
+        icon: <KeyRound className="size-4" />,
+        run: close(() => go("settings", "connections")),
+      },
+      {
+        id: "act-backup",
+        group: "Actions",
+        label: "Make a backup",
+        icon: <ArchiveRestore className="size-4" />,
+        run: close(() => go("settings", "backup")),
+      },
+      {
+        id: "act-tour",
+        group: "Actions",
+        label: "Take the tour",
+        icon: <MapIcon className="size-4" />,
+        run: close(startTour),
       },
       {
         id: "nav-stories",
-        group: "Navigation",
+        group: "Pages",
         label: "Stories",
         icon: <MessageCircle className="size-4" />,
         run: close(() => go("stories")),
       },
       {
         id: "nav-library",
-        group: "Navigation",
+        group: "Pages",
         label: "Library",
         icon: <Library className="size-4" />,
         run: close(() => go("library", "characters")),
       },
       {
         id: "nav-discover",
-        group: "Navigation",
+        group: "Pages",
         label: "Discover",
         icon: <Compass className="size-4" />,
         run: close(() => go("discover")),
       },
       {
         id: "nav-addons",
-        group: "Navigation",
+        group: "Pages",
         label: "Addons",
         icon: <Puzzle className="size-4" />,
         run: close(() => go("addons")),
       },
       {
         id: "nav-settings",
-        group: "Navigation",
+        group: "Pages",
         label: "Settings",
         icon: <Settings className="size-4" />,
         run: close(() => go("settings")),
@@ -137,12 +164,23 @@ export function CommandPalette() {
           });
         }),
       }));
-    return [...storyItems, ...charItems, ...base];
+    const pages: Entry[] = ALL_SECTIONS.map(({ id, label, hint, icon: Icon }) => ({
+      id: `settings-${id}`,
+      group: "Settings",
+      label,
+      hint,
+      icon: <Icon className="size-4" />,
+      run: close(() => go("settings", id)),
+    }));
+    return [...base, ...pages, ...storyItems, ...charItems];
   }, [stories.data, characters.data, attempt, showMature]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return entries.slice(0, 14);
+    if (!q) {
+      const recent = entries.filter(({ group }) => group === "Stories").slice(0, 8);
+      return [...entries.filter(({ group }) => group === "Actions"), ...recent];
+    }
     return entries
       .filter(
         (entry) =>
@@ -150,6 +188,7 @@ export function CommandPalette() {
           entry.hint?.toLowerCase().includes(q) ||
           entry.group.toLowerCase().includes(q),
       )
+      .sort((a, b) => startsWith(b, q) - startsWith(a, q))
       .slice(0, 14);
   }, [entries, query]);
 
@@ -188,9 +227,9 @@ export function CommandPalette() {
                 setActive(0);
               }}
               onKeyDown={onKeyDown}
-              placeholder="Jump to a story, character, or setting…"
+              placeholder="Find a story, character, setting or action…"
               aria-label="Quick switcher"
-              className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-muted/65 outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-muted outline-none"
             />
             <kbd className="hidden rounded-tail border border-hairline bg-surface px-1.5 py-0.5 font-mono text-tiny text-muted sm:inline">
               Esc
@@ -221,7 +260,7 @@ export function CommandPalette() {
                     <span className="shrink-0 text-muted">{entry.icon}</span>
                     <span className="min-w-0 flex-1 truncate font-medium">{entry.label}</span>
                     {entry.hint && (
-                      <span className="shrink-0 text-xs text-muted">{entry.hint}</span>
+                      <span className="max-w-1/2 truncate text-xs text-muted">{entry.hint}</span>
                     )}
                   </button>
                 ))}

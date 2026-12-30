@@ -1,5 +1,6 @@
 import type { EngineErrorData, StoredMessage } from "@thelazyinn/core";
 import { TriangleAlert } from "lucide-react";
+import { useQuery } from "../../lib/engine";
 import { describeError } from "../../lib/errors";
 import { Button } from "../../ui/controls";
 import { useActions } from "./actions";
@@ -7,7 +8,7 @@ import { useActions } from "./actions";
 const LINKS = {
   connections: ["#/settings/connections", "Open connections"],
   unlock: ["#/settings/connections", "Unlock your keys"],
-  sync: ["#/settings/sync", "Open sync"],
+  sync: ["#/settings/backup", "Open sync"],
   backup: ["#/settings/backup", "Open backup"],
   addons: ["#/addons", "Open addons"],
 } as const;
@@ -31,7 +32,12 @@ export function ReplyProblem({
     memory: "Open memory",
     cast: "Choose a replacement",
   } as const;
-  const fix = action && action in fixes ? action : undefined;
+  const isWithoutModel = action === "chooseModel";
+  const connections = useQuery("connections.list", isWithoutModel ? undefined : null, [
+    "connections",
+  ]);
+  const needsConnection = isWithoutModel && connections.data?.length === 0;
+  const fix = action && action in fixes && !needsConnection ? action : undefined;
   return (
     <div
       role="alert"
@@ -41,7 +47,13 @@ export function ReplyProblem({
         <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
         {title}
       </p>
-      {help && <p className="mt-1 text-muted">{help}</p>}
+      {help && (
+        <p className="mt-1 text-muted">
+          {needsConnection
+            ? "Connect a service that has one. Your message is kept, and gets its reply right after."
+            : help}
+        </p>
+      )}
       {service && (
         <p className="mt-1 break-words text-xs text-muted">The service said: {service}</p>
       )}
@@ -57,8 +69,13 @@ export function ReplyProblem({
               Continue
             </Button>
           )}
+          {needsConnection && (
+            <Button look="primary" onClick={() => actions.connect(message)}>
+              Connect an AI
+            </Button>
+          )}
           {fix && (
-            <Button look="primary" onClick={() => actions.fix(fix)}>
+            <Button look="primary" onClick={() => actions.fix(fix, message)}>
               {fixes[fix as keyof typeof fixes]}
             </Button>
           )}
@@ -70,7 +87,7 @@ export function ReplyProblem({
               {link[1]}
             </a>
           )}
-          {action !== "cast" && action !== "backup" && action !== "addons" && (
+          {!needsConnection && action !== "cast" && action !== "backup" && action !== "addons" && (
             <Button onClick={() => (message ? actions.regenerate(message) : actions.fix("retry"))}>
               Try again
             </Button>

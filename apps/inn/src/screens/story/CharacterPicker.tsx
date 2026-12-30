@@ -4,6 +4,7 @@ import { useQuery } from "../../lib/engine";
 import { href } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { TextInput } from "../../ui/controls";
+import { ONE_NAME } from "../../ui/ListRow";
 import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
 import { Sheet } from "../../ui/overlays";
 import { matchQuery } from "./triggers";
@@ -45,6 +46,7 @@ export function CharacterPicker({
       )}
       {characters.data && characters.data.length === 0 && (
         <EmptyState
+          drawing="shelf"
           title="No characters yet"
           text="Make or import one in your library first."
           action={
@@ -84,7 +86,10 @@ export function CharacterPicker({
                     hash={character.avatarHash}
                     isBlurred={character.isNsfw && !showMature}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <span
+                    className={`min-w-0 flex-1 text-sm font-medium ${ONE_NAME}`}
+                    title={character.name}
+                  >
                     {character.name}
                   </span>
                 </button>

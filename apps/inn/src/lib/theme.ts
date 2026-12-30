@@ -9,16 +9,16 @@ import { useEffect, useSyncExternalStore } from "react";
 import { mixHex, toHex } from "../screens/settings/colors";
 import { platform, useQuery } from "./engine";
 import { useSettings } from "./settings";
-import { DENSITY, screenKind, storyType } from "./sizes";
+import { DENSITY, screenKind, storyType, useDeviceText } from "./sizes";
 
 export const FONTS: Record<ReadingFont, { name: string; css: string; kind: string }> = {
-  "plus-jakarta-sans": {
-    name: "Plus Jakarta Sans",
-    css: '"Plus Jakarta Sans Variable", system-ui, sans-serif',
+  "nunito-sans": {
+    name: "Nunito Sans",
+    css: '"Nunito Sans Variable", system-ui, sans-serif',
     kind: "Sans",
   },
   inter: { name: "Inter", css: '"Inter Variable", system-ui, sans-serif', kind: "Sans" },
-  lora: { name: "Lora", css: '"Lora Variable", Georgia, serif', kind: "Serif" },
+  literata: { name: "Literata", css: '"Literata Variable", Georgia, serif', kind: "Serif" },
   merriweather: {
     name: "Merriweather",
     css: '"Merriweather Variable", Georgia, serif',
@@ -100,6 +100,7 @@ export function useTheme(): void {
   const settings = useSettings();
   const { data: themes } = useQuery("themes.list", settings ? undefined : null, ["themes"]);
   const deviceIsLight = useDeviceIsLight();
+  const deviceText = useDeviceText();
   useEffect(() => {
     if (!settings) return;
     const chosen = themes?.find((row) => row.id === settings.themeId)?.theme;
@@ -111,20 +112,17 @@ export function useTheme(): void {
     const width =
       CONVERSATION_WIDTH_VALUE[settings.conversationWidth] ?? CONVERSATION_WIDTH_VALUE.default;
     const kind = screenKind();
-    const { textSize, lineHeight, paragraphGap } = storyType(settings, kind);
+    const { textSize, lineHeight, paragraphGap } = storyType(settings, kind, deviceText);
     const density = DENSITY[kind][settings.uiScale] ?? DENSITY[kind].default;
     document.documentElement.dataset.screen = kind;
     document.documentElement.toggleAttribute("data-touch", kind !== "computer");
-    style.setProperty(
-      "--inn-ui-font",
-      FONTS[settings.uiFont]?.css ?? FONTS["plus-jakarta-sans"].css,
-    );
-    style.setProperty("--inn-ui-scale", String(density.text));
+    style.setProperty("--inn-ui-font", FONTS[settings.uiFont]?.css ?? FONTS["nunito-sans"].css);
+    style.setProperty("--inn-ui-scale", String(Number((density.text * deviceText).toFixed(3))));
     style.setProperty("--inn-ui-space", String(density.space));
-    style.setProperty("--inn-reading", FONTS[settings.readingFont]?.css ?? FONTS.lora.css);
+    style.setProperty("--inn-reading", FONTS[settings.readingFont]?.css ?? FONTS.literata.css);
     style.setProperty("--inn-text-size", `${textSize}px`);
     style.setProperty("--inn-line-height", String(lineHeight));
     style.setProperty("--inn-paragraph-gap", `${paragraphGap}em`);
     style.setProperty("--inn-chat-width", width);
-  }, [settings, themes, deviceIsLight]);
+  }, [settings, themes, deviceIsLight, deviceText]);
 }

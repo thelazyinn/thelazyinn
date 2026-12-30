@@ -18,6 +18,7 @@ import { Glass } from "../../ui/glass";
 import { Portrait } from "../../ui/layout";
 import { settle, Unfold } from "../../ui/motion";
 import { useFeedback } from "../../ui/overlays";
+import { glide } from "../../ui/timing";
 import { type Bands, bandsOf } from "./bands";
 import { onReadingProblem, player, readAloud, useReading } from "./player";
 import type { Reading } from "./playerStore";
@@ -157,7 +158,7 @@ export function ReadingPill({
   const show = () =>
     document
       .querySelector(`[data-message-id="${CSS.escape(reading?.id ?? "")}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "end" });
+      ?.scrollIntoView({ behavior: glide(), block: "end" });
   return (
     <>
       <span role="status" className="sr-only">

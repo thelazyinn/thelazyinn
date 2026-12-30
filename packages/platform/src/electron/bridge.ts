@@ -226,6 +226,7 @@ export function createDesktopPlatform(api: DesktopApi): PlatformBridge {
       openExternal: (url) => call("desktop:openExternal", url),
       isFullScreen: () => call("desktop:getFullScreen"),
       onFullScreenChange: (listener) => api.onFullScreenChange?.(listener) ?? (() => {}),
+      onMenuCommand: (listener) => api.onMenuCommand?.(listener) ?? (() => {}),
       setTitleBarTheme: (theme) => call("desktop:setTitleBarTheme", theme),
     },
   };

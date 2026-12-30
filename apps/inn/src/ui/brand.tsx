@@ -18,7 +18,7 @@ export function LazyInnIcon({
 }: LazyInnIconProps) {
   return (
     <svg
-      aria-label="The LazyInn"
+      aria-label="The Lazy Inn"
       className={cx("shrink-0 select-none", className)}
       height={size}
       role="img"
@@ -70,7 +70,7 @@ export interface LazyInnWordmarkProps extends ComponentProps<"svg"> {
 export function LazyInnWordmark({ className, color, style, ...props }: LazyInnWordmarkProps) {
   return (
     <svg
-      aria-label="The LazyInn"
+      aria-label="The Lazy Inn"
       className={cx("shrink-0 select-none", className)}
       role="img"
       style={{

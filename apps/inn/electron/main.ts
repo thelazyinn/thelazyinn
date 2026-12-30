@@ -13,6 +13,7 @@ import {
 import type {
   DesktopTitleBarTheme,
   DriveAuthRequest,
+  MenuCommand,
   UpdateInfo,
   UpdateProgress,
 } from "@thelazyinn/platform";
@@ -45,6 +46,7 @@ import {
 } from "electron";
 import electronUpdater from "electron-updater";
 import rootPackage from "../../../package.json";
+import { menuTemplate } from "./menu.js";
 import { closeAction, trayWanted } from "./tray.js";
 import { checkForUpdate, checkReleaseUrl, checkWebUrl, downloadAndVerifyAsset } from "./update.js";
 import { normalizeHexColor, windowChromeOptions, windowsOverlayOptions } from "./window.js";
@@ -572,7 +574,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 360,
     minHeight: 500,
-    title: "The LazyInn",
+    title: "The Lazy Inn",
     backgroundColor: "#1c1917",
     show: false,
     ...windowChromeOptions(process.platform),
@@ -648,6 +650,17 @@ function openChat(chatId: string | undefined): void {
   else send();
 }
 
+/** Does what was chosen in the menu bar, also when the window was closed. */
+function runCommand(command: MenuCommand): void {
+  const fresh = !mainWindow;
+  showWindow();
+  if (!mainWindow) return;
+  const contents = mainWindow.webContents;
+  const send = () => contents.send("menu:command", command);
+  if (fresh || contents.isLoading()) contents.once("did-finish-load", send);
+  else send();
+}
+
 function trayIcon() {
   const file = app.isPackaged
     ? join(process.resourcesPath, "tray.png")
@@ -659,7 +672,7 @@ function trayIcon() {
 function addTray(): void {
   if (tray) return;
   tray = new Tray(trayIcon());
-  tray.setToolTip("The LazyInn");
+  tray.setToolTip("The Lazy Inn");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Open", click: showWindow },
@@ -707,5 +720,9 @@ void app.whenReady().then(() => {
   lockDown();
   serveApp();
   registerHandlers();
+  if (process.platform === "darwin") {
+    const open = (url: string) => void shell.openExternal(url);
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(runCommand, open)));
+  }
   createWindow();
 });

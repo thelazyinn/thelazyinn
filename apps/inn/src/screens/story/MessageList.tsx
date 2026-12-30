@@ -13,6 +13,7 @@ import { useStickToBottom } from "use-stick-to-bottom";
 import { useSettings } from "../../lib/settings";
 import { Button, cx } from "../../ui/controls";
 import { Glass } from "../../ui/glass";
+import { glide } from "../../ui/timing";
 import { MessagePicturesProvider } from "../pictures/MessagePictures";
 import { castColors, isGroup } from "./castColors";
 import type { Other } from "./MessageActions";
@@ -78,7 +79,7 @@ export function MessageList({
   );
 
   useEffect(() => {
-    if (scrollToEnd > 0) void scrollToBottom("smooth");
+    if (scrollToEnd > 0) void scrollToBottom(glide() === "smooth" ? "smooth" : "instant");
   }, [scrollToEnd, scrollToBottom]);
 
   useEffect(() => {
@@ -86,7 +87,7 @@ export function MessageList({
     const target = contentRef.current?.querySelector(
       `[data-message-id="${CSS.escape(scrollTarget.messageId)}"]`,
     );
-    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    target?.scrollIntoView({ behavior: glide(), block: "center" });
   }, [scrollTarget, contentRef]);
 
   const first = messages[0]?.id;
@@ -211,10 +212,10 @@ export function MessageList({
               type="button"
               aria-label="Latest"
               title="Latest"
-              onClick={() => void scrollToBottom("smooth")}
+              onClick={() => void scrollToBottom(glide() === "smooth" ? "smooth" : "instant")}
               aria-hidden={isAtBottom}
               tabIndex={isAtBottom ? -1 : 0}
-              className="flex size-8 items-center justify-center rounded-full pointer-coarse:size-10"
+              className="flex size-8 items-center justify-center rounded-full pointer-coarse:size-11"
             >
               <ArrowDown className="size-4 text-primary" aria-hidden />
             </button>

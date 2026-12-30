@@ -25,8 +25,8 @@ const without = (generation: Generation, name: keyof Generation): Generation => 
   return rest;
 };
 
-/** The model and the way it writes for this one story. */
-export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+/** Everything about how the AI writes this one story. */
+export function WritingSettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
   const { generation } = meta;
   const [draggingTemp, setDraggingTemp] = useState<number>();
@@ -51,6 +51,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
+      <PresetChoice chatId={chatId} meta={meta} />
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-label font-medium text-text">Creativity</span>
@@ -77,7 +78,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
             )}
           </div>
         </div>
-        <p className="text-xs leading-snug text-muted">
+        <p className="text-xs leading-normal text-muted">
           Higher is more surprising, lower is more predictable.
         </p>
         <Range
@@ -111,7 +112,7 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
       </Field>
       <Field
         label="Thinking"
-        help="Override thinking depth for this story on models that support it."
+        help="Better plots, slower and costlier replies. Only some models can."
       >
         {(id) => (
           <Choice
@@ -134,38 +135,45 @@ export function ReplySettings({ chatId, meta }: { chatId: string; meta: StoryMet
           />
         )}
       </Field>
+      <PresetOptions chatId={chatId} meta={meta} />
     </div>
   );
 }
 
-/** The preset and its controls for this one story. */
-export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+function PresetChoice({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
   const { attempt } = useFeedback();
   const presets = useQuery("presets.list", undefined, ["presets"]);
+  return (
+    <Field label="Preset for this story" help="A preset shapes how the AI is asked to write.">
+      {(id) => (
+        <Choice
+          id={id}
+          value={meta.presetId ?? DEFAULT}
+          options={[
+            { value: DEFAULT, label: "Use my default preset" },
+            ...(presets.data ?? []).map((one) => ({ value: one.id, label: one.name })),
+          ]}
+          onChange={(value) =>
+            void attempt(() =>
+              ask("chats.update", { id: chatId, presetId: value === DEFAULT ? null : value }),
+            )
+          }
+        />
+      )}
+    </Field>
+  );
+}
+
+/** The switches of the preset this story uses. */
+function PresetOptions({ chatId, meta }: { chatId: string; meta: StoryMeta }) {
+  const { attempt } = useFeedback();
   const preset = useQuery(
     "presets.layered",
     { chatId, ...(meta.presetId && { presetId: meta.presetId }) },
     ["presets", "addons", "chats", "characters", "personas"],
   );
   return (
-    <div className="flex flex-col gap-4">
-      <Field label="Preset for this story" help="A preset shapes how the AI is asked to write.">
-        {(id) => (
-          <Choice
-            id={id}
-            value={meta.presetId ?? DEFAULT}
-            options={[
-              { value: DEFAULT, label: "Use my default preset" },
-              ...(presets.data ?? []).map((one) => ({ value: one.id, label: one.name })),
-            ]}
-            onChange={(value) =>
-              void attempt(() =>
-                ask("chats.update", { id: chatId, presetId: value === DEFAULT ? null : value }),
-              )
-            }
-          />
-        )}
-      </Field>
+    <div className="flex flex-col gap-4 border-t border-hairline pt-4 empty:hidden">
       {preset.data && (
         <PresetControls
           preset={preset.data.layered.preset}
@@ -180,7 +188,7 @@ export function PresetSettings({ chatId, meta }: { chatId: string; meta: StoryMe
       )}
       {meta.presetId && (
         <a
-          className="text-xs font-medium text-primary underline decoration-primary/45 underline-offset-2 hover:decoration-primary"
+          className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline pointer-fine:min-h-0 decoration-primary/45 underline-offset-2 hover:decoration-primary"
           href={href("library", "presets", meta.presetId)}
         >
           Open this preset in the library

@@ -82,7 +82,7 @@ export function useDraft<T>(
         confirm({
           title: "Leave without saving?",
           text: "Your changes will be lost.",
-          yes: "Leave",
+          yes: "Leave without saving",
           isDanger: true,
         }),
     });

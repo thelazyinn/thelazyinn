@@ -16,7 +16,7 @@ Exact values live in the code, so change them there: colors, sizes, corners and 
 | | Phone | Tablet | Computer |
 | :--- | :--- | :--- | :--- |
 | Told apart by | touch, shorter side under 600 | touch, 600 and up | a mouse |
-| Main pages | floating bar with five tabs | rail on the left when 768 or wider | rail on the left |
+| Main pages | floating bar with five tabs | rail on the left when 768 or wider | rail on the left, which widens to show names beside the icons |
 | Story and its list | one at a time | side by side when 768 or wider | side by side, the list folds with `Cmd+B` |
 | Story details | bottom sheet | sheet, docked from 1024 | docked from 1024, closed at first, `Cmd+\` |
 | Pages change with | a slide or a fade | a fade | no movement |
@@ -27,12 +27,15 @@ iPhone and Android look the same. A component carries both looks: plain classes 
 
 Eight palettes, each light and dark, as `--inn-*` tokens. Tints and surfaces are mixed from them with `color-mix(in oklab, …)`, so a new surface follows every theme. Color never carries meaning alone: an error also has words, and what is chosen also has an outline or a raised piece.
 
+There is a second accent, `second`, for small touches only: badges, tags, tips and drawings. Never a button, a link or what is chosen.
+
 ## Type and density
 
+- Nunito Sans for the interface, Literata for stories and titles. People can pick another typeface for stories.
 - Interface: `text-tiny`, `text-xs`, `text-label`, `text-sm`, `text-lead`, `text-base`, `text-xl`, `text-display`. Never pixels.
 - Story text starts at 17 with a line height of 1.5 on phones, 18 and 1.6 on tablets, 15 and 1.7 on computers.
 - Compact, Default and Relaxed change words and the space around them separately, so Relaxed gets roomy without huge letters.
-- The person sets text sizes in the app. The iPhone's own text size setting isn't followed.
+- Text starts from the size set on the device, and the app's own setting comes on top of that.
 
 ## Corners
 
@@ -70,6 +73,19 @@ Eight palettes, each light and dark, as `--inn-*` tokens. Tints and surfaces are
 - One card, never a card in a card. A section that holds only a button, tabs or cards of its own has no card (`variant="plain"`).
 - On touch, text in a card starts a little further in than its fields, so its first line stays clear of the corner.
 - Prefer a change of surface or a hairline over another box.
+
+## Lists
+
+- Every list uses `ListRow`: a portrait or icon, a title, a line of text, badges, and a More menu.
+- The menu is the same behind More, with a right-click and when a row is held. It has groups, with what deletes in the last one.
+- Long names show on two lines on touch, and in a tooltip on computers.
+
+## Menus, sheets and questions
+
+- A menu item that opens something else ends in "…". What is chosen now has a tick. One or two actions are buttons, not a menu.
+- A sheet that holds typed text uses `asksFirst` and `CancelButton`, so no way out loses it silently. A sheet opened from a sheet is a page inside it.
+- What can be brought back happens at once and offers Undo. Only what can't be undone asks first, and its button says what it does: "Delete preset", never "OK" or "Yes".
+- No message for what the screen already shows.
 
 ## Controls
 
@@ -117,6 +133,8 @@ A story has no tab bar, so the bar slides along with its page there. A page that
 
 - No setup page. The app opens on Stories, offers a short tour once, and explains the rest with tips on the pages themselves.
 - A tip is one or two sentences, and never says tap or click, because both kinds of device read it.
+- Empty screens and tips have a small two-tone drawing from `src/ui/drawings.tsx`. Waiting shows the lantern with what is happening, or the shape of the page.
+- The app is called The Lazy Inn. It never says "we".
 - Every screen needs its empty, loading, failed and very long text states.
 - Plain words. Name things by what they do for the person.
 

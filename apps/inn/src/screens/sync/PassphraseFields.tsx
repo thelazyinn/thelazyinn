@@ -37,7 +37,7 @@ export function ChoosePassword({
     <>
       <Field
         label="Sync password"
-        help={`At least ${MIN_PASSWORD} characters. You type it once on each new device. We can't recover it, but any device that already syncs can set a new one.`}
+        help={`At least ${MIN_PASSWORD} characters. You type it once on each new device. Nobody can recover it, but any device that already syncs can set a new one.`}
       >
         {(id) => (
           <TextInput

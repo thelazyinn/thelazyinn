@@ -11,7 +11,10 @@ export function Spinner({ label = "Working", className }: { label?: string; clas
     <LoaderCircle
       role="status"
       aria-label={label}
-      className={cx("size-4 shrink-0 animate-spin text-muted", className)}
+      className={cx(
+        "size-4 shrink-0 animate-spin motion-reduce:animate-none text-muted",
+        className,
+      )}
     />
   );
 }
@@ -31,7 +34,7 @@ export function ProgressBar({ value, label }: { value?: number; label: string })
       <div
         className={cx(
           "h-full rounded-full bg-primary transition-[width] duration-300",
-          !isKnown && "w-1/3 animate-pulse",
+          !isKnown && "w-1/3 motion-safe:animate-pulse",
         )}
         style={isKnown ? { width: `${Math.max(3, Math.round(value * 100))}%` } : undefined}
       />
@@ -66,7 +69,9 @@ export function Step({
         )}
       >
         {state === "done" && <Check className="size-3" strokeWidth={3} />}
-        {state === "active" && <LoaderCircle className="size-5 animate-spin text-primary" />}
+        {state === "active" && (
+          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none text-primary" />
+        )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className={cx("text-sm leading-5 font-medium", state === "waiting" && "text-muted")}>
@@ -148,7 +153,7 @@ export function ActivityLine({ activity }: { activity?: Activity }) {
   const { text, value } = activityWords(activity);
   return (
     <div className="flex flex-col gap-1.5">
-      <p role="status" className="text-label leading-snug text-muted">
+      <p role="status" className="text-label leading-normal text-muted">
         {text}
         {note && <span className="block">{note}</span>}
       </p>
@@ -162,7 +167,7 @@ export function StepHeader({ title, children }: { title: string; children?: Reac
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-      {children && <p className="text-sm leading-snug text-muted text-pretty">{children}</p>}
+      {children && <p className="text-sm leading-normal text-muted text-pretty">{children}</p>}
     </div>
   );
 }
@@ -179,7 +184,7 @@ export function Actions({ children }: { children: ReactNode }) {
 export function Problem({ error }: { error?: string }) {
   return (
     error && (
-      <p role="alert" className="text-label leading-snug text-danger">
+      <p role="alert" className="text-label leading-normal text-danger">
         {error}
       </p>
     )

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { cx } from "../../ui/controls";
 import { Glass } from "../../ui/glass";
 import { fade, settle } from "../../ui/motion";
-import type { MenuItem } from "../../ui/overlays";
+import { MENU_ITEM, type MenuItem, menuGroups } from "../../ui/overlays";
 
 export type Held = { element: HTMLElement; rect: DOMRect; alignEnd: boolean };
 
@@ -39,7 +39,7 @@ export function HoldMenu({
     for (const frame of clone.querySelectorAll("iframe")) frame.remove();
     copy.current?.replaceChildren(clone);
     const screen = window.innerHeight;
-    const menuHeight = Math.min(menu.current?.offsetHeight ?? 0, screen * 0.55);
+    const menuHeight = Math.min(menu.current?.offsetHeight ?? 0, screen * 0.7);
     const height = Math.min(held.rect.height, screen - menuHeight - GAP - EDGE * 4);
     const lowest = screen - menuHeight - height - GAP - EDGE * 2;
     setPlace({ top: Math.max(EDGE * 3, Math.min(held.rect.top, lowest)), height });
@@ -47,7 +47,7 @@ export function HoldMenu({
 
   useEffect(() => {
     const before = document.activeElement;
-    menu.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({
+    menu.current?.querySelector<HTMLElement>("button")?.focus({
       preventScroll: true,
     });
     return () => {
@@ -57,7 +57,21 @@ export function HoldMenu({
   }, []);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") return onClose();
+      const all = [...(menu.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const next = {
+        ArrowDown: at + 1,
+        ArrowUp: at - 1,
+        Home: 0,
+        End: all.length - 1,
+        Tab: at + (event.shiftKey ? -1 : 1),
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      all.at(next % all.length)?.focus();
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onClose);
     return () => {
@@ -66,10 +80,9 @@ export function HoldMenu({
     };
   }, [onClose]);
 
-  const choices = items.flatMap((item) => (item && item !== "line" ? [item] : []));
+  const groups = menuGroups(items);
   if (onSelectText) {
-    const at = choices.findIndex((item) => item.isDanger);
-    choices.splice(at < 0 ? choices.length : at, 0, {
+    groups[0]?.splice(1, 0, {
       label: "Select text",
       icon: <TextSelect />,
       onSelect: onSelectText,
@@ -94,7 +107,7 @@ export function HoldMenu({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={fade}
-        className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
+        className="absolute inset-0 bg-scrim"
         // The finger that opened this is still down; its release must not close it.
         onClick={() => performance.now() - openedAt.current > 450 && onClose()}
       />
@@ -127,29 +140,40 @@ export function HoldMenu({
           isPanel
           plain="rounded-card border border-hairline bg-card shadow-[var(--shadow-float)]"
         >
-          <div className="max-h-[55dvh] overflow-y-auto rounded-card p-1">
-            {choices.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                disabled={item.isDisabled}
-                onClick={() => {
-                  onClose();
-                  item.onSelect();
-                }}
-                className={cx(
-                  "flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm transition-colors active:bg-accent disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
-                  item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
-                )}
-              >
-                {item.icon}
-                <span className="min-w-0 flex-1">
-                  {item.label}
-                  {item.hint && (
-                    <span className="block text-xs leading-snug text-muted">{item.hint}</span>
-                  )}
-                </span>
-              </button>
+          <div
+            role="menu"
+            aria-label="Message actions"
+            className="max-h-[70dvh] overflow-y-auto overscroll-contain rounded-card p-1.5"
+          >
+            {groups.map((group, index) => (
+              // biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms, not menus
+              <div role="group" key={group[0]?.label}>
+                {index > 0 && <hr className="my-1 h-px border-0 bg-hairline" />}
+                {group.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onClose();
+                      item.onSelect();
+                    }}
+                    className={cx(
+                      MENU_ITEM,
+                      "w-full text-left active:bg-accent",
+                      item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+                    )}
+                  >
+                    {item.icon}
+                    <span className="min-w-0 flex-1">
+                      {item.label}
+                      {item.hint && (
+                        <span className="block text-xs leading-normal text-muted">{item.hint}</span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </Glass>

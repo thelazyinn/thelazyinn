@@ -1,11 +1,16 @@
-import { Check, Plus, Search } from "lucide-react";
+import { Check, PenLine, Plus, Search, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ask, useQuery } from "../../lib/engine";
-import { go, href } from "../../lib/nav";
+import { go } from "../../lib/nav";
 import { useSettings } from "../../lib/settings";
 import { Button, Choice, Segments, TextInput } from "../../ui/controls";
-import { EmptyState, ErrorState, Loading, Portrait } from "../../ui/layout";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { ONE_NAME } from "../../ui/ListRow";
+import { ErrorState, Loading, Portrait } from "../../ui/layout";
+import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
+import { useImporter } from "../library/Importer";
+import { PersonaSheet } from "../library/PersonaSheet";
+import { StarterList } from "./StarterList";
+import { STARTERS } from "./starters";
 import { matchQuery } from "./triggers";
 
 const DEFAULT = "__default";
@@ -30,6 +35,11 @@ export function NewStorySheet({
   const [persona, setPersona] = useState(DEFAULT);
   const [start, setStart] = useState<"greeting" | "blank">("greeting");
   const [isBusy, setBusy] = useState(false);
+  const [isNewPersona, setNewPersona] = useState(false);
+  const importer = useImporter((items) => {
+    const ids = items.flatMap((item) => (item.kind === "characters" ? [item.id] : []));
+    setChosen((all) => [...new Set([...all, ...ids])]);
+  });
 
   const shown = useMemo(
     () => matchQuery(characters.data ?? [], find, (character) => character.name),
@@ -57,7 +67,29 @@ export function NewStorySheet({
     }
   };
 
+  const starters = STARTERS.filter(
+    ({ character }) => !characters.data?.some(({ name }) => name === character.name),
+  );
   const first = characters.data?.find((character) => character.id === chosen[0]);
+  const others = (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" isBusy={importer.isBusy} onClick={() => void importer.pick()}>
+        {!importer.isBusy && <Upload aria-hidden />}
+        Import a character
+      </Button>
+      <Button
+        size="sm"
+        onClick={() => {
+          onClose();
+          go("library", "characters", "new");
+        }}
+      >
+        <PenLine aria-hidden />
+        Make a new one
+      </Button>
+    </div>
+  );
+
   return (
     <Sheet
       isOpen={isOpen}
@@ -65,9 +97,7 @@ export function NewStorySheet({
       title="New story"
       footer={
         <>
-          <Button look="quiet" onClick={onClose}>
-            Cancel
-          </Button>
+          <CancelButton />
           <Button
             look="primary"
             isBusy={isBusy}
@@ -82,21 +112,6 @@ export function NewStorySheet({
       {characters.isLoading && <Loading />}
       {characters.error && (
         <ErrorState error={characters.error} onRetry={() => void characters.reload()} />
-      )}
-      {characters.data?.length === 0 && (
-        <EmptyState
-          title="No characters yet"
-          text="A story starts with a character. Make or import one in your library."
-          action={
-            <a
-              href={href("library")}
-              onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-sm font-medium text-on-primary pointer-fine:min-h-9"
-            >
-              Go to the library
-            </a>
-          }
-        />
       )}
       {characters.data && characters.data.length > 0 && (
         <div className="flex flex-col gap-5">
@@ -136,7 +151,12 @@ export function NewStorySheet({
                         isBlurred={character.isNsfw && !showMature}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{character.name}</span>
+                        <span
+                          className={`block text-sm font-medium ${ONE_NAME}`}
+                          title={character.name}
+                        >
+                          {character.name}
+                        </span>
                         {character.summary && (showMature || !character.isNsfw) && (
                           <span className="block truncate text-xs text-muted">
                             {character.summary}
@@ -157,18 +177,12 @@ export function NewStorySheet({
                 <li className="px-2 py-3 text-sm text-muted">No character by that name.</li>
               )}
             </ul>
+            <div className="mt-3">{others}</div>
           </section>
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-label font-medium">Who are you?</h3>
-              <Button
-                look="quiet"
-                size="xs"
-                onClick={() => {
-                  onClose();
-                  go("library", "personas", "new");
-                }}
-              >
+              <Button look="quiet" size="xs" onClick={() => setNewPersona(true)}>
                 <Plus aria-hidden />
                 New persona
               </Button>
@@ -197,12 +211,29 @@ export function NewStorySheet({
             />
             {start === "greeting" && (
               <p className="mt-2 text-sm text-muted">
-                If the character has several greetings, swipe the first message to choose one.
+                If the character has several greetings, the arrows under the first message switch
+                between them.
               </p>
             )}
           </section>
         </div>
       )}
+      {characters.data && characters.data.length <= STARTERS.length && starters.length > 0 && (
+        <section className="mt-5 first:mt-0">
+          <h3 className="mb-2 text-label font-medium">Or begin with someone from the inn</h3>
+          <StarterList starters={starters} onStarted={onClose} />
+        </section>
+      )}
+      {characters.data?.length === 0 && <div className="mt-4 first:mt-0">{others}</div>}
+      <PersonaSheet
+        isOpen={isNewPersona}
+        onClose={() => setNewPersona(false)}
+        onMade={(id) => {
+          setPersona(id);
+          setNewPersona(false);
+        }}
+      />
+      {importer.dialogs}
     </Sheet>
   );
 }

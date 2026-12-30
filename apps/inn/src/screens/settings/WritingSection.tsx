@@ -58,6 +58,22 @@ function StoryWriting() {
           onChange={(on) => void attempt(() => saveSettings({ autoTitles: on }))}
         />
       </Section>
+      <Section title="New stories">
+        <Toggle
+          label="Set stories up from the card"
+          help="The AI reads the card once and picks the genre, mood and tense. With mature content on, it may turn on the NSFW section if the card asks for it and everyone is an adult. You see what it chose, and your own choices stay."
+          checked={settings?.setUpStories ?? true}
+          onChange={(setUpStories) => void attempt(() => saveSettings({ setUpStories }))}
+        />
+      </Section>
+      <Section title="Long stories" guide="memory">
+        <Toggle
+          label="Remember long stories"
+          help="The oldest part of a long story is kept as chapters and memories, and the ones that matter come up again. Each story can differ, under Memory in its details."
+          checked={settings?.rememberStories ?? true}
+          onChange={(rememberStories) => void attempt(() => saveSettings({ rememberStories }))}
+        />
+      </Section>
       <Section title="Group stories">
         <Field
           label="After each message"
@@ -79,6 +95,14 @@ function StoryWriting() {
           A decision model tells whose turn it is best. Until you choose one, a slower model does
           it.
         </DecisionNotice>
+      </Section>
+      <Section title="New characters">
+        <Toggle
+          label="Check cards for NSFW and age"
+          help="When you add or edit a character or persona, a small model reads it once and notes whether it is NSFW and whether someone in it is under 18. It uses the decision model, else the helper model, else the main model. Sexual scenes stay off in stories with anyone who hasn't been checked."
+          checked={settings?.checkCards ?? true}
+          onChange={(checkCards) => void attempt(() => saveSettings({ checkCards }))}
+        />
       </Section>
     </>
   );
@@ -107,14 +131,12 @@ function HiddenInstructions() {
 }
 
 function PromptEditor({ prompt }: { prompt: HiddenPrompt }) {
-  const { attempt, confirm, toast } = useFeedback();
+  const { attempt, confirm } = useFeedback();
   const [text, setText] = useState(prompt.text);
   const isEdited = text !== prompt.text;
 
   const save = async () => {
-    if (await attempt(() => ask("prompt.overrides.save", { key: prompt.key, text }))) {
-      toast("Saved");
-    }
+    await attempt(() => ask("prompt.overrides.save", { key: prompt.key, text }));
   };
   const reset = async () => {
     const yes = await confirm({
@@ -131,9 +153,9 @@ function PromptEditor({ prompt }: { prompt: HiddenPrompt }) {
   return (
     <div className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
       <h3 className="text-label font-medium">{prompt.name}</h3>
-      <p className="text-label leading-snug text-muted">{WHAT[prompt.key]}</p>
+      <p className="text-label leading-normal text-muted">{WHAT[prompt.key]}</p>
       {prompt.hasNewOriginal && (
-        <p className="text-label leading-snug text-primary">
+        <p className="text-label leading-normal text-primary">
           The app's own version changed since you edited this one. Yours is still used.
         </p>
       )}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useIsWide } from "../../lib/engine";
-import { LazyInnIcon } from "../../ui/brand";
 import { EmptyState } from "../../ui/layout";
 import { SidePanel } from "../../ui/motion";
 import { FirstStory, useHasNoStory } from "./FirstStory";
@@ -10,9 +9,12 @@ import { StoryView } from "./StoryView";
 /** The story list and the open story: side by side on wide windows, one at a time on phones. */
 export function StoriesScreen({
   storyId,
+  isNew = false,
   isTalking,
 }: {
   storyId: string | undefined;
+  /** Opens the sheet for a new story. */
+  isNew?: boolean;
   isTalking: boolean;
 }) {
   const isWide = useIsWide();
@@ -39,7 +41,7 @@ export function StoriesScreen({
       onToggleList={() => setListOpen((open) => !open)}
     />
   );
-  if (!isWide) return storyId ? view : <StoryList />;
+  if (!isWide) return storyId ? view : <StoryList startsNew={isNew} />;
   return (
     <div className="flex h-full min-h-0 bg-bg">
       <SidePanel isOpen={isListOpen || !storyId} side="left">
@@ -47,7 +49,7 @@ export function StoriesScreen({
           aria-label="Your stories"
           className="h-full w-[18.5rem] shrink-0 border-r border-hairline bg-sidebar"
         >
-          <StoryList activeId={storyId} />
+          <StoryList activeId={storyId} startsNew={isNew} />
         </aside>
       </SidePanel>
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Story">
@@ -59,9 +61,9 @@ export function StoriesScreen({
                 <FirstStory />
               ) : (
                 <EmptyState
-                  icon={<LazyInnIcon size={26} />}
+                  drawing="hearth"
                   title="The hearth is quiet"
-                  text="Pick a story from the list, or start a new chapter with someone from your library."
+                  text="Pick a story from the list, or start a new one with someone from your library."
                 />
               )}
             </div>

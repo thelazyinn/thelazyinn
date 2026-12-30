@@ -23,6 +23,7 @@ import { Menu, useFeedback } from "../../ui/overlays";
 import { PartSlot } from "../addons/AddonDraw";
 import { AddonStripInStory } from "../addons/AddonStrip";
 import { Glance } from "../addons/Glance";
+import { PersonaSheet } from "../library/PersonaSheet";
 import { DictationPanel } from "../voice/DictationPanel";
 import { dictation, microphoneWords, useDictating } from "../voice/dictation";
 import { joinWords } from "../voice/dictationStore";
@@ -128,6 +129,7 @@ export function Composer({
   const texts = useQuery("savedTexts.list", undefined, ["savedTexts"]);
   useCommandsFromAddons();
   const personas = useQuery("personas.list", undefined, ["personas"]);
+  const [isNewPersona, setNewPersona] = useState(false);
 
   const people = meta.cast.filter((member) => member.kind === "ai" && !member.hasLeft);
   const speakers = people.filter((member) => !member.isMuted);
@@ -483,7 +485,7 @@ export function Composer({
                 ))}
                 {uploading > 0 && (
                   <div
-                    className="size-14 animate-pulse rounded-control bg-accent"
+                    className="size-14 motion-safe:animate-pulse rounded-control bg-accent"
                     role="status"
                     aria-label="Adding picture"
                   />
@@ -544,11 +546,13 @@ export function Composer({
                   items={[
                     {
                       label: "No persona",
+                      isChecked: !me?.personaId,
                       onSelect: () =>
                         void attempt(() => ask("cast.setPersona", { chatId, personaId: null })),
                     },
                     ...(personas.data ?? []).map((persona) => ({
                       label: persona.name,
+                      isChecked: me?.personaId === persona.id,
                       onSelect: () =>
                         void attempt(() =>
                           ask("cast.setPersona", { chatId, personaId: persona.id }),
@@ -556,9 +560,9 @@ export function Composer({
                     })),
                     "line",
                     {
-                      label: "New persona",
+                      label: "New persona…",
                       icon: <Plus />,
-                      onSelect: () => go("library", "personas", "new"),
+                      onSelect: () => setNewPersona(true),
                     },
                   ]}
                 >
@@ -566,7 +570,7 @@ export function Composer({
                     type="button"
                     aria-label={`Writing as ${me?.name ?? "you"}. Change persona`}
                     title={`Writing as ${me?.name ?? "you"}`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
+                    className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] before:absolute before:-inset-0.5 before:content-[''] hover:bg-accent/80 active:scale-95 pointer-fine:size-8 touch:size-10"
                   >
                     <Avatar
                       name={me?.name ?? "You"}
@@ -595,7 +599,7 @@ export function Composer({
                     aria-controls={isMenuOpen ? listId : undefined}
                     aria-activedescendant={isMenuOpen ? `${listId}-${current}` : undefined}
                     enterKeyHint={isWide ? "send" : "enter"}
-                    className="block w-full resize-none overflow-hidden bg-transparent text-text outline-none placeholder:text-muted/60"
+                    className="block w-full resize-none overflow-hidden bg-transparent text-text outline-none placeholder:text-muted"
                     onFocus={() => setFocused(true)}
                     onChange={(event) => {
                       setText(event.target.value);
@@ -670,6 +674,14 @@ export function Composer({
           </Glass>
         </div>
       </section>
+      <PersonaSheet
+        isOpen={isNewPersona}
+        onClose={() => setNewPersona(false)}
+        onMade={(personaId) => {
+          setNewPersona(false);
+          void attempt(() => ask("cast.setPersona", { chatId, personaId }));
+        }}
+      />
     </PartSlot>
   );
 }

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { go } from "../../lib/nav";
 import { Button, Field, TextArea, Toggle } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { Problem } from "../pictures/PictureSheet";
 import { ModelPicker } from "../settings/ModelPicker";
 import { copyName } from "./logic";
@@ -76,7 +76,7 @@ export function CleanupSheet({
 }
 
 function OpenCleanup({ character, onClose }: { character: Character; onClose: () => void }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [model, setModel] = useState<ModelRef | null>(null);
   const [rewriteGreetings, setRewriteGreetings] = useState(false);
   const [result, setResult] = useState<CleanupResult>();
@@ -144,7 +144,6 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
     );
     setSaving(false);
     if (!ok) return;
-    toast("Card tidied");
     onClose();
   };
 
@@ -222,7 +221,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
             {result.notes.length > 0 && (
               <div className="rounded-card border border-hairline bg-surface/60 p-3 touch:p-4">
                 <p className="mb-1.5 text-xs font-semibold text-text">What changed</p>
-                <ul className="list-disc space-y-1 pl-4 text-label leading-snug text-muted">
+                <ul className="list-disc space-y-1 pl-4 text-label leading-normal text-muted">
                   {result.notes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
@@ -236,7 +235,7 @@ function OpenCleanup({ character, onClose }: { character: Character; onClose: ()
                   <AlertTriangle className="size-4 shrink-0 text-primary" aria-hidden />
                   This card includes built-in AI instructions
                 </p>
-                <p className="text-xs leading-snug text-muted">
+                <p className="text-xs leading-normal text-muted">
                   Imported cards sometimes ship with jailbreak or formatting rules that conflict
                   with your presets.
                 </p>
@@ -329,7 +328,7 @@ function OpenRewrite({
   field: RewritableField;
   onClose: () => void;
 }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const isScenario = field === "scenario";
   const [instruction, setInstruction] = useState("");
   const [model, setModel] = useState<ModelRef | null>(null);
@@ -394,7 +393,6 @@ function OpenRewrite({
     });
     setSaving(false);
     if (!ok) return;
-    toast(asCopy ? "Saved as copy" : `${label} updated`);
     onClose();
     if (asCopy && createdId.current) go("library", "characters", createdId.current);
   };
@@ -405,15 +403,15 @@ function OpenRewrite({
     <Sheet
       isOpen
       onClose={onClose}
+      asksFirst
+      isChanged={hasDraft}
       title={`Rewrite ${label.toLowerCase()}`}
       description={`The AI reads the rest of ${character.name}'s card so the change stays in character.`}
       isTall
       footer={
         hasDraft ? (
           <>
-            <Button look="quiet" size="sm" disabled={isSaving || isBusy} onClick={onClose}>
-              Cancel
-            </Button>
+            <CancelButton size="sm" disabled={isSaving || isBusy} />
             <Button size="sm" disabled={isBusy || isSaving} onClick={() => void generate()}>
               <RefreshCw aria-hidden />
               Try again
@@ -437,9 +435,7 @@ function OpenRewrite({
           </>
         ) : (
           <>
-            <Button look="quiet" size="sm" disabled={isBusy} onClick={onClose}>
-              Cancel
-            </Button>
+            <CancelButton size="sm" disabled={isBusy} />
             <Button look="primary" size="sm" isBusy={isBusy} onClick={() => void generate()}>
               {!isBusy && <Wand2 aria-hidden />}
               Write

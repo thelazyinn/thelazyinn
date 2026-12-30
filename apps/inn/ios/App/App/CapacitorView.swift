@@ -50,7 +50,7 @@ final class InnViewController: CAPBridgeViewController, UIGestureRecognizerDeleg
         let alert = UIAlertController(
             title: "Your stories may be copied to iCloud",
             message: "iPhone did not let the app keep its stories and keys out of backups. "
-                + "To be safe, turn off backup for The LazyInn in your iCloud settings. (\(problem))",
+                + "To be safe, turn off backup for The Lazy Inn in your iCloud settings. (\(problem))",
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)

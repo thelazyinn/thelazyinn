@@ -29,7 +29,7 @@ export function SetupNote({
       className="mx-auto my-2 w-full max-w-md rounded-panel border border-hairline bg-card p-3.5 font-sans shadow-[var(--shadow-card)]"
     >
       {setup.status === "failed" ? (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           The AI couldn't set this story up from the card, so it starts with your usual settings.
         </p>
       ) : (
@@ -50,7 +50,7 @@ export function SetupNote({
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" look="tint" onClick={putAway}>
-          {setup.status === "failed" ? "OK" : "Keep"}
+          {setup.status === "failed" ? "Got it" : "Keep"}
         </Button>
         {setup.status === "done" && (
           <>
@@ -67,8 +67,8 @@ export function SetupNote({
           </>
         )}
         <a
-          className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-text"
-          href={href("settings", "models")}
+          className="ml-auto inline-flex min-h-11 items-center pointer-fine:min-h-0 text-xs text-muted underline underline-offset-2 hover:text-text"
+          href={href("settings", "writing")}
         >
           Turn off
         </a>

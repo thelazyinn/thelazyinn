@@ -3,6 +3,7 @@ import {
   backFrom,
   href,
   leaveBySwipe,
+  movedTo,
   parsePlace,
   swipeLayers,
   turnOf,
@@ -21,7 +22,7 @@ describe("how one page gives way to another", () => {
     expect(turn("#/library/characters/a", "#/library/characters/a/edit")).toBe("forward");
     expect(turn("#/library/characters/a/edit", "#/library/characters/a")).toBe("back");
     expect(turn("#/settings", "#/settings/models")).toBe("forward");
-    expect(turn("#/settings/models/voice", "#/settings")).toBe("back");
+    expect(turn("#/settings/models/pictures", "#/settings")).toBe("back");
     expect(turn("#/settings/writing/texts", "#/settings/writing/texts/a")).toBe("forward");
     expect(turn("#/addons/a/page/b", "#/addons/a")).toBe("back");
   });
@@ -44,9 +45,19 @@ describe("how one page gives way to another", () => {
     expect(turn("#/library/characters", "#/library/presets")).toBe("none");
     expect(turn("#/library", "#/library/characters")).toBe("none");
     expect(turn("#/discover", "#/discover/presets")).toBe("none");
-    expect(turn("#/settings/models", "#/settings/models/voice")).toBe("none");
+    expect(turn("#/settings/models", "#/settings/models/pictures")).toBe("none");
     expect(turn("#/story/a", "#/story/a/voice")).toBe("none");
     expect(turn("#/library/characters/new", "#/library/characters/a")).toBe("none");
+  });
+});
+
+describe("addresses of settings that moved", () => {
+  it("leads to where they are now, and leaves the others alone", () => {
+    expect(movedTo(["sync"])).toEqual(["backup"]);
+    expect(movedTo(["models", "voice"])).toEqual(["voice"]);
+    expect(movedTo(["appearance", "voice"])).toEqual(["voice"]);
+    expect(movedTo(["models", "stories"])).toBeUndefined();
+    expect(movedTo([])).toBeUndefined();
   });
 });
 
@@ -60,7 +71,7 @@ describe("going back", () => {
     expect(back("#/story/a")).toBe("#/stories");
     expect(back("#/library/characters/a/edit")).toBe("#/library/characters/a");
     expect(back("#/library/characters/a")).toBe("#/library/characters");
-    expect(back("#/settings/models/voice")).toBe("#/settings");
+    expect(back("#/settings/models/pictures")).toBe("#/settings");
     expect(back("#/settings/writing/texts/a")).toBe("#/settings/writing/texts");
     expect(back("#/addons/a")).toBe("#/addons");
   });

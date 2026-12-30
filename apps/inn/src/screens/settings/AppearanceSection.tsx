@@ -3,10 +3,8 @@ import type {
   ConversationWidth,
   ReadingFont,
   RevealLook,
-  Settings,
   StreamReveal,
   UiScale,
-  WaveLook,
 } from "@thelazyinn/core";
 import { READING_FONTS, STORY_TYPOGRAPHY_BOUNDS } from "@thelazyinn/core";
 import {
@@ -23,31 +21,23 @@ import {
 import { type CSSProperties, useEffect, useState } from "react";
 import { ask, platform, useQuery } from "../../lib/engine";
 import { saveSettings, useSettings } from "../../lib/settings";
-import { STORY_USUAL, screenKind, storyType } from "../../lib/sizes";
+import { screenKind, storyType, useDeviceText, usualStoryType } from "../../lib/sizes";
 import { FONTS, useDeviceIsLight } from "../../lib/theme";
-import { Button, Choice, cx, Field, IconButton, Range, Segments } from "../../ui/controls";
+import { Button, Choice, cx, IconButton, Range, Segments } from "../../ui/controls";
 import { ErrorState, Loading, Section } from "../../ui/layout";
 import { Menu, useFeedback } from "../../ui/overlays";
 import { RichMarkdown } from "../../ui/RichMarkdown";
-import { canVibrate } from "../story/haptics";
 import { Prose } from "../story/Prose";
 import { useReducedMotion } from "../story/streamReveal";
-import { pretendVoice, VoiceGlow, VoiceWave } from "../voice/VoiceWave";
+import { LookCard } from "./LookCard";
 import { PageTabs } from "./PageTabs";
 import { type EditorStart, ThemeEditor, ThemePreview } from "./ThemeEditor";
-
-const WAVES: { id: WaveLook; name: string; hint: string }[] = [
-  { id: "ribbons", name: "Ribbons", hint: "Soft bands that fold over each other" },
-  { id: "glow", name: "Glow", hint: "Light that rises from the bottom edge" },
-  { id: "silk", name: "Silk", hint: "Sheets that slide over each other" },
-  { id: "prism", name: "Prism", hint: "Colors that turn bright where they cross" },
-];
 
 const CHAT_STYLE_CARDS: { id: ChatStyle; name: string; hint: string }[] = [
   {
     id: "bubbles",
     name: "Bubbles",
-    hint: "Cozy left & right message bubbles",
+    hint: "Cozy left and right message bubbles",
   },
   {
     id: "novel",
@@ -99,7 +89,6 @@ const REVEAL_CHUNKS = [
 const PARTS = [
   { value: "theme", label: "Theme" },
   { value: "chat", label: "Chat" },
-  { value: "voice", label: canVibrate() ? "Voice & touch" : "Voice" },
 ] as const;
 
 export function AppearanceSection({ part }: { part: string | undefined }) {
@@ -121,6 +110,7 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
     paragraphGap?: number;
   }>({});
   const deviceIsLight = useDeviceIsLight();
+  const deviceText = useDeviceText();
   const isDark =
     settings?.mode === "dark" || ((settings?.mode ?? "system") === "system" && !deviceIsLight);
   useEffect(() => {
@@ -144,15 +134,14 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
     });
   }, [settings]);
   if (!settings) return <Loading />;
-  const chosenWave = WAVES.find(({ id }) => id === settings.waveLook)?.id ?? "ribbons";
   const kind = screenKind();
-  const usual = STORY_USUAL[kind];
+  const usual = usualStoryType(kind, deviceText);
   const {
     textSize: shownSize,
     lineHeight: shownLineHeight,
     paragraphGap: shownParagraphGap,
-  } = { ...storyType(settings, kind), ...draft };
-  const activeFont = FONTS[settings.readingFont] ?? FONTS.lora;
+  } = { ...storyType(settings, kind, deviceText), ...draft };
+  const activeFont = FONTS[settings.readingFont] ?? FONTS.literata;
   const set = (changes: Parameters<typeof saveSettings>[0]) => attempt(() => saveSettings(changes));
   const commitTypography = (key: "textSize" | "lineHeight" | "paragraphGap", value: number) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -230,7 +219,7 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
                     {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
                     <span className="text-sm font-semibold text-text">{option.name}</span>
                   </div>
-                  <span className="mt-0.5 text-xs leading-snug text-muted touch:px-1.5">
+                  <span className="mt-0.5 text-xs leading-normal text-muted touch:px-1.5">
                     {option.hint}
                   </span>
                 </button>
@@ -255,13 +244,13 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
           </div>
         </Section>
         <Section
-          title="Text generation"
+          title="How replies appear"
           variant="plain"
-          help="Choose how new AI replies appear on screen while streaming."
+          help="How the words come in while the AI writes them."
         >
           <div className="flex flex-col gap-2">
             <Segments
-              label="Text generation"
+              label="How replies appear"
               value={settings.streamReveal}
               onChange={(value) => void set({ streamReveal: value as StreamReveal })}
               options={[
@@ -381,82 +370,8 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
         </Section>
       </>
     );
-  if (part === "voice")
-    return (
-      <>
-        {" "}
-        <Section
-          title="Voice waves"
-          variant="plain"
-          help="What moves while the app reads to you or writes down what you say."
-        >
-          <div className="grid grid-cols-2 gap-2.5">
-            {WAVES.map((option) => (
-              <LookCard
-                key={option.id}
-                name={option.name}
-                hint={option.hint}
-                isChosen={chosenWave === option.id}
-                onChoose={() => void set({ waveLook: option.id })}
-              >
-                {option.id === "glow" ? (
-                  <span className="relative isolate block h-10 w-full rounded-part border border-hairline bg-card">
-                    <VoiceGlow look="glow" mode="live" read={pretendVoice} />
-                  </span>
-                ) : (
-                  <VoiceWave
-                    look={option.id}
-                    mode="live"
-                    read={pretendVoice}
-                    className="h-10 w-full"
-                  />
-                )}
-              </LookCard>
-            ))}
-          </div>
-          <Field
-            label="Controls while it reads"
-            help={
-              settings.readingControls === "message"
-                ? "Along the bottom of the message. Small ones float above the text box when you scroll away."
-                : "Always in one place, floating above the text box."
-            }
-          >
-            {() => (
-              <Segments
-                label="Controls while it reads"
-                value={settings.readingControls}
-                onChange={(place) => void set({ readingControls: place as "message" | "box" })}
-                options={[
-                  { value: "message", label: "In the message" },
-                  { value: "box", label: "Above the text box" },
-                ]}
-              />
-            )}
-          </Field>
-        </Section>
-        {canVibrate() && (
-          <Section title="Vibration" variant="plain">
-            <div className="flex flex-col gap-2">
-              <Segments
-                label="Vibration"
-                value={settings.vibration}
-                onChange={(value) => void set({ vibration: value as Settings["vibration"] })}
-                options={[
-                  { value: "off", label: "Off" },
-                  { value: "subtle", label: "Subtle" },
-                  { value: "organic", label: "Organic" },
-                ]}
-              />
-              <p className="text-xs text-muted">{VIBRATION_HINTS[settings.vibration]}</p>
-            </div>
-          </Section>
-        )}
-      </>
-    );
   return (
     <>
-      {" "}
       <Section title="Light or dark" variant="plain">
         <Segments
           label="Light or dark"
@@ -502,10 +417,10 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
                     <button
                       type="button"
                       onClick={() => set({ themeId: row.id })}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                      className="flex min-h-11 pointer-fine:min-h-8 min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
                       {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                      <span className="truncate text-label font-medium text-text">
+                      <span className="line-clamp-2 text-label leading-snug font-medium wrap-anywhere text-text">
                         {row.theme.name}
                       </span>
                     </button>
@@ -529,7 +444,7 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
                         },
                         !row.isBuiltIn && "line",
                         !row.isBuiltIn && {
-                          label: "Delete",
+                          label: "Delete theme…",
                           icon: <Trash2 />,
                           isDanger: true,
                           onSelect: () => void remove(row.id, row.theme.name),
@@ -596,57 +511,6 @@ function AppearancePart({ part }: { part: (typeof PARTS)[number]["value"] }) {
       </Section>
       {editor && <ThemeEditor start={editor} onClose={() => setEditor(undefined)} />}
     </>
-  );
-}
-
-const VIBRATION_HINTS: Record<Settings["vibration"], string> = {
-  off: "Your phone stays still.",
-  subtle: "A tick when a reply starts and a tap when it's done.",
-  organic: "Light taps that follow the words as they're written.",
-};
-
-function LookCard({
-  name,
-  hint,
-  isChosen,
-  onChoose,
-  children,
-}: {
-  name: string;
-  hint: string;
-  isChosen: boolean;
-  onChoose: () => void;
-  children?: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isChosen}
-      onClick={onChoose}
-      className={cx(
-        "flex min-w-0 flex-col rounded-card border p-2.5 text-left transition-[border-color,background-color]",
-        children === undefined ? "touch:px-4.5 touch:py-4" : "touch:p-3.5 touch:pb-4",
-        isChosen
-          ? "border-primary bg-primary/8 ring-1 ring-primary"
-          : "border-hairline bg-surface/60 hover:border-line hover:bg-accent/40",
-      )}
-    >
-      {children}
-      <span
-        className={cx("flex items-center gap-1.5", children !== undefined && "mt-1.5 touch:px-1.5")}
-      >
-        {isChosen && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-        <span className="text-sm font-semibold text-text">{name}</span>
-      </span>
-      <span
-        className={cx(
-          "mt-0.5 text-xs leading-snug text-muted",
-          children !== undefined && "touch:px-1.5",
-        )}
-      >
-        {hint}
-      </span>
-    </button>
   );
 }
 

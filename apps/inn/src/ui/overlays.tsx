@@ -1,14 +1,18 @@
+import { AlertDialog as BAlert } from "@base-ui/react/alert-dialog";
+import { ContextMenu as BContextMenu } from "@base-ui/react/context-menu";
 import { Dialog as BDialog } from "@base-ui/react/dialog";
 import { Drawer as BDrawer } from "@base-ui/react/drawer";
 import { Menu as BMenu } from "@base-ui/react/menu";
 import { Toast as BToast } from "@base-ui/react/toast";
-import { X } from "lucide-react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import {
   createContext,
+  type FocusEvent,
   isValidElement,
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -16,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useIsWide } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import type { GuidePage } from "../lib/guidePages";
@@ -26,24 +31,68 @@ import { Guide } from "./Guide";
 import { Glass } from "./glass";
 import { SlidingPill } from "./motion";
 
-/**
- * Responsive surface: swipe-to-dismiss bottom drawer on phones (with Android virtual keyboard
- * awareness via Base UI Drawer), centered modal or right drawer on wide windows.
- */
-export function Sheet({
-  isOpen,
-  onClose,
-  title,
-  description,
-  guide,
-  side = false,
-  isWide: wideModal = false,
-  isTall = false,
-  isDismissible = true,
-  firstFocus,
-  footer,
-  children,
+/** Asked wherever something typed would be lost. */
+export const LOSE_CHANGES = {
+  title: "Discard your changes?",
+  text: "What you wrote here isn't saved.",
+  yes: "Discard changes",
+  no: "Keep editing",
+  isDanger: true,
+} as const;
+
+/** What was typed into the fields of a sheet since it opened. */
+function useTyped() {
+  const before = useRef(new Map<HTMLInputElement | HTMLTextAreaElement, string>());
+  const forget = useCallback(() => before.current.clear(), []);
+  return {
+    onFocusCapture: ({ target }: FocusEvent) => {
+      const isField =
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement &&
+          ["text", "url", "password", "number", "email"].includes(target.type));
+      if (isField && !before.current.has(target)) before.current.set(target, target.value);
+    },
+    hasTyped: () =>
+      [...before.current].some(([field, value]) => field.isConnected && field.value !== value),
+    forget,
+  };
+}
+
+type Page = {
+  /** As its Back button, so it asks when typed text would be lost. */
+  close: () => void;
+  /** Without asking, as the whole sheet closes. */
+  drop: () => void;
+  isStuck: () => boolean;
+  losesText: () => boolean;
+};
+/** The sheet that something opens from. Another sheet shows as a page inside it. */
+const SheetHost = createContext<{
+  element: HTMLElement | null;
+  add: (page: Page) => () => void;
+} | null>(null);
+
+const SheetLeave = createContext<() => void>(() => {});
+
+/** The Cancel button of a sheet. Like every other way out, it asks when typed text would be lost. */
+export function CancelButton({
+  size,
+  disabled,
+  children = "Cancel",
 }: {
+  size?: "sm";
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  const leave = useContext(SheetLeave);
+  return (
+    <Button look="quiet" size={size} disabled={disabled} onClick={leave}>
+      {children}
+    </Button>
+  );
+}
+
+type SheetProps = {
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -57,9 +106,132 @@ export function Sheet({
   isDismissible?: boolean;
   /** Has the keyboard's focus when it opens on a wide window, instead of the close button. */
   firstFocus?: RefObject<HTMLElement | null>;
+  /** Holds text that isn't kept until it is saved, so closing it by accident asks first. */
+  asksFirst?: boolean;
+  /** Something other than text was changed too, such as a color. */
+  isChanged?: boolean;
   footer?: ReactNode;
   children?: ReactNode;
-}) {
+};
+
+export function Sheet(props: SheetProps) {
+  return useContext(SheetHost) ? <SheetPage {...props} /> : <RootSheet {...props} />;
+}
+
+/** A sheet opened from a sheet: a page in its place, with a way back. */
+function SheetPage({
+  isOpen,
+  onClose,
+  title,
+  description,
+  guide,
+  isDismissible = true,
+  firstFocus,
+  asksFirst = false,
+  isChanged = false,
+  footer,
+  children,
+}: SheetProps) {
+  const host = useContext(SheetHost);
+  const { confirm } = useFeedback();
+  const titleId = useId();
+  const back = useRef<HTMLButtonElement>(null);
+  const { hasTyped, forget, onFocusCapture } = useTyped();
+  const losesText = () => asksFirst && (isChanged || hasTyped());
+  const leave = () => {
+    if (!isDismissible) return;
+    if (!losesText()) return onClose();
+    void confirm(LOSE_CHANGES).then((yes) => yes && onClose());
+  };
+  const page: Page = { close: leave, drop: onClose, isStuck: () => !isDismissible, losesText };
+  const latest = useRef(page);
+  latest.current = page;
+  const section = useRef<HTMLElement>(null);
+  // Read before its fields are there, because one of them may take the focus.
+  const opener = useRef<Element>(null);
+  if (!isOpen) opener.current = null;
+  else opener.current ??= document.activeElement;
+  const add = host?.add;
+  useEffect(() => {
+    if (!isOpen || !add) return;
+    const before = opener.current;
+    const remove = add({
+      close: () => latest.current.close(),
+      drop: () => latest.current.drop(),
+      isStuck: () => latest.current.isStuck(),
+      losesText: () => latest.current.losesText(),
+    });
+    if (!section.current?.contains(document.activeElement))
+      (firstFocus?.current ?? back.current)?.focus({ preventScroll: true });
+    return () => {
+      forget();
+      remove();
+      // The page below shows again only after this one is gone.
+      requestAnimationFrame(() => {
+        if (before instanceof HTMLElement && before.isConnected)
+          before.focus({ preventScroll: true });
+      });
+    };
+  }, [isOpen, add, firstFocus, forget]);
+  if (!isOpen || !host?.element) return null;
+  return createPortal(
+    <SheetLeave value={leave}>
+      <section
+        ref={section}
+        aria-labelledby={titleId}
+        data-sheet-page
+        onFocusCapture={onFocusCapture}
+        className="inn-sheet-page flex min-h-0 flex-1 flex-col"
+      >
+        <header className="flex items-center gap-1.5 py-2 pr-4 pl-2 md:border-b md:border-hairline md:py-3">
+          {isDismissible && (
+            <IconButton ref={back} label="Back" size="sm" onClick={leave}>
+              <ArrowLeft />
+            </IconButton>
+          )}
+          <h2 id={titleId} className={SHEET_TITLE}>
+            {title}
+          </h2>
+          {guide && <Guide page={guide} about={title} />}
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5 md:px-6 md:py-4">
+          {description && <p className="mb-4 text-sm text-muted">{description}</p>}
+          {children}
+        </div>
+        {footer && (
+          <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12 touch:max-md:[&>button]:flex-1">
+            {footer}
+          </footer>
+        )}
+      </section>
+    </SheetLeave>,
+    host.element,
+  );
+}
+
+const SHEET_TITLE =
+  "min-w-0 flex-1 text-base leading-snug font-semibold tracking-tight text-pretty wrap-anywhere";
+
+/**
+ * Responsive surface: swipe-to-dismiss bottom drawer on phones (with Android virtual keyboard
+ * awareness via Base UI Drawer), centered modal or right drawer on wide windows.
+ */
+function RootSheet({
+  isOpen,
+  onClose,
+  title,
+  description,
+  guide,
+  side = false,
+  isWide: wideModal = false,
+  isTall = false,
+  isDismissible = true,
+  firstFocus,
+  asksFirst = false,
+  isChanged = false,
+  footer,
+  children,
+}: SheetProps) {
   const isDesktop = useIsWide();
   // A sheet that mounts already open would otherwise skip its entry animation.
   const [isMounted, setIsMounted] = useState(false);
@@ -67,11 +239,46 @@ export function Sheet({
   const open = isOpen && isMounted;
   useEffect(() => (open ? dimPage() : undefined), [open]);
 
+  const feedback = useContext(FeedbackContext);
+  const { hasTyped, forget, onFocusCapture } = useTyped();
+  useEffect(() => {
+    if (!open) forget();
+  }, [open, forget]);
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [pages, setPages] = useState<readonly Page[]>([]);
+  const add = useCallback((page: Page) => {
+    setPages((all) => [...all, page]);
+    return () => setPages((all) => all.filter((one) => one !== page));
+  }, []);
+  const host = useMemo(() => ({ element, add }), [element, add]);
+  const isAsking = useRef(false);
+  const leave = (reason: string) => {
+    if (!isDismissible || isAsking.current) return;
+    const page = pages.at(-1);
+    if (page && reason === "escape-key") return page.close();
+    if (pages.some((one) => one.isStuck())) return;
+    const close = () => {
+      for (const one of pages.toReversed()) one.drop();
+      onClose();
+    };
+    const losesText =
+      (asksFirst && (isChanged || hasTyped())) || pages.some((one) => one.losesText());
+    if (!losesText || !feedback) return close();
+    isAsking.current = true;
+    void feedback.confirm(LOSE_CHANGES).then((yes) => {
+      isAsking.current = false;
+      if (yes) close();
+    });
+  };
+  const cancel = () => leave("close-press");
+  // Hidden rather than gone, so it is as it was when the page over it closes.
+  const main = pages.length > 0 ? "hidden" : "contents";
+
   if (!isDesktop) {
     return (
       <BDrawer.Root
         open={open}
-        onOpenChange={(open) => !open && isDismissible && onClose()}
+        onOpenChange={(open, details) => !open && leave(details.reason)}
         swipeDirection="down"
       >
         <BDrawer.VirtualKeyboardProvider>
@@ -91,40 +298,46 @@ export function Sheet({
                     ? "h-[92dvh]"
                     : "max-h-[90dvh] touch:mx-2 touch:mb-[var(--inn-sheet-gap)] touch:w-[calc(100%-1rem)] touch:rounded-sheet touch:border touch:pb-0",
                 )}
+                onFocusCapture={onFocusCapture}
               >
-                <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-                  {isDismissible && (
-                    <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
-                  )}
-                </div>
-                <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-5 touch:pl-5">
-                  <BDrawer.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
-                    {title}
-                  </BDrawer.Title>
-                  {guide && <Guide page={guide} about={title} />}
-                  {isDismissible && (
-                    <BDrawer.Close
-                      render={
-                        <IconButton label="Close" size="sm">
-                          <X />
-                        </IconButton>
-                      }
-                    />
-                  )}
-                </header>
-                <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
-                  {description && (
-                    <BDrawer.Description className="mb-4 text-sm text-muted">
-                      {description}
-                    </BDrawer.Description>
-                  )}
-                  {children}
-                </BDrawer.Content>
-                {footer && (
-                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
-                    {footer}
-                  </footer>
-                )}
+                <SheetLeave value={cancel}>
+                  <SheetHost value={host}>
+                    <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
+                      {isDismissible && (
+                        <span className="h-1 w-9 rounded-full bg-line touch:h-1.25 touch:bg-text/20" />
+                      )}
+                    </div>
+                    <div className={main}>
+                      <header className="flex items-center gap-2 py-1 pr-2 pl-4 touch:pr-3 touch:pl-5">
+                        <BDrawer.Title className={SHEET_TITLE}>{title}</BDrawer.Title>
+                        {guide && <Guide page={guide} about={title} />}
+                        {isDismissible && (
+                          <BDrawer.Close
+                            render={
+                              <IconButton label="Close" size="sm">
+                                <X />
+                              </IconButton>
+                            }
+                          />
+                        )}
+                      </header>
+                      <BDrawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 touch:px-5">
+                        {description && (
+                          <BDrawer.Description className="mb-4 text-sm text-muted">
+                            {description}
+                          </BDrawer.Description>
+                        )}
+                        {children}
+                      </BDrawer.Content>
+                      {footer && (
+                        <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline px-4 py-3 touch:border-0 touch:px-4 touch:pb-4 touch:[&>button]:min-h-12 touch:[&>button]:flex-1">
+                          {footer}
+                        </footer>
+                      )}
+                    </div>
+                    <div ref={setElement} className="contents" />
+                  </SheetHost>
+                </SheetLeave>
               </BDrawer.Popup>
             </BDrawer.Viewport>
           </BDrawer.Portal>
@@ -134,7 +347,7 @@ export function Sheet({
   }
 
   return (
-    <BDialog.Root open={open} onOpenChange={(next) => !next && isDismissible && onClose()}>
+    <BDialog.Root open={open} onOpenChange={(next, details) => !next && leave(details.reason)}>
       <BDialog.Portal>
         <BDialog.Backdrop className="inn-backdrop fixed inset-0 z-40 bg-scrim" />
         <BDialog.Popup
@@ -152,35 +365,41 @@ export function Sheet({
                   wideModal ? "max-w-3xl" : "max-w-lg",
                 ),
           )}
+          onFocusCapture={onFocusCapture}
         >
-          <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
-            <BDialog.Title className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
-              {title}
-            </BDialog.Title>
-            {guide && <Guide page={guide} about={title} />}
-            {isDismissible && (
-              <BDialog.Close
-                render={
-                  <IconButton label="Close" size="sm">
-                    <X />
-                  </IconButton>
-                }
-              />
-            )}
-          </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-            {description && (
-              <BDialog.Description className="mb-4 text-sm text-muted">
-                {description}
-              </BDialog.Description>
-            )}
-            {children}
-          </div>
-          {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
-              {footer}
-            </footer>
-          )}
+          <SheetLeave value={cancel}>
+            <SheetHost value={host}>
+              <div className={main}>
+                <header className="flex items-center gap-2 border-b border-hairline py-3 pr-3 pl-6">
+                  <BDialog.Title className={SHEET_TITLE}>{title}</BDialog.Title>
+                  {guide && <Guide page={guide} about={title} />}
+                  {isDismissible && (
+                    <BDialog.Close
+                      render={
+                        <IconButton label="Close" size="sm">
+                          <X />
+                        </IconButton>
+                      }
+                    />
+                  )}
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+                  {description && (
+                    <BDialog.Description className="mb-4 text-sm text-muted">
+                      {description}
+                    </BDialog.Description>
+                  )}
+                  {children}
+                </div>
+                {footer && (
+                  <footer className="flex flex-wrap justify-end gap-2 border-t border-hairline p-3.5 touch:border-0 touch:p-4 touch:[&>button]:min-h-12">
+                    {footer}
+                  </footer>
+                )}
+              </div>
+              <div ref={setElement} className="contents" />
+            </SheetHost>
+          </SheetLeave>
         </BDialog.Popup>
       </BDialog.Portal>
     </BDialog.Root>
@@ -194,12 +413,73 @@ export type MenuItem =
       onSelect: () => void;
       isDanger?: boolean;
       isDisabled?: boolean;
+      /** Leads to a setting that has to be chosen first. */
+      needsSetup?: boolean;
+      /** The one in use, among choices. */
+      isChecked?: boolean;
       hint?: string;
     }
   | "line"
   | false
   | null
   | undefined;
+
+/** Without the items that aren't offered, and without lines that separate nothing. */
+export function menuGroups(items: readonly MenuItem[]) {
+  const groups: Exclude<MenuItem, "line" | false | null | undefined>[][] = [[]];
+  for (const item of items) {
+    if (item === "line") groups.push([]);
+    else if (item) groups.at(-1)?.push(item);
+  }
+  return groups.filter((group) => group.length > 0);
+}
+
+export const MENU_ITEM =
+  "relative flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:gap-3 touch:px-3.5 [&_svg]:size-4 [&_svg]:shrink-0 touch:[&_svg]:size-5";
+
+/** What every menu shows, whatever opened it. */
+function MenuList({ items }: { items: readonly MenuItem[] }) {
+  const highlightId = useId();
+  return (
+    <BMenu.Popup
+      render={<Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />}
+      className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-card p-1 outline-none touch:min-w-60 touch:p-1.5"
+    >
+      {menuGroups(items).map((group, index) => (
+        <BMenu.Group key={group[0]?.label}>
+          {index > 0 && <BMenu.Separator className="my-1 h-px bg-hairline" />}
+          {group.map((item) => (
+            <BMenu.Item
+              key={item.label}
+              disabled={item.isDisabled}
+              onClick={item.onSelect}
+              className={cx(
+                MENU_ITEM,
+                item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
+              )}
+              aria-current={item.isChecked || undefined}
+              render={(props, state) => (
+                <div {...props}>
+                  {state.highlighted && <SlidingPill layoutId={highlightId} className="-z-10" />}
+                  {props.children}
+                </div>
+              )}
+            >
+              {item.icon}
+              <span className="min-w-0 flex-1">
+                {item.label}
+                {item.hint && (
+                  <span className="block text-xs leading-normal text-muted">{item.hint}</span>
+                )}
+              </span>
+              {item.isChecked && <Check className="text-primary!" aria-hidden />}
+            </BMenu.Item>
+          ))}
+        </BMenu.Group>
+      ))}
+    </BMenu.Popup>
+  );
+}
 
 /** A popover menu anchored to a trigger element. `children` must be a single interactive element. */
 export function Menu({
@@ -211,56 +491,89 @@ export function Menu({
   items: readonly MenuItem[];
   align?: "start" | "end";
 }) {
-  const highlightId = useId();
   const trigger = isValidElement(children) ? (children as ReactElement) : undefined;
   return (
     <BMenu.Root>
       <BMenu.Trigger render={trigger}>{!trigger ? children : undefined}</BMenu.Trigger>
       <BMenu.Portal>
         <BMenu.Positioner align={align} sideOffset={4} collisionPadding={8} className="z-50">
-          <BMenu.Popup
-            render={
-              <Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />
-            }
-            className="inn-popover isolate max-h-(--available-height) min-w-50 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-card p-1 outline-none touch:min-w-60 touch:p-1.5"
-          >
-            {items.map((item, index) => {
-              if (!item) return null;
-              if (item === "line") {
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: separators have no identity
-                  <BMenu.Separator key={`line-${index}`} className="my-1 h-px bg-hairline" />
-                );
-              }
-              return (
-                <BMenu.Item
-                  key={item.label}
-                  disabled={item.isDisabled}
-                  onClick={item.onSelect}
-                  className={cx(
-                    "relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 pointer-fine:min-h-8 pointer-fine:text-label touch:min-h-12 touch:gap-3 touch:px-3.5 [&_svg]:size-4 [&_svg]:shrink-0 touch:[&_svg]:size-5",
-                    item.isDanger ? "text-danger" : "text-text [&_svg]:text-muted",
-                  )}
-                  render={(props, state) => (
-                    <div {...props}>
-                      {state.highlighted && (
-                        <SlidingPill layoutId={highlightId} className="-z-10" />
-                      )}
-                      {props.children}
-                    </div>
-                  )}
-                >
-                  {item.icon}
-                  <span className="min-w-0 flex-1">
-                    {item.label}
-                    {item.hint && (
-                      <span className="block text-xs leading-snug text-muted">{item.hint}</span>
-                    )}
-                  </span>
-                </BMenu.Item>
-              );
-            })}
-          </BMenu.Popup>
+          <MenuList items={items} />
+        </BMenu.Positioner>
+      </BMenu.Portal>
+    </BMenu.Root>
+  );
+}
+
+/**
+ * The same menu as the More button of a row or card, for a right click or a long press anywhere on
+ * it. `children` is one element, whose own links and buttons keep working.
+ */
+export function HoldForMenu({
+  children,
+  items,
+}: {
+  children: ReactElement;
+  items: readonly MenuItem[];
+}) {
+  const [isOpen, setOpen] = useState(false);
+  const closedAt = useRef(0);
+  return (
+    <BContextMenu.Root
+      open={isOpen}
+      onOpenChange={(next) => {
+        if (!next) closedAt.current = performance.now();
+        setOpen(next);
+      }}
+    >
+      <BContextMenu.Trigger
+        className="inn-holdable"
+        render={children}
+        // Lifting the finger that opened the menu must not also open the row.
+        onClickCapture={(event) => {
+          if (!isOpen && performance.now() - closedAt.current > 80) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      />
+      <BContextMenu.Portal>
+        <BContextMenu.Positioner collisionPadding={8} className="z-50">
+          <MenuList items={items} />
+        </BContextMenu.Positioner>
+      </BContextMenu.Portal>
+    </BContextMenu.Root>
+  );
+}
+
+export type Point = { x: number; y: number };
+
+/** A menu where the mouse is. */
+export function PointMenu({
+  at,
+  items,
+  onClose,
+}: {
+  at: Point | null;
+  items: readonly MenuItem[];
+  onClose: () => void;
+}) {
+  const [last, setLast] = useState(at);
+  if (at && at !== last) setLast(at);
+  const anchor = useMemo(
+    () => ({ getBoundingClientRect: () => new DOMRect(last?.x ?? 0, last?.y ?? 0, 0, 0) }),
+    [last],
+  );
+  if (!last) return null;
+  return (
+    <BMenu.Root open={at !== null} onOpenChange={(open) => !open && onClose()}>
+      <BMenu.Portal>
+        <BMenu.Positioner
+          anchor={anchor}
+          align="start"
+          sideOffset={2}
+          collisionPadding={8}
+          className="z-50"
+        >
+          <MenuList items={items} />
         </BMenu.Positioner>
       </BMenu.Portal>
     </BMenu.Root>
@@ -278,10 +591,15 @@ type Question = {
   isShared?: boolean;
 };
 type ToastAction = { label: string; onPress: () => void };
+type ToastOptions = { action?: ToastAction; timeout?: number; onGone?: () => void };
 type Feedback = {
   /** Asks a yes-or-no question. Always use it before deleting. */
   confirm: (question: Question) => Promise<boolean>;
-  toast: (text: string, options?: { action?: ToastAction; timeout?: number }) => void;
+  /**
+   * `onGone` runs once the notice has left the screen, whether or not its button was pressed.
+   * What it returns takes the notice away.
+   */
+  toast: (text: string, options?: ToastOptions) => () => void;
   showError: (error: unknown) => void;
   /** Runs something the user pressed, and shows the error when it fails. */
   attempt: (work: () => Promise<unknown>) => Promise<boolean>;
@@ -347,6 +665,58 @@ function ToastList() {
   );
 }
 
+/** A question that has to be answered before anything else. */
+function Alert({
+  question,
+  onAnswer,
+}: {
+  question: Question | undefined;
+  onAnswer: (yes: boolean) => void;
+}) {
+  const no = useRef<HTMLButtonElement>(null);
+  const yes = useRef<HTMLButtonElement>(null);
+  // Its words stay while it fades out.
+  const [last, setLast] = useState(question);
+  if (question && question !== last) setLast(question);
+  const isOpen = question !== undefined;
+  useEffect(() => (isOpen ? dimPage() : undefined), [isOpen]);
+  return (
+    <BAlert.Root open={isOpen} onOpenChange={(open) => !open && onAnswer(false)}>
+      <BAlert.Portal>
+        <BAlert.Backdrop className="inn-backdrop fixed inset-0 z-50 bg-scrim" />
+        <BAlert.Popup
+          initialFocus={last?.isDanger ? no : yes}
+          render={
+            <Glass isPanel plain="border border-hairline bg-card shadow-[var(--shadow-float)]" />
+          }
+          className="inn-dialog fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-[min(22rem,calc(100vw-2.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-sheet p-5 outline-none"
+        >
+          <div>
+            <BAlert.Title className="text-base leading-snug font-semibold tracking-tight text-balance wrap-anywhere">
+              {last?.title}
+            </BAlert.Title>
+            <BAlert.Description className="mt-1.5 text-sm text-muted text-pretty wrap-anywhere">
+              {last?.text}
+            </BAlert.Description>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 *:flex-1 touch:*:min-h-12">
+            <Button ref={no} onClick={() => onAnswer(false)}>
+              {last?.no ?? "Cancel"}
+            </Button>
+            <Button
+              ref={yes}
+              look={last?.isDanger ? "danger" : "primary"}
+              onClick={() => onAnswer(true)}
+            >
+              {last?.yes}
+            </Button>
+          </div>
+        </BAlert.Popup>
+      </BAlert.Portal>
+    </BAlert.Root>
+  );
+}
+
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<Question>();
   const answer = useRef<(yes: boolean) => void>(undefined);
@@ -380,6 +750,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           title: text,
           type: "info",
           timeout: options?.timeout ?? (action ? 9000 : 3600),
+          onRemove: options?.onGone,
           ...(action && {
             actionProps: {
               children: action.label,
@@ -390,6 +761,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             },
           }),
         });
+        return () => toastManager.close(id);
       },
       showError,
       attempt: async (work) => {
@@ -414,26 +786,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     <BToast.Provider toastManager={toastManager} limit={3}>
       <FeedbackContext value={feedback}>
         {children}
-        <Sheet
-          isOpen={question !== undefined}
-          onClose={() => reply(false)}
-          title={question?.title ?? ""}
-          description={question?.text}
-          footer={
-            <>
-              <Button look="quiet" size="sm" onClick={() => reply(false)}>
-                {question?.no ?? "Cancel"}
-              </Button>
-              <Button
-                look={question?.isDanger ? "danger" : "primary"}
-                size="sm"
-                onClick={() => reply(true)}
-              >
-                {question?.yes}
-              </Button>
-            </>
-          }
-        />
+        <Alert question={question} onAnswer={reply} />
         <ToastList />
       </FeedbackContext>
     </BToast.Provider>

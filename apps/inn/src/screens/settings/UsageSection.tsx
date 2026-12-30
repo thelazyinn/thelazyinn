@@ -86,7 +86,7 @@ export function UsageSection() {
           </dl>
         )}
         {total && (total.unknownCost ?? 0) > 0 && total.requests > 0 && (
-          <p className="text-label leading-snug text-muted">
+          <p className="text-label leading-normal text-muted">
             {total.unknownCost} {total.unknownCost === 1 ? "request has" : "requests have"} no known
             price, so the cost above may be higher. Add a price in Models if you know it.
           </p>
@@ -221,7 +221,7 @@ function UsageChart({
 
         <div>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
-            <div className="flex h-40 flex-col justify-between pt-1.5 pb-1 text-right text-tiny leading-none text-muted/85 tabular-nums">
+            <div className="flex h-40 flex-col justify-between pt-1.5 pb-1 text-right text-tiny leading-none text-muted tabular-nums">
               <span>{topTick}</span>
               <span>{midTick}</span>
               <span>{bottomTick}</span>
@@ -275,7 +275,7 @@ function UsageChart({
                 </fieldset>
               </div>
             </div>
-            <div className="col-start-2 mt-1 flex items-center justify-between text-tiny text-muted/85 tabular-nums">
+            <div className="col-start-2 mt-1 flex items-center justify-between text-tiny text-muted tabular-nums">
               <span>{points[0]?.label}</span>
               {midIndex !== undefined && <span>{points[midIndex]?.label}</span>}
               {points.length > 1 && <span>{points.at(-1)?.label}</span>}

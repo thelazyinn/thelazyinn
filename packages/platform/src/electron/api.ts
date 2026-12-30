@@ -1,4 +1,4 @@
-import type { DesktopTitleBar, StreamFetchRequest, UpdateProgress } from "../types.js";
+import type { DesktopTitleBar, MenuCommand, StreamFetchRequest, UpdateProgress } from "../types.js";
 
 /** One event of a streamed response sent from the main process to the window. */
 export type DesktopFetchEvent =
@@ -25,6 +25,7 @@ export type DesktopApi = {
   onNotificationOpened(listener: (chatId: string) => void): void;
   onUpdateProgress?(listener: (progress: UpdateProgress) => void): () => void;
   onFullScreenChange?(listener: (fullScreen: boolean) => void): () => void;
+  onMenuCommand?(listener: (command: MenuCommand) => void): () => void;
 };
 
 export const DESKTOP_CHANNELS = [

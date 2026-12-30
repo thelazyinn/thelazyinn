@@ -22,10 +22,10 @@ const LOOKS: Record<Look, string> = {
 
 type ButtonSize = "xs" | "sm" | "md" | "lg";
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  xs: "min-h-8 gap-1.5 rounded-button px-3 text-xs pointer-fine:min-h-7 touch:min-h-9 touch:px-3.5 touch:text-label [&_svg]:size-3.5",
+  xs: "min-h-8 gap-1.5 rounded-button px-3 text-xs pointer-fine:min-h-7 relative touch:min-h-9 touch:px-3.5 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1 touch:text-label [&_svg]:size-3.5",
   sm: "min-h-10 gap-1.5 rounded-button px-3.5 text-label pointer-fine:min-h-8 touch:min-h-11 touch:px-4.5 [&_svg]:size-4",
   md: "min-h-11 gap-2 rounded-button px-4.5 text-sm pointer-fine:min-h-9 touch:min-h-11 touch:px-5 [&_svg]:size-4",
-  lg: "min-h-12 gap-2 rounded-button px-6 text-sm md:min-h-10.5 touch:min-h-13 touch:text-base [&_svg]:size-4.5",
+  lg: "min-h-12 gap-2 rounded-button px-6 text-sm pointer-fine:min-h-10.5 touch:min-h-13 touch:text-base [&_svg]:size-4.5",
 };
 
 export function Button({
@@ -49,7 +49,7 @@ export function Button({
         className,
       )}
     >
-      {isBusy && <LoaderCircle className="animate-spin" aria-hidden />}
+      {isBusy && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />}
       {children}
     </button>
   );
@@ -57,9 +57,9 @@ export function Button({
 
 type IconSize = "xs" | "sm" | "md";
 const ICON_SIZES: Record<IconSize, string> = {
-  xs: "relative size-7 rounded-button after:absolute after:-inset-1.5 md:after:inset-0 [&_svg]:size-3.5",
-  sm: "size-9 rounded-button pointer-fine:size-8 touch:size-10 [&_svg]:size-4 touch:[&_svg]:size-5",
-  md: "size-10 rounded-button pointer-fine:size-9 touch:size-11 [&_svg]:size-[18px] touch:[&_svg]:size-5.5",
+  xs: "relative size-9 rounded-button after:absolute after:-inset-1 pointer-fine:size-7 pointer-fine:after:inset-0 [&_svg]:size-3.5 touch:[&_svg]:size-4.5",
+  sm: "size-11 rounded-button pointer-fine:size-8 [&_svg]:size-4 touch:[&_svg]:size-5",
+  md: "size-11 rounded-button pointer-fine:size-9 [&_svg]:size-[18px] touch:[&_svg]:size-5.5",
 };
 
 /** A button with only an icon. `label` is its accessible name and its tooltip. */
@@ -107,7 +107,7 @@ export const TAB_BAR =
 
 const tabClass = (isCurrent: boolean) =>
   cx(
-    "relative flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] pointer-fine:min-h-8 touch:min-h-10 touch:rounded-full touch:active:scale-[0.96]",
+    "relative flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-part px-3 text-label font-medium transition-[color,scale] pointer-fine:min-h-8 touch:rounded-full touch:active:scale-[0.96]",
     isCurrent ? "text-text" : "text-muted hover:text-text",
   );
 
@@ -144,7 +144,7 @@ export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boole
       aria-pressed={isOn}
       {...rest}
       className={cx(
-        "relative min-h-8 shrink-0 rounded-button border px-3 text-xs font-medium transition-[background-color,color,border-color,transform] after:absolute after:inset-x-0 after:-inset-y-1.5 active:scale-[0.97] md:after:inset-y-0 touch:min-h-9.5 touch:border-transparent touch:px-4 touch:text-label",
+        "relative min-h-8 shrink-0 rounded-button border px-3 text-xs font-medium transition-[background-color,color,border-color,transform] after:absolute after:inset-x-0 after:-inset-y-1.5 active:scale-[0.97] pointer-fine:after:inset-y-0 touch:min-h-9.5 touch:border-transparent touch:px-4 touch:text-label",
         isOn
           ? "border-primary/50 bg-primary/12 text-text touch:bg-primary touch:text-on-primary"
           : "border-hairline text-muted hover:bg-accent/45 hover:text-text touch:bg-fill touch:text-text",
@@ -154,7 +154,7 @@ export function Chip({ isOn, ...rest }: ComponentProps<"button"> & { isOn: boole
 }
 
 const FIELD =
-  "w-full rounded-control border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted/65 outline-none transition-[border-color] focus:border-primary disabled:opacity-40 pointer-fine:text-label touch:border-transparent touch:bg-fill touch:px-4 touch:focus:border-primary/60";
+  "w-full rounded-control border border-line-soft bg-bg px-3 text-base text-text placeholder:text-muted outline-none transition-[border-color] focus:border-primary disabled:opacity-40 pointer-fine:text-label touch:border-transparent touch:bg-fill touch:px-4 touch:focus:border-primary/60";
 
 export function Field({
   label,
@@ -181,7 +181,7 @@ export function Field({
         </p>
       ) : (
         help && (
-          <p className="text-label leading-snug text-muted touch:in-[.inn-card]:px-1.5">{help}</p>
+          <p className="text-label leading-normal text-muted touch:in-[.inn-card]:px-1.5">{help}</p>
         )
       )}
     </div>
@@ -221,7 +221,7 @@ export function Toggle({
 }) {
   const id = useId();
   return (
-    <div className="flex min-h-10 items-center justify-between gap-4">
+    <div className="flex min-h-11 items-center justify-between gap-4 pointer-fine:min-h-10">
       <label
         htmlFor={id}
         className={
@@ -229,14 +229,14 @@ export function Toggle({
         }
       >
         <span className="text-label font-medium text-text">{label}</span>
-        {help && <span className="mt-0.5 block text-label leading-snug text-muted">{help}</span>}
+        {help && <span className="mt-0.5 block text-label leading-normal text-muted">{help}</span>}
       </label>
       <BSwitch.Root
         id={id}
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="group/switch inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-(--inn-time-fade) data-[checked]:bg-primary disabled:opacity-40 touch:h-8 touch:w-14 touch:bg-text/15 touch:data-[checked]:bg-primary"
+        className="group/switch relative inline-flex h-6 w-11 after:absolute after:-inset-x-1 after:-inset-y-2 pointer-fine:after:-inset-y-0.5 shrink-0 items-center rounded-full bg-line p-0.5 transition-[background-color] duration-(--inn-time-fade) data-[checked]:bg-primary disabled:opacity-40 touch:h-8 touch:w-14 touch:bg-text/15 touch:data-[checked]:bg-primary"
       >
         <BSwitch.Thumb className="block h-5 w-5 rounded-full bg-text shadow-xs transition-[translate,width,background-color] duration-(--inn-time-pop) ease-spring group-active/switch:w-6.5 data-[checked]:translate-x-5 data-[checked]:bg-on-primary data-[checked]:group-active/switch:translate-x-3.5 touch:size-7 touch:bg-knob touch:shadow-md touch:group-active/switch:w-8.5 touch:data-[checked]:translate-x-6 touch:data-[checked]:bg-knob touch:data-[checked]:group-active/switch:translate-x-4.5 motion-reduce:transition-none" />
       </BSwitch.Root>
@@ -364,7 +364,7 @@ export function Range({
       step={step}
       className="relative flex w-full touch-none items-center"
     >
-      <BSlider.Control className="flex h-10 w-full cursor-pointer items-center pointer-fine:h-7">
+      <BSlider.Control className="flex h-11 w-full cursor-pointer items-center pointer-fine:h-7">
         <BSlider.Track className="relative h-1.5 w-full rounded-full bg-line-soft touch:bg-text/12">
           <BSlider.Indicator className="rounded-full bg-primary" />
           <BSlider.Thumb
@@ -379,7 +379,7 @@ export function Range({
 
 const choiceClass = (isOn: boolean) =>
   cx(
-    "relative min-h-9 flex-1 whitespace-nowrap rounded-button border bg-surface px-3 text-label font-medium transition-[border-color,color,scale] active:scale-[0.97] pointer-fine:min-h-8 touch:min-h-11 touch:border-transparent touch:bg-fill touch:px-2",
+    "relative min-h-11 flex-1 whitespace-nowrap rounded-button border bg-surface px-3 text-label font-medium transition-[border-color,color,scale] active:scale-[0.97] pointer-fine:min-h-8 touch:border-transparent touch:bg-fill touch:px-2",
     isOn ? "z-1 border-transparent text-text" : "border-hairline text-muted hover:text-text",
   );
 

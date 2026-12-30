@@ -55,7 +55,7 @@ export function SyncSection() {
         <Section
           title="Your stories on your other devices"
           variant="plain"
-          help="Your stories are kept in storage you choose. There is no account with us."
+          help="Your stories are kept in storage you choose. There is no account."
         >
           {status.reason === "removed" && (
             <p role="status" className="text-sm">
@@ -160,13 +160,13 @@ function Status() {
         </p>
       )}
       {saved?.kind === "drive" && saved.account && (
-        <p className="text-label leading-snug break-words text-muted">
+        <p className="text-label leading-normal break-words text-muted">
           Google Drive, {saved.account}
         </p>
       )}
       <ActivityLine activity={status.activity} />
       {status.relay === "old" && (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           Your relay is out of date, so changes go through storage only.
         </p>
       )}
@@ -229,7 +229,7 @@ function JoinAgain({ isMoved }: { isMoved: boolean }) {
         <EnterPassword value={password} onChange={setPassword} />
       ) : (
         isMoved && (
-          <p className="text-label leading-snug text-muted">
+          <p className="text-label leading-normal text-muted">
             The password was taken off, so anyone who gets into your storage could read your
             stories. Carry on only if that was you.
           </p>
@@ -263,7 +263,7 @@ function Questions() {
         </Button>
       )}
       {elsewhere > 0 && (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           {elsewhere === 1 ? "1 thing waits" : `${elsewhere} things wait`} for a choice on another
           device.
         </p>
@@ -276,7 +276,7 @@ function Questions() {
 function Devices() {
   const { devices } = useSync();
   const { data: name } = useQuery("sync.name", undefined);
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [removing, setRemoving] = useState<SyncDevice>();
   const [isBusy, setIsBusy] = useState(false);
 
@@ -289,7 +289,6 @@ function Devices() {
     });
     setIsBusy(false);
     if (!done) return;
-    toast(`${removing.name} removed`);
     setRemoving(undefined);
   };
   const shown = devices.filter((device) => !device.isRemoved);
@@ -321,7 +320,7 @@ function Devices() {
         ))}
       </ul>
       {shown.length === 0 && (
-        <p className="text-label leading-snug text-muted">
+        <p className="text-label leading-normal text-muted">
           No other device yet. On the other device, choose Set up sync and sign in to the same
           storage. It shows up here.
         </p>
@@ -473,6 +472,7 @@ function Password({
         isOpen={task !== undefined}
         isDismissible={!isBusy}
         onClose={() => !isBusy && open()}
+        asksFirst
         title={task ? PASSWORD_TASKS[task].title : ""}
         description={task ? PASSWORD_TASKS[task].about : ""}
       >
@@ -554,7 +554,7 @@ function Storage() {
   if (saved?.kind === "addon") {
     return (
       <Section title="Storage">
-        <p className="text-sm leading-snug">
+        <p className="text-sm leading-normal">
           Your devices synced through the addon {saved.name}. Addons can no longer hold sync files,
           so sync has stopped. Everything is on this device, and nothing in the old storage was
           deleted. Choose a new place to go on, on each of your devices.

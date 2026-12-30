@@ -1,9 +1,10 @@
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePicture } from "../lib/engine";
 import { describeError } from "../lib/errors";
 import type { GuidePage } from "../lib/guidePages";
 import { Button, cx, IconButton } from "./controls";
+import { Drawing, type DrawingName } from "./drawings";
 import { Guide } from "./Guide";
 import { Island } from "./glass";
 
@@ -96,7 +97,7 @@ export function Section({
           {guide && <Guide page={guide} about={title} className="-my-1.5" />}
         </div>
       )}
-      {help && <p className="mb-3 px-0.5 text-label leading-snug text-muted">{help}</p>}
+      {help && <p className="mb-3 px-0.5 text-label leading-normal text-muted">{help}</p>}
       <div
         className={cx(
           "flex flex-col gap-4",
@@ -111,23 +112,20 @@ export function Section({
 }
 
 export function EmptyState({
-  icon,
+  drawing,
   title,
   text,
   action,
 }: {
-  icon?: ReactNode;
+  /** For a page that has nothing yet, or a problem. Not for a search that finds nothing. */
+  drawing?: DrawingName;
   title: string;
   text?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      {icon && (
-        <div className="mb-1 flex size-12 items-center justify-center rounded-card border border-hairline bg-surface text-muted [&_svg]:size-5">
-          {icon}
-        </div>
-      )}
+      {drawing && <Drawing name={drawing} className="mb-1" />}
       <h2 className="text-base font-semibold tracking-tight text-text">{title}</h2>
       {text && <p className="max-w-sm text-sm text-muted text-pretty">{text}</p>}
       {action && <div className="mt-1">{action}</div>}
@@ -135,11 +133,39 @@ export function EmptyState({
   );
 }
 
-export const Loading = ({ label = "Loading" }: { label?: string }) => (
-  <div role="status" aria-label={label} className="flex justify-center py-12 text-muted">
-    <LoaderCircle className="size-5 animate-spin" aria-hidden />
-  </div>
-);
+const SHAPES = {
+  rows: { list: "flex flex-col gap-2", item: "h-16 rounded-card" },
+  cards: {
+    list: "grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5",
+    item: "aspect-2/3 rounded-card",
+  },
+} as const;
+
+/** Shows only when something takes a moment. `shape` holds the place of the list that comes. */
+export function Loading({
+  label = "Just a moment",
+  shape,
+}: {
+  label?: string;
+  shape?: keyof typeof SHAPES;
+}) {
+  if (shape) {
+    const { list, item } = SHAPES[shape];
+    return (
+      <div role="status" aria-label={label} className={cx("inn-loading", list)}>
+        {["a", "b", "c", "d"].map((key) => (
+          <div key={key} className={cx("border border-hairline bg-card", item)} />
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div role="status" className="inn-loading flex flex-col items-center gap-2 py-10">
+      <Drawing name="lantern" className="h-14" />
+      <span className="text-label text-muted">{label}…</span>
+    </div>
+  );
+}
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { title, help } = describeError(error);
@@ -226,5 +252,30 @@ export function Portrait({
         </span>
       )}
     </span>
+  );
+}
+
+/** A line that opens to show what few people need. */
+export function More({
+  label,
+  isOpen,
+  children,
+}: {
+  label: string;
+  /** Open from the start. */
+  isOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={isOpen} className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-label font-medium pointer-fine:min-h-9 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90"
+          aria-hidden
+        />
+        {label}
+      </summary>
+      {children}
+    </details>
   );
 }

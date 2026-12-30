@@ -3,7 +3,7 @@ import { THEME_SCHEMA_VERSION } from "@thelazyinn/core";
 import { useState } from "react";
 import { ask } from "../../lib/engine";
 import { Button, Field, Segments, TextInput } from "../../ui/controls";
-import { Sheet, useFeedback } from "../../ui/overlays";
+import { CancelButton, Sheet, useFeedback } from "../../ui/overlays";
 import { toHex } from "./colors";
 
 const ENTRIES: { key: keyof ThemePalette; label: string; swatches: string[] }[] = [
@@ -63,7 +63,7 @@ export function ThemePreview({
       style={{ background: palette.bg, color: palette.text, border: `1px solid ${palette.border}` }}
     >
       <div
-        className="rounded-tail px-2.5 py-2 leading-snug font-reading"
+        className="rounded-tail px-2.5 py-2 leading-normal font-reading"
         style={{ background: palette.card, border: `1px solid ${palette.border}` }}
       >
         <span style={{ color: palette.narration }} className="italic">
@@ -100,7 +100,7 @@ export function ThemePreview({
 export type EditorStart = { id?: string; theme: ThemeV1; isCopy: boolean };
 
 export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: () => void }) {
-  const { attempt, toast } = useFeedback();
+  const { attempt } = useFeedback();
   const [name, setName] = useState(start.isCopy ? `${start.theme.name} copy` : start.theme.name);
   const [colors, setColors] = useState({ light: start.theme.light, dark: start.theme.dark });
   const [mode, setMode] = useState<"light" | "dark">("dark");
@@ -122,22 +122,19 @@ export function ThemeEditor({ start, onClose }: { start: EditorStart; onClose: (
       };
       await ask("themes.save", { id: start.id, theme });
     });
-    if (done) {
-      toast("Theme saved");
-      onClose();
-    }
+    if (done) onClose();
   };
 
   return (
     <Sheet
       isOpen
       onClose={onClose}
+      asksFirst
+      isChanged={colors.light !== start.theme.light || colors.dark !== start.theme.dark}
       title={start.id ? "Edit theme" : "New theme"}
       footer={
         <>
-          <Button look="quiet" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" />
           <Button look="primary" size="sm" disabled={!name.trim()} onClick={() => void save()}>
             Save theme
           </Button>

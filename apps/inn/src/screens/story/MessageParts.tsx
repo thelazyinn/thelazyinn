@@ -16,7 +16,10 @@ export function InkDots() {
 export function Picture({ hash, alt }: { hash: string; alt?: string }) {
   const url = usePicture(hash);
   const [isBig, setBig] = useState(false);
-  if (!url) return <div className="size-24 animate-pulse rounded-control bg-accent" aria-hidden />;
+  if (!url)
+    return (
+      <div className="size-24 motion-safe:animate-pulse rounded-control bg-accent" aria-hidden />
+    );
   return (
     <button
       type="button"

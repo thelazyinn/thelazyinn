@@ -302,6 +302,7 @@ try {
     await page.click("Connect");
     await waitUntil("the request", () => answer !== undefined);
     await page.click("Cancel", "[role=dialog] button");
+    await page.click("Discard changes");
     await waitUntil("the form to close", async () => (await count("Slow service")) === 0);
     await fill("Second one");
     answer();
@@ -309,6 +310,42 @@ try {
     assert.equal(await count("Second one"), 1);
     assert.ok(!(await page.text()).includes("Do you want to choose the one"));
     slow.close();
+  });
+
+  await step("a sheet asks before typed text is lost, also from a page inside it", async () => {
+    const page = await running.at(-1).page();
+    const pressOutside = async () => {
+      for (const type of ["mousePressed", "mouseReleased"])
+        await page.send("Input.dispatchMouseEvent", {
+          type,
+          x: 6,
+          y: 6,
+          button: "left",
+          clickCount: 1,
+        });
+    };
+    const sheets = () => page.evaluate("document.querySelectorAll('[role=dialog]').length");
+    const inside = () => page.evaluate("document.querySelectorAll('[data-sheet-page]').length");
+    await page.go("stories/new");
+    await page.click("New persona");
+    await waitUntil("the name to have the focus", () =>
+      page.evaluate("document.activeElement?.tagName === 'INPUT'"),
+    );
+    await page.type("Name", "Half written");
+    await pressOutside();
+    await page.click("Keep editing");
+    assert.equal(await inside(), 1);
+    await waitUntil("the question to go", () =>
+      page.evaluate("!document.querySelector('[role=alertdialog]')"),
+    );
+    await pressOutside();
+    await page.click("Discard changes");
+    await waitUntil("the sheet to close", async () => (await sheets()) === 0);
+    await page.go("stories/new");
+    await page.waitForText("Who is in the story?");
+    assert.equal(await inside(), 0);
+    await pressOutside();
+    await waitUntil("the sheet to close", async () => (await sheets()) === 0);
   });
 
   await step("desktop: its backup opens in the browser", async () => {

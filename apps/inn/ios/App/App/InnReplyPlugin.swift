@@ -87,7 +87,7 @@ public class InnReplyPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         guard isRegistered, long == nil else { return }
         let request = BGContinuedProcessingTaskRequest(
-            identifier: taskId, title: "The LazyInn", subtitle: "Writing a reply")
+            identifier: taskId, title: "The Lazy Inn", subtitle: "Writing a reply")
         request.strategy = .fail
         do {
             try BGTaskScheduler.shared.submit(request)

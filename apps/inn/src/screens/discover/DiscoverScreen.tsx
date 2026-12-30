@@ -1,4 +1,4 @@
-import { Compass, LayoutGrid, List, Search } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { go, swap } from "../../lib/nav";
@@ -7,6 +7,7 @@ import { useTabSwipe } from "../../lib/useTabSwipe";
 import { Button, Choice, cx, IconButton, TAB_BAR, Tab, TextInput } from "../../ui/controls";
 import { EmptyState, ErrorState, Loading, Page } from "../../ui/layout";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { glide } from "../../ui/timing";
 import { useAddonList } from "../addons/addonStore";
 import { useInstaller } from "../addons/Installer";
 import { isMatureCard } from "../library/logic";
@@ -62,8 +63,8 @@ const KIND_WORD: Record<string, string> = {
 };
 
 const POLICY_TEXT = [
-  "We list warm, playful or dramatic work that a general audience can read, that you made or have the right to share.",
-  "We don't list sexual or explicit content, anything that sexualises minors, real people, hate or harassment, other people's work posted without permission, or addons that hide what they do.",
+  "The registry lists warm, playful or dramatic work that a general audience can read, that you made or have the right to share.",
+  "It doesn't list sexual or explicit content, anything that sexualises minors, real people, hate or harassment, other people's work posted without permission, or addons that hide what they do.",
   "Everything here is read by a person first. You can still add any card or addon yourself from a file or link.",
 ];
 
@@ -73,7 +74,7 @@ function Policy() {
     <>
       <button
         type="button"
-        className="text-xs text-muted underline decoration-muted/50 underline-offset-2 transition-colors hover:text-text"
+        className="text-xs touch:min-h-11 text-muted underline decoration-muted/50 underline-offset-2 transition-colors hover:text-text"
         onClick={() => setIsOpen(true)}
       >
         What can be shared here
@@ -180,7 +181,7 @@ function RegistryList({
   if (error) {
     return (
       <EmptyState
-        icon={<Compass />}
+        drawing="signpost"
         title="Discover isn't available right now"
         text="The tavern board couldn't be reached. You can still import any character card or addon from your Library."
         action={
@@ -360,7 +361,7 @@ export function DiscoverScreen({ path }: { path: string[] }) {
     const current = navRef.current?.querySelector<HTMLElement>(
       `[data-tab="${CSS.escape(active)}"]`,
     );
-    current?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    current?.scrollIntoView({ behavior: glide(), block: "nearest", inline: "nearest" });
   }, [active]);
 
   if (itemId && !source) {

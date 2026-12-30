@@ -1,7 +1,16 @@
 import type { StartResult } from "@thelazyinn/core";
-import { Compass, Library, MessageCircle, Puzzle, Settings as SettingsIcon } from "lucide-react";
+import {
+  Compass,
+  Library,
+  MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Puzzle,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ask, engine, platform, toError, useIsWide, useQuery } from "./lib/engine";
+import { watchMenu } from "./lib/menuCommands";
 import { go, href, installNativeBackHandler, type Place, useLayers, usePlace } from "./lib/nav";
 import { SettingsContext, useSettings } from "./lib/settings";
 import { isHandheld } from "./lib/sizes";
@@ -11,6 +20,7 @@ import { useTheme } from "./lib/theme";
 import { isAndroidApp, isIosApp } from "./platform";
 import { AddonPanelHost } from "./screens/addons/AddonPanels";
 import { AddonsScreen } from "./screens/addons/AddonsScreen";
+import { CommandPalette } from "./screens/CommandPalette";
 import { DiscoverScreen } from "./screens/discover/DiscoverScreen";
 import { LibraryScreen } from "./screens/library/LibraryScreen";
 import {
@@ -21,11 +31,11 @@ import {
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { WhatsNewOnUpdate } from "./screens/settings/WhatsNew";
 import { StoriesScreen } from "./screens/story/StoriesScreen";
+import { watchDeleted } from "./screens/story/undoDelete";
 import { SyncPrompts } from "./screens/sync/SyncPrompts";
 import { Invitation } from "./screens/tour/Invitation";
 import { Tour } from "./screens/tour/Tour";
 import { LazyInnIcon } from "./ui/brand";
-import { CommandPalette } from "./ui/CommandPalette";
 import { Button, cx, Tooltips } from "./ui/controls";
 import { FloatingTabs } from "./ui/glass";
 import { EmptyState, Loading } from "./ui/layout";
@@ -124,25 +134,26 @@ function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean
     </Button>
   );
   const again = <Button onClick={() => onStart()}>Try again</Button>;
-  const mark = <LazyInnIcon size={28} />;
   switch (state.status) {
     case "opening":
       return <Loading label="Opening the inn" />;
     case "inUse":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="The inn is open in another window"
           text="Only one window can use it at a time, so your stories stay safe."
           action={here}
         />
       );
     case "moved":
-      return <EmptyState icon={mark} title="Your inn moved to another window" action={here} />;
+      return (
+        <EmptyState drawing="lantern" title="Your inn moved to another window" action={here} />
+      );
     case "closed":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="The inn closed"
           text="Everything up to now is saved."
           action={again}
@@ -151,14 +162,19 @@ function Closed({ state, onStart }: { state: State; onStart: (takeOver?: boolean
     case "tooNew":
       return (
         <EmptyState
-          icon={mark}
+          drawing="lantern"
           title="These stories were made with a newer version"
           text="Update the app to open them. Nothing was changed."
         />
       );
     case "failed":
       return (
-        <EmptyState icon={mark} title="The inn couldn't open" text={state.message} action={again} />
+        <EmptyState
+          drawing="lantern"
+          title="The inn couldn't open"
+          text={state.message}
+          action={again}
+        />
       );
     default:
       return null;
@@ -201,6 +217,8 @@ function Background() {
       ?.setCloseToTray(closeToTray)
       .catch((error) => console.error("Couldn't set what closing the window does", error));
   }, [closeToTray]);
+  useEffect(() => watchDeleted(), []);
+  useEffect(() => watchMenu(), []);
   useEffect(() => installNativeBackHandler(), []);
   useEffect(() => {
     if (isIosApp()) return installSwipeBack();
@@ -237,6 +255,8 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   const allTabs = [...PRIMARY_TABS, SETTINGS_TAB] as const;
   const showRailMark = platform.desktop?.titleBar !== "mac";
   const isTouch = isHandheld();
+  const [isRailWide, setRailWide] = useRail();
+  const isWideRail = isRailWide && !isTouch;
   const isWide = useIsWide();
   const { top, under } = useLayers();
   const showsBar = (page: Place) => isTouch && !isWide && page.tab !== "story";
@@ -275,19 +295,38 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
       <nav
         aria-label="Main"
         className={cx(
-          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:w-[calc(86px+var(--inn-safe-left))] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
+          "inn-drag isolate flex shrink-0 justify-around border-t border-hairline bg-sidebar pb-[var(--inn-safe-bottom)] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:pr-1.5 md:pl-[calc(0.375rem+var(--inn-safe-left))] md:pt-[max(0.75rem,var(--inn-mac-controls-top),var(--inn-safe-top))] md:pb-[max(0.75rem,var(--inn-safe-bottom))]",
+          isWideRail ? "md:w-60" : "md:w-[calc(86px+var(--inn-safe-left))]",
           (place.tab === "story" || isTouch) && "hidden md:flex",
         )}
       >
         {showRailMark && (
           <a
             href={href("stories")}
-            title="The LazyInn"
-            aria-label="The LazyInn home"
-            className="mx-auto mb-3 hidden size-10 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex"
+            title="The Lazy Inn"
+            aria-label="The Lazy Inn home"
+            className={cx(
+              "mb-3 hidden size-10 touch:size-11 items-center justify-center rounded-control transition-transform hover:scale-105 active:scale-95 md:flex",
+              isWideRail ? "ml-0.5" : "mx-auto",
+            )}
           >
             <LazyInnIcon size={30} />
           </a>
+        )}
+        {!isTouch && (
+          <button
+            type="button"
+            aria-expanded={isRailWide}
+            aria-label={isRailWide ? "Make the sidebar narrow" : "Make the sidebar wide"}
+            title={isRailWide ? "Make the sidebar narrow" : "Make the sidebar wide"}
+            onClick={() => setRailWide(!isRailWide)}
+            className={cx(
+              "hidden h-9 items-center rounded-control text-muted transition-colors hover:bg-accent/45 hover:text-text md:flex [&_svg]:size-4.5",
+              isWideRail ? "w-11 justify-center" : "w-full justify-center",
+            )}
+          >
+            {isRailWide ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
+          </button>
         )}
         {allTabs.map(({ tab, label, icon: Icon }) => {
           const isActive = tab === current;
@@ -299,6 +338,8 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
               className={cx(
                 "relative flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-tiny font-medium transition-[background-color,color] md:min-h-12 md:flex-none",
                 tab === "settings" && "md:mt-auto",
+                isWideRail &&
+                  "md:min-h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm",
                 isActive ? "text-primary" : "text-muted hover:text-text md:hover:bg-accent/45",
               )}
             >
@@ -339,6 +380,28 @@ function Shell({ onReplaced }: { onReplaced: (result: StartResult) => void }) {
   );
 }
 
+const RAIL = "inn.rail";
+
+/** Whether the strip on the left shows names beside its icons. Kept on this device. */
+function useRail(): [boolean, (isWide: boolean) => void] {
+  const [isWide, setWide] = useState(() => {
+    try {
+      return localStorage.getItem(RAIL) === "wide";
+    } catch {
+      return false;
+    }
+  });
+  const change = (next: boolean) => {
+    setWide(next);
+    try {
+      localStorage.setItem(RAIL, next ? "wide" : "narrow");
+    } catch {
+      // Without storage the choice only lasts until this page closes.
+    }
+  };
+  return [isWide, change];
+}
+
 type ScreenProps = { place: Place; onReplaced: (result: StartResult) => void };
 
 /** Left alone while a finger pulls it aside, or the marks of its tabs would lag behind it. */
@@ -357,6 +420,7 @@ const Screen = memo(
         return (
           <StoriesScreen
             storyId={place.tab === "story" ? place.rest[0] : undefined}
+            isNew={place.tab === "stories" && place.rest[0] === "new"}
             isTalking={place.tab === "story" && place.rest[1] === "voice"}
           />
         );

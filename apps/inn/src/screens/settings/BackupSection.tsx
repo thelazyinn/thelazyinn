@@ -167,7 +167,7 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
     const yes = await confirm({
       title: "Delete this safety copy?",
       text: "It can't be brought back.",
-      yes: "Delete",
+      yes: "Delete safety copy",
       isDanger: true,
     });
     if (yes && (await attempt(() => ask("safetyCopies.delete", { id })))) {
@@ -183,7 +183,7 @@ function SafetyCopies({ onReplaced }: { onReplaced: (result: StartResult) => voi
       variant={copies.length === 0 ? "plain" : "card"}
     >
       {copies.length === 0 ? (
-        <p className="text-label leading-snug text-muted">There are none right now.</p>
+        <p className="text-label leading-normal text-muted">There are none right now.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {copies.map((copy) => (

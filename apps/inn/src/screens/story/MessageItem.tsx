@@ -3,9 +3,17 @@ import type { Action, Look, View } from "@thelazyinn/sdk";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
+import { isHandheld } from "../../lib/sizes";
 import { Button, cx, TextArea } from "../../ui/controls";
 import { Avatar, Portrait } from "../../ui/layout";
-import { Sheet } from "../../ui/overlays";
+import {
+  LOSE_CHANGES,
+  menuGroups,
+  type Point,
+  PointMenu,
+  Sheet,
+  useFeedback,
+} from "../../ui/overlays";
 import { timing } from "../../ui/timing";
 import {
   PartSlot,
@@ -25,12 +33,7 @@ import { AddonButtons } from "./AddonBits";
 import { rawTextOf, textOf, useActions } from "./actions";
 import { type Held, HoldMenu } from "./HoldMenu";
 import { useBuzz } from "./haptics";
-import {
-  MessageActionSheet,
-  MessageActions,
-  type Other,
-  useMessageMenuItems,
-} from "./MessageActions";
+import { MessageActions, type Other, readyItems, useMessageMenuItems } from "./MessageActions";
 import { InkDots, Picture } from "./MessageParts";
 import { Prose } from "./Prose";
 import { ReplyProblem } from "./ReplyProblem";
@@ -103,7 +106,8 @@ export const MessageItem = memo(function MessageItem({
   useVersionSlide(message.id);
   const chatStyle: ChatStyle = useSettings()?.chatStyle ?? "bubbles";
   const [isEditing, setEditing] = useState(false);
-  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
+  const [menuAt, setMenuAt] = useState<Point | null>(null);
+  const isTouch = isHandheld();
   const [isNear, rootRef] = useIsNear();
   const isUser = message.role === "user";
   const isLatestReply = isLast && message.role === "assistant" && message.parentMessageId !== null;
@@ -114,7 +118,7 @@ export const MessageItem = memo(function MessageItem({
   const longPressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const didHold = useRef(false);
   useEffect(() => () => clearTimeout(longPressTimer.current), []);
-  const canSwipe = message.versionCount > 1 || isLatestReply;
+  const canSwipe = message.versionCount > 1;
 
   const whenTarget = useMemo<WhenTarget>(
     () => ({
@@ -128,7 +132,6 @@ export const MessageItem = memo(function MessageItem({
   );
 
   const look = useResolvedLook(whenTarget);
-  const actionsHidden = useIsPartHidden("message.actions", whenTarget);
   const isBodyDrawn = useHasPartRules("message.body", whenTarget);
   const isNameDrawn = useHasPartRules("message.name", whenTarget);
   const isPortraitDrawn = useHasPartRules("message.portrait", whenTarget);
@@ -140,7 +143,7 @@ export const MessageItem = memo(function MessageItem({
     isVisible: isNear || isLast,
   });
 
-  const fallbackMenuItems = useMessageMenuItems({
+  const menuItems = useMessageMenuItems({
     message,
     actions,
     isBusy,
@@ -180,7 +183,7 @@ export const MessageItem = memo(function MessageItem({
     const dx = touch.clientX - from.x;
     if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(touch.clientY - from.y) * 2) return;
     const next = message.versionIndex + (dx < 0 ? 1 : -1);
-    if (next < 0 || (next >= message.versionCount && !isLatestReply)) return;
+    if (next < 0 || next >= message.versionCount) return;
     pick(next);
   };
 
@@ -227,16 +230,19 @@ export const MessageItem = memo(function MessageItem({
     );
 
   const isBubbles = chatStyle === "bubbles";
-  // A page and a script have no room between lines, so only the newest reply gets a row there.
-  const hasFooterRow = canSwipe && !isStreaming && (isBubbles || isLast);
+  // A page and a script have no room between lines, so with a mouse only the newest reply gets a
+  // row there. A finger can't hover, so there every message has one.
+  const hasFooterRow =
+    !isStreaming && (isTouch || ((canSwipe || isLatestReply) && (isBubbles || isLast)));
+  const hasOnlyMore = isTouch && !isLast;
   const versions = (
     <PartSlot part="message.versions" when={whenTarget} messageId={message.id} lazy>
       <Versions
         index={message.versionIndex}
         count={message.versionCount}
-        canWriteNew={isLatestReply}
         isDisabled={isBusy}
         onPick={pick}
+        onWriteNew={isLatestReply ? () => pick(message.versionCount) : undefined}
         onContinue={canContinue ? () => actions.continueReply(message) : undefined}
       />
     </PartSlot>
@@ -253,44 +259,47 @@ export const MessageItem = memo(function MessageItem({
         others={others}
         onEdit={() => setEditing(true)}
         isInRow={hasFooterRow}
+        isShort={hasOnlyMore}
         className={className}
       />
     </PartSlot>
   );
-  const footer = isEditing ? null : !hasFooterRow ? (
-    <div className="relative z-10 h-0 font-sans">
+  const footer =
+    isEditing || (isTouch && isStreaming) ? null : !hasFooterRow ? (
+      <div className="relative z-10 h-0 font-sans">
+        <div
+          className={cx(
+            "absolute -top-2.5 right-2 flex items-center",
+            !isBubbles &&
+              message.versionCount > 1 &&
+              "rounded-button border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100",
+          )}
+        >
+          {!isBubbles && message.versionCount > 1 && !isStreaming ? (
+            <>
+              {versions}
+              {messageActions()}
+            </>
+          ) : (
+            messageActions(
+              "rounded-button border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
+            )
+          )}
+        </div>
+      </div>
+    ) : (
       <div
         className={cx(
-          "absolute -top-2.5 right-2 flex items-center",
-          !isBubbles &&
-            message.versionCount > 1 &&
-            "rounded-button border border-hairline bg-card opacity-0 shadow-[var(--shadow-card)] transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:sr-only [@media(hover:none)]:focus-within:not-sr-only",
+          "mt-0.5 flex min-h-7 items-center gap-2 font-sans",
+          isBubbles && isUser ? "justify-end" : "justify-between",
+          !isBubbles && "-ml-1.5",
+          !isBubbles && hasOnlyMore && "-mt-1.5 -mb-2",
         )}
       >
-        {!isBubbles && message.versionCount > 1 && !isStreaming ? (
-          <>
-            {versions}
-            {messageActions()}
-          </>
-        ) : (
-          messageActions(
-            "rounded-button border border-hairline bg-card shadow-[var(--shadow-card)] max-md:opacity-0 max-md:group-focus-within:opacity-100 max-md:group-hover:opacity-100 max-md:has-[[data-popup-open]]:opacity-100",
-          )
-        )}
+        {versions}
+        {messageActions()}
       </div>
-    </div>
-  ) : (
-    <div
-      className={cx(
-        "mt-0.5 flex min-h-7 items-center gap-2 font-sans",
-        isBubbles && isUser ? "justify-end" : "justify-between",
-        !isBubbles && "-ml-1.5",
-      )}
-    >
-      {versions}
-      {messageActions()}
-    </div>
-  );
+    );
 
   const extras = (
     <>
@@ -339,6 +348,7 @@ export const MessageItem = memo(function MessageItem({
           target.closest<HTMLElement>("[data-hold]") ??
           article.querySelector<HTMLElement>("[data-hold]") ??
           article;
+        if (!plainText && menuGroups(readyItems(menuItems)).length === 0) return;
         didHold.current = true;
         swipe.current = null;
         buzz(12);
@@ -366,11 +376,13 @@ export const MessageItem = memo(function MessageItem({
       onTouchEnd(event);
     },
     onContextMenu: (event: React.MouseEvent) => {
-      const isTouch = window.matchMedia("(hover: none)").matches;
-      if (isTouch && !isEditing) return event.preventDefault();
-      if (!actionsHidden) return;
+      if (isEditing) return;
+      if (isTouch) return event.preventDefault();
+      // The browser's own menu copies a selection, opens links and saves pictures.
+      const isOwn = (event.target as Element).closest("a, img, input, textarea, iframe");
+      if (isOwn || isStreaming || window.getSelection()?.toString()) return;
       event.preventDefault();
-      setMenuSheetOpen(true);
+      setMenuAt({ x: event.clientX, y: event.clientY });
     },
   };
 
@@ -495,7 +507,7 @@ export const MessageItem = memo(function MessageItem({
               <Peekable
                 name={name}
                 onPeek={peek}
-                className="max-md:absolute max-md:top-0 max-md:left-0 md:mt-4.5"
+                className="max-md:absolute max-md:top-0 max-md:left-0 md:relative md:mt-4.5"
               >
                 <Portrait
                   name={name}
@@ -642,7 +654,7 @@ export const MessageItem = memo(function MessageItem({
       {held && (
         <HoldMenu
           held={held}
-          items={fallbackMenuItems}
+          items={readyItems(menuItems)}
           onSelectText={plainText ? () => setSelecting(true) : undefined}
           onClose={closeHold}
         />
@@ -652,13 +664,8 @@ export const MessageItem = memo(function MessageItem({
           {plainText}
         </p>
       </Sheet>
-      {actionsHidden && (
-        <MessageActionSheet
-          isOpen={menuSheetOpen}
-          onClose={() => setMenuSheetOpen(false)}
-          title={name}
-          items={fallbackMenuItems}
-        />
+      {!isTouch && (
+        <PointMenu at={menuAt} items={readyItems(menuItems)} onClose={() => setMenuAt(null)} />
       )}
     </>
   );
@@ -682,7 +689,7 @@ function Peekable({
       aria-label={`Look at ${name}`}
       onClick={onPeek}
       className={cx(
-        "flex shrink-0 rounded-part transition-transform duration-(--inn-time-pop) ease-spring hover:scale-105 active:scale-95",
+        "flex shrink-0 rounded-part after:absolute after:-inset-1 touch:after:-inset-2.5 transition-transform duration-(--inn-time-pop) ease-spring hover:scale-105 active:scale-95",
         className,
       )}
     >
@@ -707,7 +714,7 @@ function NameTag({
       aria-label={`Look at ${name}`}
       onClick={onPeek}
       className={cx(
-        "min-w-0 wrap-anywhere text-left underline decoration-transparent underline-offset-3 transition-colors hover:decoration-current",
+        "relative min-w-0 wrap-anywhere text-left underline touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-2 decoration-transparent underline-offset-3 transition-colors hover:decoration-current",
         className,
       )}
     >
@@ -934,8 +941,13 @@ function Editor({
   onClose: () => void;
   onSave: (text: string, resend: boolean) => Promise<boolean>;
 }) {
-  const [text, setText] = useState(rawTextOf(message));
+  const { confirm } = useFeedback();
+  const before = rawTextOf(message);
+  const [text, setText] = useState(before);
   const [isBusy, setBusy] = useState(false);
+  const cancel = async () => {
+    if (text === before || (await confirm(LOSE_CHANGES))) onClose();
+  };
   const save = async (resend: boolean) => {
     setBusy(true);
     const done = await onSave(text, resend);
@@ -951,10 +963,10 @@ function Editor({
         autoFocus
         className="font-reading text-[length:var(--inn-input-size)] leading-[var(--inn-line-height)]"
         onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => event.key === "Escape" && onClose()}
+        onKeyDown={(event) => event.key === "Escape" && void cancel()}
       />
       <div className="flex flex-wrap justify-end gap-1.5">
-        <Button look="quiet" size="sm" onClick={onClose}>
+        <Button look="quiet" size="sm" onClick={() => void cancel()}>
           Cancel
         </Button>
         {message.role === "user" && (

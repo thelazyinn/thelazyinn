@@ -80,7 +80,7 @@ function NotReady({ canSpeak, onClose }: { canSpeak: boolean; onClose: () => voi
         </IconButton>
       </div>
       <div className="m-auto flex max-w-sm flex-col items-center gap-4 p-6 text-center">
-        <p className="font-reading text-2xl leading-snug text-balance">
+        <p className="font-reading text-2xl leading-normal text-balance">
           {canSpeak ? "Nobody can hear you yet" : "Nobody here has a voice yet"}
         </p>
         <p className="text-sm text-muted text-pretty">
@@ -90,7 +90,7 @@ function NotReady({ canSpeak, onClose }: { canSpeak: boolean; onClose: () => voi
           // biome-ignore lint/a11y/noAutofocus: the only thing to do here
           autoFocus
           className="rounded-full bg-text px-5 py-2.5 text-sm font-semibold text-bg"
-          href={href("settings", "models", "voice")}
+          href={href("settings", "voice")}
         >
           Choose them in Settings
         </a>
@@ -259,7 +259,7 @@ function Room({ chatId, meta, messages, onClose }: Props) {
                 exit={{ opacity: 0 }}
                 className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center"
               >
-                <p className="font-reading text-xl leading-snug text-balance">{problem.title}</p>
+                <p className="font-reading text-xl leading-normal text-balance">{problem.title}</p>
                 <p className="text-sm text-muted text-pretty">{problem.help}</p>
                 <button
                   type="button"

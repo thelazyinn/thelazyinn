@@ -214,7 +214,7 @@ async function fillStorage(page, storage) {
 
 /** Presses "Sync now" and waits until there is nothing left to send. */
 async function syncNow(page) {
-  await page.go("settings/sync");
+  await page.go("settings/backup");
   await page.click("Sync now");
   await waitUntil("sync to finish", () =>
     page.evaluate(`(() => {
@@ -274,16 +274,16 @@ async function conflict(first, second, secondStorage, secondName) {
   await describe(first, "Rows at night.");
   await syncNow(first);
   secondStorage.offline(false);
-  await second.go("settings/sync");
+  await second.go("settings/backup");
   await comeBack(second);
   await second.waitForText("Changed on two devices");
   await second.click("Keep this device's");
   await syncNow(second);
   // The first device takes the answer without being asked, and says so.
-  await first.go("settings/sync");
+  await first.go("settings/backup");
   await first.click("Sync now");
   await shows(first, "Sleeps by day.");
-  await first.go("settings/sync");
+  await first.go("settings/backup");
   assert.ok(
     !(await first.text()).includes("Changed on two devices"),
     `${secondName}'s choice is applied without a question`,
@@ -328,7 +328,7 @@ async function storyConflict(first, second, story, secondStorage) {
 
 /** With the switch on, a key for a service on this machine still stays here, and out of storage. */
 async function keysStayHome(first, second, bucket) {
-  await first.go("settings/sync");
+  await first.go("settings/backup");
   await first.click("Sync API keys and addon secrets");
   await syncNow(first);
   await comeBack(second);
@@ -343,7 +343,7 @@ async function keysStayHome(first, second, bucket) {
 }
 
 async function setUp(page, storage, password) {
-  await page.go("settings/sync");
+  await page.go("settings/backup");
   await page.click("Set up sync");
   await fillStorage(page, storage);
   await page.waitForText("Nothing is synced in");
@@ -451,7 +451,7 @@ try {
     await second.waitForText("Found your sync");
     assert.ok(!(await second.text()).includes("Sync password"));
 
-    await first.go("settings/sync");
+    await first.go("settings/backup");
     await first.click("Add a password");
     await first.type("Sync password", SYNC_PASSWORD);
     await first.type("Sync password again", SYNC_PASSWORD);
@@ -489,7 +489,7 @@ try {
     await firstStart(second, ai, KEY);
     await sendMessage(second, ai, "Is the tide in?", "Not ", "yet.");
     await chooseHelper(second);
-    await second.go("settings/sync");
+    await second.go("settings/backup");
     await second.click("Set up sync");
     await joinSync(second, toSecond, "Kitchen");
     // Both chose their models on their own, so joining asks which to use.
@@ -514,12 +514,12 @@ try {
     await conflict(first, second, toSecond, "Kitchen");
     await storyConflict(first, second, story, toSecond);
 
-    await first.go("settings/sync");
+    await first.go("settings/backup");
     await first.click("Remove", "button");
     await first.waitForText("Remove Kitchen?");
     await first.click("Remove", "[role=dialog] button");
-    await first.waitForText("Kitchen removed");
-    await second.go("settings/sync");
+    await first.waitForText("No other device yet");
+    await second.go("settings/backup");
     await comeBack(second);
     await second.waitForText("Sync was turned off on this device");
     await hasStory(second, "Not yet.");

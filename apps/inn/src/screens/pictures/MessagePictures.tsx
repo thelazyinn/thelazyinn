@@ -14,6 +14,7 @@ import { useSettings } from "../../lib/settings";
 import { Button, Field, Segments, TextArea } from "../../ui/controls";
 import { Unfold } from "../../ui/motion";
 import { Sheet, useFeedback } from "../../ui/overlays";
+import { glide } from "../../ui/timing";
 import { COUNTDOWN_MS, type Job, pictureJobs, usePictureJobs } from "./jobs";
 import { groupByMessage, SIZES, type Stage, stageText } from "./logic";
 import { Mosaic, pictureBox, RATIO } from "./Mosaic";
@@ -105,7 +106,7 @@ function JobSlot({ job, size: usual }: { job: Job; size: PictureSize }) {
     setEditing(true);
   };
   useEffect(() => {
-    slot.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    slot.current?.scrollIntoView({ block: "nearest", behavior: glide() });
   }, []);
 
   if (job.phase === "failed") {
@@ -167,7 +168,7 @@ function Label({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <p
       role="status"
-      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-button bg-bg/75 px-3 py-1.5 text-xs font-medium text-text shadow-sm backdrop-blur-md"
+      className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-button bg-bg px-3 py-1.5 text-xs font-medium text-text shadow-sm"
     >
       <span className="motion-safe:animate-pulse">{text}</span>
       {children}
@@ -184,7 +185,9 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
   const left = Math.max(0, job.paintAt - now);
   return (
     <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
-      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
+      <p className="line-clamp-4 text-label leading-normal text-text">
+        {job.draft?.request.prompt}
+      </p>
       <div className="h-0.5 overflow-hidden rounded-full bg-accent">
         <div
           className="h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-linear"
@@ -213,7 +216,9 @@ function Waiting({ job, onPause }: { job: Job & { phase: "waiting" }; onPause: (
 function Paused({ job, onEdit }: { job: Job; onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-card border border-hairline bg-surface px-3.5 py-3 touch:px-4">
-      <p className="line-clamp-4 text-label leading-snug text-text">{job.draft?.request.prompt}</p>
+      <p className="line-clamp-4 text-label leading-normal text-text">
+        {job.draft?.request.prompt}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">Paused</span>
         <div className="flex gap-1.5">
@@ -353,7 +358,7 @@ function Description({ request }: { request: StoredPicture["request"] }) {
   return (
     <section
       aria-label="Description"
-      className="mb-4 flex flex-col gap-2 rounded-card border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-snug touch:px-4"
+      className="mb-4 flex flex-col gap-2 rounded-card border border-hairline bg-surface px-3.5 py-3 font-sans text-label leading-normal touch:px-4"
     >
       <p className="whitespace-pre-wrap break-words select-text">{request.prompt}</p>
       {request.leaveOut && (
@@ -414,7 +419,7 @@ function Viewer({
     const yes = await confirm({
       title: "Remove this picture?",
       text: "It is deleted from the story. This can't be undone.",
-      yes: "Remove",
+      yes: "Remove picture",
       isShared: true,
       isDanger: true,
     });
