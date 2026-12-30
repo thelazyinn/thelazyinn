@@ -37,13 +37,21 @@ function phoneSpeakers() {
     newContext: (options) => new AudioContext(options),
     newElement: () => new Audio(),
     isHidden: () => document.visibilityState === "hidden",
+    needsTap: !isIosApp(),
   });
+  for (const tap of ["touchend", "click", "keydown"]) {
+    document.addEventListener(tap, phone.tapped, { capture: true, passive: true });
+  }
   document.addEventListener("visibilitychange", phone.visibilityChanged);
   return phone;
 }
 
+/** Every browser on an iPhone or iPad is Safari inside. A Mac has it too, but no touch screen. */
+const isOnIphone = () =>
+  isIosApp() || ("audioSession" in navigator && navigator.maxTouchPoints > 0);
+
 export const openSpeaker: OpenSpeaker = (options, onLost) =>
-  isIosApp() ? phoneSpeakers().open(options, onLost) : plainSpeaker(new AudioContext(options));
+  isOnIphone() ? phoneSpeakers().open(options, onLost) : plainSpeaker(new AudioContext(options));
 
 /** After the microphone, an iPhone's output may be dead without saying so. */
 export function refreshSound(): void {

@@ -20,6 +20,8 @@ type Deps = {
   newContext: (options?: AudioContextOptions) => AudioContext;
   newElement: () => Element;
   isHidden: () => boolean;
+  /** Safari starts a sound for the first time only in a tap. The app may do it whenever it likes. */
+  needsTap: boolean;
 };
 type Open = {
   context: AudioContext;
@@ -33,7 +35,7 @@ type Open = {
 };
 
 /**
- * Everything that sounds in the iPhone app.
+ * Everything that sounds on an iPhone, in the app and in the browser.
  *
  * WebKit shows any running context that leads to its own destination in the Dynamic Island and on
  * the lock screen. One that leads to a media stream isn't shown, and the silent switch doesn't mute
@@ -42,7 +44,7 @@ type Open = {
  * Contexts of one rate share one output of the phone. When iOS stops it, they still say they run,
  * and `resume` does nothing. Only their clocks tell, and only stopping all of them starts it again.
  */
-export function createPhoneSpeakers({ newContext, newElement, isHidden }: Deps) {
+export function createPhoneSpeakers({ newContext, newElement, isHidden, needsTap }: Deps) {
   const all = new Set<Open>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let refreshing: Promise<void> | undefined;
@@ -91,11 +93,15 @@ export function createPhoneSpeakers({ newContext, newElement, isHidden }: Deps) 
     let isStuck = false;
     for (const one of all) {
       if (!one.isWanted) continue;
-      if (one.context.currentTime !== one.clock && !one.element.paused) {
+      // Starting everything again wouldn't help, and would interrupt the others.
+      if (needsTap && one.context.state === "suspended") {
+        watchAgain(one);
+      } else if (one.context.currentTime !== one.clock && !one.element.paused) {
         watchAgain(one);
         one.tries = 0;
       } else if (performance.now() - one.since > STUCK_AFTER) {
         if (one.tries >= TRIES) {
+          if (needsTap && one.element.paused) continue;
           forget(one);
           one.onLost(new SoundLostError());
           continue;
@@ -159,6 +165,16 @@ export function createPhoneSpeakers({ newContext, newElement, isHidden }: Deps) 
       };
     },
     refresh,
+    /** Starts what the browser held back until now. */
+    tapped() {
+      for (const one of all) {
+        if (!one.isWanted) continue;
+        if (one.context.state === "running" && !one.element.paused) continue;
+        one.tries = 0;
+        watchAgain(one);
+        start(one);
+      }
+    },
     /** Nothing sounds while the person is away, and all of it starts afresh when they are back. */
     visibilityChanged() {
       if (isHidden()) {

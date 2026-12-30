@@ -10,26 +10,33 @@ afterEach(() => vi.useRealTimers());
  * An iPhone's sound: every context shares one output. Once iOS stops it, contexts still say they
  * run, and it starts again only after all of them have stopped.
  */
-function phone() {
+function phone({ needsTap = false } = {}) {
   const contexts: ReturnType<typeof newContext>[] = [];
   const elements: ReturnType<typeof newElement>[] = [];
   let isDead = false;
   let isBroken = false;
   let isHidden = false;
+  let isTapping = false;
   const newContext = () => {
     const stream = {};
     const context = {
       currentTime: 0,
       state: "suspended",
+      isAllowed: !needsTap,
+      suspended: 0,
       destination: { name: "destination" },
       stream,
       connected: [] as unknown[],
       resume: async () => {
+        context.isAllowed ||= isTapping;
+        // Without a tap, Safari never answers.
+        if (!context.isAllowed) return new Promise<void>(() => {});
         if (context.state === "running") return;
         if (!contexts.some(({ state }) => state === "running")) isDead = isBroken;
         context.state = "running";
       },
       suspend: async () => {
+        context.suspended += 1;
         context.state = "suspended";
       },
       close: async () => {
@@ -68,6 +75,7 @@ function phone() {
     newContext: () => newContext() as unknown as AudioContext,
     newElement: () => newElement() as unknown as HTMLAudioElement,
     isHidden: () => isHidden,
+    needsTap,
   });
   return {
     speakers,
@@ -76,6 +84,12 @@ function phone() {
     stopOutput(forGood = false) {
       isDead = true;
       isBroken = forGood;
+    },
+    tap(press: () => void = () => {}) {
+      isTapping = true;
+      press();
+      speakers.tapped();
+      isTapping = false;
     },
     show(isShown: boolean) {
       isHidden = !isShown;
@@ -174,5 +188,49 @@ describe("the sound of the iPhone app", () => {
     expect(contexts[0]?.state).toBe("closed");
     player.unlock();
     expect(contexts).toHaveLength(2);
+  });
+});
+
+describe("the sound in an iPhone's browser", () => {
+  it("waits for a tap when the browser asks for one, and leaves other sounds alone", async () => {
+    const { speakers, contexts, tap } = phone({ needsTap: true });
+    const onLost = vi.fn();
+    tap(() => speakers.open(undefined, onLost).wake());
+    speakers.open(undefined, onLost).wake();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(contexts.map(({ state }) => state)).toEqual(["running", "suspended"]);
+    expect(contexts[0]?.suspended).toBe(0);
+    tap();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(contexts.map(({ state }) => state)).toEqual(["running", "running"]);
+    expect(onLost).not.toHaveBeenCalled();
+  });
+
+  it("doesn't start by a tap what was put to rest", async () => {
+    const { speakers, contexts, tap } = phone({ needsTap: true });
+    const speaker = speakers.open(undefined, () => {});
+    speaker.wake();
+    speaker.rest();
+    tap();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(contexts[0]?.state).toBe("suspended");
+  });
+
+  it("waits for a tap when the element is refused", async () => {
+    const { speakers, contexts, elements, tap } = phone({ needsTap: true });
+    const onLost = vi.fn();
+    tap(() => speakers.open(undefined, onLost).wake());
+    const element = elements[0];
+    if (!element) throw new Error("There is no element");
+    const play = element.play;
+    element.play = () => Promise.reject(new DOMException("", "NotAllowedError"));
+    element.pause();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onLost).not.toHaveBeenCalled();
+    element.play = play;
+    tap();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(element.paused).toBe(false);
+    expect(contexts[0]?.state).toBe("running");
   });
 });
