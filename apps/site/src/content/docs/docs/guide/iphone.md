@@ -22,7 +22,7 @@ With a free Apple ID, Apple lets an app you install this way run for **7 days**.
      https://thelazyinn.app/altstore.json
      ```
 
-3. Find **The LazyInn** in the source and tap **Free** or **Get**.
+3. Find **The Lazy Inn** in the source and tap **Free** or **Get**.
 
 You can also download the `.ipa` file from [the download page](/download) and open it with either tool. Then new versions don’t show up by themselves.
 
@@ -39,6 +39,6 @@ Update over the app you have. Deleting it first deletes your stories too.
 - **A free Apple ID holds three apps** installed this way at a time, and AltStore or SideStore is one of them.
 - **Back:** swipe from the left edge of the screen.
 - **iCloud and computer backups** leave out your stories, pictures and keys. To keep them safe, make a [backup](/docs/guide/backups-and-devices) or turn on [sync](/docs/guide/sync).
-- **Backup files** you make land in the **Files** app, under **On My iPhone → The LazyInn**. iCloud and computer backups do include those files. They hold your stories, but never your keys.
+- **Backup files** you make land in the **Files** app, under **On My iPhone → The Lazy Inn**. iCloud and computer backups do include those files. They hold your stories, but never your keys.
 - **When you leave the app during a reply,** iPhone gives it about half a minute to finish. On iOS 26 and newer it can ask for longer, and iPhone shows the progress. If iPhone stops it anyway, what had arrived is kept.
 - **Notifications** when a reply is ready: turn them on in **Settings → This app**.

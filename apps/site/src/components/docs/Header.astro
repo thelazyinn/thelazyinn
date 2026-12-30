@@ -146,6 +146,12 @@ const isCurrent = (href: string) =>
   summary::-webkit-details-marker {
     display: none;
   }
+  @media (pointer: coarse) {
+    .menu summary {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
   summary:hover,
   .menu[open] summary {
     color: var(--inn-text);

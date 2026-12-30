@@ -94,11 +94,10 @@ const { current } = Astro.props;
     transition: color 160ms var(--ease-out);
   }
   .inline a:not(.btn):hover,
-  .inline a[aria-current="page"] {
+  .inline a:not(.btn)[aria-current="page"] {
     color: var(--inn-text);
   }
   .inline .btn {
-    gap: 0.5rem;
     margin-left: 0.5rem;
   }
   @media (min-width: 48rem) {
@@ -111,6 +110,12 @@ const { current } = Astro.props;
   }
   .menu {
     position: relative;
+  }
+  @media (pointer: coarse) {
+    .menu summary {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
   }
   summary {
     display: grid;

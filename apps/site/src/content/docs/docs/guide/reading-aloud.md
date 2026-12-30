@@ -8,18 +8,23 @@ The Lazy Inn can read your story to you. It is off until you choose a model for 
 ## Quick start
 
 1. Connect a service that has voices: **OpenRouter**, **NanoGPT**, **Google Gemini**, **ElevenLabs**, or a server of your own that copies OpenAI’s speech address.
-2. Open **Settings → Models → Voice** and choose a model under **Reading aloud**.
+2. Open **Settings → Voice** and choose a model under **Reading aloud**.
 3. Set your **Language**, and pick a **Usual voice**.
 4. In a story, press **Read aloud** under a reply.
 
 ## The controls
 
-**Controls while it reads**, in **Settings → Appearance → Voice**, has two places:
+**Controls while it reads**, in **Settings → Voice**, has two places:
 
 - **In the message**: along the bottom of the message being read. When you scroll away, small controls float above the text box, and pressing the picture takes you back.
 - **Above the text box**: a bar that is always in the same place, whatever you scroll to.
 
-There you also choose what moves with the voice: **Ribbons**, **Glow**, **Silk** or **Prism**.
+There you also choose what moves with the voice:
+
+- **Ribbons**: soft bands that fold over each other.
+- **Glow**: light that rises from the bottom of the message or the text box, behind the words.
+- **Silk**: sheets that slide over each other.
+- **Prism**: colours that turn bright where they cross.
 
 ## Voices
 

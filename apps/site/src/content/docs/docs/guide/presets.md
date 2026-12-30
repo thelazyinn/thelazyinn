@@ -40,7 +40,7 @@ When a story starts with the built-in preset, the AI reads the card, your person
 
 - What you set yourself is never touched.
 - Nothing changes by itself later in the story.
-- Turn it off with **Set stories up from the card** in **Settings → Models**.
+- Turn it off with **Set stories up from the card** in **Settings → Writing**.
 
 ## Your own presets
 

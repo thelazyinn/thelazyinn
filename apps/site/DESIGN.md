@@ -12,10 +12,10 @@ Scene colours (`--lamp`, `--sky-top`, `--wall`, `--roof` and friends) are derive
 
 | Role | Font | Notes |
 | :--- | :--- | :--- |
-| Display (h1) | Lora, upright | `clamp(2.75rem, 8.4vw, 6rem)`, tracking -0.035em |
-| Headings (h2) | Lora, italic | `text-wrap: balance` |
-| Story text, body | Lora | 1.0625rem, line height 1.65 (light) or 1.72 (dark) |
-| Interface text, buttons, labels | Plus Jakarta Sans | 0.8125rem and up |
+| Display (h1) | Literata, upright | `clamp(2.75rem, 8.4vw, 6rem)`, tracking -0.035em |
+| Headings (h2) | Literata, italic | `text-wrap: balance` |
+| Story text, body | Literata | 1.0625rem, line height 1.65 (light) or 1.72 (dark) |
+| Interface text, buttons, labels | Nunito Sans | 0.8125rem and up |
 
 Measure stays between 45 and 75 characters. Numbers use `tabular-nums`.
 

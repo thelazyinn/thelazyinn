@@ -79,4 +79,4 @@ When you add or edit a character, a small model reads the card and notes two thi
 - A tag such as **NSFW** or **18+** on the card always counts. If the check misses a card, add the tag yourself.
 - Cards you had before, and cards that arrive through sync, are read on their own only if you have a decision model. Without one, a card is read when you edit it or, with mature content on, when a story with it needs the answer.
 - With only a main model, it reads every card you import. That is one small request per card, or a few for a very long one.
-- To stop the checks, turn off **Check cards for NSFW and age** in **Settings → Models**. Sexual scenes then stay off in stories with anyone who hasn't been checked.
+- To stop the checks, turn off **Check cards for NSFW and age** in **Settings → Writing**. Sexual scenes then stay off in stories with anyone who hasn't been checked.

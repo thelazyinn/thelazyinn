@@ -1,6 +1,6 @@
 ---
 title: Appearance
-description: Change how stories look and feel, with layout, colours, fonts and vibration.
+description: Change how stories look and feel, with layout, colours and fonts.
 ---
 
 ## Quick start
@@ -11,7 +11,7 @@ Open **Settings → Appearance** and choose:
 2. A **color theme**, and light, dark, or the same as your device.
 3. A **story typeface** and **text size** that are easy to read.
 
-They are under **Theme** and **Chat**. **Voice** has the moving lines you see while the app speaks or listens. Everything changes at once, so you can try things out.
+They are under **Theme** and **Chat**. Everything changes at once, so you can try things out.
 
 ## Chat layout
 
@@ -27,7 +27,7 @@ In a story with several characters, each one has a soft color of its own: on the
 
 **Conversation width** makes the reading column narrower or wider on big screens.
 
-## How new replies appear
+## How replies appear
 
 - **Instant** shows words as they come.
 - **By word** brings them in one after another at a steady pace.
@@ -52,21 +52,6 @@ The app’s own text and your story’s text are set apart.
 
 **Interface density** changes menus, lists and buttons. **Default** is the middle one, **Compact** fits more on the screen, and **Relaxed** has larger text and much more space. Each is tuned for phones, tablets and computers.
 
-For stories you can change the typeface, size, line spacing and the gap between paragraphs, each with a way back to the usual. The usual depends on the device: 17 on phones, 18 on tablets and 15 on computers.
-
-## Voice
-
-While the app [reads to you](/docs/guide/reading-aloud) or [writes down what you say](/docs/guide/dictation), something on screen moves with the voice. Choose how it looks:
-
-- **Ribbons**: soft bands that fold over each other.
-- **Glow**: light that rises from the bottom of the message or the text box, behind the words.
-- **Silk**: sheets that slide over each other.
-- **Prism**: colours that turn bright where they cross.
-
-You can also choose whether the reading controls sit in the message or above the text box.
-
-## Vibration
-
-**Off**, **Subtle** (a tick when a reply starts and a tap when it’s done) or **Organic** (light taps that follow the words). It works in the Android and iPhone apps, and in browsers that support it.
+For stories you can change the typeface, size, line spacing and the gap between paragraphs, each with a way back to the usual. The usual depends on the device: 17 on phones, 18 on tablets and 15 on computers. If you set larger or smaller text on your device, the app starts from that.
 
 Most of these choices stay on this device, so your phone and computer can look different.

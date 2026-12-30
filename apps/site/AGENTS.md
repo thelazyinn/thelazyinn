@@ -19,7 +19,7 @@ Package-specific rules for `apps/site`.
 - **No app-window chrome** (title bar, traffic-light dots). App pieces are plain pages with a storybook title.
 - **Dark only:** there is no light mode. Looks change the night's colours, nothing more.
 - **Subtle motion only:** windows lighting, twinkling stars, pointer and scroll parallax in the hero, fade-up reveals, section reactions driven by `--p` and `--s`. Never call `scrollIntoView` from scroll handlers: it cancels the browser's smooth scroll. Everything is skipped under `prefers-reduced-motion`, and pages read fully without the script.
-- **Type:** Lora for the story and headings, Plus Jakarta Sans for interface text. Body is at least 1rem, headings use `text-wrap: balance`.
+- **Type:** Literata for the story and headings, Nunito Sans for interface text. Body is at least 1rem, headings use `text-wrap: balance`.
 - **Brand name:** write `The&nbsp;Lazy&nbsp;Inn` inside `translate="no"`. Use curly quotes and `…`.
 - **Page colour:** the script in `Base.astro` keeps `<meta name="theme-color">` in step with the chosen look.
 - **Art has no frame:** scenes fade into the page background with masks. No hard-edged blocks of art.

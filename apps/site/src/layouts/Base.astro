@@ -1,9 +1,9 @@
 ---
-import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource-variable/lora";
-import "@fontsource-variable/lora/wght-italic.css";
-import lora from "@fontsource-variable/lora/files/lora-latin-wght-normal.woff2?url";
-import jakarta from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
+import "@fontsource-variable/nunito-sans";
+import "@fontsource-variable/literata";
+import "@fontsource-variable/literata/wght-italic.css";
+import literata from "@fontsource-variable/literata/files/literata-latin-wght-normal.woff2?url";
+import nunito from "@fontsource-variable/nunito-sans/files/nunito-sans-latin-wght-normal.woff2?url";
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
@@ -26,8 +26,8 @@ const early = `(function(){var d=document.documentElement,t;try{t=localStorage.g
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="preload" href={lora} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={jakarta} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={literata} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={nunito} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#1a1511" />
     <title>{title}</title>
     <meta name="description" content={description} />

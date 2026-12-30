@@ -83,7 +83,7 @@ Every GitHub Release ships with `SHA256SUMS.txt` on the [Releases page](https://
 
 - **macOS:** Builds are currently ad-hoc signed rather than notarized. If Gatekeeper blocks first launch, open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine "/Applications/The LazyInn.app"`.
 - **Windows:** Installers are not yet Authenticode-signed. If SmartScreen appears, click **More info → Run anyway**.
-- **Android:** APKs are release-signed. If Google Play Protect warns about direct sideloading, tap **More details → Install anyway**. On first in-app update, Android will ask you to allow *Install unknown apps* for The LazyInn.
+- **Android:** APKs are release-signed. If Google Play Protect warns about direct sideloading, tap **More details → Install anyway**. On first in-app update, Android will ask you to allow *Install unknown apps* for The Lazy Inn.
 - **iPhone & iPad:** The app is unsigned, and AltStore or SideStore signs it with your own Apple ID. With a free one it has to be renewed every 7 days, which both tools do for you.
 
 See the [Troubleshooting guide](https://thelazyinn.app/docs/guide/troubleshooting) for more details.

@@ -11,7 +11,7 @@ This is on for all stories, old ones too.
 
 1. Choose a cheap **Helper model** in [Settings → Models](/docs/guide/models). It writes the memories.
 2. Write your story. While it still fits, nothing changes.
-3. Press the small ring in the message box to see how full the memory is and **What it remembers**.
+3. Press the small ring in the message box. It opens **Memory** in the side panel, with how full it is and **What it remembers**.
 4. Pin the memories that matter most.
 
 ## What it remembers
@@ -47,7 +47,7 @@ Press it. The app is asking about the cost, or something went wrong and it says 
 
 ## Memory limit
 
-The AI reads up to 100,000 tokens, or less if the model can’t hold that much. You can set another **Memory limit** for one story under **Size and settings**, or for a model in **Settings → Models**. A smaller limit makes each reply cheaper, but more of the story is remembered instead of read word for word.
+The AI reads up to 100,000 tokens, or less if the model can’t hold that much. You can set another **Memory limit** for one story under **Memory** in its side panel, or for a model in **Settings → Models**. A smaller limit makes each reply cheaper, but more of the story is remembered instead of read word for word.
 
 ## Choosing where the AI starts reading
 
@@ -55,14 +55,14 @@ Open a message’s menu and choose **Start the AI’s memory here**. Nothing bef
 
 ## Turning it off
 
-- **For all stories:** turn off **Remember long stories** in **Settings → Models**.
-- **For one story:** press the ring, open **Size and settings**, and set **When this story grows too long** to **Don’t remember it**.
+- **For all stories:** turn off **Remember long stories** in **Settings → Writing**.
+- **For one story:** press the ring, and under **Size** set **When this story grows too long** to **Don’t remember it**.
 
 Without it, a story that no longer fits needs a higher limit, or you can turn on **Leave out the oldest messages by itself**.
 
 ## Notes and lorebooks
 
-- **Notes** in the [side panel](/docs/guide/story-panel) are read with every message. Use them for what must never be forgotten.
+- **Notes**, under **Memory** in the [side panel](/docs/guide/story-panel) are read with every message. Use them for what must never be forgotten.
 - **[Lorebooks](/docs/guide/lorebooks)** bring back facts about your world when they come up.
 - **See what the AI was sent** shows exactly what it read for the last reply.
 
