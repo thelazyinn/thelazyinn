@@ -1,0 +1,591 @@
+/* The landing page: the rooms, the signs and tags in them, and the books on the shelf. */
+.words {
+  background: var(--paint);
+  color: var(--cream);
+  padding: 6rem clamp(1.25rem, 6vw, 6rem) 3rem;
+}
+.words[data-room="hallway"],
+.words[data-room="studio"],
+.words[data-room="morning"] {
+  color: var(--ink);
+}
+.words > * + * {
+  margin-top: 1rem;
+}
+.words h1,
+.words h2 {
+  max-width: 13em;
+  font: 400 clamp(2.25rem, min(4.3vw, 7.4vh), 4.75rem) / 1.03 var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.words p {
+  max-width: 36ch;
+  font-size: clamp(1.0625rem, 1.35vw, 1.375rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.words .more {
+  font-size: 1rem;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.note:not(.told) {
+  display: none;
+}
+.words .note {
+  width: fit-content;
+  padding: 0.625rem 1.125rem;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1rem;
+  clip-path: var(--cut);
+}
+.still {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stop,
+.rooms,
+.listen,
+.tag,
+canvas {
+  display: none;
+}
+
+.js #book {
+  --stay: 1.55;
+  position: relative;
+  height: calc((var(--rooms) - 1) * var(--stay) * 100svh + 100svh);
+}
+.js .stop {
+  position: absolute;
+  display: block;
+  top: calc(var(--i) * var(--stay) * 100svh + 8svh);
+}
+.js #stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: #2b4263;
+}
+.js canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.js .still {
+  display: none;
+}
+.js .words {
+  position: absolute;
+  z-index: 2;
+  top: clamp(5.25rem, 12.5vh, 8.5rem);
+  left: clamp(1.25rem, 6vw, 7rem);
+  width: min(34vw, 34rem);
+  padding: 0;
+  background: none;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 50%;
+}
+.js .words[data-room="door"] {
+  opacity: 1;
+}
+.js .words.here :is(a, .note) {
+  pointer-events: auto;
+}
+
+/* Clear buttons lie over the drawings, so a mouse, a finger, a key and a screen reader all find them. */
+.holds {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  visibility: hidden;
+  pointer-events: none;
+}
+.holds.here {
+  visibility: visible;
+}
+.holds:not(.here) button {
+  visibility: visible;
+}
+.holds button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.holds.here button {
+  pointer-events: auto;
+}
+.holds button.drag {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.holds button.held {
+  z-index: 3;
+  cursor: grabbing;
+}
+.holds button.placed {
+  cursor: pointer;
+}
+
+/* The script pins each of these to its thing. What pops in and out is the paper inside. */
+.js .tag {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: block;
+  width: max-content;
+  max-width: 15rem;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.tag > span {
+  display: block;
+  padding: 0.4375rem 0.875rem 0.9375rem;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.3;
+  transform-origin: 50% 100%;
+  clip-path: polygon(0.6% 6%, 34% 0, 70% 5%, 99.4% 1%, 100% 76%, 57% 78%, 50% 100%, 44% 79%, 0 80%);
+  rotate: -2deg;
+  opacity: 0;
+  scale: 0.2;
+  transition:
+    opacity 200ms steps(3),
+    scale 200ms steps(3);
+}
+.tag:nth-of-type(even) > span {
+  rotate: 2deg;
+}
+.tag.up > span {
+  opacity: 1;
+  scale: 1;
+  animation: pop 620ms;
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.1) rotate(-16deg);
+    animation-timing-function: steps(3);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.12) rotate(6deg);
+    animation-timing-function: steps(2);
+  }
+  75% {
+    transform: scale(0.96) rotate(-3deg);
+    animation-timing-function: steps(2);
+  }
+}
+.sign {
+  display: none;
+}
+.js .sign {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  display: block;
+  min-width: 5.25rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 1.25rem 0.25rem 0.875rem;
+  border: 0;
+  background: var(--amber);
+  color: var(--ink);
+  font:
+    800 0.9375rem / 1.2 "Nunito Sans Variable",
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform-origin: 50% 100%;
+  clip-path: polygon(0 9%, 82% 3%, 100% 50%, 84% 96%, 1% 92%);
+}
+.js .sign[data-aside] {
+  background: var(--cream);
+}
+.js [data-plaque] {
+  z-index: 4;
+}
+.js .sign.back {
+  padding: 0.25rem 0.875rem 0.25rem 1.375rem;
+  background: var(--cream);
+  clip-path: polygon(100% 9%, 17% 3%, 0 50%, 15% 96%, 99% 92%);
+}
+.sign:hover {
+  background: #ffbf5a;
+}
+.js .sign.back:hover {
+  background: #fff;
+}
+.sign:focus-visible {
+  outline-offset: -6px;
+}
+.js .listen {
+  position: absolute;
+  z-index: 2;
+  right: clamp(1rem, 6vw, 6rem);
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  min-height: 2.75rem;
+  padding: 0.4375rem 1rem;
+  border: 0;
+  font:
+    800 0.9375rem / 1.3 "Nunito Sans Variable",
+    system-ui,
+    sans-serif;
+  background: var(--amber);
+  color: var(--ink);
+  cursor: pointer;
+  clip-path: var(--cut);
+}
+.js .listen:not(.up) {
+  visibility: hidden;
+}
+.bubble {
+  position: absolute;
+  z-index: 4;
+  width: max-content;
+  max-width: min(19rem, calc(100vw - 2rem));
+  padding: 0.75rem 1.125rem 1.375rem;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 100%;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1.3;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  clip-path: polygon(0.5% 4%, 30% 0, 68% 3%, 99.5% 1%, 100% 80%, 58% 82%, 50% 100%, 44% 81%, 0 84%);
+}
+
+.unwritten {
+  opacity: 0;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.js .rooms {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  right: 0.5rem;
+  translate: 0 -50%;
+  display: grid;
+}
+.rooms a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+}
+.rooms a::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  rotate: 45deg;
+}
+.rooms a[aria-current]::before {
+  width: 1rem;
+  height: 1rem;
+  background: var(--amber);
+}
+.rooms span {
+  position: absolute;
+  right: 100%;
+  width: max-content;
+  padding: 0.25rem 0.75rem;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  clip-path: var(--cut);
+}
+.rooms a:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
+/* The shelf's words. Without scripts they are simply the rest of the page. */
+.shelf {
+  padding: 5rem clamp(1.25rem, 6vw, 6rem);
+  background: #7f3752;
+  color: var(--cream);
+}
+.shelf > h1,
+.shelf > h2 {
+  font: 400 clamp(2.25rem, 5vw, 4rem) / 1.05 var(--display);
+}
+.shelf:first-child {
+  padding-top: 8rem;
+}
+.shelf .feature {
+  margin-top: 2rem;
+}
+.js .shelf {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.leaf {
+  padding: clamp(1.25rem, 3vw, 2.75rem);
+  background: var(--cream);
+  color: var(--ink);
+}
+.leaf h3 {
+  margin: 0;
+  font: 400 clamp(2rem, 3.4vw, 3rem) / 1.05 var(--display);
+  text-wrap: balance;
+}
+.leaf .intro {
+  margin-top: 0.875rem;
+  max-width: 34ch;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+}
+.emblem {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  background: var(--amber);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  clip-path: polygon(4% 8%, 48% 2%, 97% 6%, 100% 54%, 94% 97%, 47% 94%, 3% 100%, 0 47%);
+}
+.leaf ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.leaf li + li {
+  margin-top: 1rem;
+}
+.leaf li strong {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+.leaf li {
+  max-width: 58ch;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.leaf .on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.leaf .paper.pale {
+  background: #efdcb6;
+}
+.leaf .paper.pale:hover {
+  background: #e8c48c;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.spread {
+  width: min(70rem, 94vw);
+  max-width: none;
+  height: min(44rem, 90svh);
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  perspective: 120rem;
+}
+.spread::backdrop {
+  background: rgb(26 15 22 / 0.62);
+}
+.spread .pages {
+  display: grid;
+  grid-template: "left right" 1fr "list right" auto / 5fr 7fr;
+  height: 100%;
+}
+.spread .feature:not([hidden]) {
+  display: contents;
+}
+.spread .leaf {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.spread .left {
+  grid-area: left;
+  padding-bottom: 1rem;
+}
+.spread .right {
+  grid-area: right;
+  padding-top: 4.5rem;
+  border-left: 3px solid #d9bd8b;
+  clip-path: polygon(0 0.4%, 38% 0, 99.6% 0.7%, 100% 52%, 99.5% 99.2%, 47% 100%, 0 99.5%);
+}
+.spread .index {
+  grid-area: list;
+  padding: 0.75rem clamp(1.25rem, 3vw, 2.75rem) 1.75rem;
+  background: var(--cream);
+}
+.spread .index a {
+  display: inline-block;
+  margin-right: 0.875rem;
+  padding: 0.25rem 0;
+  font-size: 0.9375rem;
+  text-underline-offset: 0.25em;
+  text-decoration-color: #c9a368;
+}
+.spread .index a[aria-current] {
+  padding-inline: 0.625rem;
+  background: var(--amber);
+  font-weight: 800;
+  text-decoration: none;
+  clip-path: var(--cut);
+}
+.spread .shut {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  right: 1rem;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+.spread[open] .pages {
+  animation: open-book 560ms;
+}
+@keyframes open-book {
+  0% {
+    transform: rotateX(48deg) rotateZ(-5deg) scale(0.3);
+    animation-timing-function: steps(4);
+  }
+  60% {
+    transform: rotateX(-7deg) rotateZ(1.2deg) scale(1.03);
+    animation-timing-function: steps(3);
+  }
+}
+
+@media (max-width: 52rem) {
+  .spread {
+    height: 88svh;
+  }
+  .spread .pages {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--cream);
+  }
+  .spread .leaf {
+    overflow: visible;
+  }
+  .spread .left {
+    padding-top: 1.5rem;
+  }
+  .spread .right {
+    padding-top: 0.5rem;
+    border: 0;
+    clip-path: none;
+  }
+  .spread .index {
+    padding-bottom: 2rem;
+  }
+  .spread .index a {
+    padding-block: 0.5rem;
+  }
+  .emblem {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+}
+@media (max-aspect-ratio: 95 / 100) {
+  .js .words {
+    top: calc(max(0.875rem, env(safe-area-inset-top)) + 4.5rem);
+    right: 1.25rem;
+    width: auto;
+    max-width: 36rem;
+  }
+  .js .words > * + * {
+    margin-top: 0.625rem;
+  }
+  .words h1,
+  .words h2 {
+    font-size: clamp(2rem, 8.6vw, 3.5rem);
+  }
+  .js .words p {
+    max-width: 46ch;
+    font-size: clamp(1rem, 4.2vw, 1.25rem);
+    line-height: 1.4;
+  }
+  .js .paper:not(.small) {
+    min-height: 2.75rem;
+    padding-inline: 0.8125rem;
+    font-size: 0.9375rem;
+  }
+  .js .rooms,
+  .js .words .more {
+    display: none;
+  }
+  .js .listen {
+    right: 1rem;
+    bottom: 53svh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag > span {
+    transition: none;
+  }
+  .tag.up > span,
+  .spread[open] .pages {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .paper,
+  .tag > span,
+  .sign,
+  .bubble,
+  .note {
+    border: 1px solid;
+    clip-path: none;
+  }
+}

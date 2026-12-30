@@ -14,6 +14,7 @@
     "@astrojs/starlight": "0.43.3",
     "@fontsource-variable/literata": "6.0.2",
     "@fontsource-variable/nunito-sans": "6.0.1",
+    "@fontsource/caprasimo": "6.0.0",
     "astro": "7.5.1"
   }
 }

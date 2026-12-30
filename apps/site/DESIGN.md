@@ -2,6 +2,22 @@
 
 The site is one inn at night, and it is dark only: there is no light mode. Visitors can still pick any of the eight looks, which change the colours of the night. Every lit window shows a different story, because the app can hold any kind of story. Warm, quiet, storybook. It is not a dashboard and not a template.
 
+## The paper inn
+
+The landing page, `/features`, `/download` and `/changelog` are a paper pop-up book, drawn with thick ink lines like the app's own small drawings. It has one full-colour look and doesn't follow the eight looks. Privacy, Terms and the docs still have the older night look, and everything after this section is about them.
+
+- **Eight rooms, one night.** Front door, hallway, common room, library, supper table, studio, bedroom, morning. Scrolling walks through a door cut in the page. Each room shows one part of the app through household things, never app screenshots or invented characters.
+- **Things to touch.** Every room has something to pick up and put where it belongs, and something to tap. Nothing inside a room is driven by scrolling. A held thing follows the hand, but turns and settles twelve times a second, like stop-motion.
+- **Type.** Caprasimo for headings, Nunito Sans for everything else.
+- **Paper tags hint, they don't instruct.** "Someone dropped this", not "Drag the coat". They come out one at a time, are pinned to their thing so they move and grow with it, and stay away once it is used.
+- **Signs on the door frame.** "Go in" and "Go back" do what scrolling does. Furniture stands up only after you have stepped inside.
+- **Words arrive with the pencil.** A speech bubble is written letter by letter in time with its sound. No writing sound without writing.
+- **The bookshelf.** The last room holds every feature, one book for each group, with the words in `src/data/features.ts`. A book opens as a spread over the room and has its own address.
+- **Plainer pages** (`/download`, `/changelog`) use the same paper, colours and wallpaper with one still picture, and no canvas.
+- **Light to run.** No live SVG filters or CSS animations: paper, shadows and wobble are baked into pictures, one canvas draws them, a resting room redraws six times a second, and it stops when hidden or left alone. Check idle CPU after changing the engine.
+- **For everybody.** Every thing is a real button, and Enter does what dragging does. Reduced motion cuts between rooms. Without scripts, each room is a section with a still picture.
+- **Files.** `art/draw.mjs` (drawings), `art/bake.mjs` (makes the pictures, needs Chrome), `src/landing/rooms.ts` (what things do and say), `inn.ts` (the engine), `sound.ts`, `landing.css`.
+
 ## Colour
 
 Colours come from the app's eight looks (`packages/core/src/themes/palettes.json`) through `src/data/themes.ts`. Any element can wear a look with `data-theme` and `data-mode`. Use the `--inn-*` names and `color-mix(in oklab, …)` for tints. Never paste a colour value.
@@ -36,28 +52,12 @@ Sections change shape: a split with text and a page, a flipped split, a pinned n
 - Soft glows (`.bloom` sections, the hero horizon, lit windows, the moon, the primary button) use `--bloom`, which is the look's primary mixed with the lamp colour.
 - A faint glow follows the pointer (`.aura`), on devices with a pointer only.
 
-## Art and the page
-
-The art has no frame. The inn has no sky or ground block: stars and the moon live in the hero (`Sky.astro`), and the scene fades out at its edges with a mask, so it melts into the page.
-
 ## Motion
 
 Quiet and slow, never taking over scrolling.
-- The hero windows light up in sequence once the house is on screen (`.lit`, set by an observer), then flicker very slightly.
-- Stars twinkle and the chimney smoke drifts.
-- Hero layers (stars, moon, hills, inn, pines, ground) move a few pixels with the pointer and with scroll (`--mx`, `--my`, `--sc`, set on `[data-hero]`, read by `.px` and `.sky-layer`).
-- Each section gets `--p` (0 to 1 as it crosses the screen) and `--s` (how settled it is). Pieces react: bloom drifts, pages float a little, key tags slide in, notes drop and straighten, signs slide, the data arrow draws, role icons turn, the door glows. A thin lamp-coloured line under the header shows how far down the page you are.
 - Blocks fade up once as they scroll into view (`.reveal`, added by the script, so the page reads fine without it).
 - Interactions use short ease-out transitions. Never `transition: all`.
 - `prefers-reduced-motion` turns it all off (the `alive` class is never added).
-
-## Artwork
-
-Drawn in SVG by hand or code and bundled: `InnScene`, `StoryWindows`, `DoorScene`, `Win` (one lit window per story: train, tower, ship, lens, boat, key), `Ornament`, `ServiceGrid` key tags and `Icon`. Each scene defines the `#lamp-glow` gradient, so keep only one scene with that id per page.
-
-## Inn touches
-
-The app is called an inn, so small hotel and motel details carry the theme, always drawn in code and never as words inside a picture: a door-hanger tag on the last-call door, fireflies drifting in the grass, a faint old-hotel wallpaper behind the notice board, notes that look like guest-book pages (ruled lines, margin, hand-drawn underline), a room key in the section dividers, key-tag shapes for AI services, and a corkboard for pinned notes.
 
 ## Web basics
 

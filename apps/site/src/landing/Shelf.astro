@@ -1,0 +1,59 @@
+---
+import { SYMBOLS } from "../../art/draw.mjs";
+import { features } from "../data/features";
+
+interface Props {
+  /** The page is about the shelf, so its heading comes first. */
+  first?: boolean;
+}
+const { first = false } = Astro.props;
+const Heading = first ? "h1" : "h2";
+const signs = SYMBOLS as Record<string, string>;
+---
+
+<section class="shelf" data-shelf>
+  <Heading>Everything it can do</Heading>
+  {
+    features.map((feature, i) => {
+      const next = features[(i + 1) % features.length];
+      return (
+        <article class="feature" id={feature.id} data-feature={feature.id}>
+          <div class="leaf left">
+            <svg class="emblem" viewBox="-21 -21 42 42" aria-hidden="true" set:html={signs[feature.id] ?? ""} />
+            <h3 tabindex="-1">{feature.title}</h3>
+            <p class="intro">{feature.intro}</p>
+          </div>
+          <div class="leaf right">
+            <ul>
+              {feature.items.map(([lead, text]) => (
+                <li>
+                  <strong>{lead}</strong> {text}
+                </li>
+              ))}
+            </ul>
+            <p class="on">
+              {feature.link && (
+                <a class="paper" href={feature.link.href}>
+                  {feature.link.label}
+                </a>
+              )}
+              {next && (
+                <a class="paper pale" href={`#${next.id}`}>
+                  Next: {next.label}
+                </a>
+              )}
+            </p>
+          </div>
+        </article>
+      );
+    })
+  }
+</section>
+<dialog class="spread" data-spread aria-label="A book from the shelf">
+  <div class="pages">
+    <nav class="index" aria-label="All books">
+      {features.map(({ id, label }) => <a href={`#${id}`}>{label}</a>)}
+    </nav>
+  </div>
+  <button class="paper shut" type="button" data-shut>Close</button>
+</dialog>

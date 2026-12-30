@@ -1,162 +1,151 @@
 ---
-import Icon from "../components/Icon.astro";
 import { releases } from "../data/releases";
-import Base from "../layouts/Base.astro";
+import guestbook from "../landing/art/page-guestbook.webp?url";
+import Paper from "../landing/Paper.astro";
+import { wallpaper } from "../landing/wallpaper";
 import { SITE } from "../site";
 ---
 
-<Base
-  title="Changelog — The Lazy Inn"
-  description="What changed in The Lazy Inn, version by version: the big things first, then the small ones that make a day better."
+<Paper
+  title="Changelog: what’s new in The Lazy Inn"
+  description="What changed in The Lazy Inn, version by version: the big things first, then the small ones."
   path="/changelog"
+  {...wallpaper("library")}
 >
-  <div class="field">
-    <div class="wrap">
-      <header class="top stack" style="--gap: 1.25rem">
-        <h1>What’s new.</h1>
-        <p class="lead">
-          Every release, written by hand. The big things first, then the small ones that make a
-          day better.
-        </p>
-        <p class="label muted">
-          The full list of changes is on <a class="link" href={SITE.releases}>GitHub</a>.
-        </p>
-      </header>
-
-      <div class="releases">
-        {
-          releases.map((release) => (
-            <section class="release" id={release.id} aria-labelledby={`${release.id}-title`}>
-              <div class="when">
-                <h2 id={`${release.id}-title`}>
-                  {release.tag ? <span class="num">{release.name}</span> : release.name}
-                </h2>
-                {release.date && release.dateLabel ? (
-                  <p class="label muted">
-                    <time datetime={release.date}>{release.dateLabel}</time>
-                  </p>
-                ) : null}
-                <p class="label state" data-next={release.tag ? undefined : ""}>{release.note}</p>
-                {release.tag ? (
-                  <a class="link label" href={`${SITE.releases}/tag/${release.tag}`}>
-                    Release notes <Icon name="arrow-right" />
-                  </a>
-                ) : null}
-              </div>
-
-              <div class="body stack" style="--gap: 1.5rem">
-                <p class="lead">{release.lead}</p>
-                <div class="stack" style="--gap: 0.75rem">
-                  <h3>The big things</h3>
-                  <ul class="terms">
-                    {release.big.map(([title, text]) => (
-                      <li>
-                        <strong>{title}</strong> {text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div class="stack" style="--gap: 0.75rem">
-                  <h3>The small things</h3>
-                  <ul class="small-things">
-                    {release.small.map((item) => <li>{item}</li>)}
-                  </ul>
-                </div>
-                {release.heads ? <p class="heads">{release.heads}</p> : null}
-              </div>
-            </section>
-          ))
-        }
-      </div>
+  <div class="top">
+    <div>
+      <h1>What’s new at the inn.</h1>
+      <p class="lead">Every release, with the big things first and the small ones after.</p>
+      <nav aria-label="Versions">
+        {releases.map((release) => <a href={`#${release.id}`}>{release.name}</a>)}
+      </nav>
     </div>
+    <img src={guestbook} alt="" width="600" height="430" />
   </div>
-</Base>
+
+  {
+    releases.map((release, i) => (
+      <section class="card release" id={release.id} aria-labelledby={`${release.id}-title`}>
+        <div class="when">
+          <h2 id={`${release.id}-title`}>{release.name}</h2>
+          {release.date && <time datetime={release.date}>{release.dateLabel}</time>}
+          {release.tag && <a href={`${SITE.releases}/tag/${release.tag}`}>See it on GitHub</a>}
+        </div>
+        <div class="what">
+          <p class="lead">{release.lead}</p>
+          <ul>
+            {release.big.map(([title, text]) => (
+              <li>
+                <strong>{title}</strong> {text}
+              </li>
+            ))}
+          </ul>
+          {release.heads && <p class="heads">{release.heads}</p>}
+          <details open={i === 0}>
+            <summary>{release.small.length} smaller things</summary>
+            <ul class="small-things">
+              {release.small.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      </section>
+    ))
+  }
+</Paper>
 
 <style>
-  .field {
-    overflow-x: clip;
-    background:
-      radial-gradient(
-        36rem 26rem at 16% 12%,
-        color-mix(in oklab, var(--bloom) 13%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        34rem 24rem at 86% 60%,
-        color-mix(in oklab, var(--inn-primary) 8%, transparent),
-        transparent 70%
-      );
-  }
   .top {
-    padding-block: clamp(3.5rem, 8vw, 6rem) clamp(1.5rem, 3vw, 2.5rem);
-    max-width: 44rem;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 3rem;
+    color: var(--cream);
   }
-  .releases {
-    padding-bottom: clamp(3rem, 8vw, 6rem);
+  .top .lead {
+    margin-top: 1.25rem;
+  }
+  .top img {
+    width: 100%;
+    height: auto;
+  }
+  .top nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+  .top nav a {
+    padding-block: 0.5rem;
   }
   .release {
     display: grid;
-    gap: 1.25rem;
-    padding-block: clamp(2rem, 5vw, 3.5rem);
-    border-top: 1px solid var(--inn-hair);
-    scroll-margin-top: calc(var(--header) + 1rem);
+    grid-template-columns: 13rem 1fr;
+    gap: 1.5rem 3rem;
+    scroll-margin-top: 1.5rem;
+  }
+  .release + .release {
+    margin-top: 2rem;
   }
   .when {
-    display: grid;
-    align-content: start;
-    gap: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.375rem;
+    font-size: 1rem;
   }
   .when h2 {
-    font-size: clamp(1.875rem, 4vw, 2.75rem);
+    font-size: 3.25rem;
   }
-  .num {
-    font-variant-numeric: tabular-nums;
+  .what > * + * {
+    margin-top: 1.5rem;
   }
-  .state {
-    margin-top: 0.5rem;
-    color: var(--inn-narration);
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .state[data-next] {
-    justify-self: start;
-    padding: 0.15rem 0.7rem;
-    border-radius: 999px;
-    color: var(--inn-primary);
-    background: color-mix(in oklab, var(--inn-primary) 14%, transparent);
+  li {
+    max-width: 64ch;
+    line-height: 1.55;
   }
-  .body {
-    min-width: 0;
-    max-width: 44rem;
+  li + li {
+    margin-top: 1.125rem;
   }
-  .body h3 {
-    font: 700 0.875rem/1.4 var(--font-ui);
-    letter-spacing: 0.02em;
-    color: var(--inn-narration);
-  }
-  .small-things {
-    display: grid;
-    gap: 0.5rem;
-    padding-left: 1.25rem;
-    list-style: disc;
-    color: color-mix(in oklab, var(--inn-text) 80%, var(--inn-bg));
-  }
-  .small-things li::marker {
-    color: var(--inn-primary);
+  li strong {
+    display: block;
+    font-size: 1.1875rem;
+    font-weight: 800;
   }
   .heads {
-    padding-left: 1rem;
-    border-left: 2px solid var(--inn-primary);
-    color: var(--inn-narration);
-    font-style: italic;
+    max-width: 60ch;
+    padding: 1rem 1.25rem;
+    background: #efdcb6;
+    clip-path: polygon(0.4% 4%, 48% 0, 99.6% 3%, 100% 96%, 52% 100%, 0 96%);
   }
-  @media (min-width: 56rem) {
+  summary {
+    width: fit-content;
+    min-height: 2.75rem;
+    padding-block: 0.625rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .small-things {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .small-things li + li {
+    margin-top: 0.5rem;
+  }
+  @media (max-width: 52rem) {
+    .top,
     .release {
-      grid-template-columns: 12rem minmax(0, 1fr);
-      gap: clamp(2.5rem, 6vw, 5rem);
-      align-items: start;
+      grid-template-columns: 1fr;
     }
-    .when {
-      position: sticky;
-      top: calc(var(--header) + 2rem);
+    .top img {
+      max-width: 22rem;
     }
   }
 </style>

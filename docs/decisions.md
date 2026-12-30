@@ -116,6 +116,11 @@ The main choices behind The Lazy Inn, and why we made them. This list is public 
 - **Hardened Electron.** The app is packed into an archive, and Electron's run-as-Node, `NODE_OPTIONS` and inspector switches are turned off.
 - **Updates are checked only when you ask.** The app asks GitHub for the release list, shows the newer version if there is one, and opens its page in your browser. It never downloads or installs anything by itself, and it sends nothing about you. Why: an updater that installs silently needs signing first, and a check you start yourself has no privacy cost.
 
+## The landing page
+
+- **Its art is baked into pictures.** It is drawn as SVG in code, but paper texture and shadows as live SVG filters kept a laptop at about half a CPU core while nothing moved. `apps/site/art/bake.mjs` turns the drawings into WebP pictures once, and the page draws those on one canvas.
+- **It has one look of its own** and doesn't follow the app's eight looks.
+
 ## Licences
 
 - **Core: AGPL-3.0-or-later.** The addon SDK is MIT, so addon authors can choose their own licence.
