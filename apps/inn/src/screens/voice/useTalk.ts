@@ -2,6 +2,7 @@ import type { StoredMessage, TalkCue } from "@thelazyinn/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ask, platform, useEngineEvent } from "../../lib/engine";
 import { useSettings } from "../../lib/settings";
+import { openSpeaker } from "../../lib/speaker";
 import { useFeedback } from "../../ui/overlays";
 import { useBuzz } from "../story/haptics";
 import { createDictation } from "./dictationStore";
@@ -33,7 +34,7 @@ function createSession(
   });
   const scene = createHeldScene(known);
   const player = createPlayer({
-    open: (options) => new AudioContext(options),
+    open: openSpeaker,
     onError: (error) => talk.failed(error),
   });
   const talk = createTalk({
@@ -51,7 +52,7 @@ function createSession(
     onProblem: (problem) => live.showError(problem),
   });
   const scape = createScape({
-    open: () => new AudioContext(),
+    open: openSpeaker,
     load: (id) => ask("sounds.file", { id }),
   });
   return { talk, player, dictation, scape, scene };

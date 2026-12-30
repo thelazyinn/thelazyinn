@@ -1,4 +1,6 @@
 import type { Sound } from "@thelazyinn/core";
+import type { SoundLostError } from "../../lib/phoneSpeakers";
+import type { OpenSpeaker, Speaker } from "../../lib/speaker";
 import { createSamples } from "./samples";
 import { createPauses, type Pause } from "./wordTimes";
 
@@ -31,13 +33,13 @@ type Heard = Omit<Track, "seconds"> & {
 };
 
 type Deps = {
-  open: (options: AudioContextOptions) => AudioContext;
+  open: OpenSpeaker;
   onError: (error: unknown, id: string) => void;
 };
 
 /** Plays sound while it arrives, one reading at a time. */
 export function createPlayer({ open, onError }: Deps) {
-  let context: AudioContext | undefined;
+  let speaker: Speaker | undefined;
   let analyser: AnalyserNode | undefined;
   let state: Reading | null = null;
   let stopRun: (() => void) | undefined;
@@ -53,15 +55,15 @@ export function createPlayer({ open, onError }: Deps) {
 
   /** Browsers allow sound only after a press, so call this from one. */
   const unlock = () => {
-    if (!context) {
-      context = open({ sampleRate: RATE });
-      analyser = context.createAnalyser();
+    if (!speaker) {
+      speaker = open({ sampleRate: RATE }, lost);
+      analyser = speaker.context.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.7;
-      analyser.connect(context.destination);
+      analyser.connect(speaker.out);
     }
-    void context.resume();
-    return context;
+    speaker.wake();
+    return speaker.context;
   };
 
   const stop = () => {
@@ -70,6 +72,15 @@ export function createPlayer({ open, onError }: Deps) {
     startedAt = undefined;
     tracks = [];
     set(null);
+    speaker?.idle();
+  };
+  /** The next reading opens a new speaker. */
+  const lost = (error: SoundLostError) => {
+    const id = state?.id;
+    speaker = undefined;
+    analyser = undefined;
+    stop();
+    if (id !== undefined) onError(error, id);
   };
 
   const play = async (id: string, read: () => Promise<ReadableStream<Sound>>) => {
@@ -205,26 +216,26 @@ export function createPlayer({ open, onError }: Deps) {
     /** Lets go of the sound device. The next press opens it again. */
     close() {
       stop();
-      void context?.close();
-      context = undefined;
+      speaker?.close();
+      speaker = undefined;
       analyser = undefined;
     },
     pause() {
       if (!state || state.phase === "paused") return;
-      void context?.suspend();
+      speaker?.rest();
       set({ id: state.id, phase: "paused" });
     },
     resume() {
       if (state?.phase !== "paused") return;
-      void context?.resume();
+      speaker?.wake();
       set({ id: state.id, phase: "playing" });
     },
     state: () => state,
     seconds: () =>
-      context && startedAt !== undefined ? Math.max(0, context.currentTime - startedAt) : 0,
+      speaker && startedAt !== undefined ? Math.max(0, speaker.context.currentTime - startedAt) : 0,
     /** What is heard now, or was heard last. Undefined before the first sound. */
     track(): Track | undefined {
-      const now = context?.currentTime ?? 0;
+      const now = speaker?.context.currentTime ?? 0;
       const track = tracks.findLast(({ pieces }) => pieces[0] && pieces[0].at <= now);
       const piece = track?.pieces.findLast(({ at }) => at <= now);
       if (!track || !piece) return undefined;
